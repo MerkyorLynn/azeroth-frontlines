@@ -66,6 +66,7 @@ function modal(content: string, type = 'normal') {
 function render(reset = false) {
   document.documentElement.dataset.faction = store.faction;
   if (inHall || !data.factionChosen) {
+    sound.playTrack(8);
     root.innerHTML = hall(store);
     return;
   }
@@ -188,6 +189,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       break;
     case 'choose-faction':
       inHall = false;
+      sound.playTrack(data.track);
       switchFaction(value as FactionId);
       if (store.unlockAll) toast(`已统御${store.theme.name}军团 · 全 51 张卡牌（含三红）已全开可选！`);
       break;

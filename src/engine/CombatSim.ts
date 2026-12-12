@@ -111,6 +111,13 @@ export class Actor {
   swing = 0;
   moving = false;
   right = true;
+  turn = 1;
+  age = 0;
+  stride = 0;
+  vx = 0;
+  vz = 0;
+  lungeX = 0;
+  lungeZ = -1;
   strikes = 0;
   constructor(
     public side: Side,
@@ -277,6 +284,10 @@ export class CombatSim {
       (1 + (a.has(6) ? 0.05 : 0) + ((u.isFlying && a.cmd(16)) || (u.archetype === 'melee' && a.cmd(12)) ? 0.06 : 0));
     if (reinforcement || (u.isFlying && a.has(1))) a.haste = 3;
     if (!side) a.ledger = this.record('card' + id, id, u.name);
+    a.right = x < 0;
+    a.turn = a.right ? 1 : -1;
+    a.stride = (this.units.length * 1.37) % 4;
+    a.lungeZ = side ? 1 : -1;
     clampGroundPositionOutOfRiver(a);
     this.units.push(a);
     this.ring(a, tint(u.faction), 1.2);
@@ -565,6 +576,10 @@ export class CombatSim {
     const current = combatStats(u, a.level, a.mask, a.command, a.buff, b.shred > 0, a.shield / a.maxHp);
     a.stealth = 0;
     a.swing = 0.45;
+    const aimDist = Math.max(0.01, distance(a, b));
+    a.lungeX = (b.x - a.x) / aimDist;
+    a.lungeZ = (b.z - a.z) / aimDist;
+    if (Math.abs(b.x - a.x) > 0.08) a.right = b.x > a.x;
     a.cd = current.interval;
     a.strikes++;
     a.run = 0;
@@ -725,6 +740,7 @@ export class CombatSim {
   }
   private advance(a: Actor, dt: number) {
     const u = a.unit!;
+    a.age += dt;
     a.stealth -= dt;
     a.invulnerable -= dt;
     a.root -= dt;
@@ -743,15 +759,26 @@ export class CombatSim {
     a.haste = Math.max(0, a.haste - dt);
     if ((a.buffTime -= dt) <= 0) a.buff = 0;
     if ((a.slowTime -= dt) <= 0) a.slow = 0;
+    const prevX = a.x,
+      prevZ = a.z;
     a.moving = false;
+    const syncKinematics = () => {
+      const targetTurn = a.right ? 1 : -1;
+      a.turn += (targetTurn - a.turn) * Math.min(1, dt * 18);
+      if (Math.abs(targetTurn - a.turn) < 0.02) a.turn = targetTurn;
+      const instVx = dt > 1e-5 ? (a.x - prevX) / dt : 0,
+        instVz = dt > 1e-5 ? (a.z - prevZ) / dt : 0;
+      a.vx += (instVx - a.vx) * Math.min(1, dt * 14);
+      a.vz += (instVz - a.vz) * Math.min(1, dt * 14);
+    };
     if ((a.stun -= dt) > 0) {
       a.run = 0;
+      syncKinematics();
       return;
     }
     const b = this.target(a),
       d = distance(a, b);
     const companion = u.healerFollow && !a.summonName ? this.companion(a) : undefined;
-    if (Math.abs(b.x - a.x) > 0.12) a.right = b.x > a.x;
     if (a.root <= 0 && u.archetype === 'ranged' && a.stepCD <= 0) {
       const threat = this.units.find(
         (v) => this.eligible(a, v) && v.unit!.archetype === 'melee' && distance(a, v) < 1.9,
@@ -760,6 +787,7 @@ export class CombatSim {
         this.push(threat, a, 1.2 + (a.has(9) ? 0.6 : 0));
         a.stepCD = a.has(5) ? 4 : 6;
         this.ring(a, '#a9e4ff');
+        syncKinematics();
         return;
       }
     }
@@ -777,7 +805,9 @@ export class CombatSim {
       this.ring(a, '#bc96ff');
       displace(a, (b.x - a.x) * (1 - 0.7 / d), (b.z - a.z) * (1 - 0.7 / d));
       a.dashCD = 5;
+      if (Math.abs(b.x - a.x) > 0.08) a.right = b.x > a.x;
       this.ring(a, '#bc96ff');
+      syncKinematics();
       return;
     }
     const range =
@@ -787,22 +817,38 @@ export class CombatSim {
         : 0.55 +
           (((u.archetype === 'siege' && !u.deathBomb) || (u.isFlying && u.buildingOnly)) && a.has(9) ? 0.45 : 0));
     if (d <= range) {
+      if (Math.abs(b.x - a.x) > 0.1) a.right = b.x > a.x;
       if (a.cd <= 0) this.strike(a, b);
+      syncKinematics();
       return;
     }
-    if (a.root > 0) return;
+    if (a.root > 0) {
+      syncKinematics();
+      return;
+    }
     let goal: Point = b;
     if (companion) {
-      if (distance(a, companion) < 2.25 && !a.crossing) return;
+      if (distance(a, companion) < 2.25 && !a.crossing) {
+        syncKinematics();
+        return;
+      }
       goal = companion;
     }
     const next = waypoint(a, goal);
     const length = distance(a, next);
-    if (length < 0.001) return;
+    if (length < 0.001) {
+      syncKinematics();
+      return;
+    }
+    if (Math.abs(next.x - a.x) > 0.18) a.right = next.x > a.x;
+    else if (Math.abs(b.x - a.x) > 0.22) a.right = b.x > a.x;
     a.run += dt;
     const step = Math.min(length, a.speed * (a.charged ? 1.55 : 1) * (1 - a.slow) * (a.haste > 0 ? 1.2 : 1) * dt);
     a.moving = true;
     displace(a, ((next.x - a.x) * step) / length, ((next.z - a.z) * step) / length);
+    const moved = Math.hypot(a.x - prevX, a.z - prevZ);
+    a.stride += moved * (u.roleClass === 'tank' || u.archetype === 'siege' ? 2.55 : 3.35);
+    syncKinematics();
   }
   private separate() {
     for (let i = 0; i < this.units.length; i++) {
@@ -813,8 +859,12 @@ export class CombatSim {
         const d = distance(a, b);
         if (d >= 0.72) continue;
         const n = (0.72 - d) * 0.22;
-        const dx = d ? ((a.x - b.x) / d) * n : n,
+        let dx = d ? ((a.x - b.x) / d) * n : n,
           dz = d ? ((a.z - b.z) / d) * n : 0;
+        if (!a.isFlying && a.side === b.side && Math.abs(a.z) < 2.8 && Math.abs(a.z - b.z) < 0.08) {
+          dz += (i % 2 ? 1 : -1) * n * 0.35;
+          dx *= 0.82;
+        }
         displace(a, dx, dz);
         displace(b, -dx, -dz);
       }

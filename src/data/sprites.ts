@@ -3,14 +3,16 @@ import { ARENAS, arenaKey, type ArenaId } from './arenas';
 export interface Sheet {
   name: string;
   cols: number;
+  walkCols?: number;
   facesRight: boolean;
   rows: string[];
   url: string;
 }
 
-const sheet = (name: string, cols: number, facesRight: boolean, kits: string): Sheet => ({
+const sheet = (name: string, cols: number, facesRight: boolean, kits: string, walkCols?: number): Sheet => ({
   name,
   cols,
+  walkCols,
   facesRight,
   rows: kits.split(' '),
   url: `./assets/sprites/${name}.png`,
@@ -102,10 +104,27 @@ export const RANGED_SHEETS = [
     'horde_ranger horde_troll horde_gunner ally_hero_alleria ally_hero_shandris ally_sentinel ally_rifleman',
   ),
 ];
+export const MOTION_SHEETS = [
+  sheet('mythic-reds-motion', 8, true, 'boss_jaina myth_illidan_boss myth_arthas_lichking myth_sylvanas', 4),
+  sheet(
+    'horde-vanguard-motion',
+    6,
+    true,
+    'horde_axe horde_rogue horde_tauren horde_shield horde_troll horde_ranger horde_shaman horde_gunner',
+    3,
+  ),
+  sheet(
+    'alliance-vanguard-motion',
+    6,
+    true,
+    'ally_footman ally_si7 ally_dwarf ally_paladin ally_pikeman ally_sentinel ally_kirintor ally_rifleman',
+    3,
+  ),
+];
 export const uiAsset = (name: string) => `./assets/ui/warcraft-${name}`;
 export const FX = { crimson: 0, emerald: 1, burst: 2, victory: 3, shadow: 4, arrow: 5, siege: 6, magic: 7 };
 export const PEDESTALS = { horde: 0, alliance: 1, boss: 2 };
-export const ALL_SHEETS = [...SPRITE_SHEETS, ...RANGED_SHEETS];
+export const ALL_SHEETS = [...SPRITE_SHEETS, ...RANGED_SHEETS, ...MOTION_SHEETS];
 
 export interface Cell {
   sheet: Sheet;
@@ -116,10 +135,11 @@ function index(sheets: Sheet[]) {
   for (const sheet of sheets) sheet.rows.forEach((kit, row) => (lookup[kit] = { sheet, row }));
   return lookup;
 }
-export const portraits = index(SPRITE_SHEETS);
+const motionLookup = index(MOTION_SHEETS);
+export const portraits = { ...index(SPRITE_SHEETS), ...motionLookup };
 const overrides = RANGED_SHEETS.map((s) => index([s]));
 export function spriteFor(kit: string, wantRight: boolean) {
-  return overrides[+wantRight][kit] ?? overrides[+!wantRight][kit] ?? portraits[kit];
+  return motionLookup[kit] ?? overrides[+wantRight][kit] ?? overrides[+!wantRight][kit] ?? portraits[kit];
 }
 
 export const royaleArt = {

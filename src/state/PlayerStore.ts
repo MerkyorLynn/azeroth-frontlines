@@ -89,7 +89,7 @@ function restore(storage: Storage, unlockAll: boolean) {
     faction: (s.faction === 'alliance' ? 'alliance' : 'horde') as FactionId,
     factionChosen: !!s.factionChosen,
     muted: !!s.muted,
-    track: num(s.track, 7),
+    track: num(s.track, 9),
     loginDays: Math.max(num(s.loginDays), Array.isArray(s.days) ? s.days.length : 0),
     horde: army('horde', s.horde, !current, unlockAll),
     alliance: army('alliance', s.alliance, !current, unlockAll),

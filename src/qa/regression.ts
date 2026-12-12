@@ -204,6 +204,25 @@ export async function verifyIntegration() {
     displace(a, -a.x, 2);
     check(!inRiver(a), 'knockback');
   }
+  // Multi-unit & x2 squad bridge-crossing stress test (especially right bridge x > 0!).
+  for (const laneCenter of [4.2, -4.2, 5.8, -5.8]) {
+    const s = match();
+    s.spawn(0, 105, laneCenter - 0.4, 5.2);
+    s.spawn(0, 105, laneCenter + 0.4, 5.2);
+    s.spawn(0, 101, laneCenter - 0.4, 6.1);
+    s.spawn(0, 101, laneCenter + 0.4, 6.1);
+    s.spawn(0, 134, laneCenter, 7.0);
+    check(s.units.length === 6, 'squad crowd spawn');
+    for (let i = 0; i < 480; i++) {
+      s.tick(1 / 30);
+      for (const u of s.units) check(!inRiver(u), 'crowd river ' + laneCenter);
+      if (s.units.every((u) => u.z < -1.65)) break;
+    }
+    check(
+      s.units.every((u) => u.z < -1.65),
+      'squad jammed at bridge ' + laneCenter + ': ' + JSON.stringify(s.units.map((u) => [u.x.toFixed(2), u.z.toFixed(2)])),
+    );
+  }
   const duel = match(),
     king = duel.keeps[1];
   check(!king.active && !duel.canDeploy(0, -4, -3) && king.z === -KING_Z && duel.towers[0].z === PRINCESS_Z, 'tower');
@@ -289,6 +308,7 @@ export function verifyCombat() {
   test.tick(1);
   test.damage(mage, revive, 9999);
   check(!revive.hp, 'single revive');
+  check(!UNITS[145].isFlying && UNITS[145].archetype === 'melee' && UNITS[145].canTargetAir && UNITS[145].assassinDash, 'grounded illidan');
   check(!!test.spawn(0, 144, -2, 4) && !!test.spawn(1, 144, -2, -4) && !!test.spawn(1, 145, 2, -4), 'neutral both sides');
   const siege = make(),
     vehicle = siege.spawn(0, 150, -4.2, 2)!;

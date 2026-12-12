@@ -1,14 +1,16 @@
 import type { UnitDefinition } from '../types';
 
 export const tracks = [
-  ['bg_normal', '拉多镇 · 猎人营地'],
-  ['mm_wilderness', '荒野巡航 · 战车巡礼'],
-  ['mm_fortress', '机械要塞 · 天赋圣殿'],
-  ['mm_march', '猎人出征 · 皇家战棋'],
+  ['bg_normal', '城镇 · 拉多镇'],
+  ['mm_wilderness', '未知的荒野 · 战报殿堂'],
+  ['mm_fortress', '废工厂 · 天赋圣殿'],
+  ['mm_march', '战车进行曲 · 皇家战棋'],
   ['bg_war', '战车恰恰 · 常规战斗'],
   ['getReward', '赏金首之战 · 首领战'],
   ['xiu3', '战斗！ · 穿云箭冲锋'],
-  ['gu', '兰芳特变奏 · 荣誉商店'],
+  ['gu', '战车商店 · 荣誉军需'],
+  ['mm_title', '标题序曲 · 阵营大殿'],
+  ['mm_noah', '诺亚之战 · 终局决战'],
 ];
 const files = [
   'btn.mp3',
@@ -29,10 +31,10 @@ const files = [
   'gun_6.mp3',
   'attack_mofa.wav',
   'defeat_horn.mp3',
-  'gu.mp3',
 ] as const;
 type Sample = typeof files[number];
 const notes = [1,1.122,1.26,1.498,1.682,2];
+let activeBgmElement: HTMLAudioElement | undefined;
 
 export class SymphonicAudioEngine {
   private ctx?:AudioContext;
@@ -44,8 +46,15 @@ export class SymphonicAudioEngine {
   private voices: {gain:GainNode;source?:AudioBufferSourceNode}[]=[];
   private lastShot=new Map<Sample,number>();
   private selected=-1;
+  private playSeq=0;
   private timers=new Set<number>();
   constructor(public muted:boolean, track:number){
+    if (activeBgmElement && activeBgmElement !== this.player) {
+      activeBgmElement.pause();
+      activeBgmElement.removeAttribute('src');
+      activeBgmElement.load();
+    }
+    activeBgmElement = this.player;
     this.player.loop=true;
     this.player.preload='none';
     this.playTrack(track);
@@ -74,12 +83,12 @@ export class SymphonicAudioEngine {
       for(const file of files) void this.load(file);
     }
     if(this.ctx.state!=='running') void this.ctx.resume().catch(()=>{});
-    if(!this.muted && this.player.paused) void this.player.play().catch(()=>{});
+    if(!this.muted && this.player.paused && this.selected>=0) void this.player.play().catch(()=>{});
   };
   private load(file:Sample){
     let task=this.pending.get(file);
     if(!task){
-      const dir=file==='defeat_horn.mp3'||file==='gu.mp3'?'bgm':'sfx';
+      const dir=file==='defeat_horn.mp3'?'bgm':'sfx';
       task=fetch(`./assets/${dir}/${file}`).then(r=>r.arrayBuffer())
         .then(b=>this.ctx!.decodeAudioData(b)).then(b=>{this.buffers.set(file,b)})
         .catch(()=>{this.pending.delete(file)});
@@ -90,14 +99,22 @@ export class SymphonicAudioEngine {
   toggle(){
     this.muted=!this.muted;
     if(this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted?0:.82,this.ctx.currentTime,.012);
-    if(!this.muted)this.unlock();
+    if(this.muted) this.player.pause();
+    else this.unlock();
     return this.muted;
   }
   playTrack(i:number){
     if(!tracks[i] || i===this.selected) return;
     this.selected=i;
+    const seq=++this.playSeq;
+    this.player.pause();
+    this.player.currentTime=0;
     this.player.src='./assets/bgm/'+tracks[i][0]+'.mp3';
-    if(this.ctx && !document.hidden && !this.muted) void this.player.play().catch(()=>{});
+    if(this.ctx && !document.hidden && !this.muted){
+      void this.player.play().then(()=>{
+        if(seq!==this.playSeq || this.muted) this.player.pause();
+      }).catch(()=>{});
+    }
   }
   duckBgm(volume=.16,ms=2800){
     if(!this.music || !this.ctx)return;

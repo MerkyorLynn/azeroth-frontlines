@@ -41,7 +41,7 @@ async function run() {
     await page.waitForFunction(() => {
       const d = window.__AZEROTH_DEBUG__?.getState(),
         c = document.documentElement.classList;
-      return d?.loadedArenas.length === 6 && d.loadedSpriteSheets.length === 17 && c.contains('has-towersNorth') && c.contains('has-hall');
+      return d?.loadedArenas.length === 6 && d.loadedSpriteSheets.length === 20 && c.contains('has-towersNorth') && c.contains('has-hall');
     });
     await shot('hall');
     await click('choose-faction', 'horde');

@@ -3,7 +3,7 @@ import { Architecture } from './Architecture';
 import { Atlas, type Frame } from './Atlas';
 import { UNITS } from '../data/units';
 import { type Actor, type CombatSim, type Effect, tint } from './CombatSim';
-import { WIDTH, DEPTH, BRIDGE_X, BANK, ground, screenX, screenZ, type Point } from './geometry';
+import { WIDTH, DEPTH, BRIDGE_X, BANK, clamp, ground, screenX, screenZ, type Point } from './geometry';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 
 const H = WIDTH * 1.5,
@@ -128,7 +128,7 @@ export class Battlefield3D {
       if (e.kind === 'flare') {
         audio.duckBgm(0.14, 2100);
         audio.play('xiu2.mp3');
-        audio.play('gu.mp3');
+        audio.play('zhong.mp3');
       }
       this.fx(e);
     };
@@ -208,32 +208,122 @@ export class Battlefield3D {
     let cell: Frame | undefined,
       w = 0,
       alt = 0,
-      mirror = false;
+      sx = 1,
+      sy = 1,
+      rollZ = 0,
+      offX = 0,
+      offZ = 0,
+      flip = 1;
     if (u) {
       const { sheet, row } = this.atlas.cell(u.kit, a.right);
-      const frame =
-        a.swing > 0
-          ? Math.min(sheet.cols - 1, Math.floor((1 - a.swing / 0.45) * sheet.cols))
-          : a.moving && sheet.cols !== 6
-            ? Math.floor(t * 7) % 2
-            : 0;
+      const walkCols = sheet.walkCols ?? 0;
+      let frame = 0;
+      if (a.swing > 0) {
+        const sp = clamp(1 - a.swing / 0.45, 0, 0.999);
+        if (walkCols > 0) {
+          const atkCols = sheet.cols - walkCols;
+          frame = walkCols + Math.min(atkCols - 1, Math.floor(sp * atkCols));
+        } else if (sheet.cols === 9) {
+          frame = 3 + Math.min(5, Math.floor(sp * 6));
+        } else if (sheet.cols === 6) {
+          frame = 1 + Math.min(4, Math.floor(sp * 5));
+        } else {
+          frame = 1 + Math.min(sheet.cols - 2, Math.floor(sp * (sheet.cols - 0.8)));
+        }
+      } else if (a.moving) {
+        const stepIdx = Math.floor(a.stride);
+        if (walkCols === 4) frame = stepIdx % 4;
+        else if (walkCols === 3) frame = [0, 1, 2, 1][stepIdx % 4];
+        else if (sheet.cols === 9) frame = [0, 3, 0, 8][stepIdx % 4];
+        else if (sheet.cols === 6) frame = [0, 1, 0, 5][stepIdx % 4];
+        else frame = stepIdx % 2;
+      }
       cell = this.atlas.get(sheet.name, row * sheet.cols + frame);
-      mirror = sheet.facesRight !== a.right;
+      const rawFlip = sheet.facesRight ? a.turn : -a.turn;
+      flip = (rawFlip >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(rawFlip));
       w = (a.boss ? 3.05 : u.isApex ? 2.73 : u.roleClass === 'tank' ? 2.47 : 2.23) * (a.summonName ? 0.79 : 1);
       const fly = a.isFlying,
+        heavy = u.roleClass === 'tank' || u.archetype === 'siege',
         bridge = Math.abs(a.z) < BANK + 0.35 && Math.abs(Math.abs(a.x) - BRIDGE_X) < 1.35;
-      alt = fly
-        ? 1.22 + 0.11 * Math.sin(5.6 * t + i)
-        : (bridge ? 0.13 : 0) + (a.moving ? 0.08 * Math.abs(Math.sin(t * 9)) : 0.02);
-      const top = a.z - (alt + 0.9 * w) / C;
-      this.imprint(this.tracks, a.x, top, 1.52, 0.16, 0x230f16);
+      // 1) Clash Royale parabolic deployment drop-in & landing squash-rebound
+      let dropAlt = 0;
+      if (a.age < 0.26) {
+        if (a.age < 0.14) {
+          const k = 1 - a.age / 0.14;
+          dropAlt = 0.95 * k * k;
+          sx *= 0.91;
+          sy *= 1.1;
+        } else {
+          const q = (a.age - 0.14) / 0.12,
+            sq = Math.sin(q * Math.PI) * (1 - 0.3 * q);
+          sx *= 1 + 0.18 * sq;
+          sy *= 1 - 0.15 * sq;
+        }
+      }
+      // 2) Distance-driven Clash Royale walk bounce, squash-stretch & miniature waddle tilt
+      if (fly) {
+        alt = 1.22 + 0.13 * Math.sin(5.6 * t + i) + dropAlt;
+        rollZ = clamp(-a.vx * 0.045, -0.11, 0.11) + 0.03 * Math.sin(4.2 * t + i);
+      } else if (a.moving) {
+        const phase = a.stride * Math.PI,
+          hop = Math.abs(Math.sin(phase)),
+          gait = hop * 2 - 1;
+        alt = (bridge ? 0.13 : 0) + (heavy ? 0.088 : 0.138) * hop + dropAlt;
+        sy *= 1 + (heavy ? 0.042 : 0.058) * gait;
+        sx *= 1 - (heavy ? 0.032 : 0.044) * gait;
+        rollZ = Math.sin(phase) * (heavy ? 0.052 : 0.08) + clamp(-a.vx * 0.03, -0.075, 0.075);
+      } else {
+        const breath = Math.sin(t * 3.4 + i * 1.7);
+        alt = (bridge ? 0.13 : 0) + 0.02 + dropAlt;
+        sy *= 1 + 0.02 * breath;
+        sx *= 1 - 0.014 * breath;
+      }
+      // 3) Attack wind-up, physical melee lunge, ranged/magic cast recoil
+      if (a.swing > 0) {
+        const sp = clamp(1 - a.swing / 0.45, 0, 1);
+        if (u.attackRange < 2.2) {
+          const thrust =
+            sp < 0.22
+              ? -0.11 * (sp / 0.22)
+              : sp < 0.62
+                ? 0.34 * Math.sin(((sp - 0.22) / 0.4) * Math.PI)
+                : 0;
+          offX += a.lungeX * thrust;
+          offZ += a.lungeZ * thrust;
+          if (sp >= 0.2 && sp < 0.58) {
+            sx *= 1.09;
+            sy *= 0.94;
+            rollZ += (a.right ? -1 : 1) * 0.085 * Math.sin(((sp - 0.2) / 0.38) * Math.PI);
+          }
+        } else {
+          if (sp < 0.3) {
+            sy *= 1 + 0.065 * Math.sin((sp / 0.3) * Math.PI * 0.5);
+            alt += 0.05 * (sp / 0.3);
+          } else {
+            const kick = -0.15 * Math.sin(((sp - 0.3) / 0.7) * Math.PI);
+            offX += a.lungeX * kick;
+            offZ += a.lungeZ * kick;
+          }
+        }
+      }
+      // 4) Hit impact squash & shudder
+      if (a.flash > 0) {
+        const fn = clamp(a.flash / 0.14, 0, 1);
+        sx *= 1 + 0.1 * fn;
+        sy *= 1 - 0.075 * fn;
+        offX += Math.sin(fn * Math.PI * 3) * 0.055;
+      }
+      const px = a.x + offX,
+        pz = a.z + offZ;
+      const top = pz - (alt + 0.9 * w * sy) / C;
+      this.imprint(this.tracks, px, top, 1.52, 0.16, 0x230f16);
       const fill = (1.42 * a.hp) / a.maxHp;
-      this.imprint(this.bars, a.x + (fill - 1.42) / 2, top, fill, 0.092, a.side ? 0xff624d : 0x74ff97);
-      if (a.shield > 0 || a.invulnerable > 0) this.imprint(this.bars, a.x, top - 0.135, 1.42, 0.065, 0x92ebff);
-      if (fly || a.invulnerable > 0) this.imprint(this.glows, a.x, top + 1.14, w * 1.14, w, fly ? 0x3f98be : 0xffc84d);
+      this.imprint(this.bars, px + (fill - 1.42) / 2, top, fill, 0.092, a.side ? 0xff624d : 0x74ff97);
+      if (a.shield > 0 || a.invulnerable > 0) this.imprint(this.bars, px, top - 0.135, 1.42, 0.065, 0x92ebff);
+      if (fly || a.invulnerable > 0) this.imprint(this.glows, px, top + 1.14, w * 1.14, w, fly ? 0x3f98be : 0xffc84d);
       if (a.charged && a.moving) {
         for (let j = -1; j <= 1; j++)
-          this.imprint(this.glows, a.x + j * 0.29, a.z + (a.side ? -1 : 1) * 0.69, 0.14, 2.85, 0xffd986);
+          this.imprint(this.glows, px + j * 0.29, pz + (a.side ? -1 : 1) * 0.69, 0.14, 2.85, 0xffd986);
       }
     } else {
       const row = this.sim.factions[a.side] === 'horde' ? 0 : 1;
@@ -254,7 +344,15 @@ export class Battlefield3D {
         this.imprint(this.glows, a.x, a.z - 2.14, 1.18 * pulse, 1.18 * pulse, 0xffb743);
       }
     }
-    this.imprint(this.shadows, a.x, a.z + 0.06, w * (a.isFlying ? 0.81 : 0.96), u ? 0.78 : 1.41, 0x08091a);
+    const shadowShrink = u ? 1 / (1 + 0.26 * Math.max(0, alt)) : 1;
+    this.imprint(
+      this.shadows,
+      a.x + offX * 0.6,
+      a.z + offZ * 0.6 + 0.06,
+      w * (a.isFlying ? 0.78 : 0.96) * shadowShrink,
+      (u ? 0.78 : 1.41) * shadowShrink,
+      0x08091a,
+    );
     m.visible = true;
     m.material.map = cell?.texture ?? this.soft;
     m.geometry = cell?.geometry ?? this.plane;
@@ -262,10 +360,11 @@ export class Battlefield3D {
     else m.material.color.setRGB(a.flash > 0 ? 2.5 : 1, a.flash > 0 ? 2 : 1, a.flash > 0 ? 1.65 : 1);
     m.material.opacity = a.stealth > 0 ? 0.3 : a.summonName === '镜像' ? 0.58 : a.summonName ? 0.82 : 1;
     m.quaternion.copy(this.camera.quaternion);
-    m.scale.set(mirror ? -w : w, w, 1);
-    m.position.set(a.x, 0, a.z);
-    m.translateY(alt + w * (u ? 0.38 : a.hp ? 0.255 : 0.18));
-    m.renderOrder = 4 + a.z * 0.02 + (a.isFlying ? 0.67 : 0);
+    if (rollZ) m.rotateZ(rollZ);
+    m.scale.set(flip * w * sx, w * sy, 1);
+    m.position.set(a.x + offX, 0, a.z + offZ);
+    m.translateY(alt + w * sy * (u ? 0.38 : a.hp ? 0.255 : 0.18));
+    m.renderOrder = 4 + (a.z + offZ) * 0.02 + (a.isFlying ? 0.67 : 0);
   }
   render(t: number, dt: number) {
     this.architecture.animate(t, dt);

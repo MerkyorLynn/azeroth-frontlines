@@ -35,7 +35,7 @@ export class Battlefield {
       if (e.kind === 'flare') {
         audio.duckBgm(0.14, 2100);
         audio.play('xiu2.mp3', 1, 0.8);
-        audio.play('gu.mp3', 1, 0.64);
+        audio.play('zhong.mp3', 1, 0.64);
       }
       const t = e.to ?? e.from;
       this.effects.push({
@@ -193,13 +193,25 @@ export class Battlefield {
     if (!loaded.has(sheet.name)) ({ sheet, row } = portraits[u.kit]);
     const img = loaded.get(sheet.name);
     const size = a.boss ? 100 : u.roleClass === 'tank' ? 82 : 72;
-    const span = sheet.cols;
-    const progress = 1 - a.swing / 0.45;
+    const span = sheet.cols,
+      walkCols = sheet.walkCols ?? 0;
+    const progress = Math.max(0, Math.min(0.999, 1 - a.swing / 0.45));
+    const stepIdx = Math.floor(a.stride);
     const frame =
       a.swing > 0
-        ? Math.min(span - 1, Math.floor(progress * span))
-        : a.moving && span !== 6
-          ? Math.floor(time * 7) % Math.min(3, span)
+        ? walkCols > 0
+          ? walkCols + Math.min(span - walkCols - 1, Math.floor(progress * (span - walkCols)))
+          : Math.min(span - 1, Math.floor(progress * span))
+        : a.moving
+          ? walkCols === 4
+            ? stepIdx % 4
+            : walkCols === 3
+              ? [0, 1, 2, 1][stepIdx % 4]
+              : span === 9
+                ? [0, 3, 0, 8][stepIdx % 4]
+                : span === 6
+                  ? [0, 1, 0, 5][stepIdx % 4]
+                  : stepIdx % 2
           : 0;
     c.save();
     c.translate(x, z + 6);
