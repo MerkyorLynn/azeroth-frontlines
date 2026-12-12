@@ -1,0 +1,36 @@
+import { tracks } from '../audio/SymphonicAudioEngine';
+import { bondMilestones } from '../config/brand';
+import type { PlayerStore } from '../state/PlayerStore';
+import type { MatchRewards } from '../types';
+import { bar, button, heading, relic } from './common';
+
+export function income(r: MatchRewards) {
+  if (!r.drops) return '旧版战报';
+  return `<div class="income"><span>竞技点 +${r.arenaPoints}</span><span>天赋点 +${r.talentPoints}</span><span>英雄碎片 +${r.heroShards}</span></div>
+    ${r.welcomeBonus ? '<small>新兵补贴 +' + r.welcomeBonus + ' 竞技点</small>' : ''}
+    ${r.trophyDelta ? ' <small>奖杯 ' + (r.trophyDelta > 0 ? '+' : '') + r.trophyDelta + '</small>' : ''}${r.doubled ? ' <small>已双倍</small>' : ''}`;
+}
+
+export function records(s: PlayerStore) {
+  const a = s.army,
+    d = s.data;
+  const history = d.history.filter((h) => h.playerFaction === s.faction);
+  const unlocked = s.theme.bonds.filter((_, i) => a.wins >= bondMilestones[i]).length;
+  return `<section class="records-layout"><div class="panel">
+    ${heading(s.theme.name + '战报', '<small>' + a.matches + ' 场 · ' + a.wins + ' 胜 · ' + a.rating + ' 杯</small>')}
+    ${
+      history
+        .map(
+          (
+            r,
+          ) => `<article class="record"><div class="split"><b class="${r.victory ? 'win' : ''}">${r.reason === '平局' ? '平局' : r.victory ? '胜利' : '落败'}　${r.stageTitle}</b>
+      <small>${r.date} · ${r.durationSec} 秒</small></div>${income(r.rewards)}</article>`,
+        )
+        .join('') || '<p>完成对战后，可在这里查看每局的资源收入。</p>'
+    }</div>
+    <aside><div class="panel">${heading(s.theme.pact, '<small>' + unlocked + ' / ' + s.theme.bonds.length + '</small>')}
+    ${bar(unlocked / s.theme.bonds.length)}
+    <div class="bonds">${s.theme.bonds.map((p, i) => `<span class="${i < unlocked ? 'win' : ''}">${i < unlocked ? '✦' : '◇'} ${p} · ${bondMilestones[i]} 胜</span>`).join('')}</div></div>
+    <div class="panel">${heading('交响留声机', relic(5))}
+      <div class="tracks">${tracks.map((t, i) => button('track', (i === d.track && !d.muted ? '♫ ' : '▷ ') + t[1], d.track === i ? 'selected' : '', i)).join('')}</div></div></aside></section>`;
+}

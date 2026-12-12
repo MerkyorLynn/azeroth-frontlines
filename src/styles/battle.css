@@ -1,0 +1,262 @@
+.duel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+}
+#field {
+  position: relative;
+  aspect-ratio: 2/3;
+  width: min(96vw, calc((100dvh - 262px - env(safe-area-inset-bottom)) * 2 / 3));
+  flex-shrink: 0;
+  touch-action: none;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 2px #916637,
+    0 12px 60px #000c;
+  border-radius: 8px;
+}
+#field canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.tower-life,
+.floating {
+  position: absolute;
+  pointer-events: none;
+  font-size: clamp(10px, 1.45dvh, 15px);
+  line-height: 1.2;
+  text-shadow:
+    0 1px 1px #000,
+    1px 0 1px #000,
+    -1px 0 1px #000,
+    0 -1px 1px #000;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tower-life {
+  transform: translate(-50%, -50%);
+  background: #116447;
+  border: 1.5px solid #ffe69a;
+  box-shadow: 0 1px 3px #0008;
+  color: white;
+  border-radius: 10px;
+  padding: 0 7px;
+}
+.tower-life.foe {
+  background: #981f29;
+}
+.floating {
+  font-weight: 900;
+  opacity: 0;
+  font-size: clamp(12px, 1.75dvh, 20px);
+}
+.console,
+.battle-hud {
+  width: min(96vw, calc((100dvh - 236px - env(safe-area-inset-bottom)) * 2 / 3), 520px);
+  min-width: min(96vw, 360px);
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #11111bf2;
+  box-shadow: 0 5px 24px #0009;
+}
+.battle-hud,
+.battle-tools,
+.elixir,
+.score {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.battle-hud {
+  flex-wrap: nowrap;
+  font-size: 13px;
+}
+.battle-hud small {
+  display: block;
+  font-size: 11px;
+}
+#timer {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+.console {
+  padding: 6px 10px 8px;
+}
+.console button:not(.unit),
+.battle-hud button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+#guide {
+  font-size: 12px;
+}
+.hand {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 46px;
+  gap: 6px;
+  margin: 4px auto 6px;
+  max-width: 396px;
+}
+.hand .unit {
+  touch-action: none;
+}
+.hand .unit.selected {
+  transform: translateY(-7px);
+}
+.hand .selected .hs-frame {
+  filter: drop-shadow(0 0 2px #fff180) drop-shadow(0 0 7px #ffbf24);
+}
+.hand .short {
+  filter: grayscale(0.9);
+}
+.hand .short .hs-portrait-well {
+  filter: brightness(0.6);
+}
+.hand .unit.ghost {
+  pointer-events: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 68px;
+  z-index: 30;
+  transition: none;
+}
+.upcoming {
+  text-align: center;
+  align-self: center;
+}
+.upcoming small {
+  font-size: 11px;
+}
+.elixir .relic {
+  width: 24px;
+}
+.elixir .bar {
+  height: 15px;
+  flex: 1;
+  position: relative;
+}
+.elixir .bar i {
+  background: linear-gradient(#fdadff, #bf38e9, #7416b7);
+  transition: width 0.14s linear;
+}
+.elixir .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent calc(10% - 2px),
+    #1c1026a8 calc(10% - 2px),
+    #1c1026a8 10%
+  );
+}
+.chess {
+  width: min(97vw, calc(100dvh - 150px));
+  margin: auto;
+  padding-top: 12px;
+  text-align: center;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  box-shadow: 0 0 0 3px var(--line);
+  background: var(--art-board, none) center/cover;
+  margin: 15px 0;
+}
+.board button {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border: 0;
+  display: grid;
+  place-items: center;
+}
+.board .portrait {
+  position: absolute;
+  inset: 0;
+}
+.board .light {
+  background: #e7c98ce0;
+}
+.board .dark {
+  background: #422b25d9;
+}
+.board b {
+  background: #164779;
+  font-size: clamp(10px, 2dvh, 18px);
+  border-radius: 50%;
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  border: 1px solid #ffe39b;
+  padding: 0 0.24em;
+}
+.board .enemy b {
+  background: #9b2c1b;
+}
+.board .last {
+  box-shadow: inset 0 0 0 4px #ffda61;
+}
+.board .picked {
+  background: #62afef;
+}
+.board .legal::after {
+  content: '';
+  width: 32%;
+  aspect-ratio: 1;
+  background: #76fdad;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #043b26;
+  z-index: 2;
+}
+.outcome {
+  text-align: center;
+}
+.outcome > .relic {
+  width: 75px;
+}
+.outcome .actions,
+.outcome details {
+  margin-top: 15px;
+}
+.outcome summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.outcome details {
+  overflow: auto;
+}
+.outcome .green {
+  margin-top: 20px;
+}
+.outcome .income {
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+}
+.war-ledger table {
+  width: 100%;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.war-ledger td,
+.war-ledger th {
+  padding: 4px 6px;
+  text-align: left;
+}
+.dmg-bar {
+  height: 5px;
+  margin-top: 2px;
+}

@@ -1,0 +1,38 @@
+import { portraits } from '../data/sprites';
+import { UNITS } from '../data/units';
+import type { PlayerStore } from '../state/PlayerStore';
+
+export const tabs = ['battle', 'deck', 'talents', 'honorShop', 'records'] as const;
+export type Tab = (typeof tabs)[number];
+export const button = (a: string, label: string, cls = '', value: string | number = '', attrs = '') =>
+  `<button type="button" class="${cls}" data-action="${a}" data-value="${value}" ${attrs}>${label}</button>`;
+export const portrait = (id: number, cls = '') => {
+  const u = UNITS[id],
+    { sheet, row } = portraits[u.kit];
+  return `<i aria-hidden="true" data-placeholder="${u.name.slice(0, 2)}" class="portrait kit-${sheet.name} q${u.rarity} ${cls}" style="--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
+};
+export const energy = (cost: number) => `<b class="cost">${cost}</b>`;
+export const heading = (name: string, aside = '') => `<div class="heading"><h2>${name}</h2>${aside}</div>`;
+export const bar = (n: number, cls = '') =>
+  `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(n * 100, 100))}%"></i></div>`;
+export const formatTime = (sec: number) =>
+  String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
+export const audioIcon = (mute: boolean) =>
+  `<svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="${mute ? 'M16 9l6 6m-6 0l6-6' : 'M16 8q4 4 0 8m3-11q7 7 0 14'}"/></svg>`;
+export const muteButton = (s: PlayerStore) =>
+  button('mute', audioIcon(s.data.muted), 'round sound', '', `aria-label="${s.data.muted ? '开启' : '关闭'}声音"`);
+export const relic = (n: number) =>
+  `<i class="relic" aria-hidden="true" style="background-position:${((n % 4) * 100) / 3}% ${n >= 4 ? 100 : 0}%"></i>`;
+export const disabled = (v: boolean) => (v ? 'disabled' : '');
+export function shell(s: PlayerStore, tab: Tab, body: string) {
+  const d = s.data,
+    labels = ['对战', '卡组', '天赋树', '荣誉商店', '战绩'];
+  return `<div class="home">
+    <header><div class="brand">${relic(s.theme.shield)}<strong>艾泽拉斯战线</strong></div>
+      ${button('switch', s.theme.name + ' ⇄ ' + (s.faction === 'horde' ? '联盟' : '部落'), 'switcher', '', 'aria-label="切换阵营"')}
+      ${button('open-hall', '择主大殿', 'switcher', '', 'aria-label="打开阵营择主大殿"')}
+      <div class="wallet"><span>${relic(7)}<small>竞技点</small>${d.arenaPoints}</span>
+      <span>${relic(4)}<small>天赋点</small>${d.talentPoints}</span></div>${muteButton(s)}</header>
+    <main class="page"><div class="content ${tab}">${body}</div></main>
+    <nav>${tabs.map((id, i) => button('tab', relic([6, s.theme.shield, 4, 7, 5][i]) + '<b>' + labels[i] + '</b>', tab === id ? 'current' : '', id, 'aria-current="' + (id === tab ? 'page' : 'false') + '"')).join('')}</nav></div>`;
+}

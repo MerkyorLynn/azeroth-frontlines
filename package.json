@@ -1,0 +1,20 @@
+{
+  "name": "azeroth-frontlines",
+  "private": true,
+  "version": "1.0.0",
+  "description": "艾泽拉斯战线：部落与联盟 — Pure WebGL (Three.js + TypeScript) Dual-Faction Strategy Game",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

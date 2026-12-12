@@ -1,0 +1,177 @@
+import type { Archetype, UnitDefinition } from '../types';
+import { UNITS } from './units';
+import { SKILLS } from './skills';
+
+export const cardWings = ['战技', '坚守', '奇谋'];
+export const commandWings = ['王城守卫', '战场补给', '五军统御'];
+export const lit = (mask: number, i: number) => !!(mask & (1 << i));
+export const countLit = (mask: number) => mask.toString(2).split('1').length - 1;
+export const FULL_CARD = 0xfff,
+  FULL_COMMAND = 0x3ffff,
+  POWER_CAP = 2.55;
+export const xpAt = (level: number) => 80 * (level - 1) + 5 * (level - 1) * (level - 2);
+export function levelAt(xp: number) {
+  let level = 1;
+  while (level < 30 && xp >= xpAt(level + 1)) level++;
+  return level;
+}
+
+type Talent = [string, string];
+const command: Talent[] = [
+  ['石垒', '左右守卫塔生命 +4%'],
+  ['连弩', '守卫塔射速 +5%'],
+  ['霜箭', '守卫塔减速 12%，持续 1 秒'],
+  ['灼羽', '守卫塔造成 15% 范围伤害'],
+  ['铁门', '主堡生命 +5%'],
+  ['重炮', '主堡炮击溅射半径 +0.6 格'],
+  ['泉源', '初始圣水 +1'],
+  ['回流', '圣水回复 +2%'],
+  ['蓄能', '加时开始时补充 1 圣水'],
+  ['奔流', '双倍期间圣水回复再 +2%'],
+  ['绝境', '进入加时，存活塔获得 5% 护盾'],
+  ['先锋', '援军入场获得短暂抗击退'],
+  ['步战', '近战移速 +6%'],
+  ['鹰眼', '远程射程 +0.25 格'],
+  ['奥术', '魔法溅射半径 +8%'],
+  ['火炮', '工程爆炸半径 +0.3 格'],
+  ['御风', '飞行移速 +6%'],
+  ['统帅', '全军生命与攻击各 +4%，攻速 +2%'],
+];
+// Each row specializes the same four positions in the three branches.
+function specialties(u: UnitDefinition): Talent[] {
+  const spec: Record<Archetype, Talent[]> = {
+    melee: [
+      u.chargeTrait
+        ? ['雷奔', '冲锋蓄势从 1.8 秒降至 1.4 秒']
+        : u.assassinDash
+          ? ['追影', '突袭距离 +1.2 格']
+          : ['横斩', '普攻解锁 360° 顺劈'],
+      ['铁卫', u.tankTaunt ? '嘲讽半径 +1 格' : '近身嘲讽敌军'],
+      ['旋刃', '顺劈半径 +0.55 格，解锁环斩'],
+      ['破阵', '首次接敌击晕 0.25 秒'],
+    ],
+    ranged: [
+      ['渡河狙击', '射程 +0.45 格'],
+      ['游击', '后跳冷却缩短至 4 秒'],
+      ['穿云', '后跳距离 +0.6 格'],
+      ['缚足', '穿刺减速对所有地面兵生效'],
+    ],
+    magic: [
+      ['奥爆', '溅射半径 +15%'],
+      u.healerFollow ? ['祝祷', '治疗范围 +1 格'] : ['凝霜', '法术附带冰缓'],
+      ['余波', '冰缓延长 0.6 秒，治疗间隔缩短 0.3 秒'],
+      u.healerFollow ? ['圣域', '治疗时额外照顾周围同伴'] : ['雷击', '每第 3 击打断 0.35 秒'],
+    ],
+    siege: [
+      ['蚀甲', '击中建筑使护甲破损 2 秒，友军普攻受益'],
+      ['铆接', '受到的击退减半'],
+      [u.deathBomb ? '引信' : '震荡', u.deathBomb ? '亡语爆破半径 +0.8 格' : '对城防射程 +0.45 格'],
+      ['震地', '攻击使目标周围地面敌军减速'],
+    ],
+    flying: [
+      ['俯冲', '入场移速 +20%，持续 3 秒'],
+      ['霞光', '空中护盾提升至 4%，与护佑合计上限 4%'],
+      u.buildingOnly ? ['俯瞰', '对城防射程 +0.45 格'] : ['猎空', '对空索敌距离 +2 格'],
+      u.buildingOnly ? ['震爆', '每第 3 击使塔旁地面守军减速'] : ['狂风', '每第 3 击使敌军减速'],
+    ],
+  };
+  return spec[u.archetype];
+}
+function cardNodes(u: UnitDefinition): Talent[] {
+  const [a, b, c, d] = specialties(u);
+  return [
+    ['磨砺', '攻击 +5%'],
+    a,
+    ['急速', '攻速 +5%'],
+    [SKILLS[u.id].name, u.rarity > 1 ? '招牌技能冷却缩短 22%' : '解锁技能 · ' + SKILLS[u.id].cd + ' 秒冷却'],
+    ['甲胄', '生命 +6%'],
+    b,
+    ['步伐', '移动速度 +5%'],
+    ['护佑', '入场获得 3% 护盾'],
+    ['军威', '生命与攻击各 +3%'],
+    c,
+    d,
+    ['亡语回响', '阵亡返还 1 点圣水'],
+  ];
+}
+export function tree(id: number) {
+  const tiers = id ? 4 : 6;
+  return (id ? cardNodes(UNITS[id]) : command).map(([name, desc], index) => {
+    const tier = (index % tiers) + 1;
+    return {
+      name,
+      desc,
+      index,
+      tier,
+      wing: Math.floor(index / tiers),
+      cost: [1, 2, 3, 5, 7, 9][tier - 1],
+      capstone: tier === tiers,
+    };
+  });
+}
+
+// Charge, armor counters and area coverage are tactical properties of the attack.
+// Bound progression on a single target, even during temporary buffs. Count shields as HP.
+export function combatStats(
+  u: UnitDefinition,
+  level: number,
+  mask = 0,
+  command = 0,
+  speedBuff = 0,
+  shred = false,
+  ward = 0,
+) {
+  const levelMult = 1 + (Math.max(1, Math.min(30, level)) - 1) * 0.012;
+  const general = lit(command, 17) ? 0.04 : 0;
+  const hp = Math.min(1.68, levelMult * (1 + general + (lit(mask, 4) ? 0.06 : 0) + (lit(mask, 8) ? 0.03 : 0)));
+  const entry = (lit(mask, 7) ? 0.03 : 0) + (u.isFlying && lit(mask, 5) ? 0.04 : 0);
+  const shield = Math.min(1.68 - hp, hp * Math.min(0.04, Math.max(entry, ward)));
+  const attack = Math.min(
+    1.58,
+    levelMult * (1 + general + (lit(mask, 0) ? 0.05 : 0) + (lit(mask, 8) ? 0.03 : 0)) * (shred ? 1.04 : 1),
+    POWER_CAP / (hp + shield),
+  );
+  const rate = Math.min(
+    1.22,
+    1 + (lit(command, 17) ? 0.02 : 0) + (lit(mask, 2) ? 0.05 : 0) + speedBuff,
+    POWER_CAP / ((hp + shield) * attack),
+  );
+  const finalHp = u.baseHp * hp,
+    finalAtk = u.baseAtk * attack,
+    interval = u.atkInterval / rate;
+  return {
+    levelMult,
+    finalHp,
+    finalAtk,
+    interval,
+    shield: shield * u.baseHp,
+    finalAtkSpeedBoost: rate - 1,
+    power: ((finalHp / u.baseHp) * (finalAtk / interval)) / (u.baseAtk / u.atkInterval),
+    withShield: (hp + shield) * attack * rate,
+  };
+}
+export function verifyPowerCeiling() {
+  const rows = Object.values(UNITS).map((u) => {
+    const s = combatStats(u, 30, FULL_CARD, FULL_COMMAND);
+    const buffed = combatStats(u, 30, FULL_CARD, FULL_COMMAND, 0.2, true, 0.03);
+    const pass =
+      [s, buffed].every(
+        (v) =>
+          v.finalHp + v.shield <= u.baseHp * 1.68 + 1e-8 &&
+          v.finalAtk <= u.baseAtk * 1.58 + 1e-8 &&
+          v.finalAtkSpeedBoost <= 0.220000001 &&
+          v.power < 2.85 &&
+          v.withShield <= POWER_CAP + 1e-9,
+      ) && s.power >= 2.45 - 1e-9;
+    return { id: u.id, ...s, peak: buffed.withShield, pass };
+  });
+  return {
+    pass: rows.length === 100 && rows.every((r) => r.pass),
+    count: rows.length,
+    cap: POWER_CAP,
+    min: Math.min(...rows.map((r) => r.power)),
+    max: Math.max(...rows.map((r) => r.power)),
+    maxBuffed: Math.max(...rows.map((r) => r.peak)),
+    rows,
+  };
+}

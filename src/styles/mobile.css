@@ -1,0 +1,422 @@
+@media (max-width: 960px) {
+  .home {
+    grid-template-rows: 62px minmax(0, 1fr) 66px;
+  }
+  .home header {
+    gap: 12px;
+    padding: 0 2vw;
+  }
+  .brand strong {
+    font-size: 18px;
+  }
+  .brand .relic {
+    width: 36px;
+  }
+  .home nav button {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .home nav .relic {
+    width: 32px;
+  }
+  .home .content {
+    width: 96%;
+    margin: 16px auto;
+  }
+  .home .hub {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 12px;
+  }
+  .home .panel {
+    padding: 14px;
+  }
+  .hub .thumbs {
+    gap: 4px;
+  }
+  .modes button {
+    font-size: 16px;
+    gap: 3px;
+  }
+  .modes .relic,
+  .modes .chess-icon {
+    width: 28px;
+    font-size: 28px;
+  }
+  .deck-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .branches {
+    gap: 10px;
+  }
+  .branches button {
+    padding: 8px;
+    gap: 6px;
+  }
+  .branches button em {
+    width: 22px;
+  }
+}
+@media (max-width: 800px) {
+  .home .hub,
+  .records-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home .supplies {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 15px;
+  }
+  .supplies > .heading,
+  .supplies > .store-link {
+    grid-column: 1/-1;
+  }
+  .supplies .bar {
+    align-self: center;
+  }
+  .home .wallet small {
+    display: none;
+  }
+  .home .page {
+    scrollbar-gutter: auto;
+  }
+  .home .branches button {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    flex: 1;
+    justify-content: center;
+  }
+  .home .branches {
+    gap: 7px;
+  }
+  .branches article {
+    gap: 11px;
+  }
+  .branches button em {
+    display: none;
+  }
+  .branches h3 {
+    font-size: 14px;
+    padding: 6px;
+  }
+  .tree-title {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tree-title .meter {
+    margin: auto;
+    flex: 1;
+    min-width: 210px;
+  }
+}
+@media (max-width: 620px) {
+  .home {
+    grid-template-rows: 56px minmax(0, 1fr) calc(62px + env(safe-area-inset-bottom));
+  }
+  .home .brand strong {
+    display: none;
+  }
+  .home header {
+    gap: 6px;
+    padding: 0 9px;
+  }
+  .home .switcher {
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+  .wallet {
+    gap: 5px;
+  }
+  .home .brand .relic {
+    width: 30px;
+  }
+  .home .wallet .relic {
+    width: 24px;
+  }
+  .wallet > span {
+    gap: 3px;
+    font-size: 14px;
+    padding: 2px 8px 2px 1px;
+  }
+  .home button.sound {
+    width: 32px;
+    height: 32px;
+  }
+  .home nav {
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
+  .home nav button {
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 0;
+    width: 20%;
+    font-size: 12px;
+  }
+  .home nav .relic {
+    width: 31px;
+  }
+  .home .content {
+    margin: 10px auto 18px;
+  }
+  .home .arena-column {
+    gap: 10px;
+  }
+  .home .feature {
+    min-height: clamp(228px, 33dvh, 294px);
+  }
+  .scene-name {
+    margin-top: 15px;
+  }
+  .scene-name small,
+  .scene-name span {
+    font-size: 11px;
+  }
+  .scene-name h1 {
+    font-size: 31px;
+  }
+  .feature .champ {
+    bottom: 14%;
+    width: min(34%, 156px);
+  }
+  .feature .prev,
+  .feature .next {
+    width: 29px;
+    height: 29px;
+    top: 49%;
+    font-size: 22px;
+  }
+  .feature .prev {
+    left: 7px;
+  }
+  .feature .next {
+    right: 7px;
+  }
+  .scene-actions {
+    margin-bottom: 13px;
+  }
+  .scene-actions button {
+    font-size: 12px;
+    padding: 8px 11px;
+  }
+  .hub .thumbs {
+    gap: 3px;
+  }
+  .thumbs button {
+    padding: 3px 1px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .thumbs i {
+    width: 94%;
+    height: 30px;
+    margin: 1px 0 4px;
+  }
+  .thumbs b {
+    font-size: 10px;
+    margin: auto;
+  }
+  .thumbs small {
+    font-size: 10px;
+  }
+  .home .modes {
+    gap: 5px;
+  }
+  .home .modes button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 0;
+    font-size: 15px;
+  }
+  .modes small {
+    font-size: 10px;
+  }
+  .home .ladder {
+    gap: 8px;
+    font-size: 11px;
+    padding: 0 3px;
+  }
+  .ladder small {
+    font-size: 11px;
+  }
+  .home .supplies {
+    gap: 9px 11px;
+  }
+  .supplies .gift-box {
+    padding: 7px 3px;
+    text-align: center;
+    flex-direction: column;
+  }
+  .gift-box .portrait {
+    width: 59px;
+  }
+  .gift-box h3,
+  .supply h3 {
+    font-size: 14px;
+  }
+  .gift-box small,
+  .supply p,
+  .supplies button {
+    font-size: 12px;
+  }
+  .supply {
+    padding: 6px 0;
+  }
+  .gift-box h3 {
+    margin: 0 0 4px;
+  }
+  .home .panel {
+    padding: 12px;
+  }
+  .deck-row,
+  .swaps,
+  .grid-cards {
+    gap: 6px;
+  }
+  .grid-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .grid-cards .buy {
+    font-size: 11px;
+  }
+  .coverage {
+    gap: 6px;
+    justify-content: start;
+  }
+  .coverage span,
+  .coverage b,
+  .coverage button,
+  .filters button,
+  .home .heading button,
+  .home .actions button {
+    font-size: 12px;
+  }
+  .filters button {
+    padding: 8px 6px;
+    font-size: 11px;
+  }
+  .filters > div {
+    gap: 4px;
+  }
+  .heading small {
+    font-size: 10px;
+  }
+  .home .heading h2 {
+    font-size: 17px;
+    flex-shrink: 0;
+  }
+  .tree-title > .portrait,
+  .tree-title > span {
+    width: 67px;
+  }
+  .home .tree-title select {
+    max-width: 141px;
+  }
+  .tree-title .meter {
+    font-size: 12px;
+  }
+  .home .branches button {
+    font-size: 13px;
+    padding: 8px 5px;
+  }
+  .branches button small {
+    font-size: 11px;
+  }
+  .modal {
+    padding: 18px 12px;
+  }
+  .modal .panel {
+    padding: 8px;
+  }
+  .modal .actions button {
+    font-size: 13px;
+  }
+  .inspect {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .inspect h3 {
+    font-size: 14px;
+  }
+  .inspect p,
+  .modal table {
+    font-size: 12px;
+  }
+  .inspect .portrait {
+    width: 26%;
+  }
+  .outcome .income {
+    font-size: 13px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .duel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .duel .battle-hud,
+  .duel .console {
+    width: min(100%, 570px);
+    padding: 5px 9px;
+    gap: 5px;
+    border-radius: 6px;
+  }
+  .duel .battle-hud {
+    align-self: center;
+    flex-wrap: nowrap;
+    font-size: 13px;
+  }
+  .duel .console {
+    align-self: center;
+  }
+  .battle-hud small {
+    font-size: 10px;
+  }
+  .battle-hud .relic,
+  .elixir .relic {
+    width: 21px;
+  }
+  .duel #field {
+    width: min(100vw, calc((100dvh - 258px - env(safe-area-inset-bottom)) * 2 / 3));
+    flex-shrink: 0;
+  }
+  .duel .hand {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 9%;
+    gap: 4px;
+    margin: 6px auto;
+    max-width: 370px;
+  }
+  .duel .upcoming .portrait {
+    width: 100%;
+  }
+  .duel .console button:not(.unit),
+  .duel .battle-hud button {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  .duel #timer {
+    font-size: 16px;
+  }
+  .elixir b {
+    font-size: 13px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .duel .hand {
+    margin: 5px 0;
+  }
+  .duel .battle-hud,
+  .duel .console {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .duel .battle-hud button,
+  .duel .console button:not(.unit) {
+    font-size: 11px;
+    padding: 6px;
+  }
+}

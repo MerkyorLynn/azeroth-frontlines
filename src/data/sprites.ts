@@ -1,0 +1,196 @@
+import type { FactionId } from '../types';
+import { ARENAS, arenaKey, type ArenaId } from './arenas';
+export interface Sheet {
+  name: string;
+  cols: number;
+  facesRight: boolean;
+  rows: string[];
+  url: string;
+}
+
+const sheet = (name: string, cols: number, facesRight: boolean, kits: string): Sheet => ({
+  name,
+  cols,
+  facesRight,
+  rows: kits.split(' '),
+  url: `./assets/sprites/${name}.png`,
+});
+
+export const SPRITE_SHEETS = [
+  sheet(
+    'horde-enemy',
+    3,
+    false,
+    'horde_axe horde_rogue horde_tauren horde_shield horde_troll horde_ranger horde_shaman horde_gunner',
+  ),
+  sheet(
+    'chibi-company',
+    3,
+    true,
+    'horde_peon horde_wolfrider horde_witchdoc horde_ogre horde_spellbreaker horde_kodo horde_sapper horde_warlock',
+  ),
+  sheet(
+    'chibi-reinforcements',
+    3,
+    true,
+    'epic_korkron epic_totem epic_wyvern epic_shredder epic_zandalari epic_moknathal epic_apothecary epic_sunfury',
+  ),
+  sheet(
+    'chibi-vanguard',
+    3,
+    true,
+    'leg_durotan leg_voljin leg_cairne leg_kargath leg_zaela leg_aethas leg_gallywix leg_saurfang',
+  ),
+  sheet(
+    'ink-company',
+    3,
+    true,
+    'myth_samuro myth_thrall myth_grommash myth_sylvanas myth_garrosh myth_guldan myth_lorthemar myth_baine',
+  ),
+  sheet(
+    'royal-enemy',
+    3,
+    true,
+    'myth_nathanos myth_rastakhan myth_rexxar myth_zeppelin myth_pitlord ally_beastmaster ally_arcanemage ally_darkranger',
+  ),
+  sheet(
+    'royal-company',
+    3,
+    false,
+    'ally_footman ally_si7 ally_dwarf ally_paladin ally_pikeman ally_sentinel ally_kirintor ally_rifleman',
+  ),
+  sheet('chibi-bosses', 9, true, 'boss_varian boss_jaina boss_uther boss_muradin boss_tyrande boss_arthas'),
+  sheet('horde-apex-mythics', 9, true, 'myth_illidan_boss myth_arthas_lichking'),
+  sheet('horde-solarian', 9, true, 'myth_solarian'),
+  sheet(
+    'alliance-heroes-a',
+    3,
+    false,
+    'ally_hero_maiev ally_hero_tirion ally_hero_malfurion ally_hero_alleria ally_hero_lothar ally_hero_khadgar ally_hero_magni ally_hero_mekkatorque',
+  ),
+  sheet(
+    'alliance-heroes-b',
+    3,
+    false,
+    'ally_hero_turalyon ally_hero_antonidas ally_hero_shandris ally_hero_falstad ally_hero_genn ally_hero_bolvar ally_hero_nesingwary ally_hero_velen',
+  ),
+  sheet(
+    'alliance-legion-a',
+    3,
+    false,
+    'myth_anduin myth_cenarius ally_vindicator ally_beardruid ally_steamtank ally_gryphon ally_lightforged ally_voidranger',
+  ),
+  sheet('alliance-legion-b', 3, false, 'ally_gyrocopter ally_dryad ally_priest ally_worgen ally_kultiran'),
+  sheet(
+    'royale-100-expansion',
+    3,
+    false,
+    'horde_batrider horde_demolisher ally_mortar ally_hippogryph ally_arcanegolem ally_knight ally_glaivethrower',
+  ),
+];
+export const RANGED_SHEETS = [
+  sheet(
+    'warcraft-ranged-left',
+    6,
+    false,
+    'myth_sylvanas epic_wyvern horde_sapper leg_gallywix ally_darkranger boss_tyrande',
+  ),
+  sheet(
+    'warcraft-ranged-right',
+    6,
+    true,
+    'horde_ranger horde_troll horde_gunner ally_hero_alleria ally_hero_shandris ally_sentinel ally_rifleman',
+  ),
+];
+export const uiAsset = (name: string) => `./assets/ui/warcraft-${name}`;
+export const FX = { crimson: 0, emerald: 1, burst: 2, victory: 3, shadow: 4, arrow: 5, siege: 6, magic: 7 };
+export const PEDESTALS = { horde: 0, alliance: 1, boss: 2 };
+export const ALL_SHEETS = [...SPRITE_SHEETS, ...RANGED_SHEETS];
+
+export interface Cell {
+  sheet: Sheet;
+  row: number;
+}
+function index(sheets: Sheet[]) {
+  const lookup: Record<string, Cell> = {};
+  for (const sheet of sheets) sheet.rows.forEach((kit, row) => (lookup[kit] = { sheet, row }));
+  return lookup;
+}
+export const portraits = index(SPRITE_SHEETS);
+const overrides = RANGED_SHEETS.map((s) => index([s]));
+export function spriteFor(kit: string, wantRight: boolean) {
+  return overrides[+wantRight][kit] ?? overrides[+!wantRight][kit] ?? portraits[kit];
+}
+
+export const royaleArt = {
+  frames: ['royale-card-frames.png', 1920, 576],
+  towers: ['royale-strongholds-and-towers.png', 1536, 1024],
+  towersNorth: ['royale-towers-north.png', 1024, 1024],
+  relics: ['royale-ui-relics.png', 1024, 512],
+  sanctuary: ['royale-talent-sanctuary-bg.jpg', 1280, 720],
+} as const;
+export const loaded = new Map<string, HTMLImageElement>();
+type Listener = (key: string, img: HTMLImageElement) => void;
+const listeners = new Set<Listener>();
+export function observeArt(fn: Listener) {
+  listeners.add(fn);
+  loaded.forEach((image, key) => fn(key, image));
+  return () => listeners.delete(fn);
+}
+export function boardKey(id: ArenaId, faction: FactionId) {
+  const key = arenaKey(id, faction);
+  return loaded.has(key) ? key : arenaKey(ARENAS[0].id, faction);
+}
+async function readArt(name: string, url: string, width = 0, height = 0, optional = false) {
+  for (let attempt = 0; ; attempt++) {
+    const img = new Image();
+    img.decoding = 'async';
+    try {
+      const path = attempt ? url + '?retry=' + Date.now() : url;
+      if (optional) {
+        const res = await fetch(path, { headers: { Accept: 'image/*, text/html' } });
+        if (!res.ok || !res.headers.get('Content-Type')?.startsWith('image/')) throw Error('Pending');
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        // Some browsers decode truncated JPEGs. Wait for the actual end marker.
+        if (
+          url.endsWith('.jpg')
+            ? bytes.at(-2) !== 255 || bytes.at(-1) !== 217
+            : String.fromCharCode(...bytes.subarray(-8, -4)) !== 'IEND'
+        )
+          throw Error('Writing');
+        img.src = URL.createObjectURL(new Blob([bytes], { type: res.headers.get('Content-Type')! }));
+      } else img.src = path;
+      await img.decode();
+      if (width && (img.naturalWidth !== width || img.naturalHeight !== height)) throw Error('Incomplete atlas');
+    } catch {
+      if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+      if (!optional && attempt >= 2) return;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(30000, 2000 * 2 ** Math.min(attempt, 4))));
+      continue;
+    }
+    loaded.set(name, img);
+    document.documentElement.style.setProperty('--art-' + name, 'url("' + img.src + '")');
+    document.documentElement.classList.add('has-' + name);
+    for (const fn of listeners) fn(name, img);
+    return;
+  }
+}
+export function loadArt() {
+  const loadBoard = (key: string, file: string) =>
+    readArt(key, './assets/royale/royale-battlefield-' + file + '.jpg', 1024, 1536, true);
+  for (const map of ARENAS) void loadBoard(arenaKey(map.id), map.file);
+  void loadBoard(arenaKey('durotar_elwynn', 'alliance'), 'elwynn-durotar');
+  // The card atlas ships with the UI. Load its URL directly and check the cell grid before use.
+  for (const [key, [file, w, h]] of Object.entries(royaleArt))
+    void readArt(key, './assets/royale/' + file, w, h, key !== 'frames');
+  for (const sheet of ALL_SHEETS)
+    void readArt(
+      sheet.name,
+      sheet.url,
+      sheet.cols * 192,
+      sheet.rows.length * 192,
+      sheet.name === 'royale-100-expansion',
+    );
+  void readArt('hall', uiAsset('dual-faction-hall.jpg'));
+  void readArt('board', uiAsset('chessboard.jpg'));
+}
