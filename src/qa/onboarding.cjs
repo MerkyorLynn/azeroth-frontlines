@@ -93,14 +93,15 @@ async function run() {
       await click('choose-faction', faction);
       assert.equal((await readCards())[3],leader); assert.equal(new Set(await readCards()).size,8);
       await layout('red');
-      assert.equal(
-        await page.locator('.briefing [data-id="'+leader+'"] .hs-portrait-well .painted').first().evaluate(async (el) => {
+      // The card well uses a dedicated UI plate. The gallery below must still decode the full painting.
+      assert.deepEqual(
+        await page.locator('.briefing [data-id="' + leader + '"] .hs-portrait-well .painted').first().evaluate(async (el) => {
           const photo = new Image();
           photo.src = getComputedStyle(el, '::before').backgroundImage.slice(5, -2);
           await photo.decode();
-          return photo.naturalWidth;
+          return [photo.naturalWidth, photo.naturalHeight, new URL(photo.src).pathname];
         }),
-        1024,
+        [512, 768, '/assets/ui/retina/' + leader + '-card.webp'],
       );
       await click('art-open');
       const seen = new Set();
