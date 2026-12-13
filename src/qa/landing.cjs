@@ -76,6 +76,24 @@ console.log('QA',out);
    await page.waitForSelector('.arrow-lesson');
    assert.equal(await page.locator('#arrow.learn-arrow').count(),1);
    await snap('arrow-lesson');
+   for(const [width,height] of [[320,568],[568,320],[844,390],[390,844]]){
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(130);
+    const layout=await page.locator('.arrow-lesson,#arrow,.hand [data-action=card],#field,.upcoming,.elixir')
+      .evaluateAll(nodes=>nodes.map(el=>{
+       const r=el.getBoundingClientRect();
+       return [el.id||el.className,r.left,r.top,r.right,r.bottom];
+      }));
+    assert.equal(layout.length,9);
+    for(const [key,x,y,right,bottom] of layout)
+      assert(x>=-1&&y>=-1&&right<=width+1&&bottom<=height+1,JSON.stringify({width,height,key,x,y,right,bottom}));
+    if(height<=390)assert((await field.boundingBox()).height>=height-150);
+    assert(await action('arrow').evaluate(el=>{
+     const b=el.getBoundingClientRect();
+     return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    }));
+    if(h)await snap('arrow-lesson'+width);
+   }
    await action('arrow').tap();
    await page.waitForSelector('.arrow-lesson',{state:'detached'});
    assert.equal(await arrows(),startArrows-1);

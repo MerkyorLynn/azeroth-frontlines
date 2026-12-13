@@ -313,7 +313,7 @@ export class BattleController {
     tip.setAttribute('role','status');
     tip.innerHTML = '<b>点穿云箭 · 四金分两路支援</b><span>不耗圣水，每局一次' +
       (s.store.unlockAll ? '，完赛送 1 支' : '') + '</span>';
-    this.host.append(tip);
+    this.el('.console').append(tip);
     this.arrowTip = tip;
   }
   private hud() {

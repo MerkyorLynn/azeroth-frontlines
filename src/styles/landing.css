@@ -109,10 +109,49 @@ button.pace-toggle[aria-pressed=true] i::after {margin-left:12px}
 .arrow-credit {display:block;color:#f9d78f;margin:.25em auto;text-align:center}
 .arrow-roll {color:#ffda95;font-size:12px}
 .arrow-lesson {
-  position:absolute; right:3%; bottom:2.4%; z-index:7; pointer-events:none;
+  position:absolute; z-index:7; pointer-events:none;
   display:grid; gap:3px; text-align:left; padding:9px 13px; font-size:clamp(11px,1.55vh,15px);
   line-height:1.4; color:#fff1d0; border:1px solid #edc779; border-radius:10px;
   background:linear-gradient(105deg,#221728fa,#162237f7);box-shadow:0 4px 15px #09041777;
+}
+/* Keep the lesson attached to the button even when the arena is narrower than the hand. */
+.duel .console {position:relative}
+.duel .arrow-lesson {
+  bottom:calc(100% + 8px);right:6px;width:max-content;max-width:calc(100% - 12px);
+  white-space:normal;
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:530px) {
+  .duel {
+    --tray:clamp(222px,65dvh,274px);
+    --field-width:calc((100dvh - 148px - env(safe-area-inset-bottom)) * 2 / 3);
+    gap:4px;padding:3px 0 max(3px,env(safe-area-inset-bottom));
+  }
+  .duel #field {width:var(--field-width)}
+  .duel .battle-hud {padding:3px 8px;font-size:11px}
+  .duel .battle-hud button {padding:4px 8px}
+  .duel .battle-hud small {font-size:10px}
+  .duel .battle-hud .relic {width:21px}
+  .duel .console {
+    width:min(98vw,660px);display:grid;align-items:center;padding:4px 7px;
+    gap:2px 7px;grid-template-columns:1fr var(--tray) 1fr;grid-template-rows:auto auto;
+  }
+  .duel .battle-tools {display:contents}
+  .duel #controls {grid-area:1/2/3/3}
+  .duel #guide {grid-area:1/1;white-space:normal;text-align:center;line-height:1.35}
+  .duel:has(+ .drop-path:not([hidden])) #guide {padding:0}
+  .duel .elixir {grid-area:2/1;gap:4px;font-size:11px}
+  .duel .elixir .relic {width:17px}
+  .duel .signals {grid-area:1/3;justify-self:center}
+  .duel .console #arrow {grid-area:1/3/3/4;justify-self:center;max-width:100%;white-space:normal}
+  .duel .console .signals ~ #arrow {grid-row:2}
+  .duel .hand {margin:0;gap:4px;grid-template-columns:repeat(4,minmax(0,1fr)) 30px}
+  .duel .upcoming small {font-size:10px}
+  .duel .upcoming .portrait {width:100%}
+  .duel .arrow-lesson {
+    right:5px;max-width:calc((100% - var(--field-width)) / 2 - 10px);
+    font-size:11px;padding:6px 9px;text-wrap:balance;
+  }
+  .arrow-lesson::after {right:32%}
 }
 .arrow-lesson b {color:#ffda89;font-size:1.08em}
 .arrow-lesson::after {content:'';position:absolute;right:16%;bottom:-6px;width:10px;height:10px;
