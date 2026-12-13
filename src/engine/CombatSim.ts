@@ -34,6 +34,7 @@ import {
   KING_Z,
   PRINCESS_Z,
   BANK,
+  POCKET_DEPTH,
   BRIDGE_X,
   clampGroundPositionOutOfRiver,
   clamp,
@@ -470,7 +471,7 @@ export class CombatSim {
     if (this.result || !Number.isFinite(x + z) || Math.abs(x) > EDGE_X || Math.abs(z) > EDGE_Z) return false;
     const ownZ = z * (side ? -1 : 1);
     if (ownZ > BANK) return true;
-    return ownZ < -BANK && ownZ >= -4.2 && x !== 0 && this.towers[other(side) * 3 + Number(x > 0)].hp <= 0;
+    return ownZ < -BANK && ownZ >= -POCKET_DEPTH && x !== 0 && this.towers[other(side) * 3 + Number(x > 0)].hp <= 0;
   }
   private landingFiles(id: number, x: number) {
     if (UNITS[id].spawnCount !== 2) return [x];
@@ -1413,6 +1414,7 @@ export class CombatSim {
     this.result = {
       matchId: this.matchId,
       stageNumber: this.stage,
+      rapid: this.rapid,
       deck: this.deck.slice(),
       victory,
       reason,

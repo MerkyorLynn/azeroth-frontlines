@@ -28,7 +28,7 @@ async function run() {
           .first()
           .click();
       await click('choose-faction', side);
-      for (const key of ['guide-red', 'guide-deck', 'guide-fight']) await click(key);
+      await click('guide-sortie');
       await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle?.mode === 'campaign');
       // A prior idle gap at the hall can satisfy networkidle before the match downloads begin.
       // Require the actual first two decks (16 cards and one companion) to be ready on the GPU.

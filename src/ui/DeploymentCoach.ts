@@ -1,6 +1,6 @@
 import type { CombatSim } from '../engine/CombatSim';
 import { UNITS } from '../data/units';
-import { screenZ } from '../engine/geometry';
+import { BANK, BRIDGE_X, POCKET_DEPTH, screenZ, type Point } from '../engine/geometry';
 import { metrics } from '../platform/analytics';
 import { triggerTactilePulse } from '../platform/minigameAdapter';
 
@@ -10,6 +10,9 @@ export class DeploymentCoach {
   private grid: HTMLElement;
   private path?: HTMLElement;
   private observer?: ResizeObserver;
+  private zoneUntil = 0;
+  private zoneHint = '';
+  private pockets = -1;
   private waiting = -1;
   private nextHint = Infinity;
   private handSince = Infinity;
@@ -28,6 +31,10 @@ export class DeploymentCoach {
     this.grid.className = 'drop-grid';
     this.grid.hidden = true;
     this.grid.setAttribute('aria-hidden', 'true');
+    this.grid.style.setProperty('--bank', screenZ(-BANK)*100+'%');
+    this.grid.style.setProperty('--pocket-height',(screenZ(-BANK)/screenZ(-POCKET_DEPTH)-1)*100+'%');
+    this.grid.style.setProperty('--push', screenZ(-POCKET_DEPTH)*100+'%');
+    this.grid.innerHTML='<div class="enemy-line left"></div><div class="enemy-line right"></div><div class="allied-grass"></div>';
     host.append(this.grid);
     this.prompt = document.createElement('div');
     this.prompt.className = 'drop-note';
@@ -58,6 +65,7 @@ export class DeploymentCoach {
   }
   select(slot: number) {
     const s=this.sim, id=s.queue[slot];
+    this.zoneUntil=0;
     this.lastCard=id;
     this.queued=s.energy<UNITS[id].elixirCost;
     this.waiting=this.queued?slot:-1;
@@ -73,13 +81,26 @@ export class DeploymentCoach {
     this.arrow=true;
     this.nextHint=Math.min(this.nextHint,this.sim.elapsed+3);
   }
-  ground(valid:boolean,slot:number) {
+  ground(valid:boolean,slot:number,p:Point) {
+    this.zoneUntil=0;
     if (slot >= 0) this.pointed=true;
     this.nextHint=Infinity;
     this.nudged=!valid;
-    if(!valid && slot>=0) metrics.attempt('bad_zone',this.sim.queue[slot],this.sim.elapsed);
+    if(valid || slot<0) return;
+    metrics.attempt('bad_zone',this.sim.queue[slot],this.sim.elapsed);
+    const bridge=p.x<0?-BRIDGE_X:BRIDGE_X;
+    const open=this.sim.canDeploy(0,bridge,-POCKET_DEPTH);
+    this.zoneHint=p.z>=-BANK ? (p.z<=BANK?'河道不能出兵 · 点己方绿格':'请在绿色网格内出兵')
+      : open?'已破塔 · 点同路桥头绿格':p.x===0?'请在左右两路绿格出兵':'攻破'+(p.x<0?'左':'右')+'塔，解锁对岸桥头';
+    this.zoneUntil=this.sim.elapsed+1.8;
+    this.grid.dataset.denied=p.x<0?'left':'right';
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.grid.querySelector('.enemy-line.'+this.grid.dataset.denied)?.animate(
+        [{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:380});
+    }
   }
   deployed() {
+    this.zoneUntil=0;
     this.first=false;
     this.queued=false;
     this.readyUntil=0;
@@ -102,6 +123,15 @@ export class DeploymentCoach {
       }
     }
     if(this.grid.hidden !== (chosen<0))this.grid.hidden=chosen<0;
+    if(chosen>=0) {
+      const pockets=Number(s.canDeploy(0,-BRIDGE_X,-POCKET_DEPTH))+2*Number(s.canDeploy(0,BRIDGE_X,-POCKET_DEPTH));
+      if(this.pockets!==pockets) {
+        this.grid.classList.toggle('left-open',!!(pockets&1));
+        this.grid.classList.toggle('right-open',!!(pockets&2));
+        this.pockets=pockets;
+        this.zoneUntil=0;
+      }
+    }
     let text='';
     if(chosen>=0) {
       const cost=UNITS[s.queue[chosen]].elixirCost;
@@ -131,7 +161,10 @@ export class DeploymentCoach {
         this.arrow?'援军已到 · 选手牌再点草地':'拖入我方草地，或点牌后再点草地出兵';
     if(!text && s.mode==='campaign' && s.stage===2 && t<5 && chosen<0)
       text=s.factions[0]==='horde'?'城防怕攻城 · 让爆破工兵跟上前排':'城防怕攻城 · 让铁炉破城兵跟上前排';
-    this.prompt.classList.toggle('fee-note', !this.first && chosen>=0);
+    const denied=chosen>=0 && t<this.zoneUntil;
+    if(denied)text=this.zoneHint;
+    this.prompt.classList.toggle('blocked-note',denied);
+    this.prompt.classList.toggle('fee-note', !denied && !this.first && chosen>=0);
     if(this.prompt.hidden !== !text)this.prompt.hidden=!text;
     if(this.prompt.textContent!==text)this.prompt.textContent=text;
     this.host.classList.toggle('drop-help',this.first && this.nudged);

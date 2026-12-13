@@ -40,6 +40,31 @@ export function briefing(s: PlayerStore, receipt = '', rapid = false) {
       ? '立即开战'
       : '一键配置最优卡组';
   const ability = side === 'horde' ? '召唤亡灵军团，沉默射击掩护过桥。' : '召唤水元素，三重暴风雪冰封敌军。';
+  if (red && s.unlockAll) {
+    return `<main class="briefing muster ${side}" aria-labelledby="order-title">
+      <div class="brief-art" aria-hidden="true"></div>
+      <div class="muster-portrait" style="background-image:url('./assets/ui/portraits/${hero.id}.webp')" aria-hidden="true"></div>
+      <header><div class="brief-switch">${factionButtons(s)}</div>${button('skip-guide','跳过引导','brief-skip')}</header>
+      <section class="muster-body">
+        <div class="muster-leader">
+          <small>${s.theme.name} · 第一关　/　${ARENAS[0].name}</small>
+          <h1 id="order-title" tabindex="-1">${hero.name}</h1>
+          ${button('art-open','查看原画','muster-art',hero.id)}
+          <p>${ability}</p>
+        </div>
+        <section class="muster-deck" aria-label="首战推荐卡组">
+          <div><b>首排先上手</b><span>均费 ${cost.toFixed(1)}</span></div>
+          <div class="brief-cards">${cards(deck)}</div>
+        </section>
+        <div class="muster-go">
+          ${paceControl(rapid)}
+          <div class="muster-reward">${gift?'今日红卡补给　<b>碎片 +45</b>　<b>天赋点 +12</b>':'今日补给已领取'}</div>
+          ${button('guide-sortie',(gift?'领取统帅':'统帅就绪')+'，立即出征<i aria-hidden="true"></i>','brief-primary',hero.id)}
+          <div class="muster-choice"><span>出征将换上这 8 张牌</span>${button('guide-red',gift?'分步领取与配牌':'分步配牌','muster-step')}</div>
+        </div>
+      </section>
+    </main>`;
+  }
   return `<main class="briefing brief-${step} ${side}" aria-labelledby="order-title">
     <div class="brief-art" aria-hidden="true"></div>
     ${red ? `<div class="oath-painting" aria-hidden="true" style="background-image:url('./assets/ui/portraits/${hero.id}.webp')"></div>` : ''}

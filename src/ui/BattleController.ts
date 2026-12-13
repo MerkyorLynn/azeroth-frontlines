@@ -229,7 +229,7 @@ export class BattleController {
     const p = this.field.ground(x, y);
     if (!p) return;
     const valid = this.sim.canDeploy(0,p.x,p.z);
-    this.coach.ground(valid,this.chosen);
+    this.coach.ground(valid,this.chosen,p);
     if (this.chosen >= 0) {
       if (valid && this.sim.secondsToAfford(UNITS[this.sim.queue[this.chosen]].elixirCost)>0) {
         this.hud();
@@ -237,7 +237,7 @@ export class BattleController {
       }
       if (!this.deploy(this.chosen, p.x, p.z)) {
         this.audio.play('deny');
-        this.toast('请部署在我方草地或已破塔的河对岸');
+        this.hud();
       }
     } else this.toast('请先选择出战卡牌');
   }

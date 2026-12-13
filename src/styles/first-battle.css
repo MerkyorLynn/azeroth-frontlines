@@ -699,3 +699,78 @@
     display: none;
   }
 }
+
+/* First campaign briefing. The lower row is the draw queue. */
+.briefing.muster header {grid-template-columns:1fr auto;justify-items:start;z-index:1}
+.muster-portrait{
+  position:absolute;inset:0 48% 0 0;z-index:-1;background-size:cover;background-position:50% 24%;
+  mask-image:linear-gradient(90deg,#000 53%,transparent);
+}
+.muster.alliance .muster-portrait{inset:0 0 0 48%;mask-image:linear-gradient(270deg,#000 53%,transparent)}
+.muster-body {
+  flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:clamp(9px,1.75dvh,24px);
+  width:55%;margin-left:auto;padding:0 1em 2dvh;
+}
+.alliance .muster-body{margin-left:0;margin-right:auto}
+.muster-leader{position:relative;text-shadow:0 2px 12px #050810}
+.muster-leader small{font-size:.85em;color:rgb(var(--tint));letter-spacing:.13em;font-weight:650}
+.muster-leader h1{font:750 clamp(23px,4.8dvh,54px)/1.25 'Songti SC',serif;margin:.1em 0;color:#fff1c5;letter-spacing:.06em}
+.muster-leader p{margin:0;color:#d5dfea;font-size:.9em}
+.muster .muster-art {background:none;border:none;box-shadow:none;color:#eed7a2;padding:4px 9px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.muster-leader h1{display:inline-block}
+.muster-leader small{display:block}
+.muster-deck{width:min(100%,52dvh,590px)}
+.muster-deck>div:first-child{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:12px;color:#ddc499;margin-bottom:6px}
+.muster-deck b{white-space:nowrap}
+.muster-deck>div:first-child:before{content:'';flex:1;background:linear-gradient(90deg,#dfb469,#dfb46922);height:1px;order:1}
+.muster-deck span{order:2}
+.muster .brief-cards{width:100%;gap:clamp(4px,.7dvh,10px)}
+.muster-go{display:grid;justify-items:center;width:100%;gap:clamp(4px,.95dvh,14px)}
+.muster-reward{color:#e0d3bc;font-size:.88em}
+.muster-reward b{color:#ffda8a}
+.muster-choice{font-size:12px;color:#b6c0d2}
+.muster .muster-step{margin-left:1em;padding:5px 8px;background:none;border:none;box-shadow:none;color:#ffd68a;text-decoration:underline;text-underline-offset:3px}
+.muster .brief-primary{min-height:clamp(42px,6dvh,64px)}
+.modal.showcase footer:has(.enlist){gap:4px}
+.modal.showcase footer:has(.enlist) button{padding-inline:clamp(5px,1.1vw,15px);white-space:nowrap}
+.modal.showcase footer button.enlist{background:linear-gradient(#ffe6a7,#da9f52);color:#331c0c;border-color:#ffedc3;text-shadow:none;font-weight:750}
+@media (max-aspect-ratio:1/1){
+  .muster .brief-art:after{background:linear-gradient(#09122266,#070f1ef7 50%)}
+  .muster .muster-portrait,.muster.alliance .muster-portrait{
+    inset:0 0 auto;height:48%;background-position:50% 20%;mask-image:linear-gradient(#000 30%,transparent 95%);
+  }
+  .muster-body{width:100%;justify-content:flex-end;gap:clamp(8px,1.4dvh,16px);padding:0 13px max(1.5dvh,env(safe-area-inset-bottom))}
+  .muster-leader{padding:5px 13px;background:radial-gradient(ellipse,#040c19d6,transparent 74%)}
+  .muster-leader h1{font-size:clamp(21px,6vw,36px)}
+  .muster-deck{width:min(100%,52dvh,540px)}
+  .muster-go{gap:clamp(3px,1dvh,12px)}
+}
+@media(max-height:650px) and (orientation:portrait){
+  .muster-body{gap:6px;padding-bottom:6px}
+  .muster-deck{width:min(100%,49dvh)}
+  .muster-go{gap:3px}
+  .muster-leader{padding:0}
+  .muster-leader p{display:none}
+}
+@media(max-height:660px) and (orientation:landscape){
+  .briefing.muster header{padding:3px 10px}
+  .muster .brief-art{background-image:url('/assets/ui/twin-bridges.webp');opacity:.36;filter:blur(3px)}
+  .muster .muster-leader,.muster .muster-go{text-shadow:0 1px 5px #000}
+  .muster .muster-portrait,.muster.alliance .muster-portrait{inset:0 0 0 35%;opacity:.38;mask-image:linear-gradient(90deg,transparent,#000)}
+  .muster .muster-body{width:min(96vw,910px);margin:auto;display:grid;grid-template-columns:1fr 1fr;
+    grid-template-rows:auto auto;align-content:center;justify-items:center;column-gap:14px;row-gap:1.6dvh;padding:2px}
+  .muster-deck{grid-area:1/1/3/2;width:min(100%,97dvh,370px)}
+  .muster-go{grid-area:2/2}
+  .muster-leader h1{font-size:clamp(17px,4.8dvh,31px)}
+  .muster-go .brief-primary{min-height:38px;font-size:15px}
+  .muster-go .muster-step{font-size:12px;margin-left:5px}
+  .muster .brief-switch button.switcher,.muster .brief-skip{min-height:33px}
+}
+@media(max-height:400px) and (orientation:landscape){
+  .muster-deck{width:min(100%,87dvh)}
+  .muster .muster-body{width:min(97vw,690px)}
+  .muster .muster-go{gap:4px}
+  .muster .brief-cards{gap:4px}
+  .muster .muster-deck>div:first-child{margin-bottom:3px}
+  .modal.showcase footer:has(.enlist) button{padding-inline:5px;font-size:11px}
+}

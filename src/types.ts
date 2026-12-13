@@ -65,6 +65,8 @@ export interface BattleDamageEntry {
 }
 
 export interface BattleSettlementReport {
+  rapid?: boolean;
+  rapidOffer?: number;
   victory: boolean;
   mode: BattleMode;
   playerFaction: FactionId;

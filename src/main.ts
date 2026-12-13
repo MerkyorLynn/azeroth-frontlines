@@ -194,7 +194,7 @@ function paintChess() {
       paintChess();
     }, 380);
 }
-function startBattle(opts: BattleOptions = {}, guided = false) {
+function startBattle(opts: BattleOptions = {}, guided = false, invited = false) {
   leaveBattle();
   if (opts.faction) switchFaction(opts.faction);
   const mode = opts.mode ?? 'campaign';
@@ -217,7 +217,8 @@ function startBattle(opts: BattleOptions = {}, guided = false) {
   }
   battle = new BattleController(root, store, pending, sound, finish, toast, guided);
   const sim=battle.sim;
-  metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim);
+  metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim,invited);
+  if (invited) pending = { ...pending, rapid }; // One round only. Preserve the player's default.
 }
 function showStage(id: number, fromHall = false) {
   if (battle || chess || !UNITS[id]) return;
@@ -232,7 +233,8 @@ function showStage(id: number, fromHall = false) {
     return;
   }
   if (modalType !== 'gallery' && modalType !== 'showcase') fromDetail = 0;
-  modal(mythicStage(id), 'showcase');
+  const enlist = previewFromHall && store.unlockAll && data.firstStep === 'choose' && (id === 136 || id === 244);
+  modal(mythicStage(id, enlist), 'showcase');
   stopStudy = playStage(overlay, id, sound);
 }
 function showStudy(id: number) {
@@ -261,6 +263,19 @@ async function ad(p: Placement, id?: number) {
     if (p === 'training' && id) showDetail(id);
   }
   toast(status.message);
+}
+function clearHallLink() {
+  if (params.get('hall') === '1') {
+    const url = new URL(location.href);
+    url.searchParams.delete('hall');
+    history.replaceState(null, '', url);
+  }
+}
+function enterFaction(faction: typeof store.faction) {
+  clearHallLink();
+  store.beginGuide(faction);
+  mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
+  heroId = store.commander.id;
 }
 function action(btn: HTMLButtonElement, keyboard: boolean) {
   const a = btn.dataset.action!,
@@ -320,22 +335,35 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       break;
     case 'choose-faction':
       if (value !== 'horde' && value !== 'alliance') break;
-      if (params.get('hall') === '1') {
-        const url = new URL(location.href);
-        url.searchParams.delete('hall');
-        history.replaceState(null, '', url);
-      }
       if (store.introduced || data.firstStep === 'paused' || (data.firstStep !== 'choose' && value === store.faction)) {
+        clearHallLink();
         tab = 'battle';
         switchFaction(value);
         root.querySelector('.home')?.classList.add('arriving');
         break;
       }
-      store.beginGuide(value);
-      mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
-      heroId = store.commander.id;
+      enterFaction(value);
       go('battle');
       break;
+    case 'preview-sortie':
+    case 'guide-sortie': {
+      if (!store.unlockAll || battle || chess || (n !== 136 && n !== 244)) break;
+      if (a === 'preview-sortie') {
+        if (!previewFromHall || modalType !== 'showcase' || data.firstStep !== 'choose' ||
+            !btn.closest('.showcase-body[data-hero="'+n+'"]')) break;
+        enterFaction(UNITS[n].faction);
+      }
+      if (data.firstStep !== 'red' || store.commander.id !== n) break;
+      const reward = store.acceptCommander();
+      if (store.commander.id !== n || store.data.firstStep !== 'deck') break;
+      store.autoDeck();
+      store.pauseGuide();
+      document.documentElement.dataset.faction=store.faction;
+      if (reward) sound.coins();
+      startBattle({ mode: 'campaign', stage: 1 }, true);
+      if (reward) toast('统帅入列 · 专属碎片 +45 · 天赋点 +12');
+      break;
+    }
     case 'open-guide':
       store.beginGuide(store.faction);
       go('battle');
@@ -414,6 +442,13 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
     case 'home':
       go('battle');
       break;
+    case 'try-rapid': {
+      const prior = result();
+      if (modalType !== 'result' || !store.unlockAll || !prior?.rapidOffer || prior.rapidOffer !== n ||
+          prior.playerFaction !== store.faction || prior.mode !== 'campaign' || n % 5 === 0) break;
+      startBattle({mode:'campaign', stage:n, rapid:true}, n===1, true);
+      break;
+    }
     case 'again':
       if (pending.mode === 'arena') startBattle({ mode: 'arena' });
       else if (result()?.victory && pending.mode === 'campaign')

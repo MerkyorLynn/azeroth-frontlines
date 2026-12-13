@@ -76,7 +76,12 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '') 
     <p>${r.stageTitle} · ${r.reason} · ${formatTime(r.durationSec)}</p>
     ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
-    ${income(r.rewards)}${lesson}<details><summary>碎片明细 (${drops.length})</summary><p>${drops.join('　')}</p></details>
+    ${income(r.rewards)}
+    ${r.rapidOffer ? `<aside class="pace-invite">
+      <div><strong>试试疾速战役</strong><small>6.5 费开局 · 2 秒回 1 费</small></div>
+      ${button('try-rapid', r.victory ? '疾速打下一关 ›' : '疾速重试 ›', '', r.rapidOffer)}
+    </aside>` : ''}
+    ${lesson}<details><summary>碎片明细 (${drops.length})</summary><p>${drops.join('　')}</p></details>
     ${
       r.damageStats.length
         ? `<details ${lesson ? '' : 'open'} class="war-ledger"><summary>本局伤害统计</summary><table><thead><tr><th>单位</th><th>总伤害</th><th>攻城</th><th>承伤</th><th>击杀</th></tr></thead>
@@ -90,5 +95,5 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '') 
         : ''
     }
     ${button('double', r.rewards.doubled ? '本局奖励已翻倍' : '▷ 看广告双倍本局奖励 · ' + ads + '/10', 'green', '', disabled(r.rewards.doubled || ads >= 10))}
-    <div class="actions">${button('home', '返回大厅')}${button('again', r.victory && r.mode === 'campaign' ? '下一关' : '再来一局', 'primary')}</div></div>`;
+    <div class="actions">${button('home', '返回大厅')}${button('again', r.rapidOffer ? (r.victory?'标准下一关':'标准重试') : r.victory && r.mode === 'campaign' ? '下一关' : '再来一局', 'primary')}</div></div>`;
 }

@@ -72,8 +72,35 @@ with tempfile.TemporaryDirectory() as tmp:
     assert grouped[2]['starts']==grouped[2]['within10']==grouped[2]['finished']==1
     assert grouped[2]['win_sec']==36
     assert {s['mode']:s['games'] for s in measured['samples']}=={'campaign':2,'rapid':1}
+    # Repeated taps, a start without a button event and a cross-day return.
+    clickday=midnight-60000
+    def add(index,stamp,rows,session):
+        store.ingest(batch(index,stamp,rows,session),stamp)
+    def counts(row):
+        return row['interactive'],row['interactive_players']
+    prev=counts(measured['totals'])
+    add(7,clickday,[['button','guide-sortie','',0],['button','pace','',0]],7)
+    add(7,midnight+2000,[['start','rapid','durotar_elwynn',1]],8)
+    add(8,midnight+2000,[['start','rapid','durotar_elwynn',1]],8)
+    add(9,midnight+2000,[['button','preview-sortie','',0]],8)
+    daily=store.report(2,clock=midnight+90000,offset=1000)
+    assert counts(daily['totals'])==(prev[0]+2,prev[1]+1)
+    assert daily['players']==[]
+    for new,old in zip(daily['daily'],measured['daily']):
+        assert counts(new)==(old['interactive']+1,old['interactive_players'])
+    print('PASS unique interactive visitors, intersection, cross-day and empty page')
+    assert daily['invites']==dict(offers=0,clicks=0,starts=0,finishes=0)
+    events=[['pace_offer','rapid','',2],['button','try-rapid','2',0],['button','try-rapid','2',0],
+            ['start','rapid','durotar_elwynn',2],['pace_join','rapid','',2],['finish','win','3-0',44]]
+    for index,count in [(4,6),(5,3),(6,1)]:
+        offer=batch(index,midnight-2,events[:count],2)
+        for row in offer['rows'][3:]:row[6]='b'*32
+        for _ in range(2):store.ingest(offer,midnight+4000)
+    assert store.report(2,clock=midnight+90000)['invites']==dict(offers=3,clicks=2,starts=1,finishes=1)
+    assert store.report(1,clock=midnight+90000)['invites']['offers']==0
+    print('PASS invitation views, duplicate clicks, next match and midnight')
     print('PASS isolated standard v2 and rapid v3 including card samples')
-    for event in [['bad_zone','136','coords',0],['opening','xx','',0],['checkpoint','9-9','back',0],
+    for event in [['pace_offer','rapid','',5],['pace_join','rapid','',0],['bad_zone','136','coords',0],['opening','xx','',0],['checkpoint','9-9','back',0],
                   ['no_elixir','test','',0],['breach','5','ally',0],['reward','double','',0]]:
         try:store.validate(batch(7,now,[event]),now)
         except ValueError:continue

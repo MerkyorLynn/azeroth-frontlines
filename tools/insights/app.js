@@ -1,6 +1,6 @@
 const el=id=>document.getElementById(id), tabs=['总览','玩家明细','对局与反馈','按钮路径','卡牌与技能','留存','首关体验'];
 const word={rapid:'疾速战役',pace:'切换战役节奏',cycle:'补充低费先锋','cycle-undo':'撤销调牌',no_elixir:'预选时费用不足',bad_zone:'落点不可部署',hand_only:'选牌后未落点',breach:'攻破守卫塔',checkpoint:'离场时比分',opening:'首关版本',reward:'已领取奖励',double:'双倍奖励',host:'宿主激励',pagehide:'离页',back:'返回',hall:'择主大殿',button:'点击',enter:'进入',exit:'退出',start:'开战',finish:'结算',leave:'离开对局',time:'活跃',hide:'切到后台',resume:'回到前台',vote:'体验评价',ally:'我方',enemy:'电脑',demo:'演示',deploy:'部署',skill:'战技',summon:'召唤',revive:'复生',detonate:'亡语自爆',charge:'冲锋命中',dash:'突进',item:'道具',arrow:'穿云箭',left:'左路冲锋',right:'右路冲锋',spring:'灵泉',frost:'霜环',rider:'战鼓',campaign:'远征',practice:'常规练习',sigils:'双桥夺印',banners:'冲锋旗',arena:'天梯',boss:'首领',chess:'战棋',win:'胜利',loss:'失败',surrender:'认输',draw:'平局',close:'势均力敌',fun:'过瘾',stuck:'太僵持',easy:'太简单',hard:'太难',lag:'不流畅',alliance:'联盟',horde:'部落',deck:'卡组',talents:'天赋',honorShop:'荣誉商店',records:'战绩',battle:'主城',field:'战场',details:'详情',showcase:'演示',result:'结算',study:'演武场','intro-red':'领红卡','intro-deck':'一键配牌','intro-ready':'准备开战'};
-const labels={'choose-faction':'选择阵营','guide-red':'领取补给','guide-deck':'一键配牌','guide-fight':'开战','guide-talents':'天赋引导','skip-guide':'跳过','open-guide':'继续引导','guide-pair':'看搭档','pair-back':'返回原牌','lesson-later':'暂缓天赋',detail:'查看卡牌','card-demo':'技能演示',showcase:'红卡演示',study:'逐帧动作','art-open':'查看原画','art-page':'切换原画',launch:'开战',card:'选择手牌',switch:'切换阵营','open-hall':'择主大殿',tab:'底栏',home:'回主城',again:'下一局',exit:'认输',close:'关闭',autoDeck:'一键组牌',map:'地图',track:'播放曲目',mute:'声音',equip:'上阵',swap:'换牌',upgrade:'升级',learn:'学天赋',double:'双倍奖励',role:'兵种',rarity:'品质',banner:'冲锋旗',square:'战棋格',promote:'升变',preview:'预览地图',tree:'天赋树',training:'特训',shards:'碎片',gift:'领取',redeem:'兑换',matrix:'克制表','banners-only':'冲锋旗试炼',classic:'常规练习','demo-replay':'重播','demo-pause':'暂停或继续','demo-speed':'变速','damage-table':'伤害统计',drops:'碎片明细'};
+const labels={'try-rapid':'结算尝试疾速','guide-sortie':'领卡配牌并出征','preview-sortie':'演示直达首战','choose-faction':'选择阵营','guide-red':'领取补给','guide-deck':'一键配牌','guide-fight':'开战','guide-talents':'天赋引导','skip-guide':'跳过','open-guide':'继续引导','guide-pair':'看搭档','pair-back':'返回原牌','lesson-later':'暂缓天赋',detail:'查看卡牌','card-demo':'技能演示',showcase:'红卡演示',study:'逐帧动作','art-open':'查看原画','art-page':'切换原画',launch:'开战',card:'选择手牌',switch:'切换阵营','open-hall':'择主大殿',tab:'底栏',home:'回主城',again:'下一局',exit:'认输',close:'关闭',autoDeck:'一键组牌',map:'地图',track:'播放曲目',mute:'声音',equip:'上阵',swap:'换牌',upgrade:'升级',learn:'学天赋',double:'双倍奖励',role:'兵种',rarity:'品质',banner:'冲锋旗',square:'战棋格',promote:'升变',preview:'预览地图',tree:'天赋树',training:'特训',shards:'碎片',gift:'领取',redeem:'兑换',matrix:'克制表','banners-only':'冲锋旗试炼',classic:'常规练习','demo-replay':'重播','demo-pause':'暂停或继续','demo-speed':'变速','damage-table':'伤害统计',drops:'碎片明细'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 let catalog={},data,tab=({'#opening':6,'#retention':5,'#samples':4})[location.hash]??0,person='',offset=0,seq=0,tables=[],details;
 const name=k=>Object.hasOwn(word,k)?word[k]:catalog.maps?.[k]||k||'—';
@@ -24,12 +24,15 @@ function overview(){
  const max=Math.max(1,...days.map(d=>d.users)),today=days.at(-1);
  return '<div class="cards">'+tile('今日 DAU',today.users,'今天新增 '+(data.cohorts.find(c=>c.d===data.day)?.fresh||0))+
  tile('区间访客',t.users,t.visits+' 次访问')+tile('实际开战人数',t.players,'开战率 '+ratio(t.players,t.users))+
+ tile('有效交互访客',t.interactive,'区间内有按钮操作 · 去重')+
+ tile('交互开战率',ratio(t.interactive_players,t.interactive),t.interactive_players+' / '+t.interactive+' 位交互访客开战')+
  tile('结算局数',t.games,'开局 '+t.starts+' · 认输 '+t.surrenders)+tile('人均活跃',t.users?duration(t.active/t.users/1000):'—','对战活跃 '+duration(t.fighting/1000))+
  tile('平均局长',t.games?duration(t.duration/t.games):'—','按结算时长统计')+'</div>'+
  '<article><h2>每日活跃人数</h2><div class="spark">'+days.map(d=>'<i title="'+d.d+' · '+d.users+' 人" style="height:'+Math.max(1,d.users*100/max)+'%"></i>').join('')+'</div><div class="bar"><small>'+data.since+'</small><small>'+data.day+'</small></div></article>'+
- table('每日明细','日期 DAU 访问 开战人数 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.starts,d.games,d.wins,duration(d.active/1000)]))
+ table('每日明细','日期 DAU 访问 开战人数 交互访客 交互开战人数 交互开战率 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.interactive||0,d.interactive_players||0,ratio(d.interactive_players,d.interactive),d.starts,d.games,d.wins,duration(d.active/1000)]))
 }
 function desc(r){
+ if(r.k==='pace_offer'||r.k==='pace_join')return (r.k==='pace_offer'?'结算推荐疾速':'从推荐进入疾速')+' · 第 '+r.n+' 关';
  if(r.k==='button')return [click(r.v),who(r.x)].filter(x=>x!=='—').join(' · ');
  if(['no_elixir','bad_zone','hand_only','breach','checkpoint'].includes(r.k))
    return [r.k==='breach'?r.v+' 冠':who(r.v),name(r.x),'第 '+(r.n/1000).toFixed(1)+' 秒'].filter(x=>x!=='—').join(' · ');
@@ -39,12 +42,18 @@ function desc(r){
  return [who(r.v),name(r.x)].filter(x=>x!=='—').join(' · ');
 }
 function openingView(){
+ const invite=data.invites||{offers:0,clicks:0,starts:0,finishes:0};
  const rows=data.openings||[], latest=rows.filter(r=>r.version), n=k=>sum(latest.filter(r=>r.version===1),k);
  const sec=v=>v==null?'—':v+' 秒', v=r=>['旧版','标准 v2','疾速 v3'][r.version]||'未知';
  return '<div class="cards">'+tile('标准 v2 首关开局',n('starts'),'下列指标仅统计标准 v2，含重试')+
   tile('10 秒内下牌',ratio(n('within10'),n('starts')),n('within10')+' 局成功部署手牌')+
   tile('首关完赛率',ratio(n('finished'),n('starts')),n('finished')+' 局正常结算 · 目标 75%')+
   tile('攻破守卫塔',n('towers'),'完成过破塔的局数')+'</div>'+
+  '<article><h2>普通战役结算 → 疾速体验</h2><div class="cards">'+
+  tile('推荐局数',invite.offers,'按标准战役结算日归组')+tile('点击尝试',invite.clicks,'按推荐局去重')+
+  tile('实际开战',invite.starts,'转化率 '+ratio(invite.starts,invite.offers))+
+  tile('正常完赛',invite.finishes,'完赛率 '+ratio(invite.finishes,invite.starts))+
+  '</div><p>涵盖各关，排除直接链接和手动切换。下表仅统计第一关，标准与疾速由玩家自选。</p></article>'+
   table('首关结果','版本 阵营 人数 开局 部署 完赛 完赛率 胜局 平均胜局 认输 离页 未知',
    rows.map(r=>[v(r),name(r.f),r.players,r.starts,r.deployed,r.finished,ratio(r.finished,r.starts),r.wins,sec(r.win_sec),r.surrender,r.departed,r.unknown]))+
   table('首张手牌与破塔','版本 阵营 开局 费用不足 无效落点 仅选牌 首次下牌 破塔局数 首次破塔',

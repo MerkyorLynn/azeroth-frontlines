@@ -20,14 +20,15 @@ const cast: Record<number, [ArenaId, string, string]> = {
   145: ['blackrock', '暗影突进', '突进后以眼棱贯穿地面与空中目标。变身持续 3.2 秒，吸取对部队所造成伤害的 22%。'],
 };
 export const heroes = [244, 136, 144, 145];
-export function mythicStage(id: number) {
+export function mythicStage(id: number, enlist = false) {
   if (!heroes.includes(id)) return '';
   return `<div class="showcase-body" data-hero="${id}">
   <header><small>神话演武 · ${cast[id][1]}</small><h2>${UNITS[id].name}</h2>
   <div class="show-nav">${heroes.map((other) => button('showcase', portrait(other), '', other, 'aria-label="' + UNITS[other].name + '" aria-pressed="' + (other === id) + '"')).join('')}</div></header>
   <div class="show-plate"><img src="./assets/ui/portraits/${id}.webp" alt=""><div><h3>${SKILLS[id].name}</h3><p>${cast[id][2]}</p></div></div>
   <div class="show-crop"><div class="show-field"></div><span class="show-beat" role="status">集结中</span></div>
-  <footer><button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button><button type="button" data-local="replay">重播</button>${button('art-page', '立绘', '', id)}</footer>
+  <footer><button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button><button type="button" data-local="replay">重播</button>${button('art-page', '立绘', '', id)}
+  ${enlist ? button('preview-sortie','领卡出征 ›','enlist',id,'aria-label="以'+UNITS[id].name+'为统帅，领取补给，配置推荐卡组并立即开战"') : ''}</footer>
   </div>`;
 }
 export function cardStage(s: PlayerStore, id: number, standalone = false) {

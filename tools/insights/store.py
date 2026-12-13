@@ -13,7 +13,7 @@ hexid = re.compile('[0-9a-f]{32}')
 field = re.compile('[a-zA-Z0-9._:-]{0,40}')
 COMBAT = set('skill deploy summon revive detonate charge dash'.split())
 ATTEMPTS = {'no_elixir','bad_zone','hand_only'}
-EXTRA = ATTEMPTS | {'breach','opening','checkpoint','reward'}
+EXTRA = ATTEMPTS | {'pace_offer','pace_join','breach','opening','checkpoint','reward'}
 KINDS = EXTRA | COMBAT | set('enter exit hide resume button start finish demo item vote leave time'.split())
 VOTES = set('close fun stuck easy hard lag'.split())
 MODES = set('campaign rapid practice sigils banners arena boss chess'.split())
@@ -66,6 +66,7 @@ def validate(batch,clock):
         if k=='item' and v not in ('left','right','frost','rider','spring','arrow'):raise ValueError
         if k in EXTRA and not m:raise ValueError
         if k in ATTEMPTS and (not re.fullmatch(r'[12](?:0[1-9]|[1-4][0-9]|50)',v) or x):raise ValueError
+        if k in ('pace_offer','pace_join') and (v!='rapid' or x or not n or n%5==0):raise ValueError
         if k=='opening' and (v not in ('v2','v3') or x or n):raise ValueError
         if k=='breach' and (v not in ('1','2') or x not in ('ally','enemy')):raise ValueError
         if k=='checkpoint' and (not re.fullmatch('[0-3]-[0-3]',v) or x not in ('back','pagehide')):raise ValueError
@@ -108,6 +109,20 @@ def report(span=7, uid='', offset=0, clock=None):
            coalesce(sum(case when k='time' and v='battle' then n else 0 end),0) fighting,
            coalesce(sum(case when k='finish' then n else 0 end),0) duration"""
         daily=get('SELECT d,'+metric+where+'GROUP BY d ORDER BY d DESC',limits)
+        # A visitor may interact and start on different visits or dates. Count the
+        # intersection at each grain before dividing, including on paginated reports.
+        def engagement(group):
+            return get("""WITH by_visitor AS (
+                SELECT """ + group + """ AS day,u,max(k='button') tapped,max(k='start') started
+                FROM events WHERE d BETWEEN ? AND ? AND k IN ('button','start') GROUP BY day,u
+            ) SELECT day, sum(tapped) interactive, sum(tapped*started) interactive_players
+                FROM by_visitor GROUP BY day""",limits)
+        totals=get('SELECT '+metric+where,limits)[0]
+        for rows, dimension in [([totals],'NULL'),(daily,'d')]:
+            counts={v['day']:v for v in engagement(dimension)}
+            for row in rows:
+                item=counts.get(row.get('d'),{})
+                row.update(interactive=item.get('interactive',0),interactive_players=item.get('interactive_players',0))
         cohorts=get("""WITH active AS (SELECT DISTINCT d,u FROM events WHERE d BETWEEN ? AND ?)
              SELECT first d,count(distinct visitors.u) fresh,"""+
              ','.join(f"count(distinct case when active.d=date(first,'+{n} days') then visitors.u end) r{n}" for n in [1,3,7,14,30])+
@@ -168,8 +183,23 @@ def report(span=7, uid='', offset=0, clock=None):
               AND e.k='deploy' AND e.x='ally')
           SELECT mode,card,count(*) games,count(distinct u) players,sum(outcome='win') wins
           FROM deployed GROUP BY mode,card ORDER BY games DESC,mode,card""",limits)
-        return dict(samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
-          totals=get('SELECT '+metric+where,limits)[0],
+        # Cohort by recommendation day. Both the click and the following match
+        # must belong to the same visitor and session, including across midnight.
+        invites=get("""WITH offers AS (
+          SELECT u,s,m,n,min(i) seq FROM events WHERE k='pace_offer' AND d BETWEEN ? AND ? GROUP BY u,s,m,n
+        ), responses AS (
+          SELECT o.u,o.s,o.m,
+            EXISTS(SELECT 1 FROM events b WHERE b.u=o.u AND b.s=o.s AND b.m=o.m AND b.i>o.seq
+              AND b.k='button' AND b.v='try-rapid') clicked,
+            (SELECT j.m FROM events j WHERE j.u=o.u AND j.s=o.s AND j.i>o.seq AND j.k='pace_join'
+              AND j.n=o.n AND EXISTS(SELECT 1 FROM events a WHERE a.u=j.u AND a.s=j.s AND a.m=j.m
+                  AND a.k='start' AND a.v='rapid' AND a.n=o.n) ORDER BY j.i LIMIT 1) joined
+            FROM offers o
+        ) SELECT count(*) offers,coalesce(sum(clicked),0) clicks,count(joined) starts,
+           count(CASE WHEN EXISTS(SELECT 1 FROM events f WHERE f.u=r.u AND f.s=r.s AND f.m=r.joined
+             AND f.k='finish' AND f.v!='surrender') THEN 1 END) finishes FROM responses r""",limits)[0]
+        return dict(invites=invites,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
+          totals=totals,
           players=get("""SELECT u,min(t) a,max(t) b,count(distinct s) visits,sum(k='start') starts,sum(k='finish') games,
            sum(k='finish' and v='win') wins,sum(k='button') taps,sum(k='skill' AND x='ally') skills,
            sum(CASE WHEN k='time' THEN n ELSE 0 END) active"""+where+'GROUP BY u ORDER BY b DESC LIMIT 101 OFFSET ?',(*limits,offset)),

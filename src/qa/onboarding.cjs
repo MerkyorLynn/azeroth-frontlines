@@ -85,15 +85,15 @@ async function run() {
       const before = await get();
       assert.equal(before.firstStep, 'red');
       assert.equal(before.faction, faction);
-      assert.deepEqual(await readCards(), [leader]);
+      assert.equal((await readCards())[2],leader); assert.equal(new Set(await readCards()).size,8);
       await click('switch');
       assert.notEqual((await get()).faction, faction);
       await click('open-hall');
       await click('choose-faction', faction);
-      assert.deepEqual(await readCards(), [leader]);
+      assert.equal((await readCards())[2],leader); assert.equal(new Set(await readCards()).size,8);
       await layout('red');
       assert.equal(
-        await page.locator('.hs-portrait-well .painted').evaluate(async (el) => {
+        await page.locator('.briefing [data-id="'+leader+'"] .hs-portrait-well .painted').first().evaluate(async (el) => {
           const photo = new Image();
           photo.src = getComputedStyle(el, '::before').backgroundImage.slice(5, -2);
           await photo.decode();

@@ -7,6 +7,38 @@ function match(faction, options={}, unlocked=true) {
   store.switchFaction(faction);
   return new CombatSim(store,{mode:'campaign',stage:1,ai:false,...options});
 }
+for (const faction of ['horde','alliance']) for (const side of [0,1]) for(const lane of [-1,1]){
+  const sim=match(faction);
+  const across=side?1:-1;
+  sim.towers[(1-side)*3+Number(lane>0)].hp=0;
+  assert(sim.canDeploy(side,4*lane,across*4.2));
+  assert(!sim.canDeploy(side,4*lane,across*4.201));
+  assert(!sim.canDeploy(side,-4*lane,across*3));
+  assert(!sim.canDeploy(side,4*lane,across*1.6));
+  assert(!sim.canDeploy(side,0,across*3));
+  assert(sim.canDeploy(side,-4*lane,-across*3));
+}
+console.log('PASS 8 directional pocket boundaries');
+for (const faction of ['horde','alliance']){
+  for (const [mode,stage,fast,won,reason,expected] of [
+    ['campaign',1,false,true,'对战结束',2],['campaign',1,false,false,'对战结束',1],
+    ['campaign',2,false,false,'平局',2],['campaign',1,false,false,'认输',undefined],
+    ['campaign',4,false,true,'对战结束',undefined],['campaign',5,false,false,'对战结束',undefined],
+    ['campaign',1,true,true,'对战结束',undefined],['arena',1,false,true,'对战结束',undefined],
+    ['practice',1,false,true,'对战结束',undefined],['boss_raid',1,false,true,'对战结束',undefined],
+  ]) {
+    const storage=memoryStore(), clock=()=>'2026-12-13';
+    const store=new PlayerStore(clock,storage,true);
+    store.switchFaction(faction);
+    const s=new CombatSim(store,{mode,stage,rapid:fast,ai:false});
+    const report=s.settle(won,reason);
+    assert.equal(report.rapidOffer,expected);
+    const next=new CombatSim(new PlayerStore(clock,storage,true),{mode:'campaign',stage:2,ai:false});
+    assert.equal(next.settle(true).rapidOffer,expected||fast?undefined:3);
+  }
+  assert.equal(match(faction,{},false).settle(true).rapidOffer,undefined);
+}
+console.log('PASS 22 invitation cases including repeat sessions and boss boundaries');
 let pulls=0, skipped=0, opportunities=0;
 for(const u of Object.values(UNITS)) for(const shield of [false,true]) for(const x of [-4.2,4.2]) for(const hz of [30,60,120]){
   const h=u.faction!=='horde';

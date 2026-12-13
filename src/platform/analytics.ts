@@ -156,11 +156,12 @@ export const metrics={
   setInterval(()=>{if(backlog.length&&enabled&&!document.hidden)void flush()},6000);
  },
  toggle(){choice(!enabled)},
- begin(mode:string,map:string,stage:number,sim?:CombatSim){
+ begin(mode:string,map:string,stage:number,sim?:CombatSim,invited=false){
   if(!enabled)return;
   pulse();match=token();finished=abandoned=false;rating='';
   currentSim=sim;
   push('start',mode,map,stage);
+  if(invited && sim?.rapid)push('pace_join','rapid','',stage);
   if(sim && stage===1 && (mode==='campaign'||mode==='rapid'))push('opening',sim.rapid?'v3':'v2');
   if(sim)sim.onMetric=(kind,id,side)=>push(kind,id,side?'enemy':'ally',sim.elapsed*1000);
   void flush();
@@ -168,6 +169,7 @@ export const metrics={
  finish(r:BattleSettlementReport){
   if(!match||finished)return;
   pulse();finished=true;currentSim=undefined;
+  if(r.rapidOffer)push('pace_offer','rapid','',r.rapidOffer);
   push('finish',r.reason==='认输'?'surrender':r.reason==='平局'?'draw':r.victory?'win':'loss',r.crowns.join('-'),r.durationSec);
   void flush();
  },

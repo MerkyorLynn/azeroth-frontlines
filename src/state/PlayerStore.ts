@@ -111,6 +111,7 @@ function restore(storage: Storage, unlockAll: boolean) {
     introMatches: num(s.introMatches, 2),
     introIncome: num(s.introIncome, 280),
     skyArrowCount: num(s.skyArrowCount, unlockAll ? Number.MAX_SAFE_INTEGER : ARROW_CAP),
+    rapidSeen: !!s.rapidSeen,
     arrowTaught: !!s.arrowTaught || (Array.isArray(s.days) && s.days.some((day: Day) => day?.arrowsUsed > 0)),
     date: String(s.date ?? ''),
     dailyFreeArrowClaimedDate: String(s.dailyFreeArrowClaimedDate ?? ''),
@@ -314,7 +315,7 @@ export class PlayerStore {
   }
   recommendedDeck() {
     const opening = FIRST_BATTLE_DECK[this.faction];
-    if (this.data.firstStep === 'deck' && opening.every((id) => this.army.cards[id].owned)) return [...opening];
+    if ((this.data.firstStep === 'deck' || (this.unlockAll && this.data.firstStep === 'red')) && opening.every((id) => this.army.cards[id].owned)) return [...opening];
     const candidates = this.owned
       .map((u) => {
         const s = this.stats(u.id);
@@ -526,6 +527,15 @@ export class PlayerStore {
     if (d.history.some((p) => p.matchId === r.matchId)) return;
     const a = d[r.playerFaction];
     this.grant(r.rewards);
+    // Keep the one-time invitation on this receipt when the results are redrawn.
+    if (this.unlockAll && r.mode === 'campaign' && !d.rapidSeen) {
+      const next = r.stageNumber + Number(r.victory);
+      if (r.rapid) d.rapidSeen = true;
+      else if (r.reason !== '认输' && r.stageNumber % 5 !== 0 && next % 5 !== 0) {
+        r.rapidOffer = next;
+        d.rapidSeen = true;
+      }
+    }
     // The match receipt owns this grant. Doubling rewards never repeats it.
     if (this.unlockAll && r.reason !== '认输') {
       d.skyArrowCount++;

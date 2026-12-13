@@ -2,6 +2,7 @@ export type Point = { x: number; z: number };
 export const BRIDGE_X = 4.2,
   BRIDGE_SPAN = 0.92,
   BANK = 1.6,
+  POCKET_DEPTH = 4.2,
   MOUTH = 1.9;
 export const WIDTH = BRIDGE_X / 0.22,
   DEPTH = BANK / 0.05;
