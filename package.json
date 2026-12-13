@@ -33,6 +33,9 @@
     "qa:flow": "node src/qa/flow.cjs",
     "qa:night": "node src/qa/night.mjs",
     "qa:epochs": "node src/qa/epochs.cjs",
+    "qa:retina": "node src/qa/retina.cjs",
+    "retina": "node tools/retina.mjs",
+    "verify:retina": "node tools/retina.mjs --verify",
     "verify:epochs": "node tools/epochs.mjs --verify",
     "qa:stress:origin": "node src/qa/stress.cjs --mythic --origin"
   },

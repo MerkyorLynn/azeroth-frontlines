@@ -129,7 +129,7 @@ if (verify) {
     const portrait = webp(images + id + '.webp'),
       thumb = webp(images + id + '-card.webp');
     assert(portrait.width >= 960 && portrait.height === portrait.width * 1.5, 'portrait ' + id);
-    assert(thumb.width === 320 && thumb.height === 480, 'thumbnail ' + id);
+    assert(thumb.width === 512 && thumb.height === 768, 'thumbnail ' + id);
   }
   for (const stage of ['day', 'night']) {
     const field = webp(images + stage + '.webp');

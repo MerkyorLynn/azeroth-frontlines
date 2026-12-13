@@ -152,3 +152,18 @@ Game art production asset. Precisely 4 columns by 4 rows UNIFORM SQUARE GRID of 
 ### 247
 
 Game art production asset. Precisely 4 columns by 4 rows UNIFORM SQUARE GRID of 16 isolated tiny full-body sprites of one ORIGINAL fantasy tactical miniature. High quality painterly, saturated jewel colors, readable dark contour, three-quarter isometric slight top down, all face to the RIGHT. Same design, same size and proportions in all sixteen. Each fits its square with at least 12% empty margin all sides. All boots and hands visible. No overlapping, NO text or borders, no shadows, no ground. TRUE transparent background RGBA. Rows 1 and 2 are walking cycle, eight distinct frames, alternating front and back feet in long and short planted strides, low knees, grounded. Row 3 wind-up through attack, fourth row follow-through and recovery, different arm poses. No spell trails. No copy of any existing character. Subject: Winged stag with white-feathered eagle front and brown stag back legs and antlers, carries a tiny elegant archer in blue and green. Four legs, two wings. Replace walk by smooth flying wing flap cycle and diving swoop.
+
+## 卡牌静态高清图
+
+`npm run retina` 生成 96 张 384 × 384 半身像、8 张 512 × 768 红卡小图与一张五格 3840 × 1152 透明边框。红卡从现世与起源的 1024 × 1536 立绘缩制。非红卡优先取 24 张新动作母版、25 张独立步态条，再取 47 张原始 PNG 中的角色。每个源格为 192 × 192，按主体独立取景，使用预乘透明度 Lanczos 重采样和限制强度的亮度锐化。输出像素数增加并不代表源画细节增加了四倍。边框从原始 PNG 分五格单独放大，避免相邻稀有度颜色串入。
+
+`npm run verify:retina` 校验全部文件的解码结果。设置 `RETINA_REVIEW` 为 PNG 输出路径可生成 12 列审图表。`npm run qa:retina` 实测 2× 与 3× 的卡组、技能详情、演武角色列、播放、暂停和横竖屏。演武舞台在弹窗打开时按 CSS 尺寸和设备像素比调整，单边上限 1024。对局仍用独立 128 像素纹理。
+
+## 两处局部返修
+
+以已审定的起源图为编辑输入，保留第一次重绘中的脸、金发与背景。244 仅替换手掌上方书本及周围光晕，修正书板与书页透视。144 保留脸部和双肩狮甲，重绘下方双臂、手甲、披风褶与垂直握柄，第二轮校正锤头中心。两张大图以无损 WebP 输出，缩图随之重新生成。对比第一轮起源图的解码结果，244 保护区 1,399,713 像素、144 保护区 657,795 像素均未改变。
+
+| 原图 | 本轮编辑输入 SHA-256 |
+| --- | --- |
+| 244 | `6628a5fbcfb1cd0602d0028d78c3deafd692ecea437d6ef361686546d56ccff2` |
+| 144 | `66bcc7074e133b231e047dd18ce45f12c6ce523f5341cb2b56a0776bbc2c080f` |

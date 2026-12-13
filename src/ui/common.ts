@@ -6,11 +6,15 @@ export const tabs = ['battle', 'deck', 'talents', 'honorShop', 'records'] as con
 export type Tab = (typeof tabs)[number];
 export const button = (a: string, label: string, cls = '', value: string | number = '', attrs = '') =>
   `<button type="button" class="${cls}" data-action="${a}" data-value="${value}" ${attrs}>${label}</button>`;
-export const portrait = (id: number, cls = '') => {
+export const portrait = (id: number, cls = '', fullBody = false) => {
   const u = UNITS[id],
     { sheet, row } = portraits[u.kit];
   if (u.rarity === 5)
-    return `<i aria-hidden="true" class="portrait painted q5 ${cls}" data-portrait="${id}" style="--painting:var(--skin-${id},url('${new URL('./assets/ui/portraits/' + id + '.webp', document.baseURI).href}'));--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
+    return `<i aria-hidden="true" class="portrait painted q5 ${cls}" data-portrait="${id}" style="--painting:var(--skin-${id},url('${new URL('./assets/ui/retina/' + id + '-card.webp', document.baseURI).href}'));--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
+  if (!fullBody) {
+    const url = new URL('./assets/ui/retina/' + id + '.webp', document.baseURI).href;
+    return `<i aria-hidden="true" data-bust="${id}" class="portrait bust q${u.rarity} ${cls}" style="--portrait:url('${url}');--scale:100% 100%;--pos:0%"></i>`;
+  }
   return `<i aria-hidden="true" data-placeholder="${u.name.slice(0, 2)}" class="portrait kit-${sheet.name} q${u.rarity} ${cls}" style="--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
 };
 export const energy = (cost: number) => `<b class="cost">${cost}</b>`;

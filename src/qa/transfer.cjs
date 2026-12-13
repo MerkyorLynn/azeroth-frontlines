@@ -48,6 +48,7 @@ async function run() {
       const stat = {
         motion: sum(used),
         total: sum(rows),
+        staticCards: sum(rows.filter(([f]) => f.startsWith('ui/retina/') || f.endsWith('-card.webp'))),
         images: used.filter((r) => r[0].endsWith('.webp')).length,
         flow: used.filter((r) => r[0].endsWith('.bin')).length,
         summons: sum(used.filter(([n]) => n.includes('spirits'))),

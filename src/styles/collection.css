@@ -29,7 +29,7 @@
   flex-direction: column;
   gap: 4px;
 }
-/* One 384 × 576 cell per rarity. Keep the button clear even when selected. */
+/* One 768 × 1152 cell per rarity. Keep the button clear even when selected. */
 button.unit.hs-card,
 .briefing .unit.hs-card,
 .modal .unit.hs-card {
@@ -67,35 +67,17 @@ button.unit.hs-card,
     radial-gradient(ellipse at 50% 48%, #caf4ff, #3578af 44%, #1b2457 70%, #0e111f 86%);
 }
 .hs-portrait-well .portrait {
-  width: 134%;
-  left: -17%;
-  top: -4%;
   background: none;
 }
-/* The starter Alliance sheet has much more headroom above its sprites. */
-.hs-portrait-well .kit-royal-company {
-  width: 152%;
-  left: -26%;
-  top: -36%;
+/* Portrait plates are optically centred at export. Fill the oval without stretching faces. */
+.hs-portrait-well .bust {
+  width: 116%;
+  left: -8%;
+  top: 0;
 }
-.hs-portrait-well .kit-royal-enemy {
-  top: -10%;
-}
-/* Recenter outlying poses without changing the battlefield or chess sprites. */
-.hs-portrait-well .ally_beardruid {
-  transform: translate(21%, -4%);
-}
-.hs-portrait-well .ally_pikeman {
-  width: 182%;
-  left: -41%;
-  top: -60%;
-}
-.hs-portrait-well .ally_mortar {
-  top: -16%;
-}
-.hs-portrait-well
-  :is(.ally_worgen, .ally_hero_genn, .ally_hero_lothar, .ally_hero_mekkatorque, .ally_hero_tirion, .ally_lightforged) {
-  top: 2%;
+.portrait.bust:not(.hs-portrait-well *) {
+  border-radius: 50%;
+  overflow: hidden;
 }
 .unit.locked .portrait {
   opacity: 0.74;

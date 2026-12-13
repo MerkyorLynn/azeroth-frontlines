@@ -121,14 +121,14 @@ async function run() {
           input.dispatchEvent(new Event('input', { bubbles: true }));
           const pose = +stage.dataset.pose;
           if (seen.has(pose)) continue;
-          const bytes = c.getImageData(0, 0, 192, 192).data;
+          const bytes = c.getImageData(0, 0, canvas.width, canvas.height).data;
           let solid = 0,
             hash = 2166136261;
           for (let n = 0; n < bytes.length; n += 16) {
             if (bytes[n + 3] > 20) solid++;
             hash = Math.imul(hash ^ bytes[n] ^ bytes[n + 3], 16777619);
           }
-          if (solid > 180) {
+          if (solid > 180 * (canvas.width / 192) ** 2) {
             hashes.add(hash);
             seen.add(pose);
           }
@@ -181,7 +181,7 @@ async function run() {
         !el.hidden &&
         el
           .getContext('2d')
-          .getImageData(0, 0, 192, 192)
+          .getImageData(0, 0, el.width, el.height)
           .data.some((x, i) => i % 4 === 3 && x > 127),
     );
     assert(report.fallback);

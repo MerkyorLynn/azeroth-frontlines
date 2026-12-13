@@ -10,7 +10,8 @@ const legends: Record<number, string> = {
   145: '上古猎魔者',
 };
 export function art(id: number, origin: boolean, small = false) {
-  return origin ? './assets/epochs/' + id + (small ? '-card' : '') + '.webp' : './assets/ui/portraits/' + id + '.webp';
+  if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp';
+  return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp';
 }
 export const skinLabel = (id: number, origin: boolean) => (origin ? legends[id] : '现世');
 export function skinButton(id: number, origin: boolean) {

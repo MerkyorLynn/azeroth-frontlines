@@ -143,7 +143,7 @@ export function spriteFor(kit: string, wantRight: boolean) {
 }
 
 export const royaleArt = {
-  frames: ['royale-card-frames.webp', 1920, 576],
+  frames: ['royale-card-frames.webp', 3840, 1152],
   towers: ['royale-strongholds-and-towers.webp', 1536, 1024],
   towersNorth: ['royale-towers-north.webp', 1024, 1024],
   relics: ['royale-ui-relics.webp', 1024, 512],
@@ -204,7 +204,7 @@ export function loadArt() {
   void loadBoard(arenaKey('durotar_elwynn', 'alliance'), 'elwynn-durotar');
   // The card atlas ships with the UI. Load its URL directly and check the cell grid before use.
   for (const [key, [file, w, h]] of Object.entries(royaleArt))
-    void readArt(key, './assets/royale/' + file, w, h, key !== 'frames');
+    void readArt(key, (key === 'frames' ? './assets/ui/retina/' : './assets/royale/') + file, w, h, key !== 'frames');
   for (const sheet of ALL_SHEETS)
     void readArt(
       sheet.name,

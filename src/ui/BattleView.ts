@@ -58,7 +58,7 @@ export function chessView(c: Chess) {
         ].join(' ');
         return button(
           'square',
-          v ? portrait(id) + '<b>' + pieces[type] + '</b>' : '',
+          v ? portrait(id, '', true) + '<b>' + pieces[type] + '</b>' : '',
           cls,
           i,
           'aria-label="' + String.fromCharCode(97 + (i % 8)) + (8 - Math.floor(i / 8)) + pieces[type] + '"',

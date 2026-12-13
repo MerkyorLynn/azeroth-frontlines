@@ -287,8 +287,30 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
   playback();
   setMode(0);
   choose(start);
+  // The two viewer layers share a square CSS box and a 192-unit pose grid.
+  // Only change the backing store when the viewer or the display scale changes.
+  const resize = () => {
+    if (stopped) return;
+    const visible = canvas.hidden && gpu ? gpu.element : canvas;
+    // The modal starts at scale(.98). Use layout pixels, independent of the entrance transform.
+    const height = Math.ceil(parseFloat(getComputedStyle(visible).height));
+    if (!height) return;
+    const side = Math.min(1024, Math.max(192, Math.ceil(height * Math.min(3, devicePixelRatio))));
+    if (side === canvas.width && (!gpu || gpu.element.width === side)) return;
+    canvas.width = canvas.height = side;
+    ctx.setTransform(side / 192, 0, 0, side / 192, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    gpu?.resize(side);
+    draw();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(find('.theater'));
+  window.addEventListener('resize', resize, opts);
+  resize();
   frame = requestAnimationFrame(tick);
   return () => {
+    observer.disconnect();
     stopped = true;
     input.abort();
     cancelAnimationFrame(frame);

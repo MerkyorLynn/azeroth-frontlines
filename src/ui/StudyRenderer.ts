@@ -31,6 +31,9 @@ export class StudyRenderer {
     this.vectors.magFilter = this.vectors.minFilter = T.LinearFilter;
     this.scene.add(this.mesh);
   }
+  resize(side: number) {
+    if (this.element.width !== side) this.renderer.setSize(side, side, false);
+  }
   load(img: CanvasImageSource, velocity: Uint8Array) {
     const ctx = this.stage.getContext('2d', { willReadFrequently: true })!;
     ctx.clearRect(0, 0, MOTION_W, MOTION_H);
