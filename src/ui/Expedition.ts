@@ -3,7 +3,6 @@ import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '
 import { ARROW_GUARD, BANNER, factionTitle } from '../engine/CombatSim';
 import type { FactionId } from '../types';
 import type { PlayerStore } from '../state/PlayerStore';
-import { skinButton } from './Epoch';
 import { talentLesson, paceControl } from './FirstBattle';
 import { bar, button, disabled, heading, muteButton, portrait, relic } from './common';
 
@@ -33,10 +32,7 @@ export function hall(s: PlayerStore) {
     return `<div class="oath ${side}">${join}${show}</div>`;
   };
   return `<main class="hall">
-    <div class="panorama" data-epoch-stage="145,144,136,244" style="background-image:url('./assets/epochs/${s.data.origins.length?'day':'night'}.webp')">
-      <div class="epoch-static">${[145,144,136,244].map(id=>`<i style="background-image:var(--skin-${id})"></i>`).join('')}</div>
-    </div><div class="veil"></div>
-    <div class="epoch-rail">${button('eras',s.data.origins.length===4?'✦ 现世纪元':'✦ 起源纪元','epoch-switch')}</div>
+    <div class="panorama"></div><div class="veil"></div>
     <div class="cinders" aria-hidden="true">${Array.from(
       { length: 28 },
       (_, i) =>

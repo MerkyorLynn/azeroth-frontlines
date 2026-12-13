@@ -100,7 +100,6 @@ export function stopArt() {
   active = null;
 }
 export function epochStyle(s: PlayerStore) {
-  document.documentElement.classList.toggle('prince-era', s.data.origins.includes(144));
   for (const id of myths) {
     const on = s.data.origins.includes(id);
     document.documentElement.style.setProperty(

@@ -234,44 +234,6 @@
   pointer-events: none;
   z-index: 0;
 }
-.epoch-static {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  transition: opacity 0.35s;
-}
-.painted-ready > .epoch-static {
-  opacity: 0;
-}
-.epoch-static i {
-  position: absolute;
-  top: 0;
-  height: 120%;
-  width: 49%;
-  left: 1%;
-  background: 50% 24% / cover no-repeat;
-  mask-image: linear-gradient(90deg, transparent, #000 21% 78%, transparent);
-  mask-composite: intersect;
-}
-.epoch-static i:nth-child(1),
-.epoch-static i:nth-child(2) {
-  width: 32%;
-  height: 104%;
-  left: -7%;
-  opacity: 0.9;
-}
-.epoch-static i:nth-child(2) {
-  left: 75%;
-}
-.epoch-static i:nth-child(4) {
-  left: 50%;
-}
-#boot-splash {
-  isolation: isolate;
-  background-size: cover;
-  background-position: center;
-}
 #boot-splash .boot-card {
   position: relative;
   z-index: 2;
@@ -288,11 +250,6 @@
     0 2px 6px black;
   overflow: hidden;
 }
-.hall .panorama {
-  overflow: hidden;
-  background-position: center;
-  background-size: cover;
-}
 .epoch-switch {
   font: 600 12px/1.4 var(--serif);
   letter-spacing: 0.04em;
@@ -308,12 +265,6 @@
   background: linear-gradient(#3e3a69, #211630);
   color: #fce5b0;
 }
-.epoch-rail {
-  position: absolute;
-  z-index: 4;
-  left: max(10px, env(safe-area-inset-left));
-  top: max(12px, env(safe-area-inset-top));
-}
 .masterwork > :is(figcaption, button) {
   z-index: 2;
 }
@@ -328,7 +279,6 @@
   z-index: 2;
 }
 @media (max-width: 550px) {
-  .epoch-rail button,
   .muster .epoch-switch {
     font-size: 10px;
     padding: 4px 7px;
@@ -341,23 +291,6 @@
   .forge-bar button {
     padding: 6px !important;
     font-size: 11px;
-  }
-}
-@media (max-aspect-ratio: 1/1) {
-  .epoch-static i {
-    top: 14%;
-    width: 66%;
-    height: 82%;
-    left: -8%;
-    background-position: 50% 20%;
-  }
-  .epoch-static i:nth-child(4) {
-    left: 42%;
-  }
-  .epoch-static i:nth-child(1),
-  .epoch-static i:nth-child(2) {
-    top: 9%;
-    opacity: 0.6;
   }
 }
 @media (max-height: 420px) and (orientation: landscape) {
@@ -406,33 +339,10 @@
     gap: 2px;
   }
 }
-.hall .epoch-rail {
-  left: 50%;
-  transform: translate(-50%, 0);
-  top: max(10px, env(safe-area-inset-top));
-  white-space: nowrap;
-}
-.hall .epoch-rail button {
-  min-width: 84px;
-}
-.epoch-static i {
-  mask-image:
-    linear-gradient(90deg, transparent, #000 21% 78%, transparent),
-    linear-gradient(180deg, transparent, #000 18% 65%, transparent);
-  mask-composite: intersect;
-}
 .hall .wordmark {
   pointer-events: none;
 }
 @media (orientation: landscape) and (max-height: 420px) {
-  .hall .epoch-rail {
-    left: 12px;
-    transform: none;
-    top: 47px;
-  }
-  .hall .epoch-switch {
-    min-height: 28px;
-  }
   body:has(.duel) #message {
     max-width: calc((100vw - 156px) / 2);
     font-size: 11px;
@@ -462,25 +372,6 @@
   }
 }
 
-body:has(.hall .painted-ready) .boot-splash.moving-hall {
-  background: linear-gradient(to bottom, #11101d44, transparent 52%, #030711b5) !important;
-}
-body:has(.hall .painted-ready) .boot-splash.moving-hall .epoch-static {
-  opacity: 0;
-}
-.loading-hall .hall > *:not(.panorama) {
-  visibility: hidden;
-}
-.boot-splash:not(.boot-splash-hide) > .boot-switch {
-  pointer-events: auto;
-  position: absolute;
-  z-index: 3;
-  top: max(14px, env(safe-area-inset-top));
-  right: max(16px, env(safe-area-inset-right));
-}
-.boot-splash-hide > .boot-switch {
-  display: none;
-}
 .war-banner {
   position: absolute;
   inset: 0 0 0 auto;
@@ -518,56 +409,4 @@ body:has(.hall .painted-ready) .boot-splash.moving-hall .epoch-static {
     0 2px 6px #070f19,
     0 0 16px #211501;
   -webkit-text-fill-color: currentColor;
-}
-.hall .panorama > .epoch-static,
-#boot-splash > .epoch-static {
-  mask-image: linear-gradient(to bottom, transparent, #000 19% 89%, transparent);
-}
-
-/* Match the live stage while textures decode and when reduced motion is requested. */
-.prince-era .epoch-static i:nth-child(2) {
-  transform: scaleX(-1);
-}
-.epoch-static i {
-  width: 36%;
-  height: 112%;
-  top: 12.4%;
-  left: 10.2%;
-}
-.epoch-static i:nth-child(4) {
-  left: 53.8%;
-}
-.epoch-static i:nth-child(-n + 2) {
-  width: 27.5%;
-  height: 82%;
-  top: 17.3%;
-  left: -7.85%;
-  opacity: 1;
-}
-.epoch-static i:nth-child(2) {
-  left: 80.35%;
-}
-@media (max-aspect-ratio: 21/20) {
-  .epoch-static i {
-    width: 66%;
-    height: 73%;
-    top: 16.7%;
-    left: -7.1%;
-  }
-  .epoch-static i:nth-child(4) {
-    left: 41.1%;
-  }
-  .epoch-static i:nth-child(-n + 2) {
-    z-index: 1;
-    width: 56%;
-    height: 45%;
-    top: 40.8%;
-    left: -8.1%;
-    mask-image:
-      linear-gradient(90deg, transparent, #000 22% 78%, transparent),
-      linear-gradient(180deg, transparent, #000 12% 30%, transparent 69%);
-  }
-  .epoch-static i:nth-child(2) {
-    left: 52.1%;
-  }
 }

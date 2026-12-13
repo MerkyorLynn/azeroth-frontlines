@@ -9,7 +9,7 @@ import './styles/mythic.css';
 import './styles/cards.css';
 import './styles/landing.css';
 import './styles/legacy.css';
-import { epochStyle,mountArt,stopArt,myths } from './ui/Epoch';
+import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import { gallery } from './ui/Gallery';
 import { briefing, talentLesson } from './ui/FirstBattle';
@@ -98,7 +98,7 @@ function closeModal() {
   overlay.replaceChildren();
   root.inert = false;
   modalType = '';
-  if(!battle&&!chess) queueMicrotask(()=>{if(!battle&&!chess&&!modalType)mountArt(root,store)});
+  queueMicrotask(mountPageArt);
 }
 function modal(content: string, type = 'normal') {
   endStudy();
@@ -110,33 +110,19 @@ function modal(content: string, type = 'normal') {
   if(type==='gallery')mountArt(overlay,store);
   overlay.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
 }
-function syncCover() {
-  const cover = document.querySelector<HTMLElement>('#boot-splash:not(.boot-splash-hide)');
-  if (!cover || battle || chess || modalType) return;
-  const hallOpen = !!root.querySelector('.hall');
-  // Let the same moving panorama show through the loading overlay and the hall.
-  cover.classList.toggle('moving-hall',hallOpen);
-  document.body.classList.toggle('loading-hall',hallOpen);
-  const toggle = cover.querySelector<HTMLButtonElement>('.boot-switch')!;
-  toggle.hidden=false;
-  toggle.textContent=data.origins.length===4?'✦ 现世纪元':'✦ 起源纪元';
-  cover.style.backgroundImage="linear-gradient(0deg,#03060ce8,transparent 68%),url('./assets/epochs/"+(data.origins.length?'day':'night')+".webp')";
-  cover.querySelectorAll<HTMLElement>('.epoch-static i').forEach((el,i)=>el.style.backgroundImage='var(--skin-'+[145,144,136,244][i]+')');
-  if(!hallOpen)mountArt(document.body,store);
+function mountPageArt() {
+  if (!battle && !chess && !modalType && !inHall && data.factionChosen) mountArt(root, store);
 }
 function render(reset = false, receipt = '') {
   epochStyle(store);
-  queueMicrotask(()=>{
-    if(modalType||battle||chess)return;
-    if(root.querySelector('.hall') || !document.querySelector('#boot-splash:not(.boot-splash-hide)')) mountArt(root,store);
-    syncCover();
-  });
   document.documentElement.dataset.faction = store.faction;
   if (inHall || !data.factionChosen) {
+    stopArt();
     sound.playTrack(8);
     root.innerHTML = hall(store); root.querySelector('.hall')?.insertAdjacentHTML('beforeend',privacyEntry());
     return;
   }
+  queueMicrotask(mountPageArt);
   if (['red', 'deck', 'ready'].includes(data.firstStep)) {
     root.innerHTML = briefing(store, receipt, rapid);
     root.querySelector<HTMLElement>('#order-title')?.focus({ preventScroll: true });
@@ -324,15 +310,9 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   if (store.watching) return;
   store.daily();
   switch (a) {
-    case 'boot-era':
-    case 'eras':
     case 'epoch': {
-      if(battle||chess)break;
-      if(a==='eras'||a==='boot-era'){
-        if(a==='boot-era')stopArt();
-        data.origins=data.origins.length===4?[]:[...myths];
-        store.save();
-      }else store.toggleOrigin(n);
+      if (battle || chess) break;
+      store.toggleOrigin(n);
       render();
       if(modalType==='gallery')modal(gallery(n,data.origins.includes(n)),'gallery');
       if(modalType==='details')showDetail(n);
@@ -891,12 +871,11 @@ const cover = new Image();
 cover.src =
   data.factionChosen && !inHall
     ? './assets/ui/' + (mapIndex ? ARENAS[mapIndex].id : 'twin-bridges') + '.webp'
-    : './assets/epochs/'+(data.origins.length?'day':'night')+'.webp';
+    : './assets/ui/commanders-' + (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tall' : 'wide') + '.webp';
 Promise.race([cover.decode().catch(() => {}), new Promise((done) => setTimeout(done, 2600))]).then(() => {
   reportBootProgress(100, '准备就绪');
-  document.body.classList.remove('loading-hall');
   dismissBootSplash();
-  if (!battle && !chess && !modalType) mountArt(root,store);
+  mountPageArt();
 });
 
 // Delegate to the root since both a deck edit and a play replace the hand.

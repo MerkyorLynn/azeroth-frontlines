@@ -14,9 +14,12 @@
   inset: 0;
   pointer-events: none;
 }
+#boot-splash,
+.hall .panorama {
+  background: url('/assets/ui/commanders-wide.webp') 50% 42% / cover;
+}
 .hall .panorama {
   z-index: -3;
-  background: url('/assets/ui/commanders-wide.webp') 50% 42% / cover;
   transition: transform 1s cubic-bezier(0.2, 0.7, 0.1, 1);
 }
 .hall .veil {
@@ -272,6 +275,7 @@
   }
 }
 @media (max-aspect-ratio: 1/1) {
+  #boot-splash,
   .hall .panorama {
     background-image: url('/assets/ui/commanders-tall.webp');
     background-position: center 46%;

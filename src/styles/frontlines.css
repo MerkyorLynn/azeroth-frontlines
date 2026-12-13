@@ -1,5 +1,5 @@
 #boot-splash {
-  background: radial-gradient(ellipse at 50% 60%, #202f4d, #0b0f20 65%);
+  background-color: #10182a;
   color: #ead8ba;
 }
 #boot-splash .boot-title {
