@@ -12,7 +12,7 @@ export function hall(s: PlayerStore) {
   const choose = (h: boolean) => {
     const side = h ? 'horde' : 'alliance';
     const leader = UNITS[FACTION_STARTER_RED[side]];
-    return button(
+    const join = button(
       'choose-faction',
       `
       <span class="standard">${relic(h ? 2 : 3)}</span>
@@ -23,6 +23,13 @@ export function hall(s: PlayerStore) {
       side,
       `aria-label="加入${h ? '部落' : '联盟'} · ${leader.name}"`,
     );
+    const show = button('showcase', `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+          ${h ? '<path d="M3 21 20 4M10 3q11-1 11 11L10 3ZM3 15l6 6M6 12l6 6M3 9l3-3m9 15 3-3"/>' :
+            '<path d="M12 1v22M2 6l20 12M2 18 22 6M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/>'}
+        </svg>${h ? '沉默射击 · 亡灵军团' : '暴风雪 · 水元素'} <i>▶</i>`, 'leader-skill', leader.id,
+      `aria-label="预览${leader.name}的战斗技能"`);
+    return `<div class="oath ${side}">${join}${show}</div>`;
   };
   return `<main class="hall">
     <div class="panorama"></div><div class="veil"></div>
@@ -115,10 +122,10 @@ export function hub(s: PlayerStore, i: number) {
           <small>竞技场　0${i + 1}　/　06</small>
           <h1>${a.name}</h1><span>${a.region}</span>
         </div>
-        <div class="scene-actions">
+        <div class="scene-actions ${s.unlockAll && stage===3 ? 'try-seals' : ''}">
           ${s.unlockAll && d.firstStep === 'paused' ? button('open-guide', '继续首战引导', 'secondary') : ''}
           ${s.unlockAll ? '<p>地面兵抢占桥心 · 夺取圣水、援兵或冰封</p>' : ''}
-          ${button('launch', s.unlockAll ? '双桥夺印　›' : '练习对决　›', 'enter-arena', 'practice')}
+          ${button('launch', s.unlockAll ? (stage===3 ? '推荐挑战 · 双桥夺印　›' : '双桥夺印　›') : '练习对决　›', 'enter-arena', 'practice')}
           ${button('preview', '查看战场', 'scout', i)}
         </div>
       </div>

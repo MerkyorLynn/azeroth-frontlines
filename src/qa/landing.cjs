@@ -1,0 +1,105 @@
+// Serve the production build entirely from memory. No test traffic reaches analytics.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const out = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'frontlines-landing-'));
+console.log('QA',out);
+(async () => {
+ const b = await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--use-gl=angle']});
+ const base='https://dl.merkyorlynn.com/azeroth-frontlines/';
+ try {
+ for(const side of ['horde','alliance']){
+  const h=side==='horde', events=[], errors=[];
+  const page=await b.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:h?'no-preference':'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(8500);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+   const url=route.request().url();
+   if(!url.startsWith(base))return route.abort();
+   const sub=new URL(url).pathname.slice('/azeroth-frontlines/'.length)||'index.html';
+   if(sub==='events'){
+    events.push(...route.request().postDataJSON().rows);
+    return route.fulfill({status:204});
+   }
+   const file=path.resolve('dist',sub);
+   if(!file.startsWith(path.resolve('dist')+path.sep)||!fs.existsSync(file))return route.abort();
+   if(/^assets\/index-.*\.js$/.test(sub)){
+    const js=fs.readFileSync(file,'utf8');
+    assert(js.includes('&&!navigator.webdriver'));
+    return route.fulfill({contentType:'application/javascript',body:js.replace('&&!navigator.webdriver','')});
+   }
+   return route.fulfill({path:file});
+  });
+  const action=(k,v)=>page.locator('[data-action="'+k+'"]'+(v===undefined?'':'[data-value="'+v+'"]')).first();
+  const snap=k=>page.screenshot({path:path.join(out,side+'-'+k+'.png')});
+  const field=page.locator('#field'), state=()=>page.evaluate(()=>window.__AZEROTH_DEBUG__.getState().battle);
+  const settle=()=>page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
+  try{
+   await page.goto(base+'?hall=1');
+   await page.waitForSelector('.leader-skill');
+   for(const [width,height] of [[320,568],[568,320],[1360,860],[390,844]]){
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(160);
+    assert(await page.locator('.leader-skill,.choice').evaluateAll(ns=>ns.length===4 && ns.every(el=>{
+      const r=el.getBoundingClientRect();return r.x>=0 && r.right<=innerWidth+1 && r.y>=0 && r.bottom<=innerHeight+1 &&
+       el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    })), 'hall at '+width);
+    if(h)await snap('hall'+width);
+   }
+   await page.locator('.leader-skill[data-value="'+(h?136:244)+'"]').tap();
+   await page.waitForSelector('.show-field canvas');await action('close').tap();
+   await page.waitForSelector('.hall');assert.equal(await page.locator('.modal').count(),0);
+   await action('choose-faction',side).tap();
+   for(const a of ['guide-red','guide-deck','guide-fight'])await action(a).tap();
+   const card=action('card',2);
+   await card.tap();
+   await page.waitForSelector('.fee-clock');
+   assert.equal((await state()).towers[3].hp,1155);
+   assert.equal(await page.locator('.drop-grid:visible').count(),1);
+   await snap('charge');
+   await card.tap();
+   await page.waitForSelector('.charged');
+   assert.equal((await state()).hand[2],h?136:244);
+   await page.waitForSelector('.drop-help');
+   await snap('ready');
+   const box=await field.boundingBox();
+   const pos=v=>({x:box.width*.28,y:box.height*v});
+   await field.tap({position:pos(.5)});
+   assert.equal((await state()).hand[2],h?136:244);
+   await field.tap({position:pos(.604)});
+   assert.notEqual((await state()).hand[2],h?136:244);
+   assert.equal(await page.locator('.drop-path,.fee-clock,.opening-mark:visible').count(),0);
+   await settle();
+   assert.equal(await page.locator('.af-feedback button').count(),3);
+   await action('feedback','fun').tap();await snap('result');
+   await action('feedback','stuck').tap();
+   if(h){await action('double').tap();await page.waitForFunction(()=>document.querySelector('[data-action=double]').disabled,{},{timeout:12000})}
+   await action('again').tap();
+   assert.equal((await state()).towers[3].hp,1470);
+   assert.match(await page.locator('.drop-note').innerText(),/攻城/);
+   await settle(); await action('home').tap();
+   await page.waitForSelector('.try-seals');
+   await snap('seals');
+   await action('launch','practice').tap();
+   assert((await state()).sigils);assert.equal((await state()).towers[3].hp,2100);
+   await page.evaluate(()=>window.__AZEROTH_DEBUG__.startBattle({mode:'campaign',stage:1,ai:false}));
+   await action('arrow').tap();
+   await page.waitForSelector('.drop-help');await snap('arrow');
+   const c=await action('card',0).boundingBox(), f=await field.boundingBox();
+   const before=(await state()).hand[0];
+   await page.mouse.move(c.x+c.width/2,c.y+c.height/2);await page.mouse.down();
+   await page.mouse.move(f.x+f.width*.72,f.y+f.height*.61,{steps:8});await page.mouse.up();
+   assert.notEqual((await state()).hand[0],before);
+   await page.evaluate(()=>window.__AZEROTH_DEBUG__.go('battle'));
+   await page.waitForTimeout(6400);
+   const kinds=events.map(row=>row[2]);
+   for(const key of ['opening','no_elixir','bad_zone','hand_only','checkpoint','deploy','vote',...(h?['reward']:[])])
+     assert(kinds.includes(key),key);
+   assert.equal(kinds.filter(k=>k==='hand_only').length,1);
+   assert.equal(kinds.filter(k=>k==='bad_zone').length,1);
+   assert.deepEqual(errors,[]);
+   console.log('PASS',side,events.length);
+  }catch(e){await snap('issue');console.log(errors,events.map(row=>row[2]));throw e}
+  finally{await page.close()}
+ }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

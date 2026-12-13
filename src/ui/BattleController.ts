@@ -1,3 +1,4 @@
+import { DeploymentCoach } from './DeploymentCoach';
 import { metrics } from '../platform/analytics';
 import { BattleCues } from './BattleCues';
 import { WIDTH, DEPTH, BRIDGE_X, screenX, screenZ, type Point } from '../engine/geometry';
@@ -24,6 +25,8 @@ export class BattleController {
   private frames = 0;
   private accumulator = 0;
   private chosen = -1;
+  private coach: DeploymentCoach;
+  private chain = false;
   private cues: BattleCues;
   private suggested = -1;
   private openingLane = 0;
@@ -58,8 +61,11 @@ export class BattleController {
       'beforeend',
       `<svg class="aim" viewBox="0 0 ${WIDTH} ${DEPTH}" preserveAspectRatio="none" aria-hidden="true"></svg>`,
     );
-    if (guided) {
-      this.suggested = 0;
+    if (this.sim.mode === 'campaign' && this.sim.stage === 1) {
+      const hand = this.sim.queue.slice(0,4).map(id => UNITS[id]);
+      const cheap = hand.findIndex(u => u.rarity === 1 && u.elixirCost >= 2 && u.elixirCost <= 3);
+      this.suggested = cheap >= 0 ? cheap : Math.max(0,hand.findIndex(u => u.elixirCost <= this.sim.energy));
+      this.chain = guided && this.suggested === 0;
       this.markers = [-BRIDGE_X, BRIDGE_X].map((x) => {
         const mark = document.createElement('i');
         mark.className = 'opening-mark';
@@ -70,6 +76,7 @@ export class BattleController {
         return mark;
       });
     }
+    this.coach = new DeploymentCoach(this.sim, this.host, root, this.suggested);
     if (this.sim.hasBanners)
       this.host.insertAdjacentHTML(
         'beforeend',
@@ -199,20 +206,23 @@ export class BattleController {
   }
   private select(slot: number) {
     metrics.select(this.sim.queue[slot]);
-    if (this.sim.energy < UNITS[this.sim.queue[slot]].elixirCost) {
-      this.audio.play('deny');
-      this.toast('圣水不足');
-      this.chosen = -1;
-    } else {
-      this.audio.play('card');
-      this.chosen = slot;
-    }
+    this.root.querySelectorAll('.hand .fee-clock').forEach(e => e.remove());
+    this.root.querySelectorAll('.hand .charged').forEach(e => e.classList.remove('charged'));
+    this.audio.play('card');
+    this.chosen = slot;
+    this.coach.select(slot);
     this.hud();
   }
   private place(x: number, y: number) {
     const p = this.field.ground(x, y);
     if (!p) return;
+    const valid = this.sim.canDeploy(0,p.x,p.z);
+    this.coach.ground(valid,this.chosen);
     if (this.chosen >= 0) {
+      if (valid && this.sim.secondsToAfford(UNITS[this.sim.queue[this.chosen]].elixirCost)>0) {
+        this.hud();
+        return;
+      }
       if (!this.deploy(this.chosen, p.x, p.z)) {
         this.audio.play('deny');
         this.toast('请部署在我方草地或已破塔的河对岸');
@@ -221,8 +231,9 @@ export class BattleController {
   }
   deploy(slot: number, x: number, z: number) {
     if (this.settled || !this.sim.deploy(slot, x, z)) return false;
+    this.coach.deployed();
     if (this.suggested >= 0) {
-      this.suggested = slot === this.suggested && slot < 2 ? slot + 1 : -1;
+      this.suggested = this.chain && slot === this.suggested && slot < 2 ? slot + 1 : -1;
       this.openingLane = x < 0 ? -1 : 1;
       if (this.suggested < 0) {
         this.markers.forEach((mark) => mark.remove());
@@ -253,6 +264,7 @@ export class BattleController {
     }
     if (a === 'arrow') {
       if (!this.sim.fireSkyArrow()) this.toast('本场已使用或箭袋已空');
+      else this.coach.usedArrow();
       this.hud();
     }
     if (a === 'card' && i >= 0 && i < 4) this.select(i);
@@ -296,10 +308,12 @@ export class BattleController {
       if (own.until > s.elapsed) guide = own.scored ? '已渡河' : '过桥支援 ' + BANNER.support;
     }
     guide = this.cues.update(guide);
+    const highlight = this.coach.update(this.chosen, !!this.drag?.ghost);
     const coaching = this.suggested >= 0 && (this.chosen < 0 || this.chosen === this.suggested);
     if (coaching) {
       const next = UNITS[s.queue[this.suggested]];
-      if (this.chosen >= 0) guide = this.openingLane ? '点光圈，跟上前排' : '点任一光圈，部署前排';
+      if (!this.chain) guide = this.chosen >= 0 ? '点光圈部署' : '建议先出 · ' + next.name;
+      else if (this.chosen >= 0) guide = this.openingLane ? '点光圈，跟上前排' : '点任一光圈，部署前排';
       else if (s.energy < next.elixirCost) guide = '攒到 ' + next.elixirCost + ' 费出统帅，也可先防守';
       else guide = ['先选前排', '再选援护', '派出统帅'][this.suggested] + ' · ' + next.name;
     } else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
@@ -307,16 +321,17 @@ export class BattleController {
     label.classList.toggle('coaching', coaching);
     if (label.textContent !== guide) label.textContent = guide;
     this.markers.forEach((mark, i) => {
-      const show = coaching && this.chosen >= 0 && (!this.openingLane || this.openingLane === (i ? 1 : -1));
+      const show = highlight || coaching && this.chosen >= 0 && (!this.openingLane || this.openingLane === (i ? 1 : -1));
       if (mark.hidden === show) {
         mark.hidden = !show;
-        if (show) mark.style.top = screenZ([2.8, 4.6, 4][this.suggested]) * 100 + '%';
+        if (show) mark.style.top = screenZ([3.12, 4.6, 4][this.suggested]) * 100 + '%';
       }
     });
     this.el('.duel').classList.toggle('double', s.elapsed >= 60);
     this.el('.duel').classList.toggle('overtime', s.overtime);
     this.el('.duel').classList.toggle('full', s.energy >= 10);
     this.root.querySelectorAll<HTMLButtonElement>('.hand button:not(.ghost)').forEach((btn, i) => {
+      btn.setAttribute('aria-pressed',String(i === this.chosen));
       btn.classList.toggle('short', s.energy < UNITS[s.queue[i]].elixirCost);
       btn.classList.toggle('selected', i === this.chosen);
       btn.classList.toggle(
@@ -362,6 +377,7 @@ export class BattleController {
     cancelAnimationFrame(this.frame);
     this.cancelDrag();
     this.input.abort();
+    this.coach.destroy();
     const report = this.sim.settle(win, reason);
     this.field.render(performance.now() * 0.001, 0);
     this.audio.settle(win);
@@ -370,6 +386,7 @@ export class BattleController {
   destroy() {
     cancelAnimationFrame(this.frame);
     this.input.abort();
+    this.coach.destroy();
     this.cancelDrag();
     this.field?.dispose();
   }

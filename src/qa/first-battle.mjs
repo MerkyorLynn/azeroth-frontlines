@@ -19,6 +19,34 @@ const { CombatSim, PlayerStore, memoryStore } = await import(
   'data:text/javascript;base64,' + Buffer.from(mod).toString('base64')
 );
 
+for(const unlock of [true,false]) for(const faction of ['horde','alliance']){
+  const store = new PlayerStore(()=>'2026-12-13',memoryStore(),unlock);
+  store.switchFaction(faction);
+  for(const mode of ['campaign','practice','arena','boss_raid'])for(const stage of [1,2,3,4,5,21]){
+    const sim=new CombatSim(store,{mode,stage,ai:false});
+    const hp=(mode==='campaign' && [0,1155,1470,1785][stage])||2100;
+    assert.deepEqual(sim.towers.map(t=>t.hp),[2100,2100,3600,hp,hp,3600]);
+    assert(sim.towers.every(t=>t.hp===t.maxHp));
+    assert.equal(sim.energy,5);
+    assert.equal(sim.secondsToAfford(6),2.4);
+    sim.elapsed=59;
+    assert(Math.abs(sim.secondsToAfford(6)-1.7)<1e-8);
+    sim.elapsed=61;
+    assert.equal(sim.secondsToAfford(6),1.2);
+    sim.elapsed=8;
+    const events=[];
+    sim.onMetric=(...args)=>events.push(args);
+    sim.damage(sim.keeps[0],sim.towers[3],99999);
+    const expected=stage===1&&mode==='campaign'?2:0;
+    assert.equal(sim.units.length,expected);
+    assert(sim.units.every(a=>a.reinforcement&&a.x<0&&a.z>1.6&&a.ledger.key==='relief'));
+    sim.damage(sim.keeps[0],sim.towers[4],99999);
+    assert.equal(sim.units.length,expected);
+    assert.equal(sim.energy,5);
+    assert.deepEqual(events,[['breach',1,0],['breach',2,0]]);
+  }
+}
+console.log('PASS 96 tower and income cases including both progression modes');
 function run(faction, guided, seed) {
   const s = new PlayerStore(() => '2026-12-13', memoryStore(), true);
   s.beginGuide(faction);
@@ -30,6 +58,7 @@ function run(faction, guided, seed) {
   const game = new CombatSim(s, { mode: 'campaign', stage: 1 });
   assert.deepEqual(game.deck, s.deck);
   const lane = seed % 2 ? 4.2 : -4.2;
+  let firstTower = 0;
   let moves = 0,
     crossed = false,
     hit = false;
@@ -42,15 +71,21 @@ function run(faction, guided, seed) {
       if (game.deploy(slot, x, z)) moves++;
     }
     game.tick(1 / 60);
+    if(!firstTower && game.crowns[0])firstTower = game.elapsed;
     if (!crossed) crossed = game.units.some((a) => !a.side && !a.isFlying && a.z < -1.6);
     if (!hit) hit = game.towers.some((t) => t.side && t.hp < t.maxHp);
   }
   assert(game.result && s.canSwitch && moves >= 3);
-  return { deck: game.deck, won: game.result.victory, crowns: game.crowns[0], overtime: game.overtime, crossed, hit };
+  return { seconds:game.elapsed,firstTower,deck: game.deck, won: game.result.victory, crowns: game.crowns[0], overtime: game.overtime, crossed, hit };
 }
 for (const faction of ['horde', 'alliance'])
   for (const guided of [false, true]) {
     const rows = Array.from({ length: 32 }, (_, i) => run(faction, guided, i));
+    function median(numbers) {
+      numbers.sort((a,b)=>a-b);
+      const i=Math.floor(numbers.length/2);
+      return numbers.length ? +((numbers[i]+numbers[numbers.length-1-i])/2).toFixed(2) : null;
+    }
     const sum = (key) => rows.reduce((acc, row) => acc + Number(row[key]), 0);
     if (guided) {
       assert(
@@ -65,6 +100,9 @@ for (const faction of ['horde', 'alliance'])
         guided,
         deck: rows[0].deck,
         matches: rows.length,
+        firstTowerMedian:median(rows.map(x=>x.firstTower).filter(Boolean)),
+        winMedian:median(rows.filter(x=>x.won).map(x=>x.seconds)),
+        winsBy65:rows.filter(x=>x.won&&x.seconds<=65).length,
         wins: sum('won'),
         overtime: sum('overtime'),
         crowns: sum('crowns'),

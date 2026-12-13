@@ -7,6 +7,7 @@ import './styles/rehearsal.css';
 import './styles/first-battle.css';
 import './styles/mythic.css';
 import './styles/cards.css';
+import './styles/landing.css';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import { gallery } from './ui/Gallery';
 import { briefing, talentLesson } from './ui/FirstBattle';
@@ -74,7 +75,7 @@ function endStudy() {
 let fromDetail = 0;
 const partnerTrail: number[] = [];
 function dismissModal() {
-  if (modalType === 'showcase' && overlay.querySelector('[data-example]')) closeModal();
+  if (modalType === 'showcase' && (root.querySelector('.hall') || overlay.querySelector('[data-example]'))) closeModal();
   else if (modalType === 'showcase' && overlay.querySelector('.practice-card')) showDetail(selected);
   else if (modalType === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
   else if (modalType === 'showcase')
@@ -167,7 +168,12 @@ function finish(r: BattleSettlementReport) {
   const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
   metrics.finish(r);
   modal(settlement(r, data.adsWatchedToday, lesson ? talentLesson(store) : ''), 'result');
-  overlay.querySelector('.outcome details')?.insertAdjacentHTML('beforebegin', feedback());
+  overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
+  if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
+    const other = r.playerFaction === 'horde' ? '联盟' : '部落';
+    overlay.querySelector('.outcome .actions')?.insertAdjacentHTML('afterend',
+      '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 51 张牌</p>');
+  }
 }
 function paintChess() {
   if (!chess) return;
@@ -237,7 +243,10 @@ function showDetail(id: number) {
 async function ad(p: Placement, id?: number) {
   const r = result();
   const status = await store.watchRewardedAd(p, { id, report: r }, () => playRewarded(p));
-  if (r && r === result()) finish(r);
+  if (r && r === result()) {
+    if (p === 'double' && status.ok) metrics.reward();
+    finish(r);
+  }
   if (!battle && !chess) {
     render();
     if (p === 'training' && id) showDetail(id);

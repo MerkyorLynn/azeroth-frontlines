@@ -12,7 +12,9 @@ DAY = 86400000
 hexid = re.compile('[0-9a-f]{32}')
 field = re.compile('[a-zA-Z0-9._:-]{0,40}')
 COMBAT = set('skill deploy summon revive detonate charge dash'.split())
-KINDS = COMBAT | set('enter exit hide resume button start finish demo item vote leave time'.split())
+ATTEMPTS = {'no_elixir','bad_zone','hand_only'}
+EXTRA = ATTEMPTS | {'breach','opening','checkpoint','reward'}
+KINDS = EXTRA | COMBAT | set('enter exit hide resume button start finish demo item vote leave time'.split())
 VOTES = set('close fun stuck easy hard lag'.split())
 MODES = set('campaign practice sigils banners arena boss chess'.split())
 def day(ms):
@@ -62,6 +64,12 @@ def validate(batch,clock):
         if (k in COMBAT or k=='demo') and not re.fullmatch(r'[12](?:0[1-9]|[1-4][0-9]|50)',v):raise ValueError
         if (k in COMBAT or k=='item') and x not in ('ally','enemy'):raise ValueError
         if k=='item' and v not in ('left','right','frost','rider','spring','arrow'):raise ValueError
+        if k in EXTRA and not m:raise ValueError
+        if k in ATTEMPTS and (not re.fullmatch(r'[12](?:0[1-9]|[1-4][0-9]|50)',v) or x):raise ValueError
+        if k=='opening' and (v!='v2' or x or n):raise ValueError
+        if k=='breach' and (v not in ('1','2') or x not in ('ally','enemy')):raise ValueError
+        if k=='checkpoint' and (not re.fullmatch('[0-3]-[0-3]',v) or x not in ('back','pagehide')):raise ValueError
+        if k=='reward' and (v!='double' or x not in ('demo','host') or n):raise ValueError
         if k=='vote' and v not in VOTES:raise ValueError
         if k=='start' and v not in MODES:raise ValueError
         if k=='finish' and v not in ('surrender','win','loss','draw'):raise ValueError
@@ -117,7 +125,50 @@ def report(span=7, uid='', offset=0, clock=None):
               sum(CASE WHEN b.v='surrender' THEN 1 ELSE 0 END) surrenders,round(avg(b.n),1) duration
               FROM events a LEFT JOIN events b ON a.m=b.m AND a.u=b.u AND b.k='finish'
               WHERE a.k='start' AND a.d BETWEEN ? AND ? GROUP BY a.v,a.x,a.f,a.n ORDER BY starts DESC""",limits)
-        return dict(day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
+        # Match on both browser and match. The opening marker travels with start,
+        # so old clients are never treated as zero-friction v2 sessions.
+        openings=get("""WITH sessions AS (
+          SELECT a.u,a.m,a.f,
+            max(e.k='opening' AND e.v='v2') version,
+            min(CASE WHEN e.k='deploy' AND e.x='ally' THEN e.n END) first_ms,
+            min(CASE WHEN e.k='breach' AND e.x='ally' THEN e.n END) tower_ms,
+            max(e.k='finish') ended,
+            max(e.k='finish' AND e.v='surrender') gave_up,
+            max(e.k='finish' AND e.v='win') won,
+            max(CASE WHEN e.k='finish' AND e.v='win' THEN e.n END) win_sec,
+            max(e.k='leave') left_page,
+            max(e.k='button' AND e.v='double') clicked,
+            max(e.k='reward' AND e.v='double') paid_out,
+            max(e.k='vote') voted,
+            min(CASE WHEN e.k='no_elixir' THEN e.n END) short_ms,
+            min(CASE WHEN e.k='hand_only' THEN e.n END) hand_ms,
+            min(CASE WHEN e.k='bad_zone' THEN e.n END) bad_ms
+          FROM events a JOIN events e ON e.m=a.m AND e.u=a.u AND e.m<>''
+          WHERE a.k='start' AND a.v='campaign' AND a.n=1 AND a.d BETWEEN ? AND ?
+          GROUP BY a.u,a.m,a.f)
+          SELECT version,f,count(*) starts,count(distinct u) players,
+            count(first_ms) deployed, count(CASE WHEN first_ms<=10000 THEN 1 END) within10,
+            round(avg(first_ms)/1000,1) first_sec,
+            sum(ended-gave_up) finished,sum(gave_up) surrender,sum(won) wins,
+            round(avg(win_sec),1) win_sec,
+            sum((1-ended)*left_page) departed,sum((1-ended)*(1-left_page)) unknown,
+            sum(clicked) clicked,sum(paid_out) rewarded,sum(voted) voted,
+            count(tower_ms) towers,round(avg(tower_ms)/1000,1) tower_sec,
+            count(CASE WHEN short_ms<=coalesce(first_ms,86400000) THEN 1 END) no_elixir,
+            count(CASE WHEN bad_ms<=coalesce(first_ms,86400000) THEN 1 END) bad_zone,
+            count(CASE WHEN hand_ms<=coalesce(first_ms,86400000) THEN 1 END) hand_only
+          FROM sessions GROUP BY version,f ORDER BY version DESC,f""",limits)
+        risks=get("""SELECT k,v,count(*) total,count(distinct u) users,count(distinct m) games """+where+
+          """ AND k IN ('no_elixir','bad_zone','hand_only','reward') GROUP BY k,v ORDER BY total DESC""",limits)
+        samples=get("""WITH deployed AS (
+            SELECT DISTINCT a.u,a.m,a.v mode,e.v card,b.v outcome
+            FROM events a JOIN events e ON e.u=a.u AND e.m=a.m AND e.m<>''
+            JOIN events b ON b.u=a.u AND b.m=a.m AND b.k='finish'
+            WHERE a.k='start' AND a.d BETWEEN ? AND ? AND b.v<>'surrender'
+              AND e.k='deploy' AND e.x='ally')
+          SELECT mode,card,count(*) games,count(distinct u) players,sum(outcome='win') wins
+          FROM deployed GROUP BY mode,card ORDER BY games DESC,mode,card""",limits)
+        return dict(samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=get('SELECT '+metric+where,limits)[0],
           players=get("""SELECT u,min(t) a,max(t) b,count(distinct s) visits,sum(k='start') starts,sum(k='finish') games,
            sum(k='finish' and v='win') wins,sum(k='button') taps,sum(k='skill' AND x='ally') skills,

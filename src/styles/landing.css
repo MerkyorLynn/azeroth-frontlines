@@ -1,0 +1,67 @@
+.drop-grid,.drop-note,.drop-path,.fee-clock{pointer-events:none}
+.drop-grid{
+  position:absolute;inset:55% 10% 10%;border:1px solid #b8ffdc99;
+  box-shadow:inset 0 0 20px #6fffb84a;
+  background:linear-gradient(#bcffec4d 1px,transparent 1px) 0 0/100% 9.09%,
+  linear-gradient(90deg,#bcffec4d 1px,transparent 1px) 0 0/6.25% 100%,#0097711c;
+}
+.drop-note{
+  position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:5;
+  padding:.48em .85em;background:linear-gradient(100deg,#071827ed,#15374bf5,#071827ed);
+  border:1px solid #e2bf79;border-radius:10px;box-shadow:0 3px 14px #02142673;
+  text-shadow:0 1px 2px #051023;color:#fff1cb;font-size:clamp(11px,1.65dvh,15px);
+  font-weight:650;width:max-content;max-width:95%;text-align:center;line-height:1.45;
+}
+.drop-path{position:fixed;inset:0;z-index:9}
+.drop-path svg{position:absolute;inset:0;overflow:visible}
+.drop-path path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.drop-path .track {stroke:#123235a1;stroke-width:6}
+.drop-path .stroke {stroke:#ffecaf;stroke-width:2.5;stroke-dasharray:5 7}
+.drop-path .head {stroke:#fff7d2;stroke-width:4;filter:drop-shadow(0 1px 2px #132918)}
+.drop-path .finger{width:30px;height:33px;offset-path:var(--route);offset-rotate:0deg;offset-distance:44%;offset-anchor:35% 13%;filter:drop-shadow(0 2px 4px #0009)}
+.drop-path .finger path{fill:#fff8e6e6;stroke:#855424;stroke-width:1.7}
+.drop-help .opening-mark {background:#046e56aa;box-shadow:0 0 0 4px #ffdd70,0 0 25px #ffffdd;z-index:6}
+.drop-help .opening-mark::after{content:'↓';font:bold clamp(14px,2.8vh,24px) system-ui;position:absolute;inset:0;display:grid;place-items:center;color:white}
+.hand .fee-clock{
+  position:absolute;inset:14% auto auto 50%;transform:translateX(-50%);z-index:12;
+  width:66%;aspect-ratio:1;display:grid;place-items:center;
+  border-radius:50%;color:#fff;font:700 clamp(11px,1.55dvh,15px)/1 system-ui;
+  background:radial-gradient(circle,#181436eb 58%,transparent 61%),
+    conic-gradient(#bafaff var(--charged),#282b4bce var(--charged));
+  border:1px solid #ffeab7;box-shadow:0 0 9px #5cc7ff9c
+}
+.duel .hand button.short.selected:not(.ghost){filter:drop-shadow(0 0 7px #86cfff)}
+.duel .hand button.short.selected .hs-frame{filter:none}
+.hand .ghost .fee-clock{display:none}
+.hall .oath{display:grid;justify-items:center;gap:6px;width:clamp(172px,24vw,371px);--fire:#ff7768}
+.hall .oath.alliance{--fire:#78ccff}
+.hall .oath .choice{width:100%}
+@media(max-aspect-ratio:1/1){.hall .oath{width:49%}}
+.hall .leader-skill{
+  border:1px solid color-mix(in srgb,var(--fire) 55%,transparent);border-radius:32px;
+  min-height:32px;box-shadow:inset 0 1px 9px #ffffff12,0 2px 6px #0910205c;
+  color:#ffedd1;display:flex;align-items:center;gap:.44em;font-size:clamp(11px,1vw,15px);
+  letter-spacing:.05em;background:#0c101ed9;
+  padding:.25em .65em;white-space:nowrap
+}
+.leader-skill i{font-size:.8em;color:var(--fire)}
+.hall .leader-skill:hover{border-color:var(--fire);background:#141d32}
+.duel:has(+ .drop-path:not([hidden])) #guide{padding-left:min(22vw,100px)}
+@media(max-width:365px){.duel:has(+ .drop-path:not([hidden])) #guide{font-size:10px;padding-left:18vw}}
+.drop-note.fee-note{top:96%;font-size:clamp(10px,1.4dvh,13px)}
+.leader-skill svg{width:1.25em;height:1.25em;color:var(--fire);filter:drop-shadow(0 0 5px currentColor)}
+.try-seals .enter-arena{outline:1px solid #ffe09c;outline-offset:3px}
+.outcome .switch-tip{color:#ffdf9f;margin:.55em 0 0;font-size:12px}
+.outcome .af-feedback{margin:6px 0;padding:4px 0;border:none}
+.outcome .af-feedback button{padding:4px 3px;min-height:32px;font-size:12px;white-space:nowrap}
+@keyframes coach-sweep{0%,14%{offset-distance:0%;opacity:0}22%,79%{opacity:1}85%,100%{offset-distance:100%;opacity:0}}
+@keyframes coach-ready{0%,46%{filter:brightness(1.52) drop-shadow(0 0 10px #ffc75e)}20%{translate:0 -3px}35%{translate:0 1px}100%{translate:0 0}}
+@keyframes leader-glint{from{filter:brightness(.96) drop-shadow(0 0 1px currentColor)}to{filter:brightness(1.4) drop-shadow(0 0 7px currentColor);transform:scale(1.13)}}
+@media (prefers-reduced-motion:no-preference){
+  .drop-path .finger{animation:coach-sweep 2.25s ease-in-out infinite}
+  .duel .hand button.unit.selected.charged:not(.ghost){animation:coach-ready .64s ease-out}
+  .leader-skill svg,.try-seals .enter-arena{animation:leader-glint 1.85s ease-in-out alternate infinite}
+  .try-seals .enter-arena{animation-name:recommend}
+  @keyframes recommend{to{box-shadow:0 0 17px #efbc65aa}}
+}
+@media(max-height:530px){.hall .leader-skill{font-size:10px;padding-block:0}.hall button.choice{gap:3px}}

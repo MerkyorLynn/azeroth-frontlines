@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import datetime as dt
 import gzip,json,os,sqlite3,tempfile,time
 from pathlib import Path
 with tempfile.TemporaryDirectory() as tmp:
@@ -38,4 +39,34 @@ with tempfile.TemporaryDirectory() as tmp:
     target.write_bytes(gzip.decompress(archive.read_bytes()))
     with sqlite3.connect(target) as c:
         assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok' and c.execute('SELECT count(*) FROM events').fetchone()[0]==14
+    # The first episode crosses midnight, repeated warnings are deduplicated by game.
+    midnight=int(dt.datetime.combine(dt.datetime.now(store.ZONE).date(),dt.time(),store.ZONE).timestamp()*1000)
+    trial=batch(4,midnight-4,[
+        ['start','campaign','map',1],['opening','v2','',0],
+        ['no_elixir','136','',100],['no_elixir','136','',300],['hand_only','136','',3150],
+        ['bad_zone','136','',3800],['deploy','136','ally',5200],['breach','1','ally',37000],
+        ['finish','win','3-0',52],['button','double','',0],['reward','double','host',0],
+        ['vote','stuck','',0],['vote','fun','',0]],8)
+    store.ingest(trial,midnight+5000)
+    store.ingest(trial,midnight+5000)
+    new=batch(5,midnight+5,[['start','campaign','map',1],['opening','v2','',0],
+        ['deploy','104','ally',5100],['bad_zone','104','',12000],['finish','surrender','0-0',19]],9)
+    store.ingest(new,midnight+5000)
+    left=batch(6,midnight+5,[['start','campaign','map',1],['opening','v2','',0],
+        ['checkpoint','1-0','pagehide',65000],['leave','pagehide','',0]],7)
+    store.ingest(left,midnight+5000)
+    res=store.report(2,clock=midnight+90000)
+    by_version={r['version']:r for r in res['openings']}
+    r=by_version[1]
+    assert all(r[k]==1 for k in ['no_elixir','hand_only','bad_zone','clicked','rewarded','voted',
+        'wins','towers','finished','departed','surrender']),r
+    assert (r['starts'],r['deployed'],r['within10'],r['unknown'],r['tower_sec'])==(3,2,2,0,37)
+    assert by_version[0]['starts']==1
+    assert res['samples']==[dict(mode='campaign',card='136',games=2,players=2,wins=2)],res['samples']
+    for event in [['bad_zone','136','coords',0],['opening','xx','',0],['checkpoint','9-9','back',0],
+                  ['no_elixir','test','',0],['breach','5','ally',0],['reward','double','',0]]:
+        try:store.validate(batch(7,now,[event]),now)
+        except ValueError:continue
+        raise AssertionError(event)
+    print('PASS opening versions, warning counts, cross-day deployment, first guard, exit, reward and validation')
     print('PASS dedup x3, DAU=2, new cohort=2, D1/D3/D7=1 of 2, immature D30, vote changes, timeline, backup restore')

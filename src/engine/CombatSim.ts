@@ -218,7 +218,7 @@ export class CombatSim {
   overtime = false;
   result?: BattleSettlementReport;
   onFx?: (e: Effect) => void;
-  onMetric?: (event: 'skill' | 'item' | 'deploy' | 'summon' | 'revive' | 'detonate' | 'charge' | 'dash', id: number | string, side: Side) => void;
+  onMetric?: (event: 'breach' | 'skill' | 'item' | 'deploy' | 'summon' | 'revive' | 'detonate' | 'charge' | 'dash', id: number | string, side: Side) => void;
   onWeapon?: (u: UnitDefinition | undefined, x: number, signature?: boolean) => void;
   onFoot?: (unit: UnitDefinition, x: number, bridge: boolean) => void;
   onSound?: (
@@ -298,6 +298,9 @@ export class CombatSim {
         );
         a.command = side ? 0 : this.command;
         a.maxHp = a.hp = king ? (a.cmd(4) ? 3780 : 3600) : a.cmd(0) ? 2184 : 2100;
+        // Only the enemy flank towers in the first three campaign missions are weakened.
+        if (side && !king && this.mode === 'campaign' && this.stage <= 3)
+          a.maxHp = a.hp = [1155, 1470, 1785][this.stage - 1];
         a.active = !king;
         a.atk = king ? 104 : 74;
         a.interval = king ? 1.1 : 0.96 / (a.cmd(1) ? 1.05 : 1);
@@ -309,8 +312,12 @@ export class CombatSim {
     }
     for (const id of this.deck) this.record('card' + id, id, UNITS[id].name);
   }
+  get openingSiege() {
+    return this.mode === 'campaign' && this.stage === 1 ? (this.factions[0] === 'horde' ? 150 : 246) : 0;
+  }
   get motionLayers() {
     const ids = new Set([...this.queues.flat(), ...vanguards[this.factions[0]]]);
+    if (this.openingSiege) ids.add(this.openingSiege);
     if (this.boss || this.sigils) for (const id of vanguards[this.factions[1]]) ids.add(id);
     for (const id of ids) {
       const pet = summons[id];
@@ -321,6 +328,17 @@ export class CombatSim {
   }
   get queue() {
     return this.queues[0];
+  }
+  private incomeRate(side: Side, double: boolean) {
+    const bonus = side ? 0 : (lit(this.command, 7) ? 0.02 : 0) + (double && lit(this.command, 9) ? 0.02 : 0);
+    return (double ? 2 : 1) * (1 + bonus) / 2.4;
+  }
+  secondsToAfford(cost: number) {
+    const missing = Math.max(0, cost - this.energy);
+    const untilDouble = Math.max(0, 60 - this.elapsed);
+    const normal = this.incomeRate(0, false);
+    return missing <= untilDouble * normal ? missing / normal :
+      untilDouble + (missing - untilDouble * normal) / this.incomeRate(0, true);
   }
   get energy() {
     return this.elixir[0];
@@ -752,6 +770,15 @@ export class CombatSim {
         this.settle(!a.side, '加时绝杀');
         return;
       }
+      this.onMetric?.('breach', this.crowns[a.side], a.side);
+      if (!a.side && this.crowns[0] === 1 && this.openingSiege) {
+        for (const offset of [-0.6, 0.6]) {
+          const ally = this.spawn(0, this.openingSiege, b.x + offset, 4.6, true)!;
+          ally.ledger = this.record('relief', this.openingSiege, '援军 · ' + UNITS[this.openingSiege].name);
+        }
+        this.banner('首塔攻破 · 护送攻城援军，直取主堡');
+        return;
+      }
       this.banner((a.side ? '敌军' : '我方') + '攻破' + (b.x < 0 ? '左' : '右') + '塔 · 跨河部署解锁');
       return;
     }
@@ -901,7 +928,7 @@ export class CombatSim {
       limit = Infinity;
     if (awake) {
       a.skillCD = skillCooldown(spec, u.rarity, a.has(3));
-      this.onMetric?.('skill', id, a.side);
+      if (a.ledger?.key !== 'relief') this.onMetric?.('skill', id, a.side);
       if (id === 244) this.storms.push({ source: a, x: b.x, z: b.z, next: this.elapsed + stormDelay, left: 2 });
       if (id === 144) {
         a.tempest = frostDuration;
@@ -1290,8 +1317,7 @@ export class CombatSim {
   private frame(dt: number) {
     const double = this.elapsed >= 60;
     for (const side of [0, 1] as const) {
-      const rate = 1 + (side ? 0 : (lit(this.command, 7) ? 0.02 : 0) + (double && lit(this.command, 9) ? 0.02 : 0));
-      this.elixir[side] = Math.min(10, this.elixir[side] + (dt * (double ? 2 : 1) * rate) / 2.4);
+      this.elixir[side] = Math.min(10, this.elixir[side] + dt * this.incomeRate(side, double));
     }
     this.elapsed += dt;
     if (!double && this.elapsed >= 60) this.banner('⚡ 双倍圣水 2×', '#f69bff');

@@ -15,6 +15,7 @@ type Row=[number,number,string,string,string,string,string,number,string];
 type Batch={u:string;s:string;rows:Row[]};
 let enabled=false,player='',session='',seq=0,last=0,input=0;
 let match='',finished=false,rating='',abandoned=false;
+let currentSim:CombatSim|undefined;
 let pageName=()=>'hall', faction=():FactionId|''=>'';
 let backlog:Batch[]=[], sending=false,failures=0,nextAttempt=0;
 const safe=(value:string|number)=>/^[a-zA-Z0-9._:-]{1,40}$/.test(String(value))?String(value):'';
@@ -80,6 +81,7 @@ function start(){
  }catch{enabled=false}
 }
 function stop(){
+ currentSim=undefined;
  enabled=false;backlog=[];player=session=match='';save();
  try{localStorage.removeItem(ident)}catch{}
 }
@@ -92,13 +94,18 @@ export function privacyEntry(){
  return '<button type="button" class="af-privacy" data-action="privacy">匿名统计 · '+(enabled?'已开启':'已关闭')+'</button>';
 }
 export function privacyPanel(){
- return '<div class="af-policy"><h2>游玩统计</h2><p>用于了解哪些卡好用、哪里容易卡关。本站用一个随机浏览器编号，记录进入时间、前台活跃时长、页面和按钮、出牌、战技、对局结果与自选评价，统计回访。</p><p>数据保存在自有服务器，明细保留 90 天，滚动备份另保留最近 7 份。不采集姓名、聊天、精确位置或设备指纹。关闭后停止发送，清除本机编号和待发送记录，不影响游戏进度。</p>'+
+ return '<div class="af-policy"><h2>游玩统计</h2><p>用于了解哪些卡好用、哪里容易卡关。本站用一个随机浏览器编号，记录进入时间、前台活跃时长、页面和按钮、出牌、部署提示、战技、破塔、对局结果、奖励领取与自选评价，统计回访。</p><p>数据保存在自有服务器，明细保留 90 天，滚动备份另保留最近 7 份。不采集姓名、聊天、精确位置或设备指纹。关闭后停止发送，清除本机编号和待发送记录，不影响游戏进度。</p>'+
  (privacyLock?'<p>已按浏览器隐私设置关闭统计。</p>':'<button data-action="privacy-change" class="primary">'+(enabled?'关闭统计':'开启统计')+'</button>')+'</div>';
 }
 export function feedback(){
  if(!enabled||!finished||!match)return '';
- const labels=[['fun','过瘾'],['close','势均力敌'],['stuck','太僵持'],['easy','太简单'],['hard','太难'],['lag','不流畅']];
- return '<section class="af-feedback" aria-label="本局体验"><small>'+(rating?'已记录，可改选':'这局打得怎么样？可跳过')+'</small><div>'+labels.map(([v,label])=>'<button type="button" data-action="feedback" data-value="'+v+'" aria-pressed="'+(rating===v)+'">'+label+'</button>').join('')+'</div></section>';
+ const labels=[['fun','🔥 过瘾'],['stuck','🧱 太僵持'],['lag','🐢 卡顿']];
+ return '<section class="af-feedback" aria-label="本局体验"><div>'+labels.map(([v,label])=>'<button type="button" data-action="feedback" data-value="'+v+'" aria-pressed="'+(rating===v)+'">'+label+'</button>').join('')+'</div></section>';
+}
+function leaveMatch(reason:'back'|'pagehide'){
+ const s=currentSim;
+ if(s)push('checkpoint',s.crowns.join('-'),reason,s.elapsed*1000);
+ push('leave',reason);
 }
 function entry(){
  const now=performance.now();
@@ -139,7 +146,7 @@ export const metrics={
   });
   window.addEventListener('pagehide',()=>{
    pulse();last=0;
-   if(match&&!finished){abandoned=true;push('leave','pagehide')}
+   if(match&&!finished){abandoned=true;leaveMatch('pagehide')}
    push('exit');void flush(true);
   });
   window.addEventListener('pageshow',e=>{
@@ -152,17 +159,25 @@ export const metrics={
  begin(mode:string,map:string,stage:number,sim?:CombatSim){
   if(!enabled)return;
   pulse();match=token();finished=abandoned=false;rating='';
+  currentSim=sim;
   push('start',mode,map,stage);
+  if(sim && mode==='campaign' && stage===1)push('opening','v2');
   if(sim)sim.onMetric=(kind,id,side)=>push(kind,id,side?'enemy':'ally',sim.elapsed*1000);
   void flush();
  },
  finish(r:BattleSettlementReport){
   if(!match||finished)return;
-  pulse();finished=true;
+  pulse();finished=true;currentSim=undefined;
   push('finish',r.reason==='认输'?'surrender':r.reason==='平局'?'draw':r.victory?'win':'loss',r.crowns.join('-'),r.durationSec);
   void flush();
  },
- leave(){if(match){pulse();if(!finished&&!abandoned)push('leave','back');match='';finished=false}},
+ leave(){if(match){pulse();if(!finished&&!abandoned)leaveMatch('back');currentSim=undefined;match='';finished=false}},
+ attempt(kind:'no_elixir'|'bad_zone'|'hand_only',id:number,seconds:number){
+  if(match&&!finished)push(kind,id,'',seconds*1000);
+ },
+ reward(){
+  if(match&&finished){push('reward','double',window.azerothRewardedVideo?'host':'demo');void flush()}
+ },
  select(id:number){if(match&&!finished)push('button','card',id)},
  preview(id:number){push('demo',id)},
  vote(v:string){if(match&&finished&&v!==rating){rating=v;push('vote',v);void flush()}},
