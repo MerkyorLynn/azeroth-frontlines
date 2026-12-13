@@ -348,7 +348,18 @@ export class CombatEffects {
             : kind === 'chain'
               ? 0xb58aff
               : 0xffc87b;
-        if (kind === 'heal_wave') {
+        if (q.id === 240) {
+          // A low halo marks the caster, a short gold star rises above his blade.
+          const width = 2.45 + 1.55 * k;
+          this.draw(q.x, q.z, width, width * 0.55, 0xffce55, 0.84 * intensity, 1);
+          this.draw(q.x, q.z, width * 0.87, width * 0.47, 0xfff5c4, 0.6 * intensity, 1);
+          this.draw(q.x, q.z, 0.92, 1.62, 0xffe795, intensity, 8, 0, 0, q.h + 0.25 + 0.92 * k);
+          for (let j = 0; j < 6; j++) {
+            const angle = (tau * j) / 6 + k * 0.6;
+            this.draw(q.x + Math.cos(angle) * 1.11, q.z + Math.sin(angle) * 0.83,
+              0.25, 0.44, 0xffdb79, intensity, 8, k, 0, 0.15 + k * (0.9 + 0.45 * (j % 2)));
+          }
+        } else if (kind === 'heal_wave') {
           for (let j = 0; j < 5; j++)
             this.draw(
               q.x + Math.sin(j * 2.4) * 1.5,

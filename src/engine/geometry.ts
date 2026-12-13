@@ -31,11 +31,15 @@ export function displace(a: Mover, dx: number, dz: number) {
     clampGroundPositionOutOfRiver(a, z);
   }
 }
-export function waypoint(a: Mover, t: Point): Point {
+// A deployed pair uses two different files inside the same legal bridge corridor.
+function bridgeX(a: Mover, file: number) {
+  return a.lane + (file ? 0.81 * file : clamp(a.x - a.lane, -BRIDGE_SPAN, BRIDGE_SPAN));
+}
+export function waypoint(a: Mover, t: Point, file = 0): Point {
   if (a.isFlying) return t;
   if (a.crossing) {
     if (a.z * a.crossing < MOUTH - 0.025)
-      return { x: clamp(a.x, a.lane - BRIDGE_SPAN, a.lane + BRIDGE_SPAN), z: MOUTH * a.crossing };
+      return { x: bridgeX(a, file), z: MOUTH * a.crossing };
     a.crossing = 0;
   }
   // Steer out of a bridge before changing lanes, even when the target disappears.
@@ -49,7 +53,7 @@ export function waypoint(a: Mover, t: Point): Point {
     const rightCost = Math.abs(a.x - BRIDGE_X) + 0.55 * Math.abs(t.x - BRIDGE_X);
     a.lane = Math.abs(t.z) <= BANK ? laneAt(t.x) : leftCost <= rightCost ? -BRIDGE_X : BRIDGE_X;
     const bank = Math.sign(a.z) || 1;
-    const bx = clamp(a.x, a.lane - BRIDGE_SPAN, a.lane + BRIDGE_SPAN);
+    const bx = bridgeX(a, file);
     if (Math.abs(a.x - bx) > 0.08)
       return { x: bx, z: bank * Math.max(MOUTH, Math.min(Math.abs(a.z), MOUTH + 0.35)) };
     a.crossing = -bank;

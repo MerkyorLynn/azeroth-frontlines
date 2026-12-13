@@ -15,7 +15,7 @@ async function run() {
   try {
     for (const side of ['horde', 'alliance']) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-      page.setDefaultTimeout(12000);
+      page.setDefaultTimeout(process.env.FRONTLINES_URL ? 90000 : 12000);
       page.on('pageerror', (e) => report.errors.push(e.message));
       page.on('response', (r) => {
         if (r.status() >= 400) report.errors.push(r.url());
@@ -30,8 +30,13 @@ async function run() {
       await click('choose-faction', side);
       for (const key of ['guide-red', 'guide-deck', 'guide-fight']) await click(key);
       await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle?.mode === 'campaign');
+      // A prior idle gap at the hall can satisfy networkidle before the match downloads begin.
+      // Require the actual first two decks (16 cards and one companion) to be ready on the GPU.
+      await page.waitForFunction(() => {
+        const m = window.__AZEROTH_DEBUG__.getState().battle?.graphics?.motion;
+        return m && m.loaded === m.requested && m.loaded >= 17 && m.interpolated >= 16;
+      });
       await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(700);
       const rows = await page.evaluate(() =>
         performance
           .getEntriesByType('resource')
@@ -48,7 +53,8 @@ async function run() {
       };
       console.log(side, stat);
       report.factions[side] = { ...stat, used, rows };
-      assert(stat.flow >= 8 && stat.flow <= 20);
+      assert.equal(stat.flow, 16);
+      assert.equal(stat.images, 17);
       assert(!rows.some(([f]) => f.includes('.study.bin') || f.includes('study.worker') || f.startsWith('strides/')));
       await page.close();
     }

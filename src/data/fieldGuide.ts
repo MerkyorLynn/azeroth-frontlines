@@ -144,7 +144,7 @@ export function fieldGuide(id: number, mask: number, faction: FactionId, command
     );
   if (u.healerFollow)
     traits.push(
-      `跟随非治疗友军，每 ${mask & 512 ? 1.6 : 1.9} 秒为 ${mask & 32 ? 5 : 4} 格内生命比例最低的这类伤兵恢复攻击力的 110%。`,
+      `随前排推进，进入自身射程才停步攻击。每 ${mask & 512 ? 1.6 : 1.9} 秒为 ${mask & 32 ? 5 : 4} 格内生命比例最低的非治疗友军恢复攻击力的 110%。`,
     );
   if (u.attackType === 'pierce') traits.push('命中轻甲敌兵时使其减速 18%，持续 1.2 秒。');
   if (u.tankTaunt) traits.push('吸引近处守军的注意。');

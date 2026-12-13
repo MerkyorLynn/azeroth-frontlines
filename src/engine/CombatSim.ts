@@ -237,6 +237,7 @@ export class CombatSim {
   }
   private nextAI = 1.6;
   private pushLane = -BRIDGE_X;
+  private readonly partners = new WeakMap<Actor, Actor>();
   private follow = false;
   private readonly matchId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
   constructor(
@@ -460,8 +461,13 @@ export class CombatSim {
       return false;
     const squad = UNITS[id].spawnCount === 2;
     const center = squad ? clamp(x, -EDGE_X + 0.4, EDGE_X - 0.4) : x;
-    if (!this.spawn(side, id, center - (squad ? 0.4 : 0), z)) return false;
-    if (squad) this.spawn(side, id, center + 0.4, z);
+    const left = this.spawn(side, id, center - (squad ? 0.4 : 0), z);
+    if (!left) return false;
+    if (squad) {
+      const right = this.spawn(side, id, center + 0.4, z)!;
+      this.partners.set(left, right);
+      this.partners.set(right, left);
+    }
     this.elixir[side] -= cost;
     this.spent[side] += cost;
     q[slot] = q.splice(4, 1)[0];
@@ -879,7 +885,7 @@ export class CombatSim {
     a.strikes++;
     a.run = 0;
     this.onWeapon?.(u, a.x, awake);
-    const color = (awake && spec.color) || tint(u.faction);
+    const color = id === 240 ? '#ffda77' : (awake && spec.color) || tint(u.faction);
     if (u.projectileKind || id === 147)
       this.onFx?.({ kind: 'shot', from: a, to: b, color, size: u.artillery ? 10 : u.attackType === 'pierce' ? 4 : 7 });
     const cleave =
@@ -1030,7 +1036,7 @@ export class CombatSim {
     }
     effects(b);
   }
-  private companion(a: Actor) {
+  private companion(a: Actor, target: Actor, range: number) {
     const near = this.units
       .filter((v) => v !== a && v.hp > 0 && v.side === a.side && !v.unit!.healerFollow && distance(a, v) < 8)
       .sort((x, y) => distance(a, x) - distance(a, y));
@@ -1042,7 +1048,22 @@ export class CombatSim {
       this.heal(a, hurt[0], a.atk * 1.1);
       if (a.has(10)) for (const v of hurt.slice(1, 4)) this.heal(a, v, a.atk * 0.45);
     }
-    return near[0];
+    // Healing is independent of movement. Only follow a lead that is actually
+    // closing on our target. Parked archers and trailing friends cannot veto an attack.
+    const d = distance(a, target);
+    if (a.crossing || d <= range + 1 || a.z * target.z <= 0 || Math.abs(a.z) <= BANK) return;
+    return near.find(v => !v.isFlying && v.z * a.z > 0 && Math.abs(v.z) > BANK &&
+      distance(a, v) > 2.25 && distance(v, target) < d - 1 && Math.abs(v.x - a.x) < 3.5);
+  }
+  private supportNeighbor(a: Actor) {
+    let near: Actor | undefined;
+    let best = 2.35;
+    for (const v of this.units) {
+      if (v === a || v.side !== a.side || v.hp <= 0 || !v.unit!.healerFollow || v.summonName || v.lane !== a.lane) continue;
+      const gap = distance(a, v);
+      if (gap < best) { best = gap; near = v; }
+    }
+    return near;
   }
   private frostField(a: Actor, point: { x: number; z: number }, radius: number, scale: number) {
     for (const v of this.units) {
@@ -1118,7 +1139,7 @@ export class CombatSim {
     const b = this.target(a),
       d = distance(a, b);
     const rushing = a.rushUntil > this.elapsed;
-    const companion = !rushing && u.healerFollow && !a.summonName ? this.companion(a) : undefined;
+    const companion = !rushing && u.healerFollow && !a.summonName ? this.companion(a, b, a.range) : undefined;
     if (!rushing && a.root <= 0 && u.archetype === 'ranged' && a.stepCD <= 0) {
       const threat = this.units.find(
         (v) => this.eligible(a, v) && v.unit!.archetype === 'melee' && distance(a, v) < 1.9,
@@ -1187,20 +1208,40 @@ export class CombatSim {
       return;
     }
     let goal: Point = b;
-    if (companion) {
-      if (distance(a, companion) < 2.25 && !a.crossing) {
-        syncKinematics();
-        return;
-      }
-      goal = companion;
-    }
-    const next = waypoint(a, goal);
+    const mate = u.spawnCount === 2 ? this.partners.get(a) :
+      u.healerFollow && !a.summonName ? this.supportNeighbor(a) : undefined;
+    const together = mate && mate.hp > 0 && Math.abs(mate.z - a.z) < 2.5 &&
+      Math.abs(mate.x - a.x) < 3.1 && a.lane === mate.lane;
+    const file = together ? (a.x < mate.x || (a.x === mate.x && a.gaitSeed < mate.gaitSeed) ? -1 : 1) : 0;
+    // Aim either side of a shared building. Always check attacks against the actual target.
+    if (file && !b.unit && a.z * b.z > 0 && Math.abs(a.z) > BANK)
+      goal = { x: b.x + file * 0.91, z: b.z };
+    const next = waypoint(a, goal, file);
     const length = distance(a, next);
     if (length < 0.001) {
       syncKinematics();
       return;
     }
-    if (Math.abs(next.x - a.x) > 0.18) a.right = next.x > a.x;
+    let dx = (next.x - a.x) / length, dz = (next.z - a.z) / length;
+    if (companion && next === goal) {
+      // Bias the route toward the front line without replacing the destination.
+      const gap = distance(a, companion);
+      dx += 0.36 * (companion.x - a.x) / gap;
+      dz += 0.36 * (companion.z - a.z) / gap;
+      const norm = Math.hypot(dx, dz);
+      dx /= norm;
+      dz /= norm;
+    }
+    if (together && next === goal && Math.abs(a.z) > BANK + 0.16 && Math.abs(dz) > 0.35) {
+      // Close ranks along the direction of travel only. Open a lateral gap at walking speed.
+      const clearance = clamp((d - range) / 0.85, 0, 1);
+      const spread = clamp((1.65 - Math.abs(mate.x - a.x)) * 1.75, 0, 1.45);
+      dx += file * spread * clearance;
+      const norm = Math.hypot(dx, dz);
+      dx /= norm;
+      dz /= norm;
+    }
+    if (Math.abs(dx * length) > 0.18) a.right = dx > 0;
     else if (Math.abs(b.x - a.x) > 0.22) a.right = b.x > a.x;
     a.run += dt;
     const step = Math.min(
@@ -1208,7 +1249,7 @@ export class CombatSim {
       a.speed * (a.charged ? 1.55 : 1) * (1 - a.slow) * (rushing ? 1.48 : a.haste > 0 ? 1.2 : 1) * dt,
     );
     a.moving = true;
-    displace(a, ((next.x - a.x) * step) / length, ((next.z - a.z) * step) / length);
+    displace(a, dx * step, dz * step);
     const moved = Math.hypot(a.x - prevX, a.z - prevZ);
     const lastFoot = Math.floor(a.stride / 2);
     a.stride += moved * a.footRate;
