@@ -15,10 +15,10 @@ const squads = [
   [136, 144, 145, 103, 122, 108, 101, 107, 103, 101, 108],
   [244, 144, 145, 201, 204, 206, 207, 220, 206, 204, 201, 220, 207],
 ];
-if(originCrowd) {
-  squads[0].splice(6,2,133,135);
-  squads[1].splice(6,2,245,243);
-  if(squads.flat().filter(id=>[133,135,245,243].includes(id)).length!==4)throw Error('gold ally fixture');
+if (originCrowd) {
+  // Samuro brings a mirror. Give it the reserve shaman's place so the actual formation stays 15 vs 15.
+  squads[0] = [136, 144, 145, 103, 122, 108, 133, 135, 103, 101];
+  squads[1].splice(6, 2, 245, 243);
 }
 if (myths) for (const side of [0, 1] as const) sim.queues[side].splice(0, 8, ...squads[side].slice(0, 8));
 const field = new Battlefield3D(document.querySelector('#field')!, sim, new SymphonicAudioEngine(true, 0), () => {});
@@ -46,6 +46,15 @@ for (const side of [0, 1] as const)
     a.maxHp = a.hp = 100000;
   }
 if (myths) {
+  if (originCrowd) {
+    for (const side of [0, 1]) {
+      if (sim.units.filter((a) => a.side === side).length !== 15) throw Error('Uneven origin fixture');
+    }
+    if (sim.units.filter((a) => a.summonName === '镜像').length !== 1) throw Error('Missing Samuro mirror');
+    for (const id of [133, 135, 245, 243]) {
+      if (!sim.units.some((a) => a.unit?.id === id && !a.summonName)) throw Error('Missing gold hero ' + id);
+    }
+  }
   if (sim.units.length !== 30) throw new Error('Expected 30 including companions, saw ' + sim.units.length);
   for (const a of sim.units) a.hp = a.maxHp = 100000;
 }
