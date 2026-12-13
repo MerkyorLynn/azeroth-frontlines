@@ -531,7 +531,8 @@ export class PlayerStore {
     if (this.unlockAll && r.mode === 'campaign' && !d.rapidSeen) {
       const next = r.stageNumber + Number(r.victory);
       if (r.rapid) d.rapidSeen = true;
-      else if (r.reason !== '认输' && r.stageNumber % 5 !== 0 && next % 5 !== 0) {
+      // Stage one belongs to the talent lesson. Don't consume the invite on a retry, either.
+      else if (r.stageNumber >= 2 && r.reason !== '认输' && r.stageNumber % 5 !== 0 && next % 5 !== 0) {
         r.rapidOffer = next;
         d.rapidSeen = true;
       }

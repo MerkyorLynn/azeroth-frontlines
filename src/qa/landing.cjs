@@ -119,13 +119,42 @@ console.log('QA',out);
    if(h){await action('double').tap();await page.waitForFunction(()=>document.querySelector('[data-action=double]').disabled,{},{timeout:12000})}
    assert.equal(await arrows(),startArrows);
    const invite=action('try-rapid');
-   assert.equal(await invite.count(),1);
-   assert.equal(await invite.getAttribute('data-value'),'2');
-   await page.waitForTimeout(h?1600:350);
-   await snap('pace-invite');
-   await (h?invite:action('again')).tap();
-   assert.equal((await state()).rapid,h);
-   assert((await state()).energy>=(h?6.5:5));
+   assert.equal(await invite.count(),0);
+   assert.equal(await action('guide-talents').count(),1);
+   const checkFooter=async step=>{
+    const pane=page.locator('.outcome-scroll');
+    const check=()=>page.locator('.outcome .actions button').evaluateAll(els=>els.map(el=>{
+      const b=el.getBoundingClientRect();
+      return b.left>=0 && b.top>=0 && b.bottom<=innerHeight && b.right<=innerWidth
+        && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)) ? b.y : -1;
+    }));
+    for(const [width,height] of [[320,568],[375,620],[390,670],[568,320],[844,390],[390,844]]){
+      await page.setViewportSize({width,height});
+      await pane.evaluate(el=>el.scrollTop=0);
+      await page.waitForTimeout(100);
+      const top=await check();
+      assert(top.length===2 && top.every(y=>y>=0),[step,width,height,top].join(' '));
+      const cta=step==='talent'?action('guide-talents'):invite;
+      assert(await cta.evaluate(el=>{
+        const b=el.getBoundingClientRect();
+        const pane=el.closest('.outcome-scroll').getBoundingClientRect();
+        return b.top>=pane.top && b.bottom<=pane.bottom && b.left>=pane.left && b.right<=pane.right
+          && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+      }),[step,width,height,'CTA clipped'].join(' '));
+      if(h) await snap(step+'-'+width+'x'+height);
+      await pane.evaluate(el=>{ for(const d of el.querySelectorAll('details'))d.open=true; el.scrollTop=el.scrollHeight; });
+      assert.deepEqual(await check(),top);
+      assert(await action('double').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.outcome .actions').getBoundingClientRect().top+1));
+      await pane.evaluate(el=>{ for(const d of el.querySelectorAll('details'))d.open=false; el.scrollTop=0; });
+    }
+   };
+   await page.waitForSelector('#message.show',{state:'hidden'});
+   await page.waitForTimeout(350);
+   await checkFooter('talent');
+   assert(!events.some(r=>r[2]==='pace_offer'));
+   await action('again').tap();
+   assert.equal((await state()).rapid,false);
+   assert((await state()).energy>=5);
    assert.equal((await state()).towers[3].hp,1470);
    assert.match(await page.locator('.drop-note').innerText(),/攻城/);
    await action('card',0).tap();
@@ -133,7 +162,20 @@ console.log('QA',out);
    await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle.units.some(u=>u.faction===window.__AZEROTH_DEBUG__.getState().faction));
    await page.waitForTimeout(3500);
    assert.equal(await page.locator('.arrow-lesson').count(),0);
-   await settle(); assert.equal(await invite.count(),0); assert.equal(await arrows(),startArrows+1); await action('home').tap();
+   await settle(); assert.equal(await arrows(),startArrows+1);
+   assert.equal(await action('guide-talents').count(),0);
+   assert.equal(await invite.count(),1);
+   assert.equal(await invite.getAttribute('data-value'),'3');
+   await page.waitForTimeout(350);
+   await checkFooter('invite');
+   await snap('pace-invite');
+   await (h?invite:action('again')).tap();
+   assert.equal((await state()).stage,3);
+   assert.equal((await state()).rapid,h);
+   assert((await state()).energy>=(h?6.5:5));
+   await page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(false));
+   assert.equal(await invite.count(),0);
+   await action('home').tap();
    await page.waitForSelector('.try-seals');
    await snap('seals');
    await action('launch','practice').tap();

@@ -221,15 +221,76 @@
   box-shadow: 0 0 6px #043b26;
   z-index: 2;
 }
+/* Keep the buttons outside the scrollport so they never cover the last reward. */
+.modal.result {
+  padding: 0;
+  height: 680px;
+  max-height: min(94dvh, 100dvh - 24px);
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+}
+.modal.result:has(.pace-invite) {
+  height: 560px;
+}
 .outcome {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
   text-align: center;
 }
-.outcome > .relic {
-  width: 75px;
+.outcome-scroll {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: safe center;
+  padding: clamp(12px, 2.6dvh, 24px) clamp(12px, 4vw, 26px) 16px;
+  scroll-padding-block: 12px;
 }
-.outcome .actions,
+.outcome-summary > .relic {
+  width: clamp(48px, 8dvh, 75px);
+}
+.outcome .actions {
+  padding: 10px 8px max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(#1b293eed, #10192bf5);
+  border-top: 1px solid #e5bd733d;
+  box-shadow: 0 -4px 14px #070d1a30;
+}
+.outcome .actions button {
+  min-height: 44px;
+  min-width: min(34%, 138px);
+}
 .outcome details {
   margin-top: 15px;
+}
+@media (max-height: 480px) {
+  .outcome-scroll { padding-block: 8px 12px; }
+  .outcome-summary > .relic { display: none; }
+  .outcome-scroll h2, .outcome-scroll p { margin-block: 4px; }
+  .outcome .actions { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+}
+@media (min-width: 530px) and (max-height: 480px) {
+  .outcome-overview:has(.first-lesson, .pace-invite) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
+    align-items: center;
+    gap: 14px;
+  }
+  .outcome-summary .income { font-size: 13px; gap: 4px 9px; }
+  .outcome-summary > p { font-size: 12px; }
+  .outcome-overview .af-feedback { margin: 0; }
+  .outcome-overview :is(.first-lesson, .pace-invite) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    margin: 0;
+    padding: 10px;
+    font-size: 14px;
+  }
+  .outcome-overview .first-lesson .relic { display: none; }
+  .outcome-overview .first-lesson p { font-size: 13px; text-wrap: balance; }
+  .outcome-overview .first-lesson button { width: 100%; }
 }
 .outcome summary {
   cursor: pointer;

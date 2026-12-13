@@ -19,9 +19,13 @@ for (const faction of ['horde','alliance']) for (const side of [0,1]) for(const 
   assert(sim.canDeploy(side,-4*lane,-across*3));
 }
 console.log('PASS 8 directional pocket boundaries');
+let invitationCases=0;
 for (const faction of ['horde','alliance']){
   for (const [mode,stage,fast,won,reason,expected] of [
-    ['campaign',1,false,true,'对战结束',2],['campaign',1,false,false,'对战结束',1],
+    ['campaign',1,false,true,'对战结束',undefined],['campaign',1,false,false,'对战结束',undefined],
+    ['campaign',1,false,false,'平局',undefined],['campaign',2,false,false,'认输',undefined],
+    ['campaign',2,false,true,'对战结束',3],['campaign',2,false,false,'对战结束',2],
+    ['campaign',3,false,true,'对战结束',4],['campaign',2,true,false,'对战结束',undefined],
     ['campaign',2,false,false,'平局',2],['campaign',1,false,false,'认输',undefined],
     ['campaign',4,false,true,'对战结束',undefined],['campaign',5,false,false,'对战结束',undefined],
     ['campaign',1,true,true,'对战结束',undefined],['arena',1,false,true,'对战结束',undefined],
@@ -35,10 +39,22 @@ for (const faction of ['horde','alliance']){
     assert.equal(report.rapidOffer,expected);
     const next=new CombatSim(new PlayerStore(clock,storage,true),{mode:'campaign',stage:2,ai:false});
     assert.equal(next.settle(true).rapidOffer,expected||fast?undefined:3);
+    invitationCases++;
   }
-  assert.equal(match(faction,{},false).settle(true).rapidOffer,undefined);
+  assert.equal(match(faction,{stage:2},false).settle(true).rapidOffer,undefined);
+  const storage=memoryStore(), clock=()=>'2026-12-13';
+  const run=(side,stage,won)=>{
+    const store=new PlayerStore(clock,storage,true);
+    store.switchFaction(side);
+    return new CombatSim(store,{mode:'campaign',stage,ai:false}).settle(won).rapidOffer;
+  };
+  assert.equal(run(faction,1,false),undefined);
+  assert.equal(run(faction,1,true),undefined);
+  assert.equal(run(faction,2,true),3);
+  assert.equal(run(faction==='horde'?'alliance':'horde',2,true),undefined);
+  invitationCases+=2; // Collection mode and a cross-faction retry sequence.
 }
-console.log('PASS 22 invitation cases including repeat sessions and boss boundaries');
+console.log('PASS',invitationCases,'invitation cases including retries, cross-faction saves and boss boundaries');
 let pulls=0, skipped=0, opportunities=0;
 for(const u of Object.values(UNITS)) for(const shield of [false,true]) for(const x of [-4.2,4.2]) for(const hz of [30,60,120]){
   const h=u.faction!=='horde';

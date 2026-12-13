@@ -178,7 +178,7 @@ function finish(r: BattleSettlementReport) {
   overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
   if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
     const other = r.playerFaction === 'horde' ? '联盟' : '部落';
-    overlay.querySelector('.outcome .actions')?.insertAdjacentHTML('afterend',
+    overlay.querySelector('.outcome-scroll')?.insertAdjacentHTML('beforeend',
       '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 51 张牌</p>');
   }
 }
