@@ -196,3 +196,51 @@ with tempfile.TemporaryDirectory() as tmp:
     assert today()['invites_since']==dict(offers=6,clicks=5,starts=3,finishes=2)
     assert store.report(1,clock=mid+store.DAY+2000)['invites_since']['offers']==0
     print('PASS post-cutover stage 2+, first-win exclusion, stage-2 retry, duplicate taps, manual switch, intervening game, missing start, surrender, midnight')
+
+    # Match time, not the arrival time of a warning, determines its cohort.
+    store.DB=Path(tmp)/'snap-tests.sqlite3'
+    store.init()
+    cut=int(dt.datetime.fromisoformat('2026-12-13T08:10:00+00:00').timestamp()*1000)
+    assert store.SNAP_CUTOVER==cut
+    empty=dict(starts=0,triggered=0,events=0,per_game=None)
+    assert today()['bad_zone_compare']==dict(cutover=cut,before=empty,after=empty)
+    send('1','1',cut-2,[(1,'start','arena','map','a',1),  # 16:09:59.999
+                         (2,'bad_zone','204','','a',0),(3,'bad_zone','204','','a',1)])
+    send('2','2',cut-1,[(1,'start','rapid','map','a',1)])  # 16:10, same match ID, different browser
+    send('3','3',cut-8,[(1,'start','campaign','map','b',1),(2,'finish','loss','0-1','b',40)])
+    send('4','4',cut,[(1,'bad_zone','204','','a',1)])  # missing start
+    assert today()['bad_zone_compare']==dict(cutover=cut,
+        before=dict(starts=2,triggered=1,events=2,per_game=1.0),
+        after=dict(starts=1,triggered=0,events=0,per_game=0.0))
+    send('4','5',cut-1,[(1,'start','sigils','map','a',1)])
+    send('4','6',cut+1,[(1,'start','sigils','map','a',1)])  # repeated start
+    send('1','7',mid-2,[(1,'start','boss','map','c',5),(2,'bad_zone','136','','c',1)])
+    midnight=mid+store.DAY
+    send('5','8',midnight-2,[(1,'start','practice','map','d',1),(2,'bad_zone','204','','d',1)])
+    raw=snapshot()
+    snap=store.report(1,clock=midnight-1)['bad_zone_compare']
+    assert snap['before']==dict(starts=2,triggered=1,events=2,per_game=1.0)
+    assert snap['after']==dict(starts=3,triggered=2,events=2,per_game=2/3)
+    assert store.report(1,clock=midnight)['bad_zone_compare']==dict(cutover=cut,before=empty,after=empty)
+    assert store.report(2,clock=midnight)['bad_zone_compare']==snap
+    assert store.report(3,clock=midnight)['bad_zone_compare']['before']['starts']==3
+    assert snapshot()==raw
+    print('PASS bad_zone cutoff, zero games vs zero hits, retries, late starts, distinct visitors, cross-day games, no table writes')
+
+    store.DB=Path(tmp)/'midnight-tests.sqlite3'
+    store.init()
+    assert store.day(midnight-1)=='2026-12-13' and store.day(midnight)=='2026-12-14'
+    for uid in ('1','2'):
+        send(uid,uid,midnight-2,[(1,'enter','hall','','',0)])
+    assert store.report(2,clock=midnight-1)['cohorts'][0]['r1'] is None
+    assert store.report(2,clock=midnight)['cohorts'][0]['r1']==0
+    send('1','3',midnight-1,[(1,'enter','hall','','',0)])
+    send('1','4',midnight,[(1,'button','launch','','',0)])
+    send('2','5',midnight,[(1,'bad_zone','204','','a',1)])  # orphan cannot create a return
+    send('3','6',midnight,[(1,'enter','hall','','',0)])
+    report=store.report(2,clock=midnight+10)
+    new,prior=report['cohorts']
+    assert (prior['d'],prior['fresh'],prior['r1'],prior['r3'])==('2026-12-13',2,1,None)
+    assert (new['d'],new['fresh'],new['r1'])==('2026-12-14',1,None)
+    assert report['daily'][0]['users']==2
+    print('PASS Beijing 23:59:59.999 -> 00:00:00.000, D1 not due -> 0/2 -> 1/2, dedup and orphan exclusion')

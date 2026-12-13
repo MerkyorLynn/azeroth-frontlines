@@ -90,6 +90,26 @@ def ingest(batch,clock=None):
 # Local time of the verified main-site 51974c7 cutover. Older clients can stay open.
 INVITE_CUTOVER = int(dt.datetime(2026,12,13,15,10,tzinfo=ZONE).timestamp()*1000)
 
+# The game sends no build ID. Compare by first start time in Beijing,
+# including all modes and unfinished games. A late event stays with its match.
+SNAP_CUTOVER = int(dt.datetime(2026,12,13,16,10,tzinfo=ZONE).timestamp()*1000)
+
+def bad_zone_comparison(c,limits):
+    rows=c.execute("""WITH per_match AS (
+        SELECT u,m,min(CASE WHEN k='start' THEN t END) started,
+               sum(k='bad_zone') hits
+        FROM net_events WHERE k IN ('start','bad_zone') AND m<>''
+        GROUP BY u,m
+        HAVING min(CASE WHEN k='start' THEN d END) BETWEEN ? AND ?
+    ) SELECT started>=? AS after_cutover,count(*) starts,sum(hits>0) triggered,
+             sum(hits) events,avg(hits) per_game
+      FROM per_match GROUP BY after_cutover""",(*limits,SNAP_CUTOVER))
+    groups={key:dict(starts=0,triggered=0,events=0,per_game=None) for key in ('before','after')}
+    for row in rows:
+        values=dict(row)
+        groups['after' if values.pop('after_cutover') else 'before']=values
+    return dict(cutover=SNAP_CUTOVER,**groups)
+
 def report_views(c):
     """Read only main; TEMP objects are private to this single report snapshot."""
     # Lookup by browser and match over all retained days. A delayed start repairs
@@ -256,7 +276,8 @@ def report(span=7, uid='', offset=0, clock=None):
         keys=('offers','clicks','starts','finishes')
         invites={k:sum(g[k] for g in groups) for k in keys}
         current={k:sum(g[k] for g in groups if g['current']) for k in keys}
-        return dict(invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
+        return dict(bad_zone_compare=bad_zone_comparison(c,limits),
+          invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=totals,quality=quality_counts(c,limits),
           players=get("""SELECT u,min(t) a,max(t) b,count(distinct s) visits,sum(k='start') starts,sum(k='finish') games,
            sum(k='finish' and v='win') wins,sum(k='button') taps,sum(k='skill' AND x='ally') skills,

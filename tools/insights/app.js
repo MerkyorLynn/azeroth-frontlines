@@ -49,6 +49,16 @@ function desc(r){
  if(r.k==='finish')return name(r.v)+' · '+r.x+' · '+duration(r.n);
  return [who(r.v),name(r.x)].filter(x=>x!=='—').join(' · ');
 }
+function badZoneView(){
+ const z=data.bad_zone_compare;
+ if(!z)return '';
+ const cut=new Date(z.cutover+8*3600000).toISOString().slice(0,16).replace('T',' ');
+ return table('边缘磁吸上线前后 · 无效落点（bad_zone）','开局时间 对局数 触发局数 触发率 触发次数 局均次数',
+  [['切流前',z.before],['切流后',z.after]].map(([label,r])=>
+   [label,r.starts,r.triggered,ratio(r.triggered,r.starts),r.events,r.per_game==null?'—':r.per_game.toFixed(2)]))+
+  '<p>以北京时间 '+esc(cut)+' 为界，从这一分钟起开局计入切流后。按所选日期内的开局归组，含全部模式和未完赛对局。局均次数 = 无效落点总次数 ÷ 对局数。</p>'+
+  '<p>同一局跨过切流点或午夜，仍按开局时间统计。客户端未上报版本号和触点位置，旧页面可能继续运行，也无法区分贴边误触与敌方禁区拦截。</p>';
+}
 function openingView(){
  const invite=data.invites||{offers:0,clicks:0,starts:0,finishes:0};
  const current=data.invites_since;
@@ -58,6 +68,7 @@ function openingView(){
   tile('10 秒内下牌',ratio(n('within10'),n('starts')),n('within10')+' 局成功部署手牌')+
   tile('首关完赛率',ratio(n('finished'),n('starts')),n('finished')+' 局正常结算 · 目标 75%')+
   tile('攻破守卫塔',n('towers'),'完成过破塔的局数')+'</div>'+
+  badZoneView()+
   (current?table('疾速推荐 · 按原局归组','口径 推荐局数 点击尝试 实际开战 正常完赛 开战率',
     [['51974c7 上线后 · 第 2 关起',current],['所选区间 · 含首关',invite]].map(([label,g])=>
       [label,g.offers,g.clicks,g.starts,g.finishes,ratio(g.starts,g.offers)]))+
