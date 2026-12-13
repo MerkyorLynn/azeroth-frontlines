@@ -1,3 +1,4 @@
+import { art,skinButton } from './Epoch';
 import { ARENAS } from '../data/arenas';
 import { UNITS } from '../data/units';
 import { lit, tree } from '../data/talents';
@@ -43,17 +44,17 @@ export function briefing(s: PlayerStore, receipt = '', rapid = false) {
   if (red && s.unlockAll) {
     return `<main class="briefing muster ${side}" aria-labelledby="order-title">
       <div class="brief-art" aria-hidden="true"></div>
-      <div class="muster-portrait" style="background-image:url('./assets/ui/portraits/${hero.id}.webp')" aria-hidden="true"></div>
+      <div class="muster-portrait" data-epoch-stage="${hero.id}" style="background-image:url('${art(hero.id,s.data.origins.includes(hero.id))}')" aria-hidden="true"></div>
       <header><div class="brief-switch">${factionButtons(s)}</div>${button('skip-guide','跳过引导','brief-skip')}</header>
       <section class="muster-body">
         <div class="muster-leader">
           <small>${s.theme.name} · 第一关　/　${ARENAS[0].name}</small>
           <h1 id="order-title" tabindex="-1">${hero.name}</h1>
-          ${button('art-open','查看原画','muster-art',hero.id)}
+          ${button('art-open','查看原画','muster-art',hero.id)}${skinButton(hero.id,s.data.origins.includes(hero.id))}
           <p>${ability}</p>
         </div>
         <section class="muster-deck" aria-label="首战推荐卡组">
-          <div><b>首排先上手</b><span>均费 ${cost.toFixed(1)}</span></div>
+          <div><b>双统帅 · 第五张摸入巫妖王</b><span>均费 ${cost.toFixed(1)}</span></div>
           <div class="brief-cards">${cards(deck)}</div>
         </section>
         <div class="muster-go">
@@ -67,7 +68,7 @@ export function briefing(s: PlayerStore, receipt = '', rapid = false) {
   }
   return `<main class="briefing brief-${step} ${side}" aria-labelledby="order-title">
     <div class="brief-art" aria-hidden="true"></div>
-    ${red ? `<div class="oath-painting" aria-hidden="true" style="background-image:url('./assets/ui/portraits/${hero.id}.webp')"></div>` : ''}
+    ${red ? `<div class="oath-painting" aria-hidden="true" style="background-image:url('${art(hero.id,s.data.origins.includes(hero.id))}')"></div>` : ''}
     <header>${s.unlockAll ? '<div class="brief-switch">' + factionButtons(s) + '</div>' : `<div>${relic(s.theme.shield)}${s.theme.name} · 首战</div>`}
       <ol aria-label="备战进度">${steps}</ol>
       ${button('skip-guide', '跳过引导', 'brief-skip')}</header>

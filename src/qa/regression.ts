@@ -4,7 +4,7 @@ import { BANK, BRIDGE_X, ground, inRiver, screenX, screenZ, displace, PRINCESS_Z
 import { initial, perft } from '../engine/Chess';
 import { PlayerStore, memoryStore } from '../state/PlayerStore';
 import { verifyPowerCeiling, tree } from '../data/talents';
-import { ROSTER, UNITS, archetypes } from '../data/units';
+import { ROSTER, UNITS, FIRST_BATTLE_DECK, archetypes } from '../data/units';
 import { ARENAS, stageArena, ladderArena } from '../data/arenas';
 import { matchRewards } from '../data/economy';
 import { portraits } from '../data/sprites';
@@ -46,7 +46,7 @@ function verifyFirstBattle() {
       check(s.deck.join() === raw && read().data.firstStep === 'deck', 'read-only preview');
       s.autoDeck();
       const loaded = read();
-      const [front, range, red] = loaded.deck.map((id) => UNITS[id]);
+      const [front, range, , red] = loaded.deck.map((id) => UNITS[id]);
       check(
         loaded.data.firstStep === 'ready' &&
           loaded.deck.join() === preview.join() &&
@@ -54,7 +54,7 @@ function verifyFirstBattle() {
           loaded.deck.every((id) => loaded.army.cards[id]?.owned) &&
           front.roleClass === 'tank' &&
           range.canTargetAir &&
-          red.id === first &&
+          red.id === first && (!trial || (loaded.deck[4]===144 && loaded.deck.slice(0,3).every(i=>UNITS[i].elixirCost===2))) &&
           front.elixirCost + range.elixirCost <= 5,
         'opener held across reload',
       );
@@ -63,7 +63,7 @@ function verifyFirstBattle() {
       new CombatSim(loaded, { mode: 'campaign', stage: 1, ai: false }).settle(false, '认输');
       check(!read().introduced && read().canSwitch === trial, 'practice and surrender do not skip the mission');
       const combat = new CombatSim(loaded, { mode: 'campaign', stage: 1, ai: false });
-      check(combat.deploy(0, 4.2, 2.5) && combat.deploy(1, 4.2, 3.3) && combat.queue[2] === first, '5-elixir opening');
+      check(combat.deploy(0, 4.2, 2.5) && combat.deploy(1, 4.2, 3.3) && combat.queue[3] === first, '5-elixir opening');
       combat.settle(trial);
       const final = read();
       check(
@@ -240,9 +240,9 @@ export async function verifyIntegration() {
     );
     while (store.day.ads < 10) check((await train()).ok, 'training');
     if (day === 1) {
-      for (let i = 0; i < 29; i++) check(store.upgrade(136), 'red shards');
+      for (let i = 0; i < 14; i++) check(store.upgrade(136), 'red shards');
       for (let i = 0; i < 12; i++) check(store.learn(136, i), 'red tree');
-      check(store.level(136) === 30 && !store.upgrade(136) && store.mask(136) === 4095, 'red max');
+      check(store.level(136) === 15 && !store.upgrade(136) && store.mask(136) === 4095, 'red max');
     }
     store.switchFaction('alliance');
     check(!(await store.watchRewardedAd('training', { id: 204 }, paid)).ok && store.day.ads === 10, 'shared cap');
@@ -530,7 +530,10 @@ export function verifyCollection() {
     check(
       s.deck.length === 8 &&
         new Set(s.deck).size === 8 &&
-        archetypes.every((t) => s.deck.some((id) => UNITS[id].archetype === t)),
+        s.deck.every((id,slot)=>id===FIRST_BATTLE_DECK[f][slot] && s.army.cards[id].owned) &&
+        s.deck.filter(id=>UNITS[id].rarity===5).length===2 &&
+        s.deck.reduce((sum,id)=>sum+UNITS[id].elixirCost,0)===28 &&
+        s.deck.some(id=>UNITS[id].canTargetAir),
       'auto deck',
     );
   }

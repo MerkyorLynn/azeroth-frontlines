@@ -56,20 +56,32 @@ export const motionSample = (a: Actor) => {
 export const motionCell = (a: Actor) => Math.floor(motionSample(a));
 export const FLOW_SIDE = 17;
 export const VECTOR_SIZE = FLOW_SIDE * FLOW_SIDE * 4;
+const painted=new Set([101,103,104,114,118,119,120,122,124,147,149,150,201,203,204,206,217,218,219,220,221,222,246,247]);
+export const paintingKey=(id:number,origins:readonly number[])=>painted.has(id)?id:
+  ([136,144,145,244].includes(id)&&origins.includes(id)?1000+id:0);
+export const strokeTime=(a:Actor)=>{
+  if(a.swing>0)return 11+Math.min(4.99,5*recovery(a));
+  if(a.windup>0)return 8+Math.min(2.99,a.windup*3);
+  if(a.stun>0 || a.flash>0)return 14;
+  if(airbornePose(a))return ((wingPhase(a)*8)/TAU)%8;
+  if(a.moving||a.gait>.22)return (a.stride*2)%8;
+  // A subtle weight shift between recovery and the planted idle.
+  return 15.69+.3*Math.sin(a.age*2.45+a.gaitSeed);
+};
 const vectors = new Map<number, Promise<Uint8Array | null>>();
-export function velocityFor(id: number, study = false) {
+export function velocityFor(id: number, study = false, paint=0) {
   if (id > 900) return Promise.resolve(null);
-  const key = study ? -id : id;
+  const key = study ? -id : paint ? paint+2000 : id;
   const cached = vectors.get(key);
   if (cached) return cached;
-  const work = fetch('./assets/motion/' + id + (study ? '.study.bin' : '.bin?v=2'))
+  const work = fetch(paint?'./assets/motion/era/'+paint+'.bin':'./assets/motion/' + id + (study ? '.study.bin' : '.bin?v=2'))
     .then(async (response) => {
       if (!response.ok) return null;
       if (!response.body) return null;
       const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
       const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
       const n = poseCount(UNITS[id].rarity);
-      return bytes.length === VECTOR_SIZE * (study ? n : packedCount(n)) ? bytes : null;
+      return bytes.length === VECTOR_SIZE * (paint ? 16 : study ? n : packedCount(n)) ? bytes : null;
     })
     .catch(() => null)
     .then((data) => {
@@ -80,11 +92,12 @@ export function velocityFor(id: number, study = false) {
   vectors.set(key, work);
   return work;
 }
-export const warmMotion = (deck: number[]) => {
+export const warmMotion = (deck: number[], origins:readonly number[]=[]) => {
   for (const id of deck) {
     if (spiritId(id)) void battleImage(spiritId(id)).catch(() => {});
-    void battleImage(id).catch(() => {});
-    void velocityFor(id);
+    const paint=paintingKey(id,origins);
+    void battleImage(id,paint).catch(() => {});
+    void velocityFor(id,false,paint);
   }
 };
 
@@ -98,22 +111,27 @@ let decoding = 0;
 function pump() {
   while (decoding < 3 && decodeQueue.length) decodeQueue.shift()!();
 }
-export function battleImage(id: number) {
-  const cached = battleCache.get(id);
+export function battleImage(id: number, paint=0) {
+  const key=paint?paint+2000:id;
+  const cached = battleCache.get(key);
   if (cached) return cached;
   const job = new Promise<CanvasImageSource>((resolve, reject) => {
     decodeQueue.push(() => {
       decoding++;
-      const image = new Image();
-      image.decoding = 'async';
-      image.src = id > 900 ? './assets/ui/spirits/' + id + '.webp' : './assets/motion/' + id + '.webp';
-      void image
-        .decode()
-        .then(() => {
-          if (image.naturalWidth !== GPU_W || image.naturalHeight !== sheetRows(id) * TILE)
-            throw Error('Motion atlas ' + id);
-          return image;
-        })
+      const url=paint?'./assets/motion/era/'+paint+'.webp':
+        id>900?'./assets/ui/spirits/'+id+'.webp':'./assets/motion/'+id+'.webp';
+      const fallback=async()=>{const image=new Image();image.decoding='async';image.src=url;await image.decode();return image};
+      const decode=async()=>{
+        if(typeof createImageBitmap!=='function')return fallback();
+        const response=await fetch(url);
+        if(!response.ok)throw Error('Atlas HTTP '+response.status);
+        return createImageBitmap(await response.blob()).catch(fallback);
+      };
+      void decode().then(image=>{
+        if(image.width!==GPU_W||image.height!==(paint?2:sheetRows(id))*TILE)
+          throw Error('Motion atlas '+id);
+        return image;
+      })
         .then(resolve, reject)
         .finally(() => {
           decoding--;
@@ -122,10 +140,10 @@ export function battleImage(id: number) {
     });
     pump();
   }).catch((error) => {
-    battleCache.delete(id);
+    battleCache.delete(key);
     throw error;
   });
   if (battleCache.size >= 22) battleCache.delete(battleCache.keys().next().value!);
-  battleCache.set(id, job);
+  battleCache.set(key, job);
   return job;
 }

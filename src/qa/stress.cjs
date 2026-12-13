@@ -46,6 +46,7 @@ async function stress() {
       }),
     );
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/fixture');
+    if(process.argv.includes('--origin'))await page.evaluate(()=>{window.originCrowd=true});
     if (myths)
       await page.evaluate(() => {
         window.redCrowd = true;
@@ -64,9 +65,9 @@ async function stress() {
     for (const row of report.maps) {
       assert(
         row.fps >= 59.95 &&
-          row.p99 <= 18 &&
+          row.p99 < 18 &&
           row.over25 === 0 &&
-          row.maxCalls <= 28 &&
+          row.maxCalls <= 18 &&
           row.minUnits === 30 &&
           row.minBatched === 30,
         JSON.stringify(row),

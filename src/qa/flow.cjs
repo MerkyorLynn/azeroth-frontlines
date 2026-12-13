@@ -51,6 +51,10 @@ async function flow() {
       report.actors.push(...rows);
       console.log(report.actors.length, '/ 100');
     }
+    report.origins=await page.evaluate(()=>window.measure(10));
+    assert.equal(report.origins.length,4);
+    assert(report.origins.every(r=>r.unique===64 && r.still===0 && r.ratio<1),JSON.stringify(report.origins));
+    console.log('Origins 4/4 · 256 unique samples');
     const { actors } = report;
     report.unique = actors.reduce((n, a) => n + a.unique, 0);
     report.still = actors.reduce((n, a) => n + a.still, 0);

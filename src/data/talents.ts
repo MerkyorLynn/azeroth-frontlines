@@ -4,6 +4,7 @@ import { SKILLS } from './skills';
 
 export const cardWings = ['战技', '坚守', '奇谋'];
 export const commandWings = ['王城守卫', '战场补给', '五军统御'];
+import { MAX_LEVEL } from './economy';
 export const lit = (mask: number, i: number) => !!(mask & (1 << i));
 export const countLit = (mask: number) => mask.toString(2).split('1').length - 1;
 export const FULL_CARD = 0xfff,
@@ -121,7 +122,7 @@ export function combatStats(
   shred = false,
   ward = 0,
 ) {
-  const levelMult = 1 + (Math.max(1, Math.min(30, level)) - 1) * 0.012;
+  const levelMult = level >= MAX_LEVEL ? 1.348 : 1 + (Math.max(1, Math.min(MAX_LEVEL, level)) - 1) * 0.348 / (MAX_LEVEL - 1);
   const general = lit(command, 17) ? 0.04 : 0;
   const hp = Math.min(1.68, levelMult * (1 + general + (lit(mask, 4) ? 0.06 : 0) + (lit(mask, 8) ? 0.03 : 0)));
   const entry = (lit(mask, 7) ? 0.03 : 0) + (u.isFlying && lit(mask, 5) ? 0.04 : 0);
@@ -152,8 +153,8 @@ export function combatStats(
 }
 export function verifyPowerCeiling() {
   const rows = Object.values(UNITS).map((u) => {
-    const s = combatStats(u, 30, FULL_CARD, FULL_COMMAND);
-    const buffed = combatStats(u, 30, FULL_CARD, FULL_COMMAND, 0.2, true, 0.03);
+    const s = combatStats(u, MAX_LEVEL, FULL_CARD, FULL_COMMAND);
+    const buffed = combatStats(u, MAX_LEVEL, FULL_CARD, FULL_COMMAND, 0.2, true, 0.03);
     const pass =
       [s, buffed].every(
         (v) =>

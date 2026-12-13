@@ -17,7 +17,7 @@ type Def = [
 const definitions: Def[] = [
   [101, '兽人步兵', 0, 0, '兽人', 'dps', 'melee', 'heavy', 2, 1],
   [102, '暗影斥候', 0, 1, '兽人', 'dps', 'melee', 'light', 2, 1],
-  [103, '黑石盾卫', 0, 3, '兽人', 'tank', 'melee', 'heavy', 3, 1],
+  [103, '黑石盾卫', 0, 3, '兽人', 'tank', 'melee', 'heavy', 2, 1],
   [104, '幽暗游侠', 0, 5, '被遗忘者', 'dps', 'ranged', 'light', 2, 1],
   [105, '暗矛猎头', 0, 4, '巨魔', 'dps', 'ranged', 'light', 2, 1],
   [106, '牛头勇士', 0, 2, '牛头人', 'tank', 'siege', 'heavy', 3, 1],
@@ -64,11 +64,11 @@ const definitions: Def[] = [
   [147, '地精重装飞艇', 5, 3, '地精', 'dps', 'flying', 'heavy', 5, 3],
   [148, '深渊领主玛诺洛斯', 5, 4, '恶魔', 'tank', 'melee', 'heavy', 6, 3],
   [149, '巨魔蝙蝠骑士', 14, 0, '巨魔', 'dps', 'flying', 'light', 4, 2],
-  [150, '奥格瑞玛投石车', 14, 1, '兽人', 'dps', 'siege', 'medium', 5, 3],
+  [150, '奥格瑞玛投石车', 14, 1, '兽人', 'dps', 'siege', 'medium', 4, 3],
   [201, '暴风步兵', 6, 0, '人类', 'tank', 'melee', 'heavy', 2, 1],
   [202, '军情密探', 6, 1, '人类', 'dps', 'melee', 'light', 2, 1],
   [203, '铁炉破城兵', 6, 2, '矮人', 'tank', 'siege', 'heavy', 2, 1],
-  [204, '白银卫士', 6, 3, '人类', 'tank', 'melee', 'heavy', 3, 1],
+  [204, '白银卫士', 6, 3, '人类', 'tank', 'melee', 'heavy', 2, 1],
   [205, '洛丹伦枪卫', 6, 4, '人类', 'dps', 'melee', 'medium', 2, 1],
   [206, '暗夜哨兵', 6, 5, '暗夜精灵', 'dps', 'ranged', 'light', 2, 1],
   [207, '肯瑞托法师', 6, 6, '人类', 'dps', 'magic', 'light', 3, 1],
@@ -238,11 +238,11 @@ const starters = (f: FactionId) =>
     .slice(0, 8)
     .map((u) => u.id);
 export const STARTERS = { horde: starters('horde'), alliance: starters('alliance') };
-// Opening four, then flyer, support, cheap frontline and a second siege unit.
+// Three 2-elixir openers, faction commander and a guaranteed melee fifth draw.
 // Campaign onboarding only. Enemy and general-purpose decks stay independent.
 export const FIRST_BATTLE_DECK = {
-  horde: [103, 104, 136, 114, 122, 142, 101, 150],
-  alliance: [204, 206, 244, 203, 247, 240, 201, 246],
+  horde: [103, 104, 114, 136, 144, 122, 101, 150],
+  alliance: [204, 206, 203, 244, 144, 247, 201, 240],
 } as const;
 export const GOLDEN_DECK = {
   horde: [103, 104, 108, 109, 122, 110, 111, 145],

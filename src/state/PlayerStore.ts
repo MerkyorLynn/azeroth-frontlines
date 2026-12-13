@@ -10,7 +10,7 @@ import {
   DAY3_RED_ID,
   archetypes,
 } from '../data/units';
-import { CARD_PRICE, MAX_LEVEL, SHARD_PRICE, TALENT_PRICE, shardCost } from '../data/economy';
+import { CARD_PRICE, MAX_LEVEL, SHARD_PRICE, TALENT_PRICE, fromLegacy, shardCost } from '../data/economy';
 import { combatStats, levelAt, lit, tree } from '../data/talents';
 import { storageGet, storageSet } from '../platform/minigameAdapter';
 import type { BattleSettlementReport as Report, FactionId, MatchRewards } from '../types';
@@ -36,7 +36,8 @@ type Day = {
   talentPoints: number;
   heroShards: number;
 };
-type Card = { owned: boolean; level: number; mask: number; shards: number };
+export type ForgeChange = {id:number; from:number; to:number; cost:number; hp:number; atk:number};
+type Card = { legacyFloor?: number; owned: boolean; level: number; mask: number; shards: number };
 type Storage = { get: typeof storageGet; set: typeof storageSet };
 export function memoryStore() {
   const mem = new Map<string, string>();
@@ -54,7 +55,7 @@ export function localDate(now = new Date()) {
 }
 const num = (v: unknown, max = Number.MAX_SAFE_INTEGER, fallback = 0) =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? Math.min(max, v) : fallback;
-function army(f: FactionId, old: any, legacy: boolean, unlockAll: boolean) {
+function army(f: FactionId, old: any, legacy: boolean, unlockAll: boolean, scaled: boolean) {
   const cards: Record<number, Card> = {};
   const previous: number[] = Array.isArray(old?.deck) ? old.deck : [];
   for (const { id } of ROSTER[f]) {
@@ -64,10 +65,16 @@ function army(f: FactionId, old: any, legacy: boolean, unlockAll: boolean) {
       STARTERS[f].includes(id) ||
       !!c?.owned ||
       (legacy && (previous.includes(id) || c?.xp > 0 || c?.mask > 0 || c?.level > 0));
+    const oldLevel = Math.max(1, num(c?.level, scaled ? MAX_LEVEL : 30, levelAt(num(c?.xp))));
+    const exact = scaled ? oldLevel : fromLegacy(oldLevel);
+    const level = Math.round(exact);
+    // Keep fractional power only when rounding down, until the next normal upgrade.
+    const floor = scaled ? Number(c?.legacyFloor) : exact;
     cards[id] = {
       owned,
       shards: num(c?.shards),
-      level: Math.max(1, num(c?.level, MAX_LEVEL, levelAt(num(c?.xp)))),
+      level,
+      ...(floor > level && floor <= level + .5 ? { legacyFloor: floor } : {}),
       mask: num(c?.mask, 4095),
     };
   }
@@ -84,7 +91,7 @@ function army(f: FactionId, old: any, legacy: boolean, unlockAll: boolean) {
     matches: num(old?.matches),
   };
 }
-function restore(storage: Storage, unlockAll: boolean) {
+function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
   let s: any = {};
   const current = storage.get(KEY);
   try {
@@ -97,15 +104,18 @@ function restore(storage: Storage, unlockAll: boolean) {
     );
   } catch {}
   if (!s || typeof s !== 'object') s = {};
+  if (s.levelScale !== MAX_LEVEL && (s.horde || s.alliance)) migrated?.();
   return {
+    levelScale: MAX_LEVEL,
+    origins: [136,144,145,244].filter(id => Array.isArray(s.origins) && s.origins.includes(id)),
     faction: (s.faction === 'alliance' ? 'alliance' : 'horde') as FactionId,
     factionChosen: !!s.factionChosen,
     firstStep: (firstSteps.includes(s.firstStep) ? s.firstStep : 'choose') as FirstStep,
     muted: !!s.muted,
     track: num(s.track, 9),
     loginDays: Math.max(num(s.loginDays), Array.isArray(s.days) ? s.days.length : 0),
-    horde: army('horde', s.horde, !current, unlockAll),
-    alliance: army('alliance', s.alliance, !current, unlockAll),
+    horde: army('horde', s.horde, !current, unlockAll, s.levelScale === MAX_LEVEL),
+    alliance: army('alliance', s.alliance, !current, unlockAll, s.levelScale === MAX_LEVEL),
     arenaPoints: num(s.arenaPoints),
     talentPoints: num(s.talentPoints ?? s.talentTomes),
     introMatches: num(s.introMatches, 2),
@@ -135,8 +145,12 @@ export class PlayerStore {
     private storage: Storage = { get: storageGet, set: storageSet },
     readonly unlockAll = PLAYABLE_UNLOCK_ALL,
   ) {
-    this.data = restore(storage, unlockAll);
+    let migrated = false;
+    this.data = restore(storage, unlockAll, ()=>{ migrated = true });
+    this.syncNeutrals();
+    const alreadyToday = this.data.date === this.today() && this.day?.arrowsUsed != null;
     this.daily();
+    if (migrated && alreadyToday) this.save();
   }
   get faction() {
     return this.data.faction;
@@ -167,15 +181,16 @@ export class PlayerStore {
     for (const id of NEUTRAL_IDS) {
       const a = this.data[source].cards[id],
         b = this.data[other].cards[id];
-      if (!a || !b) continue;
+      if (!a || !b || a === b) continue;
       const merged: Card = {
         owned: a.owned || b.owned,
         level: Math.max(a.level, b.level),
         shards: Math.max(a.shards, b.shards),
         mask: a.mask | b.mask,
       };
-      this.data[source].cards[id] = { ...merged };
-      this.data[other].cards[id] = { ...merged };
+      const floor = Math.max(a.legacyFloor || 0, b.legacyFloor || 0);
+      if (floor > merged.level) merged.legacyFloor = floor;
+      this.data[source].cards[id] = this.data[other].cards[id] = merged;
     }
   }
   save() {
@@ -184,6 +199,7 @@ export class PlayerStore {
   }
   refresh() {
     Object.assign(this.data, restore(this.storage, this.unlockAll));
+    this.syncNeutrals();
     this.daily();
   }
   daily() {
@@ -319,7 +335,10 @@ export class PlayerStore {
   }
   recommendedDeck() {
     const opening = FIRST_BATTLE_DECK[this.faction];
-    if ((this.data.firstStep === 'deck' || (this.unlockAll && this.data.firstStep === 'red')) && opening.every((id) => this.army.cards[id].owned)) return [...opening];
+    const has = (id:number) => this.army.cards[id]?.owned;
+    const melee = [DAY2_RED_ID, DAY3_RED_ID].find(has);
+    const core = opening.map(id => id === DAY2_RED_ID && melee ? melee : id);
+    if (core.every(has)) return core;
     const candidates = this.owned
       .map((u) => {
         const s = this.stats(u.id);
@@ -337,8 +356,10 @@ export class PlayerStore {
     // front + back line within the initial five elixir in either faction.
     pick((u) => u.roleClass === 'tank' && u.archetype === 'melee' && u.elixirCost <= 3);
     pick((u) => u.canTargetAir && u.archetype === 'ranged' && u.elixirCost <= 2);
-    pick((u) => u.id === this.commander.id);
     pick((u) => u.archetype === 'siege' && u.elixirCost <= 3);
+    if (cards.length < 3) pick(u=>u.elixirCost<=2 && u.id!==this.commander.id);
+    pick((u) => u.id === this.commander.id);
+    if (melee) pick(u=>u.id===melee);
     for (const type of archetypes) {
       if (!cards.some((u) => u.archetype === type)) pick((u) => u.archetype === type && u.elixirCost <= 5);
     }
@@ -376,7 +397,7 @@ export class PlayerStore {
             (u.archetype === old.archetype ? 2 : 0) + (u.tankTaunt ? 1 : 0) +
             (rest.some(id => UNITS[id].archetype === old.archetype) ? 3 : 0) -
             (old.buildingOnly && !rest.some(id => UNITS[id].buildingOnly) ? 12 : 0) +
-            Math.min(1, this.level(u.id) / 30);
+            Math.min(1, this.level(u.id) / MAX_LEVEL);
           if (!best || score > best.score) best = {slot, from, to:u.id, score};
         }
       }
@@ -406,24 +427,53 @@ export class PlayerStore {
     const u = UNITS[id];
     return (u.isNeutral ? this.army : this.data[u.faction]).cards[id].level;
   }
+  powerLevel(id:number) {
+    const u = UNITS[id], c=(u.isNeutral ? this.army : this.data[u.faction]).cards[id];
+    return c.legacyFloor ?? c.level;
+  }
+  toggleOrigin(id:number) {
+    if (![136,144,145,244].includes(id)) return;
+    const a=this.data.origins, i=a.indexOf(id);
+    if (i<0) a.push(id); else a.splice(i,1);
+    this.save();
+  }
   stats(id: number) {
     const u = UNITS[id],
       a = u.isNeutral ? this.army : this.data[u.faction];
-    return combatStats(u, a.cards[id].level, a.cards[id].mask, a.command);
+    return combatStats(u, this.powerLevel(id), a.cards[id].mask, a.command);
   }
   mask(id: number) {
     return id ? this.army.cards[id].mask : this.army.command;
   }
-  upgrade(id: number) {
-    const card = this.army.cards[id];
-    if (!card?.owned) return false;
-    const cost = shardCost(card.level, UNITS[id].rarity);
-    if (!cost || card.shards < cost) return false;
-    card.level++;
-    card.shards -= cost;
-    this.save();
-    return true;
+  upgradePlan(id:number, once=false) {
+    const card=this.army.cards[id];
+    if (!card?.owned) return;
+    let to=card.level, cost=0;
+    while (to<MAX_LEVEL) {
+      const next=shardCost(to, UNITS[id].rarity);
+      if (cost+next>card.shards) break;
+      cost+=next; to++;
+      if(once) break;
+    }
+    if (to===card.level) return;
+    return {id,from:card.level,to,cost};
   }
+  forge(ids:readonly number[], once=false): ForgeChange[] {
+    const changes:ForgeChange[]=[];
+    for(const id of new Set(ids)){
+      const plan=this.upgradePlan(id,once);
+      if(!plan)continue;
+      const card=this.army.cards[id],before=this.stats(id);
+      card.shards-=plan.cost;
+      card.level=plan.to;
+      delete card.legacyFloor;
+      const after=this.stats(id);
+      changes.push({...plan,hp:Math.round(after.finalHp)-Math.round(before.finalHp),atk:Math.round(after.finalAtk)-Math.round(before.finalAtk)});
+    }
+    if(changes.length)this.save();
+    return changes;
+  }
+  upgrade(id:number) {return this.forge([id],true).length===1}
   redeem(kind: 'card' | 'shards' | 'talent', id = 0) {
     if (kind === 'card' && UNITS[id]?.rarity === 5) return false;
     const card = this.army.cards[id],

@@ -5,6 +5,7 @@ import {
   WARCRAFT_COUNTER_MATRIX,
   formatUnitCombatBadge,
 } from '../data/counterMatrix';
+import { skinButton } from './Epoch';
 import { fieldGuide } from '../data/fieldGuide';
 import { UNITS, rarityNames, archetypes, labels, redUnlockDay } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -30,6 +31,13 @@ const counterTable = `<aside class="panel matrix">
     .join('')}</tbody></table>
   <small>攻城破城防 · 魔法克重甲 · 穿刺克轻甲 · 普通克中甲</small><p>飞行越河，地面近战无法对空。远程和法师可拦截空军。唯攻建筑的单位会绕过守军。</p></aside>`;
 
+export function shardTrack(s:PlayerStore,id:number){
+  const c=s.army.cards[id];
+  if(!c?.owned)return '';
+  const cost=shardCost(c.level,UNITS[id].rarity), ready=cost>0&&c.shards>=cost;
+  const label=cost?c.shards+' / '+cost:'♛ 满级';
+  return `<span class="shard-track ${!cost?'full':ready?'ready':''}" style="--fill:${cost?Math.min(1,c.shards/cost):1}" aria-label="${ready?'可升级，':''}${label}" title="${ready?'可升级 · ':''}${label}">${ready?'<b>▲</b>':''}${label}</span>`;
+}
 type CardUse = 'display' | 'detail' | 'shop' | { action: 'swap' | 'card'; slot: number };
 
 export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
@@ -55,7 +63,7 @@ export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
   const cls = 'unit hs-card q' + u.rarity;
   const attrs = `aria-label="${u.name}，${rarityNames[u.rarity]}，${u.elixirCost} 圣水，${subtitle}，攻击 ${atk}，生命 ${hp}${u.spawnCount === 2 ? '，双人小队' : ''}"`;
   if (use === 'display') return `<div role="img" data-id="${id}" class="${cls}" ${attrs}>${face}</div>`;
-  return button(action, face, cls + (c.owned ? '' : ' locked'), slot, attrs);
+  return button(action, face+(use==='detail'?shardTrack(s,id):''), cls + (c.owned ? '' : ' locked'), slot, attrs);
 }
 function filters(s: PlayerStore, rarity: number, role: string) {
   return `<div class="filters"><div>${[0, 5, 4, 3, 2, 1].map((r) => button('rarity', r ? rarityNames[r] + ' ' + s.roster.filter((u) => u.rarity === r).length : '全部', r === rarity ? 'selected' : '', r)).join('')}</div>
@@ -74,9 +82,11 @@ function cycleHint(s: PlayerStore, undo: boolean) {
     ${preview ? button('cycle','保留红金 · 降至 '+plan.average.toFixed(2)) : alternative}</aside>`;
 }
 export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
+  const available=s.deck.filter(id=>s.upgradePlan(id)).length;
   const deck = s.deck.map((id) => UNITS[id]),
     avg = deck.reduce((n, u) => n + u.elixirCost, 0) / 8;
   return `<section class="panel deck-panel">${heading('皇家卡组', button('autoDeck', '一键最优配卡', 'primary'))}
+  <div class="forge-bar"><span>${available?available+' 张可升级':'收集同名碎片以强化'}</span>${skinButton(s.commander.id,s.data.origins.includes(s.commander.id))}${button('forge-deck','▲ 一键强化上阵卡组','forge-all','',disabled(!available))}</div>
   ${cycleHint(s,undo)}
   <div class="deck-row">${s.deck.map((id) => unitCard(s, id)).join('')}</div>
   <div class="coverage"><b>平均圣水 ${avg.toFixed(2)}</b>${archetypes
@@ -132,6 +142,7 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
 export function detail(s: PlayerStore, id: number) {
   const c = s.army.cards[id],
     u = UNITS[id],
+    plan = s.upgradePlan(id),
     cost = shardCost(c.level, u.rarity),
     v = s.stats(id);
   const guide = fieldGuide(id, c.mask, s.faction, s.army.command);
@@ -162,15 +173,16 @@ export function detail(s: PlayerStore, id: number) {
      </section>
      <footer>${c.owned ? 'Lv.' + c.level + ' / ' + MAX_LEVEL : '尚未拥有'}　专属碎片 ${c.shards}${cost ? ' / ' + cost : ''}</footer>
    </div>
-    <div class="actions">${u.rarity === 5 ? button('art-open', '查看原画', '', id) : ''}${
+    <div class="actions">${u.rarity === 5 ? skinButton(id,s.data.origins.includes(id))+button('art-open', '查看原画', '', id) : ''}${
       c.owned
         ? button(
             'upgrade',
-            cost ? '升级 · ' + cost + ' 碎片' : '等级已满',
+            cost ? '升 1 级 · ' + cost + ' 碎片' : '等级已满',
             'green',
             id,
             disabled(!cost || c.shards < cost),
           ) +
+          (plan?button('forge-max','一键升至 Lv.'+plan.to+'（消耗 '+plan.cost+' 碎片）','forge-max',id):'') +
           button('equip', s.deck.includes(id) ? '已上阵' : '替换上阵', 'primary', id, disabled(s.deck.includes(id))) +
           button('tree', '查看天赋', '', id) +
           button('shards', '碎片 +15 · 🏆 ' + SHARD_PRICE, '', id, disabled(s.data.arenaPoints < SHARD_PRICE)) +

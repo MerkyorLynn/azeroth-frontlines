@@ -260,7 +260,9 @@ export class BattleController {
     if (this.sim.mode === 'campaign' && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
       this.arrowTipAt = Math.min(this.arrowTipAt, this.sim.elapsed + 2.8);
     if (this.suggested >= 0) {
-      this.suggested = this.chain && slot === this.suggested && slot < 2 ? slot + 1 : -1;
+      this.suggested = this.chain && slot === this.suggested
+        ? slot===0 ? 1 : slot===1 ? this.sim.queue.slice(0,4).indexOf(this.sim.store.commander.id) : -1
+        : -1;
       this.openingLane = x < 0 ? -1 : 1;
       if (this.suggested < 0) {
         this.markers.forEach((mark) => mark.remove());
@@ -388,7 +390,7 @@ export class BattleController {
       if (!this.chain) guide = this.chosen >= 0 ? '点光圈部署' : '建议先出 · ' + next.name;
       else if (this.chosen >= 0) guide = this.openingLane ? '点光圈，跟上前排' : '点任一光圈，部署前排';
       else if (s.energy < next.elixirCost) guide = '攒到 ' + next.elixirCost + ' 费出统帅，也可先防守';
-      else guide = ['先选前排', '再选援护', '派出统帅'][this.suggested] + ' · ' + next.name;
+      else guide = (this.suggested===0?'先选前排':this.suggested===1?'再选援护':'派出统帅') + ' · ' + next.name;
     } else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
     const label = this.el('#guide');
     label.classList.toggle('coaching', coaching);
@@ -397,7 +399,7 @@ export class BattleController {
       const show = highlight || coaching && this.chosen >= 0 && (!this.openingLane || this.openingLane === (i ? 1 : -1));
       if (mark.hidden === show) {
         mark.hidden = !show;
-        if (show) mark.style.top = screenZ([3.12, 4.6, 4][this.suggested]) * 100 + '%';
+        if (show) mark.style.top = screenZ([3.12, 4.6, 4, 4][this.suggested]) * 100 + '%';
       }
     });
     this.el('.duel').classList.toggle('double', s.elapsed >= 60);

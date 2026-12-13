@@ -166,7 +166,10 @@ export const metrics={
   push('start',mode,map,stage);
   if(invited && sim?.rapid)push('pace_join','rapid','',stage);
   if(sim && stage===1 && (mode==='campaign'||mode==='rapid'))push('opening',sim.rapid?'v3':'v2');
-  if(sim)sim.onMetric=(kind,id,side)=>push(kind,id,side?'enemy':'ally',sim.elapsed*1000);
+  if(sim)sim.onMetric=(kind,id,side)=>{
+    if(kind==='boss_spawn')push('enter','boss_spawn',id,sim.elapsed*1000);
+    else push(kind,id,side?'enemy':'ally',sim.elapsed*1000);
+  };
   void flush();
  },
  // Screen milestones share the deployed 'enter' transport. Only trusted

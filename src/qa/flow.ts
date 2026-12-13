@@ -2,7 +2,7 @@
 // shadows, particles or changing background may conceal a frozen sprite.
 import * as T from 'three';
 import { Actor } from '../engine/CombatSim';
-import { airbornePose, battleImage, velocityFor, wingPhase } from '../engine/motion';
+import { airbornePose, paintingKey, battleImage, velocityFor, wingPhase } from '../engine/motion';
 import { Troops } from '../engine/Troops';
 import { UNITS } from '../data/units';
 
@@ -17,9 +17,10 @@ const gl = renderer.getContext(),
   scene = new T.Scene(),
   pose = new T.Object3D();
 async function measure(group: number) {
-  const entries = Object.values(UNITS).slice(10 * group, 10 * group + 10);
+  const origins = group===10?[136,144,145,244]:[];
+  const entries = origins.length ? origins.map(id=>UNITS[id]) : Object.values(UNITS).slice(10 * group, 10 * group + 10);
   const ids = entries.map((u) => u.id);
-  const crowd = new Troops(scene, ids, ids.length);
+  const crowd = new Troops(scene, ids, ids.length,origins);
   const actors = entries.map((u) => {
     const a = new Actor(0, 0, 0, 'unit');
     a.unit = u;
@@ -28,7 +29,10 @@ async function measure(group: number) {
     return { a, hz: wingPhase(a) / (2 * Math.PI), still: 0, keys: new Set<number>(), max: 0, discreteMax: 0, mean: 0 };
   });
   try {
-    await Promise.all(ids.map(async (id) => Promise.all([battleImage(id), velocityFor(id)])));
+    await Promise.all(ids.map(async (id) => {
+      const key=paintingKey(id,origins);
+      await Promise.all([battleImage(id,key), velocityFor(id,false,key)]);
+    }));
     const prev = new Uint8Array(width * side * 4),
       key = prev.slice(),
       next = prev.slice();
@@ -44,7 +48,7 @@ async function measure(group: number) {
       crowd.flush();
       renderer.render(scene, camera);
       if (n < 0) continue;
-      if (crowd.info.batched !== 10 || crowd.info.interpolated !== 10) throw Error(JSON.stringify(crowd.info));
+      if (crowd.info.batched !== ids.length || crowd.info.interpolated !== ids.length) throw Error(JSON.stringify(crowd.info));
       gl.readPixels(0, 0, width, side, gl.RGBA, gl.UNSIGNED_BYTE, next);
       for (const [i, row] of actors.entries()) {
         let diff = 0,

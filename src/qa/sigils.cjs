@@ -41,7 +41,7 @@ async function test() {
     await page.locator('#field').waitFor();
     assert.equal((await state()).battle.sigils.round, -1);
     await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'practice', sigils: true, ai: false }));
-    assert.equal((await state()).battle.hand[2], 136);
+    assert.equal((await state()).battle.hand[3], 136);
     await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.elapsed >= 22.2, null, {
       timeout: 36000,
     });
@@ -75,7 +75,7 @@ async function test() {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => {
       const d = window.__AZEROTH_DEBUG__;
-      if (!d.deploy(2, -4.2, 2.3)) throw Error('deploy');
+      if (!d.deploy(3, -4.2, 2.3)) throw Error('deploy');
     });
     await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.sigils.counts[0] === 1, null, {
       timeout: 10000,

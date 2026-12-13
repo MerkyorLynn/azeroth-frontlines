@@ -32,7 +32,7 @@ async function run() {
       await click('guide-sortie');
       await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle?.mode === 'campaign');
       // A prior idle gap at the hall can satisfy networkidle before the match downloads begin.
-      // Require the actual first two decks (16 cards and one companion) to be ready on the GPU.
+      // Require the actual first two decks (16 cards plus the distinct companion atlas IDs) to be ready on the GPU.
       await page.waitForFunction(() => {
         const m = window.__AZEROTH_DEBUG__.getState().battle?.graphics?.motion;
         return m && m.loaded === m.requested && m.loaded >= 17 && m.interpolated >= 16;
@@ -55,7 +55,9 @@ async function run() {
       console.log(side, stat);
       report.factions[side] = { ...stat, used, rows };
       assert.equal(stat.flow, 16);
-      assert.equal(stat.images, 17);
+      const spirits=side==='alliance'?['901.webp','902.webp']:['902.webp'];
+      assert.deepEqual(used.filter(([f])=>f.startsWith('ui/spirits/')).map(([f])=>f.split('/').at(-1)).sort(),spirits);
+      assert.equal(stat.images, 16+spirits.length);
       assert(!rows.some(([f]) => f.includes('.study.bin') || f.includes('study.worker') || f.startsWith('strides/')));
       await page.close();
     }

@@ -4,9 +4,11 @@ import { ROSTER } from './units';
 export const CARD_PRICE = [0, 60, 110, 170, 220, 520] as const;
 export const SHARD_PRICE = 75,
   TALENT_PRICE = 60,
-  MAX_LEVEL = 30;
-export const shardCost = (level: number, rarity: RarityTier) =>
-  level >= MAX_LEVEL ? 0 : level >= 24 - rarity * 2 ? 2 : 1;
+  MAX_LEVEL = 15;
+// A full supply buys all fourteen steps. The old save scale is independent of the live cap.
+export const fromLegacy = (lv: number) => 1 + (Math.max(1, Math.min(30, lv)) - 1) * 14 / 29;
+export const shardCost = (level: number, _rarity: RarityTier) =>
+  level >= MAX_LEVEL ? 0 : level < 5 ? 2 : level < 10 ? 3 : level < 14 ? 4 : 6;
 
 // Victory points scale with crowns. Even a zero-crown loss pays a full base award.
 export function matchRewards(

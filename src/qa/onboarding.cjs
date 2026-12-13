@@ -86,12 +86,12 @@ async function run() {
       const before = await get();
       assert.equal(before.firstStep, 'red');
       assert.equal(before.faction, faction);
-      assert.equal((await readCards())[2],leader); assert.equal(new Set(await readCards()).size,8);
+      assert.equal((await readCards())[3],leader); assert.equal(new Set(await readCards()).size,8);
       await click('switch');
       assert.notEqual((await get()).faction, faction);
       await click('open-hall');
       await click('choose-faction', faction);
-      assert.equal((await readCards())[2],leader); assert.equal(new Set(await readCards()).size,8);
+      assert.equal((await readCards())[3],leader); assert.equal(new Set(await readCards()).size,8);
       await layout('red');
       assert.equal(
         await page.locator('.briefing [data-id="'+leader+'"] .hs-portrait-well .painted').first().evaluate(async (el) => {
@@ -160,7 +160,7 @@ async function run() {
       assert.equal((await get()).firstStep, 'deck');
       const preview = await readCards();
       assert.equal(new Set(preview).size, 8);
-      assert.equal(preview[2], leader);
+      assert.equal(preview[3], leader);assert.equal(preview[4],144);
       assert(preview.every((id) => claimed.owned.includes(id)));
       await layout('deck');
       await click('guide-deck');
@@ -190,12 +190,12 @@ async function run() {
       await deploy(1, 1);
       assert((await get()).battle.energy < 3);
       await shot('advance');
-      if (win) await deploy(2, 1);
+      if (win) await deploy(3, 1);
       else {
         await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.energy >= 2);
-        await click('card', 3);
+        await click('card', 2);
         await page.locator('#field').click({ position: { x: 100, y: 375 } });
-        assert.notEqual((await get()).battle.hand[3], preview[3]);
+        assert.notEqual((await get()).battle.hand[2], preview[2]);
       }
       assert.equal(await page.locator('.suggested,.opening-mark,#guide.coaching').count(), 0);
       await page.evaluate((win) => window.__AZEROTH_DEBUG__.forceSettleBattle(win), win);

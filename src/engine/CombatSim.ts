@@ -18,6 +18,7 @@ import {
   leech,
 } from '../data/skills';
 import { GOLDEN_DECK, RAID_BOSSES, UNITS, opposite } from '../data/units';
+import { fromLegacy } from '../data/economy';
 import { combatStats, lit } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import type {
@@ -226,7 +227,7 @@ export class CombatSim {
   overtime = false;
   result?: BattleSettlementReport;
   onFx?: (e: Effect) => void;
-  onMetric?: (event: 'breach' | 'skill' | 'item' | 'deploy' | 'summon' | 'revive' | 'detonate' | 'charge' | 'dash', id: number | string, side: Side) => void;
+  onMetric?: (event: 'boss_spawn' | 'breach' | 'skill' | 'item' | 'deploy' | 'summon' | 'revive' | 'detonate' | 'charge' | 'dash', id: number | string, side: Side) => void;
   onWeapon?: (u: UnitDefinition | undefined, x: number, signature?: boolean) => void;
   onFoot?: (unit: UnitDefinition, x: number, bridge: boolean) => void;
   onSound?: (
@@ -386,8 +387,8 @@ export class CombatSim {
     a.boss = !!(this.boss && side && id === this.bossId && !reinforcement);
     a.command = side || reinforcement ? 0 : this.command;
     a.mask = side || reinforcement ? 0 : this.store.data[u.faction].cards[id].mask;
-    const enemyLevel = clamp(1 + Math.floor((this.stage - 1) / 2), 1, 30);
-    a.level = side ? enemyLevel : reinforcement ? this.average : this.store.level(id);
+    const enemyLevel = fromLegacy(1 + Math.floor((this.stage - 1) / 2));
+    a.level = side ? enemyLevel : reinforcement ? this.average : this.store.powerLevel(id);
     const stats = combatStats(u, a.level, a.mask, a.command);
     a.hp = a.maxHp = stats.finalHp;
     a.shield = stats.shield;
@@ -533,6 +534,10 @@ export class CombatSim {
     q[slot] = q.splice(4, 1)[0];
     q.push(id);
     this.onMetric?.('deploy', id, side);
+    if (side === 1 && left.boss && !left.reinforcement && this.bossSpawnAt === undefined) {
+      this.bossSpawnAt = this.elapsed;
+      this.onMetric?.('boss_spawn', id, side);
+    }
     return true;
   }
   fireSkyArrow(side: Side = 0) {
@@ -682,6 +687,39 @@ export class CombatSim {
     this.nextAI=this.elapsed+0.85;
     return true;
   }
+  bossSpawnAt?: number;
+  bossRescueUsed = false;
+  // A boss starts in slot two and cannot rotate out until it is paid for.
+  // The gate runs after item checks and before either AI can spend the reserve.
+  private reserveBoss(threats: Actor[]) {
+    if (!this.boss || this.elapsed < 18 || this.bossSpawnAt !== undefined) return false;
+    const hand=this.queues[1].slice(0,4), slot=hand.indexOf(this.bossId);
+    if (slot < 0) return false;
+    const own=this.elixir[1], boss=UNITS[this.bossId];
+    if(own >= boss.elixirCost){
+      const target=threats.find(a=>a.stealth<=0 && a.z<1.5);
+      const lane=target?laneAt(target.x):this.pushLane, back=boss.attackRange>=3;
+      const z=target?clamp(target.z-(back?3:1),-10,-2.3):back?-6.4:-7.5;
+      if(this.deploy(slot,lane,z,1)){
+        this.follow=boss.roleClass==='tank'||boss.buildingOnly;
+        this.nextAI=this.elapsed+(this.follow?1.1:2.1);
+      }
+    } else if(!this.bossRescueUsed && own>=2){
+      const danger=threats.find(a=>a.stealth<=0 && this.towers.some(t=>t.side===1 && t.hp>0 &&
+        t.hp<t.maxHp*.3 && distance(a,t)<a.range+1.5));
+      if(danger){
+        const help=hand.findIndex(id=>{
+          const u=UNITS[id];
+          return !u.buildingOnly && (!danger.isFlying||u.canTargetAir) && u.elixirCost<=Math.min(3,own);
+        });
+        if(help>=0 && this.deploy(help,clamp(danger.x,-7,7),clamp(danger.z-1,-10,-2.3),1)){
+          this.bossRescueUsed=true;
+          this.nextAI=this.elapsed+1.1;
+        }
+      }
+    }
+    return true;
+  }
   private think() {
     if (this.elapsed < this.nextAI) return;
     this.nextAI = this.elapsed + 0.5;
@@ -703,6 +741,7 @@ export class CombatSim {
         threats.filter((a) => a.z < 0).length >= 3)
     )
       this.fireSkyArrow(1);
+    if (this.reserveBoss(threats)) return;
     if (this.advanced && this.tacticalPlay(threats.filter(a => a.stealth <= 0))) return;
     const threat =
       threats.find((a) => a.z < 3 && a.unit!.buildingOnly) ??

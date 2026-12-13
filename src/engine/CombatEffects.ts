@@ -88,6 +88,16 @@ export class CombatEffects {
           float edge=max(1.-smoothstep(.0,.09,d),smoothstep(.41,.5,rib));
           alpha=smoothstep(-.03,.01,d)*smoothstep(.06,.35,u)*(1.-smoothstep(.95,1.,u))*(.61+.37*edge);
           col=mix(ink*.084,ink,edge);
+        } else if(vShape.x>=10.5) {
+          float a=atan(xy.y,xy.x)+vShape.z;
+          float theta=abs(mod(a+.392699, .785398)-.392699);
+          vec2 q=r*vec2(cos(theta),sin(theta));
+          float ray=abs(q.y)+.42*abs(q.x-.65);
+          float mark=min(abs(ray-.078),abs(r-.78));
+          float ticks=abs(r-.92)+.065*step(.0,sin(24.*a));
+          float edge=min(min(mark,ticks),abs(r-.54-.045*cos(8.*a)));
+          alpha=(1.-smoothstep(.006,.028,edge))+.24*max(0.,1.-edge*9.);
+          col=mix(ink,vec3(1.,.96,.82),.45*alpha);
         } else {
           float cut=min(abs(xy.x-xy.y),abs(xy.x+xy.y));
           alpha=max(.8*(1.-smoothstep(.58,.79,r)),
@@ -141,6 +151,7 @@ export class CombatEffects {
     private tilt: number,
     private C: number,
     private light: Architecture,
+    private origins:readonly number[]=[],
   ) {
     this.mesh.geometry.setAttribute('shape', this.props);
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -157,19 +168,23 @@ export class CombatEffects {
     this.floor.count = 0;
     scene.add(this.mesh, this.floor);
   }
+  private accent(id:number) {
+    if(!this.origins.includes(id))return 0;
+    return id===244?0xc58aff:id===136?0x74f0a2:id===144?0xffcd58:0x80ff32;
+  }
   emit(e: Effect) {
     const a = e.from,
       b = e.to ?? a;
     if (e.kind === 'hit') {
       if (e.signature) {
         const color =
-          e.signature === 244 || e.signature === 144
+          this.accent(e.signature)|| (e.signature === 244 || e.signature === 144
             ? 0x70dfff
             : e.signature === 136
               ? 0xc06eff
               : e.signature === 145
                 ? 0x7fff42
-                : 0xffcc77;
+                : 0xffcc77);
         this.light.ripple(b.x, b.z, color, 1.32);
         this.light.flash(b, '#' + color.toString(16).padStart(6, '0'), 4, 0.78);
       } else {
@@ -327,6 +342,41 @@ export class CombatEffects {
       }
     }
   }
+  // Palette variants use the same geometry, material, pools and hit timing.
+  private originCast(id:number,t:number,x:number,z:number,sx:number,sz:number,h:number,ink:number){
+    const k=t/(id===244?1.46:1.1);
+    if(k>=1)return;
+    const light=Math.min(1,k*8,(1-k)*4);
+    if(id===145){
+      const a=Math.atan2((sz-z)*this.C,x-sx);
+      for(let i=0;i<4;i++){
+        const u=clamp(k*1.9-i*.1,0,1);
+        if(u<=0||u>=1)continue;
+        this.draw(sx+(x-sx)*u,sz+(z-sz)*u,3.6,1.5, i%2?ink:0xbafb82,Math.sin(u*Math.PI),7,
+          a+(i%2?-1:1)*(.42+u*2.1),0,h+.38*i);
+      }
+      this.draw(x,z,3.2,3.2*this.C,ink,light*.76,11,-k*2);
+      return;
+    }
+    const diameter=id===144?4.6:id===244?6:4.8;
+    this.draw(x,z,diameter,diameter*this.C,ink,light*.84,11,0,k*1.25);
+    if(id===144){
+      const rise=Math.min(1,k*6);
+      this.draw(x,z,.68*light,6*rise,0xffeb94,light,2,0,0,2.63*rise);
+      this.draw(x,z,2.5*light,5*rise,ink,light*.48,0,0,0,2.28*rise);
+      this.draw(x,z,1.25,1.85,0xffffff,light,8,0,0,1.09);
+      this.draw(x,z,7*k,7*k*this.C,ink,light,1,0,k*13);
+    }
+    for(let i=0;i<16;i++){
+      const a=i*2.4, r=diameter*.46*Math.sqrt((i+.5)/16);
+      const u=(k*(id===144?1:2)+i*.087)%1;
+      const up=id===144, arrow=id===136;
+      const px=x+Math.sin(a)*r+(up?0:(1-u)*(arrow?1.8:-.8)),pz=z+Math.cos(a)*r;
+      const alt=up?.15+2.2*u:4*(1-u*u)+.12, opacity=Math.sin(u*Math.PI)*light;
+      this.draw(px,pz,up?.1:arrow?.135:.24,up?.36:1.44,i%3?ink:0xffdf79,opacity,2,up?0:arrow?-.42:.2,0,alt);
+      if(!up)this.draw(px,pz,.42,.59,i%2?0xfff3b7:0xffffff,opacity,arrow?3:8,arrow?2.72:t*3,0,alt-.43);
+    }
+  }
   private spells(dt: number) {
     this.shake = Math.max(0, this.shake - dt * 0.52);
     for (const q of this.bursts) {
@@ -396,6 +446,13 @@ export class CombatEffects {
             );
         }
         continue;
+      }
+      const tint=this.accent(q.id);
+      if(tint){this.originCast(q.id,t,x,z,q.x,q.z,q.h,tint);continue}
+      if(!q.id && t<.74){
+        const r=1+t*9;
+        this.draw(x,z,r,r*this.C,0xffc17a,(1-t/.74)*.95,1,0,t*7);
+        this.draw(x,z,r*1.14,r*.55,0xf7ac51,(1-t/.74)*.38,4);
       }
       if (q.id === 244 || q.id === 144) {
         const rain = q.id === 244,
@@ -521,6 +578,7 @@ export class CombatEffects {
         if (p.age > 0.19) continue;
         p.age += dt;
         const progress = p.age / 0.19;
+        if(progress<.65)this.draw(p.x,p.z,.62,.92,0xffe7ae,.8-progress,8,p.x,0,p.h);
         for (let i = 0; i < 4; i++) {
           const angle = i * 1.571 + p.z;
           this.draw(
@@ -593,7 +651,10 @@ export class CombatEffects {
           const major = a.unit!.rarity >= 4,
             radius = major ? 3.38 : 2;
           const id = a.unit!.id;
-          const color =
+          const accent=this.accent(id);
+          if(major && this.motion.matches) this.draw(a.x,a.z,radius,radius*this.C,accent||0xffcd71,
+            .62*Math.sin(a.age/.8*Math.PI),11,0,a.age*2);
+          const color = accent?accent:
             id === 244 || id === 144
               ? 0x72dbff
               : id === 145

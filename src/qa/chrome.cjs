@@ -275,9 +275,9 @@ async function run() {
     for (const s of log.frames) {
       assert.equal(s.frames, 180);
       assert.equal(s.fps.toFixed(1), '60.0', s.id + ' fps');
-      assert(s.p99 <= 18, s.id + ' p99');
+      assert(s.p99 < 18, s.id + ' p99');
       assert.equal(s.over25, 0, s.id + ' over25');
-      assert(s.drawCalls > 0 && s.drawCalls <= 28, s.id + ' draw calls');
+      assert(s.drawCalls > 0 && s.drawCalls <= 18, s.id + ' draw calls');
     }
     assert.deepEqual(errors, []);
     log.pass = true;

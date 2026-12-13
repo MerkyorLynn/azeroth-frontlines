@@ -85,12 +85,12 @@ export class Battlefield3D {
     announce: (text: string, color: string) => void,
   ) {
     this.renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
-    this.troops = new Troops(this.scene, sim.queues.flat(), sim.motionLayers);
+    this.troops = new Troops(this.scene, sim.queues.flat(), sim.motionLayers,sim.store.data.origins);
     this.camera.position.set(0, 40 * C, 40 * S);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
     this.architecture = new Architecture(this.scene, sim);
-    this.effects = new CombatEffects(this.scene, tilt, C, this.architecture);
+    this.effects = new CombatEffects(this.scene, tilt, C, this.architecture,sim.store.data.origins);
     this.host.append(this.renderer.domElement, ...this.towerHp, ...this.labels.elements);
     this.towerHp.forEach((el, i) => {
       const tower = sim.towers[i];

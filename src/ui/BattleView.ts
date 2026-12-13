@@ -7,7 +7,8 @@ import { bar, button, disabled, formatTime, heading, portrait, relic } from './c
 import { ARENAS } from '../data/arenas';
 import { skyline } from './Expedition';
 import { income } from './Altar';
-import { unitCard } from './Lineup';
+import type { PlayerStore } from '../state/PlayerStore';
+import { shardTrack, unitCard } from './Lineup';
 
 export function battleView(s: CombatSim) {
   const flag = (lane: number) =>
@@ -67,8 +68,8 @@ export function chessView(c: Chess) {
     <div class="split"><b>${state}</b><small>第 ${c.ply + 1} 手 · 我方在下</small></div>
     ${c.promotion ? [5, 4, 3, 2].map((type) => button('promote', pieces[type], '', type)).join('') : ''}</main>`;
 }
-export function settlement(r: BattleSettlementReport, ads: number, lesson = '') {
-  const drops = Object.entries(r.rewards.drops).map(([id, n]) => UNITS[+id].name + ' ×' + n);
+export function settlement(r: BattleSettlementReport, ads: number, lesson = '', store?:PlayerStore) {
+  const drops = Object.entries(r.rewards.drops).map(([id, n]) => '<div>'+UNITS[+id].name + ' ×' + n + (store ? shardTrack(store,+id) : '')+'</div>');
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome"><div class="outcome-scroll" tabindex="0" role="region" aria-label="对战结算">
     <div class="outcome-overview"><div class="outcome-summary">
@@ -83,7 +84,7 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '') 
       ${button('try-rapid', r.victory ? '疾速打下一关 ›' : '疾速重试 ›', '', r.rapidOffer)}
     </aside>` : ''}
     ${lesson}</div>
-    <details><summary>碎片明细 (${drops.length})</summary><p>${drops.join('　')}</p></details>
+    <details><summary>碎片明细 (${drops.length})</summary><div class="drops-grid">${drops.join('')}</div></details>
     ${
       r.damageStats.length
         ? `<details ${lesson || r.rapidOffer ? '' : 'open'} class="war-ledger"><summary>本局伤害统计</summary><table><thead><tr><th>单位</th><th>总伤害</th><th>攻城</th><th>承伤</th><th>击杀</th></tr></thead>

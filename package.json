@@ -30,7 +30,11 @@
     "qa:transfer": "node src/qa/transfer.cjs",
     "qa:cards": "node src/qa/cards.cjs",
     "qa:poses": "node src/qa/poses.mjs",
-    "qa:flow": "node src/qa/flow.cjs"
+    "qa:flow": "node src/qa/flow.cjs",
+    "qa:night": "node src/qa/night.mjs",
+    "qa:epochs": "node src/qa/epochs.cjs",
+    "verify:epochs": "node tools/epochs.mjs --verify",
+    "qa:stress:origin": "node src/qa/stress.cjs --mythic --origin"
   },
   "dependencies": {
     "three": "^0.172.0"

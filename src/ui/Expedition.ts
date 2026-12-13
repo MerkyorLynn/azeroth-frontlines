@@ -3,6 +3,7 @@ import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '
 import { ARROW_GUARD, BANNER, factionTitle } from '../engine/CombatSim';
 import type { FactionId } from '../types';
 import type { PlayerStore } from '../state/PlayerStore';
+import { skinButton } from './Epoch';
 import { talentLesson, paceControl } from './FirstBattle';
 import { bar, button, disabled, heading, muteButton, portrait, relic } from './common';
 
@@ -32,7 +33,10 @@ export function hall(s: PlayerStore) {
     return `<div class="oath ${side}">${join}${show}</div>`;
   };
   return `<main class="hall">
-    <div class="panorama"></div><div class="veil"></div>
+    <div class="panorama" data-epoch-stage="145,144,136,244" style="background-image:url('./assets/epochs/${s.data.origins.length?'day':'night'}.webp')">
+      <div class="epoch-static">${[145,144,136,244].map(id=>`<i style="background-image:var(--skin-${id})"></i>`).join('')}</div>
+    </div><div class="veil"></div>
+    <div class="epoch-rail">${button('eras',s.data.origins.length===4?'✦ 现世纪元':'✦ 起源纪元','epoch-switch')}</div>
     <div class="cinders" aria-hidden="true">${Array.from(
       { length: 28 },
       (_, i) =>
@@ -117,7 +121,7 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
     <section class="hub">
     <div class="arena-column">
       <div class="feature">
-        <div class="paint"><img src="${skyline(i)}" alt=""></div>
+        <div class="paint"><img src="${skyline(i)}" alt=""><i aria-hidden="true" class="war-banner" style="background-image:var(--skin-${s.commander.id})"></i></div>
         <div class="scene-name">
           <small>竞技场　0${i + 1}　/　06</small>
           <h1>${a.name}</h1><span>${a.region}</span>

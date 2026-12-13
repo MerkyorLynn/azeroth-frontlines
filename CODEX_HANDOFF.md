@@ -14,7 +14,8 @@
 | **腾讯云线上独立预览** | https://dl.merkyorlynn.com/azeroth-frontlines/ | 服务器 `ssh tencent`，物理路径 `/var/www/dl.merkyorlynn.com/azeroth-frontlines/` |
 | **本地常驻预览** | http://127.0.0.1:4173/ | `npx vite preview --host 127.0.0.1 --port 4173 --strictPort` |
 | **源码与构建压缩包** | [azeroth-frontlines-src.zip](file:///Users/lynn/.gemini/antigravity/scratch/azeroth-frontlines-src.zip) / [azeroth-frontlines-web-dist.zip](file:///Users/lynn/.gemini/antigravity/scratch/azeroth-frontlines-web-dist.zip) | 已通过 `unzip -tq` 完整性校验 |
-| **旧项目隔离禁区** | https://dl.merkyorlynn.com/paper-war/ | 对应 `tencent:/var/www/paper-war/` 及旧仓库 https://github.com/lzq123007-rgb/wordWar2-merkyor 、 https://github.com/cokelei/CokeHub —— **严禁覆盖或修改** |
+| **同步目录** | [CokeHub](https://github.com/cokelei/CokeHub/tree/main/azeroth-frontlines) 与 [wordWar2-merkyor](https://github.com/lzq123007-rgb/wordWar2-merkyor/tree/merkyor/azeroth-frontlines) | 每次发布仅同步各自的 `azeroth-frontlines/`，回读子树并对照主仓发布树 |
+| **旧项目隔离禁区** | https://dl.merkyorlynn.com/paper-war/ | 禁止改动旧项目、镜像仓库其他目录及无关服务 |
 | **音乐母带唯一音源** | https://www.bilibili.com/video/BV1oaxv6tEQz/ | 《重装机兵》原声合集（24 曲完整时间戳对照表已附于第三节） |
 | **暂存未启用配音备份** | [jaina_vo_backup](file:///Users/lynn/.gemini/antigravity/brain/e7870b26-607f-4f40-91a2-eaebc0297c8a/scratch/jaina_vo_backup) | 友人吉安娜真人配音精修母带（当前版本按约定暂不打入线上包） |
 

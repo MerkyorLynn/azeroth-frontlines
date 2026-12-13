@@ -82,10 +82,7 @@ NODE_PATH=/Users/lynn/.npm/_npx/41b79885fbdb2a18/node_modules node src/qa/chrome
 ### 仓库与服务器部署（严守隔离禁区！）
 - **当前仓库**：`https://github.com/MerkyorLynn/azeroth-frontlines`（分支 `main`）
 - **本地预览**：`npx vite preview --host 127.0.0.1 --port 4173 --strictPort` -> `http://127.0.0.1:4173/`
-- **腾讯云独立部署目标**：
-  ```bash
-  rsync -az --delete dist/ tencent:/var/www/dl.merkyorlynn.com/azeroth-frontlines/
-  ssh tencent "chown -R nginx:nginx /var/www/dl.merkyorlynn.com/azeroth-frontlines && chmod -R a+rX /var/www/dl.merkyorlynn.com/azeroth-frontlines"
-  ```
-  线上预览地址：`https://dl.merkyorlynn.com/azeroth-frontlines/`
-- **绝对禁区**：**严禁触碰、覆盖或修改** `tencent:/var/www/paper-war/`（旧版线上游戏 `https://dl.merkyorlynn.com/paper-war/`）以及旧仓库 `wordWar2-merkyor` / `CokeHub`！
+- 腾讯云只更新两台主机的 `/var/www/dl.merkyorlynn.com/azeroth-frontlines/`。先备后主，先校验静态资源再原子替换入口，保留已上线的哈希文件，禁止对站点执行删除式同步。每台机器在 `/var/backups/azeroth-frontlines/` 保留最近三份已验证的版本包。
+- 线上预览 [艾泽拉斯战线](https://dl.merkyorlynn.com/azeroth-frontlines/)。本地回归使用隔离页面 `frontlines.invalid` 或 `af.stats.choice=off`，禁止 QA 事件写入生产统计库。
+- 每个新版本依次同步 `MerkyorLynn/azeroth-frontlines` 的 `main`、`cokelei/CokeHub` 的 `main:azeroth-frontlines/` 和 `lzq123007-rgb/wordWar2-merkyor` 的 `merkyor:azeroth-frontlines/`。逐仓回读，两个子目录的 Git 树必须与主仓发布树完全一致。禁止改动镜像子目录之外的路径、强推、覆盖旧工程或变更可见性。
+- 禁止触碰 `/opt`、`/var/www/paper-war/` 及任何无关服务。

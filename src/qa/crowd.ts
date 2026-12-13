@@ -9,10 +9,17 @@ loadArt();
 const store = new PlayerStore(() => '2026-12-12', memoryStore(), true);
 const sim = new CombatSim(store, { mode: 'practice', ai: false });
 const myths = !!(window as Window & { redCrowd?: boolean }).redCrowd;
+const originCrowd=!!(window as Window & {originCrowd?:boolean}).originCrowd;
+if(originCrowd)store.data.origins=[136,144,145,244];
 const squads = [
   [136, 144, 145, 103, 122, 108, 101, 107, 103, 101, 108],
   [244, 144, 145, 201, 204, 206, 207, 220, 206, 204, 201, 220, 207],
 ];
+if(originCrowd) {
+  squads[0].splice(6,2,133,135);
+  squads[1].splice(6,2,245,243);
+  if(squads.flat().filter(id=>[133,135,245,243].includes(id)).length!==4)throw Error('gold ally fixture');
+}
 if (myths) for (const side of [0, 1] as const) sim.queues[side].splice(0, 8, ...squads[side].slice(0, 8));
 const field = new Battlefield3D(document.querySelector('#field')!, sim, new SymphonicAudioEngine(true, 0), () => {});
 const casts: Record<number, number> = {};

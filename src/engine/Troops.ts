@@ -1,7 +1,7 @@
 import { packedSample, keys } from '../data/motionLayout';
 import * as T from 'three';
 import {
-  artId,
+  artId, paintingKey, strokeTime,
   spiritId,
   GPU_W,
   TILE,
@@ -40,13 +40,14 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
           return texture(frames,vec3((start+local)/vec2(8.,rows),floor(row/rows)));
         }
         void main() {
-          float cell=floor(pose.y);
+          bool brush=pose.y>=128.;
+          float cell=floor(pose.y)-(brush?128.:0.);
           float k=fract(pose.y);
           vec4 px;
           if(k<.001){
             px=paint(cell,point);
           }else{
-            float following=cell==15.?0.:(cell==${compact ? keys.indexOf(38) : 39}.?${compact ? keys.indexOf(32) : 32}.:cell+1.);
+            float following=brush?(cell==7.||cell==15.?0.:cell+1.):cell==15.?0.:(cell==${compact ? keys.indexOf(38) : 39}.?${compact ? keys.indexOf(32) : 32}.:cell+1.);
             vec2 dims=vec2(textureSize(vectors,0).xy);
             float offset=17.*(pose.x*8.+cell);
             vec2 probe=(vec2(.5,.5+mod(offset,dims.y))+16.*point)/dims;
@@ -107,12 +108,16 @@ export class Troops {
   private rowCursor = 0;
   private capacity: number;
   private ready = 0;
-  constructor(scene: T.Scene, ids: number[], expected: number) {
+  private brush=new Set<number>();
+  constructor(scene: T.Scene, ids: number[], expected: number, private origins:readonly number[]=[]) {
     // Reserve room for the deck, potential summons, reinforcements and test fixtures.
     this.capacity = Math.max(22, expected);
     // Six rows per kit, one extra for each of ten gold cards and two
     // extra for each of four red cards in the entire roster.
-    const depth = Math.ceil((this.capacity * 6 + 10 + 4 * 2) / ROWS);
+    // Only discount actors known up front. Reinforcements can still use any legacy kit.
+    const ordered=[...new Set(ids)].sort((a,b)=>Number(!!paintingKey(b,origins))-Number(!!paintingKey(a,origins)));
+    const saved=ordered.slice(0,this.capacity).reduce((n,id)=>n+(paintingKey(id,origins)?4:0),0);
+    const depth = Math.ceil((this.capacity * 6 + 10 + 4 * 2 - saved) / ROWS);
     this.pixels = new Uint8Array(ROW_SIZE * ROWS * depth);
     this.atlas.image = { data: this.pixels, width: GPU_W, height: GPU_H, depth };
     this.offsets = new Uint8Array(FLOW_ROW * ROWS * depth).fill(128);
@@ -130,24 +135,26 @@ export class Troops {
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.state.setUsage(T.DynamicDrawUsage);
     scene.add(this.mesh);
-    for (const id of ids) {
-      this.ensure(id);
+    for(const id of ordered)this.ensure(id);
+    for (const id of ordered) {
       if (spiritId(id)) this.ensure(spiritId(id));
     }
   }
   private ensure(id: number) {
     if (this.layers.has(id) || this.layers.size >= this.capacity) return;
     const layer = this.rowCursor;
-    this.rowCursor += sheetRows(id);
     this.layers.set(id, -1);
-    void velocityFor(id).then((data) => {
+    const paint=paintingKey(id,this.origins);
+    if(paint)this.brush.add(id);
+    this.rowCursor += paint ? ROWS : sheetRows(id);
+    void velocityFor(id,false,paint).then((data) => {
       if (!data || !this.alive) return;
       this.offsets.set(data, layer * FLOW_ROW);
       this.dirty(this.vectors, layer, id);
       this.vectors.needsUpdate = true;
       this.flowing.add(layer);
     });
-    void battleImage(id)
+    void battleImage(id,paint)
       .then((img) => {
         if (!this.alive) return;
         this.pending.push({ img, id, layer });
@@ -157,7 +164,7 @@ export class Troops {
       });
   }
   private dirty(texture: T.DataArrayTexture, row: number, id: number) {
-    for (let j = Math.floor(row / ROWS); j < Math.ceil((row + sheetRows(id)) / ROWS); j++) texture.addLayerUpdate(j);
+    for (let j = Math.floor(row / ROWS); j < Math.ceil((row + (this.brush.has(id) ? ROWS : sheetRows(id))) / ROWS); j++) texture.addLayerUpdate(j);
   }
   has(id: number) {
     return this.mesh.count < CAPACITY && (this.layers.get(id) ?? -1) >= 0;
@@ -169,7 +176,7 @@ export class Troops {
     if (next) {
       const { img, id, layer } = next;
       const c = this.scratch.getContext('2d', { willReadFrequently: true })!;
-      const h = sheetRows(id) * TILE;
+      const h = (this.brush.has(id)?2:sheetRows(id)) * TILE;
       c.clearRect(0, 0, GPU_W, h);
       c.drawImage(img, 0, 0, GPU_W, h);
       this.pixels.set(c.getImageData(0, 0, GPU_W, h).data, layer * ROW_SIZE);
@@ -187,7 +194,7 @@ export class Troops {
     const slot = this.mesh.count++;
     pose.updateMatrix();
     this.mesh.setMatrixAt(slot, pose.matrix);
-    const sample = id > 900 ? motionSample(a) : packedSample(motionSample(a));
+    const sample = this.brush.has(id)?128+strokeTime(a):id > 900 ? motionSample(a) : packedSample(motionSample(a));
     this.state.setXYZW(slot, layer, this.flowing.has(layer) ? sample : Math.floor(sample), a.flash * 3, opacity);
     return true;
   }
@@ -200,7 +207,7 @@ export class Troops {
     this.state.setXYZW(
       slot,
       layer,
-      id > 900 ? 7 : packedSample(progress < 0.12 ? 40 : 41),
+      this.brush.has(id)?14:id > 900 ? 7 : packedSample(progress < 0.12 ? 40 : 41),
       -progress,
       1 - progress * progress,
     );
