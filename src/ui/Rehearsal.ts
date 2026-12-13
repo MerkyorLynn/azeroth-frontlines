@@ -1,7 +1,8 @@
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { poseCount } from '../data/motionLayout';
 import { StudyRenderer } from './StudyRenderer';
-import { motionImage, velocityFor, hasWingBeat } from '../engine/motion';
+import { motionImage } from '../engine/studyAtlas';
+import { velocityFor, hasWingBeat } from '../engine/motion';
 import { labels, rarityNames, UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
 import { skyline } from './Expedition';
@@ -76,7 +77,7 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
     if (gpu && gpu.element.hidden === value) gpu.element.hidden = !value;
     if (canvas.hidden !== value) canvas.hidden = value;
   };
-  let image: HTMLImageElement | undefined,
+  let image: HTMLCanvasElement | undefined,
     active = start,
     version = 0,
     stopped = false;
@@ -227,7 +228,7 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
     elapsed = ts = 0;
     if (playing) cursor = 0;
     draw();
-    const flow = gpu ? velocityFor(id) : Promise.resolve(null);
+    const flow = gpu ? velocityFor(id, true) : Promise.resolve(null);
     void motionImage(id)
       .then((img) => {
         if (stopped || stamp !== version) return;

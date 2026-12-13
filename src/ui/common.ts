@@ -26,17 +26,24 @@ export const muteButton = (s: PlayerStore) =>
 export const relic = (n: number) =>
   `<i class="relic" aria-hidden="true" style="background-position:${((n % 4) * 100) / 3}% ${n >= 4 ? 100 : 0}%"></i>`;
 export const disabled = (v: boolean) => (v ? 'disabled' : '');
+export const factionButtons = (s: PlayerStore) => {
+  const target = s.faction === 'horde' ? '联盟' : '部落';
+  return (
+    button(
+      'switch',
+      s.theme.name + ' ⇄ <span>' + target + '</span>',
+      'switcher',
+      '',
+      'aria-label="切换至' + target + '"',
+    ) + button('open-hall', '选阵营', 'switcher', '', 'aria-label="打开阵营择主大殿"')
+  );
+};
 export function shell(s: PlayerStore, tab: Tab, body: string) {
   const d = s.data,
     labels = ['对战', '卡组', '天赋树', '荣誉商店', '战绩'];
   return `<div class="home">
     <header><div class="brand">${relic(s.theme.shield)}<strong>艾泽拉斯战线</strong></div>
-      ${
-        s.canSwitch
-          ? button('switch', s.theme.name + ' ⇄', 'switcher', '', 'aria-label="切换阵营"') +
-            button('open-hall', '选阵营', 'switcher', '', 'aria-label="打开阵营择主大殿"')
-          : button('open-guide', '首战引导', 'switcher', '', 'aria-label="继续首战引导"')
-      }
+      ${s.canSwitch ? factionButtons(s) : button('open-guide', '首战引导', 'switcher', '', 'aria-label="继续首战引导"')}
       <div class="wallet"><span>${relic(7)}<small>竞技点</small>${d.arenaPoints}</span>
       <span>${relic(4)}<small>天赋点</small>${d.talentPoints}</span></div>${muteButton(s)}</header>
     <main class="page"><div class="content ${tab}">${body}</div></main>

@@ -6,6 +6,9 @@ import { artId, battleImage } from '../engine/motion';
 
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { SKILLS } from '../data/skills';
+import type { FactionId } from '../types';
+import { fieldGuide } from '../data/fieldGuide';
+import { unitCard } from './Lineup';
 import { UNITS } from '../data/units';
 import type { ArenaId } from '../data/arenas';
 import { button, portrait } from './common';
@@ -27,17 +30,49 @@ export function mythicStage(id: number) {
   <footer><button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button><button type="button" data-local="replay">重播</button>${button('art-page', '立绘', '', id)}</footer>
   </div>`;
 }
-export function playStage(root: HTMLElement, id: number, audio: SymphonicAudioEngine) {
+export function cardStage(s: PlayerStore, id: number, standalone = false) {
+  const u = UNITS[id],
+    guide = fieldGuide(id, s.army.cards[id].mask, s.faction, s.army.command);
+  return `<div class="showcase-body practice-card ${u.buildingOnly ? 'tower-target' : ''} q${u.rarity}" data-hero="${id}" ${standalone ? 'data-example' : ''}>
+ <header><small>${u.rarity === 1 ? '战技四阶演示' : '战技演示'} · ${guide.role}</small><h2>${u.name}</h2></header>
+ <div class="show-plate">${unitCard(s, id, 'display')}<div><h3>${guide.name}</h3><p>${guide.effect}</p></div></div>
+ <div class="show-crop"><div class="show-field"></div><span class="show-beat" role="status">准备</span></div>
+ <footer><button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button><button type="button" data-local="replay">重播</button>${button('close', standalone ? '退出演示' : '返回卡牌')}</footer></div>`;
+}
+
+export function playStage(
+  root: HTMLElement,
+  id: number,
+  audio: SymphonicAudioEngine,
+  training?: FactionId,
+  mask = 0,
+  command = 0,
+  level = 1,
+) {
   const host = root.querySelector<HTMLElement>('.show-field')!;
   const stage = root.querySelector<HTMLElement>('.showcase-body')!;
   const note = root.querySelector<HTMLElement>('.show-beat')!;
   const store = new PlayerStore(undefined, memoryStore(), true);
-  store.switchFaction(id === 244 ? 'alliance' : 'horde');
-  const sim = new CombatSim(store, { mode: 'practice', ai: false, arenaId: cast[id][0], banners: false });
-  const guard = id === 244 ? 103 : 204,
-    support = id === 244 ? 104 : id === 145 ? 247 : 206;
+  const u = UNITS[id],
+    side = training ?? (id === 244 ? 'alliance' : 'horde');
+  store.switchFaction(side);
+  if (training) {
+    const card = store.army.cards[id];
+    card.mask = mask | (u.rarity === 1 ? 8 : 0);
+    card.level = level;
+    store.army.command = command;
+  }
+  const sim = new CombatSim(store, {
+    mode: 'practice',
+    ai: false,
+    arenaId: cast[id]?.[0] ?? 'durotar_elwynn',
+    banners: false,
+  });
+  const guard = side === 'alliance' ? 103 : 204,
+    support = side === 'alliance' ? 104 : id === 145 ? 247 : 206;
+  const ally = side === 'alliance' ? 201 : 101;
   // Only these actors appear on stage. No external profile reads, settlement or rewards.
-  sim.queues[0].splice(0, 8, id);
+  sim.queues[0].splice(0, 8, id, ...(training ? [ally] : []));
   sim.queues[1].splice(0, 8, guard, support);
   let field: Battlefield3D | Battlefield;
   try {
@@ -78,7 +113,45 @@ export function playStage(root: HTMLElement, id: number, audio: SymphonicAudioEn
       sim.elapsed = 0;
     }
     stage.dataset.phase = 'entry';
-    note.textContent = cast[id][1];
+    note.textContent = cast[id]?.[1] ?? (u.buildingOnly ? '瞄准防御塔' : u.chargeTrait ? '助跑冲锋' : '接近目标');
+    if (training && !cast[id]) {
+      for (const tower of sim.towers) {
+        tower.hp = tower.maxHp;
+        tower.burn = undefined;
+        tower.shred = 0;
+        tower.cd = 1000;
+      }
+      if (u.buildingOnly) {
+        const tower = sim.towers[4];
+        const shooter = sim.spawn(0, id, tower.x, tower.z + Math.min(5.2, u.attackRange + 1.5))!;
+        shooter.cd = id === 246 ? 1.4 : 1;
+      } else {
+        const healing = SKILLS[id].action === 'heal_wave';
+        const hero = sim.spawn(0, id, -2.4, 3.4)!;
+        hero.cd = 1.08;
+        if (u.spawnCount === 2) sim.spawn(0, id, -2.6, 4.25)!.cd = 1.28;
+        if (healing)
+          for (const z of [2.2, 4.6]) {
+            const patient = sim.spawn(0, ally, -0.6, z)!;
+            patient.hp *= 0.36;
+            patient.speed = 0;
+            patient.cd = 30;
+          }
+        if (SKILLS[id].selfHealPct || id === 243) hero.hp *= 0.6;
+        for (const [x, z, unit] of [
+          [0.9, 3.38, guard],
+          [1.58, 2.23, guard],
+          [1.55, 4.58, guard],
+          [2.86, 3.45, support],
+        ]) {
+          const enemy = sim.spawn(1, unit, x, z)!;
+          enemy.hp = enemy.maxHp = 3000;
+          enemy.speed = 0;
+          enemy.cd = 30;
+        }
+      }
+      return sim.units.map(artId);
+    }
     const actor = sim.spawn(0, id, -2.62, 3.38)!;
     for (const pet of sim.units)
       if (pet.summonName) {

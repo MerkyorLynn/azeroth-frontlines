@@ -99,8 +99,8 @@ export function passage(first, last, sample) {
   return function (t) {
     if (t <= 0) return first;
     if (t >= 1) return last;
-    const out = Buffer.alloc(first.length),
-      tail = Buffer.alloc(first.length);
+    const out = new Uint8Array(first.length),
+      tail = new Uint8Array(first.length);
     for (let y = 0; y < S; y++)
       for (let x = 0; x < S; x++) {
         const k = (y * S + x) * 4,
@@ -139,7 +139,7 @@ export function measureFlow(first, last) {
     b = signature(last);
   const [ax, ay] = track(a, b),
     [bx, by] = track(b, a);
-  const data = Buffer.alloc(N * N * 4);
+  const data = new Uint8Array(N * N * 4);
   for (let i = 0; i < N * N; i++) {
     const mismatch = Math.hypot(ax[i] + bx[i], ay[i] + by[i]);
     const trust = Math.max(0.24, 1 - mismatch / 19);

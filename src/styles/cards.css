@@ -1,0 +1,290 @@
+.modal.details {
+  width: min(638px, 100%);
+  padding: 22px clamp(15px, 3vw, 26px);
+  background: linear-gradient(145deg, #1a283d, #0e1727 75%);
+  scrollbar-width: thin;
+  scrollbar-color: #68717f transparent;
+  overscroll-behavior: contain;
+}
+.details .codex {
+  text-align: left;
+  color: #e8edf5;
+  line-height: 1.58;
+}
+.details:has(.codex) {
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--accent-glow) 50%, transparent), transparent 49%),
+    linear-gradient(145deg, #1b293d, #0c1422 75%);
+}
+.details .inspect {
+  margin: 0 0 12px;
+  gap: clamp(12px, 4vw, 24px);
+}
+.modal.details .inspect .study-portrait {
+  width: clamp(88px, 24vw, 128px);
+  padding: 0;
+  border: none;
+  background: none;
+  line-height: 1.25;
+}
+.details .inspect .study-portrait > span {
+  display: block;
+  padding: 5px 0;
+  color: #efd496;
+  font-size: 12px;
+}
+.details .bio {
+  min-width: 0;
+  flex: 1;
+}
+.details .bio small {
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  color: #c2cde0;
+}
+.details .bio h2 {
+  font: 800 clamp(20px, 4vw, 30px) / 1.28 var(--serif);
+  margin: 0.16em 0 0.28em;
+  color: #fff3de;
+  letter-spacing: 0.03em;
+  text-wrap: balance;
+}
+.details .bio p {
+  margin: 0;
+  font-size: 14px;
+}
+.details .bio b {
+  color: var(--tier);
+}
+.details dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 8px 0;
+  border-block: 1px solid #b3c8eb26;
+  margin: 10px 0;
+  gap: 5px;
+}
+.details dt,
+.details footer,
+.details .bio .identity {
+  font-size: 12px;
+  color: #b6c2d4;
+}
+.details dd {
+  font-weight: 650;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+.details .signature {
+  position: relative;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tier) 10%, #0d1525), #101a2cee);
+  padding: 15px 16px;
+  border: 1px solid color-mix(in srgb, var(--tier) 32%, transparent);
+  border-radius: 12px;
+}
+.details h3 {
+  font: 750 20px/1.28 var(--serif);
+  color: #ffe3ab;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.details .signature h3 {
+  padding-right: 95px;
+  color: var(--tier);
+}
+.signature h3 small {
+  font: 500 12px system-ui;
+  white-space: nowrap;
+  color: #e6eaf5;
+}
+.details .signature button.demo-launch {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  padding: 9px;
+  font-size: 13px;
+  color: #ffe5b8;
+  background: #f1ba6620;
+  border-color: #edc6865c;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.demo-launch i {
+  border: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  border-right: 0;
+}
+.details .condition {
+  font-size: 12px;
+  color: #b9cbdf;
+  margin: 6px 0 9px;
+  padding-right: 82px;
+}
+.details .condition.locked {
+  color: #ffdb99;
+}
+.details :is(.tactic, .signature) p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.codex strong {
+  color: #ffd18f;
+  margin-right: 0.65em;
+}
+.details .tactic {
+  margin: 14px 4px 10px;
+}
+.details .tactic > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.details .tactic .ally {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 75%;
+  font-size: 13px;
+  padding: 3px 8px;
+  color: #d0e4ff;
+}
+.ally .portrait {
+  width: 30px;
+  flex: none;
+}
+.details .tactic p + p {
+  color: #d1d7e1;
+}
+.details footer {
+  padding-top: 10px;
+  border-top: 1px solid #cbdfff24;
+  text-align: center;
+}
+.details .actions {
+  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+}
+.details .actions button {
+  font-size: 13px;
+  padding: 9px 11px;
+}
+.details button.pair-back {
+  font-size: 12px;
+  padding: 6px 12px;
+  margin: 0 0 14px;
+}
+.modal .practice-card {
+  --aura: var(--tier);
+  background: radial-gradient(ellipse at 20% 5%, color-mix(in srgb, var(--tier) 17%, transparent), transparent 56%);
+}
+.modal .practice-card .unit.hs-card {
+  grid-column: 1;
+  grid-row: 1;
+  place-self: center;
+  width: min(38%, 20dvh);
+  margin-block: 4%;
+}
+.practice-card .show-plate h3 {
+  margin-top: 8px;
+  letter-spacing: 0.03em;
+}
+.practice-card header small {
+  letter-spacing: 0.08em;
+}
+.practice-card.tower-target .show-field {
+  transform: translate(-69%, -30%);
+  width: 150%;
+}
+.showcase:has(.practice-card) {
+  overflow: auto;
+}
+@media (max-width: 530px) {
+  .details .bio small {
+    font-size: 11px;
+    display: block;
+    letter-spacing: 0;
+    padding-right: 20px;
+  }
+  .details .bio p {
+    font-size: 12px;
+  }
+  .details .bio .identity {
+    font-size: 11px;
+  }
+  .details dl {
+    grid-template-columns: 1fr 1fr;
+    margin: 6px 0;
+    padding: 5px 0;
+  }
+  .details dl > div {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+  }
+  .details dd {
+    font-size: 13px;
+  }
+  .details dt {
+    font-size: 10px;
+  }
+  .details .signature {
+    padding: 11px;
+  }
+  .details h3 {
+    font-size: 17px;
+    gap: 4px;
+  }
+  .details .signature h3 {
+    padding-right: 86px;
+  }
+  .details .signature h3 small {
+    display: block;
+    width: 100%;
+  }
+  .details .signature button.demo-launch {
+    right: 9px;
+    top: 10px;
+    padding: 9px 7px;
+    font-size: 12px;
+  }
+  .details .condition {
+    padding-right: 0;
+    font-size: 11px;
+  }
+  .details :is(.tactic, .signature) p {
+    font-size: 13px;
+  }
+  .details .tactic .ally {
+    font-size: 12px;
+  }
+  .details .tactic {
+    margin-inline: 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .modal .practice-card .unit.hs-card {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .modal .practice-card .unit.hs-card {
+    display: none;
+  }
+  .modal .practice-card header {
+    padding-top: 10px;
+  }
+  .practice-card .show-plate p {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+}

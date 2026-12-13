@@ -3,7 +3,20 @@ import { findArena, ladderArena, stageArena, type Arena, type ArenaId } from '..
 import { airbornePose, hasWingBeat, spiritId, isMounted, wingPhase } from './motion';
 import { matchRewards } from '../data/economy';
 import { getCounterMultiplier } from '../data/counterMatrix';
-import { SKILLS } from '../data/skills';
+import {
+  SKILLS,
+  hasSignature,
+  skillCooldown,
+  secondaryScale,
+  lineScale,
+  lineSkills,
+  silenceSeconds,
+  stormDelay,
+  stormPower,
+  frostDuration,
+  demonDuration,
+  leech,
+} from '../data/skills';
 import { GOLDEN_DECK, RAID_BOSSES, UNITS, opposite } from '../data/units';
 import { combatStats, lit } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -627,7 +640,7 @@ export class CombatSim {
     const blocked = Math.min(b.shield, amount);
     b.shield -= blocked;
     b.hp = Math.max(0, b.hp - (amount - blocked));
-    if (a.demonTime > 0 && b.unit && amount > blocked) this.heal(a, a, (amount - blocked) * 0.22);
+    if (a.demonTime > 0 && b.unit && amount > blocked) this.heal(a, a, (amount - blocked) * leech);
     if (b.type === 'king') b.active = true;
     if (a.ledger) {
       a.ledger.damageDealt += amount;
@@ -791,7 +804,7 @@ export class CombatSim {
     const u = a.unit!,
       spec = SKILLS[u.id],
       charge = a.charged;
-    const awake = !a.summonName && (u.rarity >= 2 || a.has(3)) && a.skillCD <= 0 && a.silence <= 0;
+    const awake = !a.summonName && hasSignature(u.rarity, a.has(3)) && a.skillCD <= 0 && a.silence <= 0;
     const id = u.id;
     const current = combatStats(u, a.level, a.mask, a.command, a.buff, b.shred > 0, a.shield / a.maxHp);
     a.stealth = 0;
@@ -822,13 +835,13 @@ export class CombatSim {
       secondary = cleave ? 0.55 : 0.62,
       limit = Infinity;
     if (awake) {
-      a.skillCD = spec.cd * (a.has(3) && u.rarity >= 2 ? 0.78 : 1);
-      if (id === 244) this.storms.push({ source: a, x: b.x, z: b.z, next: this.elapsed + 0.46, left: 2 });
+      a.skillCD = skillCooldown(spec, u.rarity, a.has(3));
+      if (id === 244) this.storms.push({ source: a, x: b.x, z: b.z, next: this.elapsed + stormDelay, left: 2 });
       if (id === 144) {
-        a.tempest = 3;
+        a.tempest = frostDuration;
         a.frostTick = 0.5;
       }
-      if (id === 145) a.demonTime = 3.2;
+      if (id === 145) a.demonTime = demonDuration;
       if (id === 237) a.invulnerable = 1.25;
       if ([123, 217, 225, 229, 241, 248].includes(id)) a.armorTime = 2.4;
       if ([121, 128, 139, 218, 226].includes(id)) {
@@ -866,7 +879,7 @@ export class CombatSim {
       } else {
         if (spec.action === 'whirlwind' || spec.action === 'stomp') center = a;
         radius = Math.max(radius, spec.radius ?? 2);
-        secondary = Math.min(1, (spec.mult ?? 160) / 240);
+        secondary = secondaryScale(spec);
         limit = (spec.count ?? Infinity) - 1;
         if (spec.action === 'stomp') this.interrupt(b, 0.3);
       }
@@ -886,7 +899,7 @@ export class CombatSim {
           this.push(a, v, 1.35);
           this.interrupt(v, 0.5);
         }
-        if (id === 136 || id === 116 || id === 222) v.silence = 2.7;
+        if (id === 136 || id === 116 || id === 222) v.silence = silenceSeconds;
         if ([119, 132, 141, 226, 129].includes(id))
           v.burn = { source: a, damage: 0.15 * a.atk, next: 0.65, remaining: 3 };
         if ([117, 140, 220, 224, 231].includes(id)) this.interrupt(v, 0.62);
@@ -919,7 +932,7 @@ export class CombatSim {
     const execute = id === 130 && b.unit && b.hp < b.maxHp * 0.24;
     const primary = current.finalAtk * a.summonScale * (charge || crit ? 2 : 1);
     this.damage(a, b, execute ? b.maxHp * 3 : primary);
-    if (id === 250 || (awake && [136, 145, 221, 234, 235].includes(id))) {
+    if (id === 250 || (awake && lineSkills.includes(id))) {
       // Line attacks pierce once. Do not also double-hit in the splash pass.
       radius = 0;
       const dist = Math.max(0.01, distance(a, b)),
@@ -932,7 +945,7 @@ export class CombatSim {
           dot = x * dx + z * dz;
         const inLine = dot >= 0 && dot <= Math.max(5, a.range + 1) && Math.abs(dx * z - dz * x) <= 0.75;
         if (!inLine && !(id === 136 && distance(v, b) <= 2.35)) continue;
-        this.damage(a, v, a.atk * 0.72);
+        this.damage(a, v, a.atk * lineScale);
         effects(v);
       }
       if (awake && id === 234) {
@@ -1183,9 +1196,9 @@ export class CombatSim {
     for (let i = this.storms.length - 1; i >= 0; i--) {
       const storm = this.storms[i];
       if (this.elapsed + 1e-8 < storm.next) continue;
-      this.frostField(storm.source, storm, 3, 0.44);
+      this.frostField(storm.source, storm, 3, stormPower);
       this.ring(storm, '#8adfff', 3);
-      storm.next += 0.46;
+      storm.next += stormDelay;
       if (!--storm.left) this.storms.splice(i, 1);
     }
     if (this.opts.ai !== false) this.think();

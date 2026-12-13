@@ -1,0 +1,68 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict'),
+  fs = require('node:fs/promises');
+async function run() {
+  const server = process.env.FRONTLINES_URL
+    ? null
+    : await (await import('vite')).preview({ preview: { host: '127.0.0.1', port: 0 } });
+  const base = process.env.FRONTLINES_URL || 'http://127.0.0.1:' + server.httpServer.address().port + '/';
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    args: ['--use-gl=angle'],
+  });
+  const report = { base, factions: {}, errors: [] };
+  try {
+    for (const side of ['horde', 'alliance']) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      page.setDefaultTimeout(12000);
+      page.on('pageerror', (e) => report.errors.push(e.message));
+      page.on('response', (r) => {
+        if (r.status() >= 400) report.errors.push(r.url());
+      });
+      await page.addInitScript(() => performance.setResourceTimingBufferSize(1000));
+      await page.goto(base + '?hall=1');
+      const click = (a, v) =>
+        page
+          .locator('[data-action="' + a + '"]' + (v ? '[data-value="' + v + '"]' : ''))
+          .first()
+          .click();
+      await click('choose-faction', side);
+      for (const key of ['guide-red', 'guide-deck', 'guide-fight']) await click(key);
+      await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle?.mode === 'campaign');
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(700);
+      const rows = await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((r) => [new URL(r.name).pathname.split('/assets/').at(-1), r.encodedBodySize, r.transferSize]),
+      );
+      const used = rows.filter(([f]) => /^(motion|ui\/spirits)\//.test(f));
+      const sum = (a) => a.reduce((n, r) => n + r[1], 0);
+      const stat = {
+        motion: sum(used),
+        total: sum(rows),
+        images: used.filter((r) => r[0].endsWith('.webp')).length,
+        flow: used.filter((r) => r[0].endsWith('.bin')).length,
+        summons: sum(used.filter(([n]) => n.includes('spirits'))),
+      };
+      console.log(side, stat);
+      report.factions[side] = { ...stat, used, rows };
+      assert(stat.flow >= 8 && stat.flow <= 20);
+      assert(!rows.some(([f]) => f.includes('.study.bin') || f.includes('study.worker') || f.startsWith('strides/')));
+      await page.close();
+    }
+    assert.deepEqual(report.errors, []);
+  } finally {
+    if (process.env.QA_RECEIPT) await fs.writeFile(process.env.QA_RECEIPT, JSON.stringify(report, null, 2));
+    await browser.close();
+    await server?.close();
+  }
+  if (!process.env.MEASURE_ONLY)
+    for (const side of Object.values(report.factions))
+      assert(side.motion <= 4000000, side.motion + ' battle animation bytes');
+}
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

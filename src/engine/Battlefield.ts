@@ -1,4 +1,5 @@
-import { artId, motionCell, motionImage, airbornePose, wingPhase, recovery } from './motion';
+import { packedSample } from '../data/motionLayout';
+import { artId, motionSample, battleImage, TILE, airbornePose, wingPhase, recovery } from './motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { boardKey, loaded, portraits, spriteFor } from '../data/sprites';
 import { type Actor, type CombatSim, type Effect, tint } from './CombatSim';
@@ -15,11 +16,11 @@ const launchHeight = (a: Point) => ('type' in a && a.type !== 'unit' ? 63 : 25 +
 export class Battlefield {
   private c: CanvasRenderingContext2D;
   private effects: Spark[] = [];
-  private sheets = new Map<number, HTMLImageElement | null>();
+  private sheets = new Map<number, CanvasImageSource | null>();
   private prepare(id: number) {
     if (this.sheets.has(id)) return;
     this.sheets.set(id, null);
-    void motionImage(id)
+    void battleImage(id)
       .then((img) => this.sheets.set(id, img))
       .catch(() => {});
   }
@@ -234,13 +235,13 @@ export class Battlefield {
     if (a.shield > 0) this.oval(0, -31, size * 0.46, size * 0.46, '#87e9ff30', '#a6eeff');
     if (a.flash > 0) c.filter = 'brightness(1.75)';
     if (animation) {
-      const tile = motionCell(a);
+      const tile = Math.floor(artId(a) > 900 ? motionSample(a) : packedSample(motionSample(a)));
       c.drawImage(
         animation,
-        (tile % 8) * 192,
-        Math.floor(tile / 8) * 192,
-        192,
-        192,
+        (tile % 8) * TILE,
+        Math.floor(tile / 8) * TILE,
+        TILE,
+        TILE,
         -size / 2,
         -size * 0.9,
         size,

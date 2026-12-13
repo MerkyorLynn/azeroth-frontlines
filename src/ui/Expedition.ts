@@ -101,7 +101,7 @@ export function hub(s: PlayerStore, i: number) {
     d = s.data,
     f = s.faction,
     army = s.army;
-  const stage = s.canSwitch ? army.stage : 1;
+  const stage = s.introduced ? army.stage : 1;
   const campaign = stageArena(stage),
     ranked = ladderArena(army.rating);
   const next = ARENAS[ARENAS.indexOf(ranked) + 1];
@@ -116,6 +116,7 @@ export function hub(s: PlayerStore, i: number) {
           <h1>${a.name}</h1><span>${a.region}</span>
         </div>
         <div class="scene-actions">
+          ${s.unlockAll && d.firstStep === 'paused' ? button('open-guide', '继续首战引导', 'secondary') : ''}
           ${s.unlockAll ? '<p>地面兵抢占桥心 · 夺取圣水、援兵或冰封</p>' : ''}
           ${button('launch', s.unlockAll ? '双桥夺印　›' : '练习对决　›', 'enter-arena', 'practice')}
           ${button('preview', '查看战场', 'scout', i)}

@@ -1,6 +1,6 @@
 import type { Actor } from './CombatSim';
 import { UNITS } from '../data/units';
-import { poseCount, poseRows, TURN, CAST, FLOURISH, ARRIVAL } from '../data/motionLayout';
+import { poseCount, packedRows, packedCount, TURN, CAST, FLOURISH, ARRIVAL } from '../data/motionLayout';
 import { clamp } from './geometry';
 
 // Width stays fixed. The high tiers have four unused cells in the last row.
@@ -9,7 +9,7 @@ export const MOTION_W = 1536,
 export const spiritId = (id: number) => (id === 244 ? 901 : id === 136 || id === 144 ? 902 : 0);
 export const artId = (a: Actor) =>
   a.summonName === '水元素' ? 901 : a.summonName === '亡灵军团' || a.summonName === '冰霜死灵' ? 902 : a.unit!.id;
-export const sheetRows = (id: number) => (id > 900 ? 1 : poseRows(UNITS[id].rarity));
+export const sheetRows = (id: number) => (id > 900 ? 1 : packedRows(UNITS[id].rarity));
 const TAU = Math.PI * 2;
 const wings: Record<number, number> = {
   119: 0.96,
@@ -57,46 +57,28 @@ export const motionCell = (a: Actor) => Math.floor(motionSample(a));
 export const FLOW_SIDE = 17;
 export const VECTOR_SIZE = FLOW_SIDE * FLOW_SIDE * 4;
 const vectors = new Map<number, Promise<Uint8Array | null>>();
-export function velocityFor(id: number) {
+export function velocityFor(id: number, study = false) {
   if (id > 900) return Promise.resolve(null);
-  const cached = vectors.get(id);
+  const key = study ? -id : id;
+  const cached = vectors.get(key);
   if (cached) return cached;
-  const work = fetch('./assets/motion/' + id + '.bin')
+  const work = fetch('./assets/motion/' + id + (study ? '.study.bin' : '.bin?v=2'))
     .then(async (response) => {
       if (!response.ok) return null;
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      return bytes.length === VECTOR_SIZE * poseCount(UNITS[id].rarity) ? bytes : null;
+      if (!response.body) return null;
+      const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      const n = poseCount(UNITS[id].rarity);
+      return bytes.length === VECTOR_SIZE * (study ? n : packedCount(n)) ? bytes : null;
     })
     .catch(() => null)
     .then((data) => {
-      if (!data) vectors.delete(id);
+      if (!data) vectors.delete(key);
       return data;
     });
   if (vectors.size >= 32) vectors.delete(vectors.keys().next().value!);
-  vectors.set(id, work);
+  vectors.set(key, work);
   return work;
-}
-const cache = new Map<number, Promise<HTMLImageElement>>();
-export function motionImage(id: number) {
-  const hit = cache.get(id);
-  if (hit) return hit;
-  const image = new Image();
-  image.decoding = 'async';
-  image.src = (id > 900 ? './assets/ui/spirits/' : './assets/motion/') + id + '.png';
-  const task = image
-    .decode()
-    .then(() => {
-      if (image.naturalWidth !== MOTION_W || image.naturalHeight !== sheetRows(id) * 192)
-        throw Error('Motion atlas ' + id);
-      return image;
-    })
-    .catch((error) => {
-      cache.delete(id);
-      throw error;
-    });
-  if (cache.size >= 5) cache.delete(cache.keys().next().value!);
-  cache.set(id, task);
-  return task;
 }
 export const warmMotion = (deck: number[]) => {
   for (const id of deck) {
@@ -122,19 +104,14 @@ export function battleImage(id: number) {
   const job = new Promise<CanvasImageSource>((resolve, reject) => {
     decodeQueue.push(() => {
       decoding++;
-      void motionImage(id)
-        .then(async (image) => {
-          if (typeof createImageBitmap === 'function') {
-            try {
-              return await createImageBitmap(image, {
-                resizeWidth: GPU_W,
-                resizeHeight: TILE * sheetRows(id),
-                resizeQuality: 'high',
-              });
-            } catch {
-              /* WebKit may reject the resize options. */
-            }
-          }
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = id > 900 ? './assets/ui/spirits/' + id + '.webp' : './assets/motion/' + id + '.webp';
+      void image
+        .decode()
+        .then(() => {
+          if (image.naturalWidth !== GPU_W || image.naturalHeight !== sheetRows(id) * TILE)
+            throw Error('Motion atlas ' + id);
           return image;
         })
         .then(resolve, reject)

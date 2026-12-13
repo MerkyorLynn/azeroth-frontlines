@@ -24,7 +24,14 @@ function verifyFirstBattle() {
       s.beginGuide(faction);
       const first = s.commander.id;
       s.beginGuide(other);
-      check(!s.canSwitch && s.faction === faction && s.army.cards[first].owned === trial, 'faction held during intro');
+      if (trial) {
+        check(s.faction === other && s.canSwitch && !s.introduced, 'trial can change its mind before claiming');
+        s.beginGuide(faction);
+      }
+      check(
+        s.canSwitch === trial && s.faction === faction && s.army.cards[first].owned === trial,
+        'faction held during intro',
+      );
       const raw = s.deck.join();
       check(s.acceptCommander() && !s.acceptCommander() && s.army.cards[first].owned, 'red granted exactly once');
       check(s.army.cards[first].shards === (trial ? 45 : 0) && s.data.talentPoints === (trial ? 12 : 0), 'red supply');
@@ -54,7 +61,7 @@ function verifyFirstBattle() {
       loaded.pauseGuide();
       new CombatSim(loaded, { mode: 'practice', ai: false }).settle(true);
       new CombatSim(loaded, { mode: 'campaign', stage: 1, ai: false }).settle(false, '认输');
-      check(!read().canSwitch, 'practice and surrender do not skip the mission');
+      check(!read().introduced && read().canSwitch === trial, 'practice and surrender do not skip the mission');
       const combat = new CombatSim(loaded, { mode: 'campaign', stage: 1, ai: false });
       check(combat.deploy(0, 4.2, 2.5) && combat.deploy(1, 4.2, 3.3) && combat.queue[2] === first, '5-elixir opening');
       combat.settle(trial);

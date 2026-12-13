@@ -1,3 +1,4 @@
+import { packedSample, keys } from '../data/motionLayout';
 import * as T from 'three';
 import {
   artId,
@@ -13,7 +14,7 @@ import {
 } from './motion';
 import type { Actor } from './CombatSim';
 
-export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTexture) {
+export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTexture, compact = false) {
   return new T.ShaderMaterial({
     uniforms: { frames: { value: atlas }, vectors: { value: vectors } },
     vertexShader: `
@@ -45,7 +46,7 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
           if(k<.001){
             px=paint(cell,point);
           }else{
-            float following=cell==15.?0.:(cell==39.?32.:cell+1.);
+            float following=cell==15.?0.:(cell==${compact ? keys.indexOf(38) : 39}.?${compact ? keys.indexOf(32) : 32}.:cell+1.);
             vec2 dims=vec2(textureSize(vectors,0).xy);
             float offset=17.*(pose.x*8.+cell);
             vec2 probe=(vec2(.5,.5+mod(offset,dims.y))+16.*point)/dims;
@@ -98,7 +99,7 @@ export class Troops {
   private readonly state = new T.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
   private readonly mesh = new T.InstancedMesh(
     new T.PlaneGeometry(),
-    motionMaterial(this.atlas, this.vectors),
+    motionMaterial(this.atlas, this.vectors, true),
     CAPACITY,
   );
   private pending: { img: CanvasImageSource; id: number; layer: number }[] = [];
@@ -109,9 +110,9 @@ export class Troops {
   constructor(scene: T.Scene, ids: number[], expected: number) {
     // Reserve room for the deck, potential summons, reinforcements and test fixtures.
     this.capacity = Math.max(22, expected);
-    // Nine rows per kit, two extra for each of ten gold cards and four
+    // Six rows per kit, one extra for each of ten gold cards and two
     // extra for each of four red cards in the entire roster.
-    const depth = Math.ceil((this.capacity * 9 + 10 * 2 + 4 * 4) / ROWS);
+    const depth = Math.ceil((this.capacity * 6 + 10 + 4 * 2) / ROWS);
     this.pixels = new Uint8Array(ROW_SIZE * ROWS * depth);
     this.atlas.image = { data: this.pixels, width: GPU_W, height: GPU_H, depth };
     this.offsets = new Uint8Array(FLOW_ROW * ROWS * depth).fill(128);
@@ -119,7 +120,7 @@ export class Troops {
     this.vectors.magFilter = this.vectors.minFilter = T.LinearFilter;
     this.vectors.needsUpdate = true;
     this.scratch.width = GPU_W;
-    this.scratch.height = 13 * TILE;
+    this.scratch.height = 8 * TILE;
     this.atlas.colorSpace = T.SRGBColorSpace;
     this.atlas.magFilter = this.atlas.minFilter = T.LinearFilter;
     this.mesh.geometry.setAttribute('frame', this.state);
@@ -186,7 +187,7 @@ export class Troops {
     const slot = this.mesh.count++;
     pose.updateMatrix();
     this.mesh.setMatrixAt(slot, pose.matrix);
-    const sample = motionSample(a);
+    const sample = id > 900 ? motionSample(a) : packedSample(motionSample(a));
     this.state.setXYZW(slot, layer, this.flowing.has(layer) ? sample : Math.floor(sample), a.flash * 3, opacity);
     return true;
   }
@@ -196,7 +197,13 @@ export class Troops {
     const slot = this.mesh.count++;
     pose.updateMatrix();
     this.mesh.setMatrixAt(slot, pose.matrix);
-    this.state.setXYZW(slot, layer, id > 900 ? 7 : progress < 0.12 ? 40 : 41, -progress, 1 - progress * progress);
+    this.state.setXYZW(
+      slot,
+      layer,
+      id > 900 ? 7 : packedSample(progress < 0.12 ? 40 : 41),
+      -progress,
+      1 - progress * progress,
+    );
   }
   flush() {
     this.mesh.visible = this.mesh.count > 0;

@@ -5,7 +5,7 @@ import {
   WARCRAFT_COUNTER_MATRIX,
   formatUnitCombatBadge,
 } from '../data/counterMatrix';
-import { SKILLS } from '../data/skills';
+import { fieldGuide } from '../data/fieldGuide';
 import { UNITS, rarityNames, archetypes, labels, redUnlockDay } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { WarcraftArmorType, WarcraftAttackType } from '../types';
@@ -30,47 +30,6 @@ const counterTable = `<aside class="panel matrix">
     .join('')}</tbody></table>
   <small>攻城破城防 · 魔法克重甲 · 穿刺克轻甲 · 普通克中甲</small><p>飞行越河，地面近战无法对空。远程和法师可拦截空军。唯攻建筑的单位会绕过守军。</p></aside>`;
 
-const traits: Record<number, string> = {
-  122: '高速飞矛持续淬毒',
-  126: '妖术削弱敌军，治疗波恢复全队',
-  127: '雷霆践踏群晕，首次阵亡原地复活',
-  130: '斩杀生命低于 24% 的敌人，击杀刷新并回血',
-  131: '黄金重炮远程击退',
-  133: '疾风突袭，首击暴击并携带镜像',
-  134: '闪电链打断，幽灵狼随行',
-  135: '血吼冲锋，濒死锁血一次',
-  136: '召唤三名亡灵，穿透并沉默落点周围敌军',
-  138: '地狱火陨石腐蚀敌群',
-  142: '太阳井群疗与护盾',
-  143: '战熊米莎随行推进',
-  144: '召唤死灵，汲魂顺劈后寒气随身 3 秒',
-  145: '突进变身，眼棱扫过陆空，汲取生命 3.2 秒',
-  147: '越河投弹，直取敌塔',
-  148: '邪能扇形顺劈，恐惧震退',
-  149: '液态烈火持续烧塔',
-  150: '远距跨河抛射熔岩巨石',
-  219: '重甲攻城，阵亡自爆',
-  221: '重甲炮艇，太阳光束贯穿',
-  232: '高压电弧麻痹，发条卫士随行',
-  233: '重骑双倍冲锋，号角鼓舞禁卫',
-  234: '奥术连珠与寒冰减速场',
-  235: '超远跨河疾风排箭',
-  236: '闪烁切入后排，刀扇流血',
-  237: '神圣风暴，短暂无敌',
-  238: '宁静群疗，树人缠绕',
-  239: '荆棘定身与自然治疗光环',
-  240: '圣光群疗，附加护盾',
-  241: '飞锤打断，天神重甲',
-  242: '群星防空，强击光环',
-  243: '制裁眩晕与圣光救赎',
-  244: '召唤水元素，三重暴风雪冰封一片区域',
-  245: '双剑冲锋与破阵顺劈',
-  246: '架炮蓄力，隔河轰塔',
-  247: '极速空中拦截',
-  248: '免疫魔法伤害',
-  249: '蓄势冲锋造成双倍伤害',
-  250: '月刃直线穿透',
-};
 type CardUse = 'display' | 'detail' | 'shop' | { action: 'swap' | 'card'; slot: number };
 
 export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
@@ -162,16 +121,36 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
 export function detail(s: PlayerStore, id: number) {
   const c = s.army.cards[id],
     u = UNITS[id],
-    skill = SKILLS[id],
     cost = shardCost(c.level, u.rarity),
     v = s.stats(id);
-  return `${heading(u.name)}<div class="inspect q${u.rarity}">${button('study', portrait(id) + '<span>查看动作　›</span>', 'study-portrait', id)}
-    <div><h3>${u.isNeutral ? '中立' : s.theme.name}${rarityNames[u.rarity]} · ${labels[u.archetype]} · ${u.elixirCost} 圣水</h3>
-    <p>${u.race}　${badge(id)}　${u.buildingOnly ? '唯攻建筑' : u.canTargetAir ? '对空对地' : '对地'}${u.spawnCount === 2 ? ' · 双人小队' : ''}</p>
-    <b>生命 ${Math.round(v.finalHp)}　攻击 ${Math.round(v.finalAtk)}　射程 ${u.attackRange.toFixed(1)}</b>
-    <p>${skill.name} · ${(skill.cd * (u.rarity > 1 && c.mask & 8 ? 0.78 : 1)).toFixed(1)} 秒${u.rarity === 1 && !(c.mask & 8) ? ' · 战技四阶解锁' : ''}</p>
-    <p>${traits[id] ?? (u.spawnCount === 2 ? '一张卡同时部署两名士兵。' : u.healerFollow ? '跟随队友，治疗伤员。' : u.chargeTrait ? '冲锋命中造成双倍伤害。' : u.tankTaunt ? '近身嘲讽保护后排。' : '')}</p></div></div>
-    <p>${c.owned ? 'Lv.' + c.level + ' / ' + MAX_LEVEL : '尚未拥有'}　专属碎片 ${c.shards}${cost ? ' / ' + cost : ''}</p>
+  const guide = fieldGuide(id, c.mask, s.faction, s.army.command);
+  const partner = UNITS[guide.partner];
+  const stat = (name: string, value: string | number) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
+  const targets = u.buildingOnly ? '只攻建筑' : u.canTargetAir ? '对空对地' : '只对地';
+  return `<div class="codex q${u.rarity}" data-guide="${id}">
+     <div class="inspect">
+     ${button('study', unitCard(s, id, 'display') + '<span>动作演示　›</span>', 'study-portrait', id, 'aria-label="查看' + u.name + '的动作"')}
+     <div class="bio">
+       <small>${u.isNeutral ? '中立' : s.theme.name}　/　${rarityNames[u.rarity]}　/　${u.elixirCost} 圣水</small>
+       <h2>${u.name}</h2>
+       <p><b>${guide.role}</b>　${targets}${u.spawnCount === 2 ? ' × 2' : ''}</p>
+       <dl>${stat('生命', Math.round(v.finalHp))}${stat('攻击', Math.round(v.finalAtk))}${stat('射程', guide.range)}${stat('间隔', v.interval.toFixed(2) + '秒')}</dl>
+       <p class="identity">${u.race} · ${labels[u.archetype].split(' ')[1]} · ${badge(id)}</p>
+     </div>
+     </div>
+     <section class="signature">
+       <h3>${guide.name}<small>冷却 ${guide.cooldown} 秒</small></h3>
+       ${button('card-demo', '<i aria-hidden="true"></i> 实战演示', 'demo-launch', id)}
+       <div class="condition ${guide.enabled ? '' : 'locked'}">${guide.enabled ? '就绪后随下次攻击自动施放 · 沉默时暂停施放' : '战技四阶解锁 · 解锁后随攻击自动施放'}</div>
+       <p>${guide.effect}</p>
+       ${guide.trait ? '<p><strong>特性</strong>' + guide.trait + '</p>' : ''}
+     </section>
+     <section class="tactic"><div><h3>怎么打</h3>
+     ${button('guide-pair', portrait(guide.partner) + '<span>搭配 ' + partner.name + '　›</span>', 'ally', guide.partner)}</div>
+     <p>${guide.play}</p><p><strong>留意</strong>${guide.caution}</p>
+     </section>
+     <footer>${c.owned ? 'Lv.' + c.level + ' / ' + MAX_LEVEL : '尚未拥有'}　专属碎片 ${c.shards}${cost ? ' / ' + cost : ''}</footer>
+   </div>
     <div class="actions">${u.rarity === 5 ? button('art-open', '查看原画', '', id) : ''}${
       c.owned
         ? button(

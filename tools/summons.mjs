@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { PNG } from 'pngjs';
 import { createHash } from 'node:crypto';
 // The two 4 x 2 paintings share a grid. Keep the silhouette scale stable
@@ -47,6 +48,22 @@ for (const id of [901, 902]) {
     hashes.add(digest.digest('hex'));
   }
   if (hashes.size !== 8) throw Error('Repeated pose');
-  writeFileSync('public/assets/ui/spirits/' + id + '.png', PNG.sync.write(out));
+  mkdirSync('.motion-cache', { recursive: true });
+  const path = '.motion-cache/spirit-' + id + '.png';
+  writeFileSync(path, PNG.sync.write(out));
+  execFileSync('cwebp', [
+    '-quiet',
+    '-m',
+    '6',
+    '-q',
+    '90',
+    '-sharp_yuv',
+    '-resize',
+    '1024',
+    '128',
+    path,
+    '-o',
+    'public/assets/ui/spirits/' + id + '.webp',
+  ]);
   console.log(id, art.width, art.height, hashes.size);
 }

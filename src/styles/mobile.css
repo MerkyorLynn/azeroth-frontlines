@@ -174,11 +174,22 @@
   .scene-name h1 {
     font-size: 31px;
   }
-  .hub .thumbs {gap:5px}
-  .thumbs img {height:43px; border-radius:6px}
-  .thumbs b {font-size:10px}
-  .scene-actions p {font-size:11px}
-  .feature {padding:19px}
+  .hub .thumbs {
+    gap: 5px;
+  }
+  .thumbs img {
+    height: 43px;
+    border-radius: 6px;
+  }
+  .thumbs b {
+    font-size: 10px;
+  }
+  .scene-actions p {
+    font-size: 11px;
+  }
+  .feature {
+    padding: 19px;
+  }
   .home .modes {
     gap: 5px;
   }
@@ -302,7 +313,7 @@
   .modal table {
     font-size: 12px;
   }
-  .inspect .portrait {
+  .inspect > .portrait {
     width: 26%;
   }
   .outcome .income {

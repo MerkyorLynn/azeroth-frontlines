@@ -24,7 +24,7 @@
 .hs-portrait-well .painted[data-portrait='244']::before {
   background-size: 140% auto;
 }
-.study-portrait .painted {
+.study-portrait > .painted {
   border-radius: 6px;
   aspect-ratio: 2/3;
 }

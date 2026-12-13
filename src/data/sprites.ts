@@ -15,7 +15,7 @@ const sheet = (name: string, cols: number, facesRight: boolean, kits: string, wa
   walkCols,
   facesRight,
   rows: kits.split(' '),
-  url: `./assets/sprites/${name}.png`,
+  url: `./assets/sprites/${name}.webp`,
 });
 
 export const SPRITE_SHEETS = [
@@ -143,10 +143,10 @@ export function spriteFor(kit: string, wantRight: boolean) {
 }
 
 export const royaleArt = {
-  frames: ['royale-card-frames.png', 1920, 576],
-  towers: ['royale-strongholds-and-towers.png', 1536, 1024],
-  towersNorth: ['royale-towers-north.png', 1024, 1024],
-  relics: ['royale-ui-relics.png', 1024, 512],
+  frames: ['royale-card-frames.webp', 1920, 576],
+  towers: ['royale-strongholds-and-towers.webp', 1536, 1024],
+  towersNorth: ['royale-towers-north.webp', 1024, 1024],
+  relics: ['royale-ui-relics.webp', 1024, 512],
   sanctuary: ['royale-talent-sanctuary-bg.jpg', 1280, 720],
 } as const;
 export const loaded = new Map<string, HTMLImageElement>();
@@ -175,7 +175,9 @@ async function readArt(name: string, url: string, width = 0, height = 0, optiona
         if (
           url.endsWith('.jpg')
             ? bytes.at(-2) !== 255 || bytes.at(-1) !== 217
-            : String.fromCharCode(...bytes.subarray(-8, -4)) !== 'IEND'
+            : bytes.length < 12 ||
+              String.fromCharCode(...bytes.subarray(8, 12)) !== 'WEBP' ||
+              new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true) + 8 !== bytes.length
         )
           throw Error('Writing');
         img.src = URL.createObjectURL(new Blob([bytes], { type: res.headers.get('Content-Type')! }));

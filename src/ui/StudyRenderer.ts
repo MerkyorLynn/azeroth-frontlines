@@ -31,7 +31,7 @@ export class StudyRenderer {
     this.vectors.magFilter = this.vectors.minFilter = T.LinearFilter;
     this.scene.add(this.mesh);
   }
-  load(img: HTMLImageElement, velocity: Uint8Array) {
+  load(img: CanvasImageSource, velocity: Uint8Array) {
     const ctx = this.stage.getContext('2d', { willReadFrequently: true })!;
     ctx.clearRect(0, 0, MOTION_W, MOTION_H);
     ctx.drawImage(img, 0, 0);

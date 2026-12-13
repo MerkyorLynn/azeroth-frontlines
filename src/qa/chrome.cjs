@@ -183,7 +183,7 @@ async function run() {
     await shot('chess');
     await click('exit');
     await click('home');
-    assert.equal(await page.locator('[data-action=switch]').count(), 0);
+    assert.equal(await page.locator('[data-action=switch]').count(), 1);
     await click('launch', 'campaign');
     await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
     await page.locator('[data-action=guide-talents]').first().waitFor();

@@ -242,13 +242,16 @@ export class PlayerStore {
     };
   }
   get canSwitch() {
+    return this.unlockAll || this.introduced;
+  }
+  get introduced() {
     return this.data.firstStep === 'talent' || this.data.firstStep === 'done';
   }
   get commander() {
     return UNITS[FACTION_STARTER_RED[this.faction]];
   }
   beginGuide(f: FactionId) {
-    if (this.canSwitch || (this.data.firstStep !== 'choose' && f !== this.faction)) return;
+    if (this.introduced || (!this.unlockAll && this.data.firstStep !== 'choose' && f !== this.faction)) return;
     this.data.faction = f;
     this.data.factionChosen = true;
     this.data.firstStep = 'red';
@@ -280,6 +283,8 @@ export class PlayerStore {
     this.save();
   }
   switchFaction(f: FactionId) {
+    if (this.unlockAll && f !== this.faction && ['red', 'deck', 'ready'].includes(this.data.firstStep))
+      this.data.firstStep = 'red';
     if (this.data.firstStep === 'talent' && f !== this.faction) this.data.firstStep = 'done';
     this.data.faction = f;
     this.data.factionChosen = true;
@@ -475,7 +480,7 @@ export class PlayerStore {
         this.day.arenaPoints += r.rewards.welcomeBonus;
       }
     }
-    if (!this.canSwitch && r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输') {
+    if (!this.introduced && r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输') {
       d.firstStep = 'talent';
     }
     a.matches++;

@@ -23,6 +23,8 @@
     "qa:powers": "node src/qa/powers.mjs",
     "qa:sigils": "node src/qa/sigils.cjs",
     "qa:mythic": "node src/qa/mythic.cjs",
+    "qa:transfer": "node src/qa/transfer.cjs",
+    "qa:cards": "node src/qa/cards.cjs",
     "qa:poses": "node src/qa/poses.mjs",
     "qa:flow": "node src/qa/flow.cjs"
   },

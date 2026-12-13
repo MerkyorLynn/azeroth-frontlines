@@ -171,3 +171,17 @@ export const SKILLS: Record<number, Signature> = {
   249: { name: '银枪破阵', action: 'cleave_wave', radius: 2.5, cd: 5.2, color: '#fff5a9' },
   250: { name: '月刃穿阵', action: 'cleave_wave', radius: 3, cd: 5.9, color: '#8dfcff' },
 };
+
+// Keep the rule seen by players identical to the one used at the hit tick.
+export const hasSignature = (rarity: number, trained: boolean) => rarity >= 2 || trained;
+export const skillCooldown = (spec: Signature, rarity: number, trained: boolean) =>
+  spec.cd * (trained && rarity >= 2 ? 0.78 : 1);
+export const secondaryScale = (spec: Signature) => Math.min(1, (spec.mult ?? 160) / 240);
+export const lineScale = 0.72;
+export const lineSkills = [136, 145, 221, 234, 235];
+export const silenceSeconds = 2.7;
+export const stormDelay = 0.46;
+export const stormPower = 0.44;
+export const frostDuration = 3;
+export const demonDuration = 3.2;
+export const leech = 0.22;

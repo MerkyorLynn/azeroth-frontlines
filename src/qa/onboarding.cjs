@@ -86,6 +86,11 @@ async function run() {
       assert.equal(before.firstStep, 'red');
       assert.equal(before.faction, faction);
       assert.deepEqual(await readCards(), [leader]);
+      await click('switch');
+      assert.notEqual((await get()).faction, faction);
+      await click('open-hall');
+      await click('choose-faction', faction);
+      assert.deepEqual(await readCards(), [leader]);
       await layout('red');
       assert.equal(
         await page.locator('.hs-portrait-well .painted').evaluate(async (el) => {
@@ -128,7 +133,22 @@ async function run() {
       assert.equal(await page.locator('#message.show').count(), 0);
       await click('skip-guide');
       assert.deepEqual((await get()).deck, before.deck);
-      assert.equal(await page.locator('[data-action="switch"],[data-action="open-hall"]').count(), 0);
+      assert.equal(await page.locator('[data-action="switch"],[data-action="open-hall"]').count(), 2);
+      const viewport = page.viewportSize();
+      for (const width of [320, 390, 625, 1360]) {
+        await page.setViewportSize({ width, height: 800 });
+        const measured = await page
+          .locator('.home header')
+          .evaluate((el) => [el.scrollWidth - el.clientWidth, el.querySelector('[data-action=switch]').innerText]);
+        assert.equal(measured[0], 0, 'header at ' + width);
+        assert.equal(measured[1], win ? '部落 ⇄ 联盟' : '联盟 ⇄ 部落');
+      }
+      await page.setViewportSize(viewport);
+      await click('switch');
+      assert.notEqual((await get()).faction, faction);
+      await click('open-hall');
+      await click('choose-faction', faction);
+      assert.equal((await get()).firstStep, 'paused');
       await reload();
       assert.equal(await page.locator('.hall').count(), 0);
       await click('open-guide');
@@ -153,7 +173,7 @@ async function run() {
       assert.equal(started.battle.mode, 'campaign');
       assert.equal(started.battle.stage, 1);
       assert.deepEqual(started.battle.hand, preview.slice(0, 4));
-      assert.equal(started.canSwitch, false);
+      assert.equal(started.canSwitch, true);
       await shot('field');
       const markers = page.locator('.opening-mark:visible');
       const deploy = async (slot, n, pos = 0) => {

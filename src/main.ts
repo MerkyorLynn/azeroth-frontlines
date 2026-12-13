@@ -4,7 +4,8 @@ import './styles/frontlines.css';
 import './styles/rehearsal.css';
 import './styles/first-battle.css';
 import './styles/mythic.css';
-import { mythicStage, playStage, heroes } from './ui/MythicStage';
+import './styles/cards.css';
+import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import { gallery } from './ui/Gallery';
 import { briefing, talentLesson } from './ui/FirstBattle';
 import { warmMotion } from './engine/motion';
@@ -19,7 +20,7 @@ import { screenX, screenZ, inRiver, clampGroundPositionOutOfRiver } from './engi
 import type { BattleOptions } from './engine/CombatSim';
 import { dismissBootSplash, reportBootProgress, triggerTactilePulse } from './platform/minigameAdapter';
 import { playRewarded } from './platform/rewarded';
-import { PlayerStore, type Placement } from './state/PlayerStore';
+import { memoryStore, PlayerStore, type Placement } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
 import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
@@ -69,14 +70,19 @@ function endStudy() {
   stopStudy = undefined;
 }
 let fromDetail = 0;
+const partnerTrail: number[] = [];
 function dismissModal() {
-  if (modalType === 'showcase')
+  if (modalType === 'showcase' && overlay.querySelector('[data-example]')) closeModal();
+  else if (modalType === 'showcase' && overlay.querySelector('.practice-card')) showDetail(selected);
+  else if (modalType === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
+  else if (modalType === 'showcase')
     modal(gallery(Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero)), 'gallery');
   else if (modalType === 'gallery' && fromDetail) showDetail(fromDetail);
   else closeModal();
 }
 function closeModal() {
   endStudy();
+  partnerTrail.length = 0;
   overlay.replaceChildren();
   root.inert = false;
   modalType = '';
@@ -190,7 +196,14 @@ function startBattle(opts: BattleOptions = {}, guided = false) {
   battle = new BattleController(root, store, pending, sound, finish, toast, guided);
 }
 function showStage(id: number) {
-  if (battle || chess || !heroes.includes(id)) return;
+  if (battle || chess || !UNITS[id]) return;
+  if (!heroes.includes(id)) {
+    const preview = new PlayerStore(undefined, memoryStore(), true);
+    preview.switchFaction(UNITS[id].faction);
+    modal(cardStage(preview, id, true), 'showcase');
+    stopStudy = playStage(overlay, id, sound, preview.faction);
+    return;
+  }
   if (modalType !== 'gallery' && modalType !== 'showcase') fromDetail = 0;
   modal(mythicStage(id), 'showcase');
   stopStudy = playStage(overlay, id, sound);
@@ -202,7 +215,12 @@ function showStudy(id: number) {
 }
 function showDetail(id: number) {
   selected = id;
-  modal(detail(store, id), 'details');
+  modal(
+    (partnerTrail.length
+      ? button('pair-back', '‹ 返回' + UNITS[partnerTrail[partnerTrail.length - 1]].name, 'pair-back')
+      : '') + detail(store, id),
+    'details',
+  );
 }
 async function ad(p: Placement, id?: number) {
   const r = result();
@@ -221,6 +239,19 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
   if (store.watching) return;
   store.daily();
   switch (a) {
+    case 'card-demo':
+      if (modalType !== 'details' || n !== selected) break;
+      modal(cardStage(store, n), 'showcase');
+      stopStudy = playStage(
+        overlay,
+        n,
+        sound,
+        store.faction,
+        store.army.cards[n].mask,
+        store.army.command,
+        store.level(n),
+      );
+      break;
     case 'showcase':
       showStage(n);
       break;
@@ -246,7 +277,12 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       break;
     case 'choose-faction':
       if (value !== 'horde' && value !== 'alliance') break;
-      if (store.canSwitch) {
+      if (params.get('hall') === '1') {
+        const url = new URL(location.href);
+        url.searchParams.delete('hall');
+        history.replaceState(null, '', url);
+      }
+      if (store.introduced || data.firstStep === 'paused' || (data.firstStep !== 'choose' && value === store.faction)) {
         tab = 'battle';
         switchFaction(value);
         root.querySelector('.home')?.classList.add('arriving');
@@ -327,7 +363,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       break;
     case 'launch':
       startBattle(
-        value === 'campaign' && !store.canSwitch
+        value === 'campaign' && !store.introduced
           ? { mode: 'campaign', stage: 1 }
           : { mode: value as BattleMode, sigils: value === 'practice' },
       );
@@ -391,7 +427,17 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
     case 'study':
       showStudy(n);
       break;
+    case 'guide-pair':
+      if (modalType !== 'details' || !store.army.cards[n]) break;
+      if (partnerTrail.includes(n)) partnerTrail.length = partnerTrail.indexOf(n);
+      else partnerTrail.push(selected);
+      showDetail(n);
+      break;
+    case 'pair-back':
+      if (partnerTrail.length) showDetail(partnerTrail.pop()!);
+      break;
     case 'detail':
+      partnerTrail.length = 0;
       showDetail(n);
       break;
     case 'upgrade':
@@ -483,7 +529,11 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && modalType !== 'result') dismissModal();
-  if (modalType === 'showcase' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+  if (
+    modalType === 'showcase' &&
+    !overlay.querySelector('.practice-card') &&
+    ['ArrowLeft', 'ArrowRight'].includes(e.key)
+  ) {
     e.preventDefault();
     if (e.repeat) return;
     const i = heroes.indexOf(Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero));
@@ -498,7 +548,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('storage', () => {
   if (!store.watching && !battle && !chess) {
     store.refresh();
-    if (!store.canSwitch && data.firstStep !== 'choose') inHall = false;
+    if (!store.introduced && data.firstStep !== 'choose') inHall = false;
     closeModal();
     render();
   }

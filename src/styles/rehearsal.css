@@ -4,10 +4,10 @@
   padding: 5px 4px 10px;
   display: block;
 }
-.inspect .study-portrait .portrait {
+.inspect .study-portrait > .portrait {
   width: 100%;
 }
-.study-portrait span {
+.study-portrait > span {
   font-size: 13px;
   color: #ebce9a;
   letter-spacing: 0.05em;

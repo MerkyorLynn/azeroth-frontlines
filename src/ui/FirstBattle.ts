@@ -2,7 +2,7 @@ import { ARENAS } from '../data/arenas';
 import { UNITS } from '../data/units';
 import { lit, tree } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
-import { button, relic } from './common';
+import { button, factionButtons, relic } from './common';
 import { unitCard } from './Lineup';
 
 export function briefing(s: PlayerStore, receipt = '') {
@@ -38,7 +38,7 @@ export function briefing(s: PlayerStore, receipt = '') {
   return `<main class="briefing brief-${step} ${side}" aria-labelledby="order-title">
     <div class="brief-art" aria-hidden="true"></div>
     ${red ? `<div class="oath-painting" aria-hidden="true" style="background-image:url('./assets/ui/portraits/${hero.id}.webp')"></div>` : ''}
-    <header><div>${relic(s.theme.shield)}${s.theme.name} · 首战</div>
+    <header>${s.unlockAll ? '<div class="brief-switch">' + factionButtons(s) + '</div>' : `<div>${relic(s.theme.shield)}${s.theme.name} · 首战</div>`}
       <ol aria-label="备战进度">${steps}</ol>
       ${button('skip-guide', '跳过引导', 'brief-skip')}</header>
     <section class="orders">
@@ -73,7 +73,7 @@ export function talentLesson(s: PlayerStore) {
   const node = firstNode(s);
   const canLearn = node && s.data.talentPoints >= node.cost;
   return `<section class="first-lesson">
-    ${relic(4)}<div><b>首战结束 · 阵营切换已开放</b>
+    ${relic(4)}<div><b>首战结束 · ${s.unlockAll ? '点亮你的第一个天赋' : '阵营切换已开放'}</b>
     <p>单卡专精只强化这张牌，统帅星图强化本阵营全军和防御塔。</p>
     ${canLearn ? `<p>${hero.name} · <strong>${node.name}</strong>　${node.desc}　消耗 ${node.cost} 点</p>` : ''}</div>
     ${button('guide-talents', canLearn ? '去点亮天赋' : '查看天赋树', 'primary')}
