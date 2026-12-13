@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import assert from 'node:assert/strict';
-const {CombatSim,PlayerStore,BANNER,memoryStore,UNITS}=await import('data:text/javascript;base64,'+Buffer.from((await build({stdin:{contents:"export {CombatSim,BANNER} from './src/engine/CombatSim';export {PlayerStore,memoryStore} from './src/state/PlayerStore';export {UNITS} from './src/data/units'",resolveDir:process.cwd()},platform:'node',bundle:true,write:false,format:'esm'})).outputFiles[0].text).toString('base64'))
+const {CombatSim,PlayerStore,BANNER,memoryStore,UNITS,WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X}=await import('data:text/javascript;base64,'+Buffer.from((await build({stdin:{contents:"export {WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X} from './src/engine/geometry';export {CombatSim,BANNER} from './src/engine/CombatSim';export {PlayerStore,memoryStore} from './src/state/PlayerStore';export {UNITS} from './src/data/units'",resolveDir:process.cwd()},platform:'node',bundle:true,write:false,format:'esm'})).outputFiles[0].text).toString('base64'))
 
 function match(faction, options={}, unlocked=true) {
   const store=new PlayerStore(()=>'2026-12-13',memoryStore(),unlocked);
@@ -19,6 +19,52 @@ for (const faction of ['horde','alliance']) for (const side of [0,1]) for(const 
   assert(sim.canDeploy(side,-4*lane,-across*3));
 }
 console.log('PASS 8 directional pocket boundaries');
+let snapCases=0, blocked=0;
+for (const faction of ['horde','alliance']) for (const lane of [-1,1]) {
+  const h=faction==='horde', unit=h?103:204, pair=h?101:201;
+  function check(raw,expected,open=false,id=unit) {
+    const sim=match(faction);
+    if(open) sim.towers[3+Number(lane>0)].hp=0;
+    sim.queue[0]=id;
+    sim.elixir.fill(10);
+    const p=sim.deploymentPoint(Object.freeze(raw));
+    const valid=!!expected;
+    assert.deepEqual(p,expected??raw);
+    assert.equal(sim.preview(0,p).valid,valid);
+    assert.equal(sim.deploy(0,p.x,p.z),valid);
+    if(valid) {
+      assert.equal(sim.units.length,id===136?4:id===244?2:UNITS[id].spawnCount===2?2:1);
+      for(const a of sim.units) assert(sim.canDeploy(0,a.x,a.z),JSON.stringify({id,raw,p,x:a.x,z:a.z}));
+      if(id===unit) assert.deepEqual([sim.units[0].x,sim.units[0].z],[p.x,p.z]);
+      snapCases++;
+    } else {
+      assert.equal(sim.energy,10);
+      assert.equal(sim.units.length,0);
+      blocked++;
+    }
+  }
+  const shore=BANK+0.04;
+  for (const x of [0,lane*BRIDGE_X,lane*EDGE_X,lane*WIDTH/2]) {
+    for (const z of [0,0.01,BANK,BANK+0.01,4,EDGE_Z,DEPTH/2])
+      check({x,z},{x:Math.max(-EDGE_X,Math.min(EDGE_X,x)),z:Math.max(shore,Math.min(EDGE_Z,z))});
+    for (const z of [-0.001,-BANK,-3,-POCKET_DEPTH,-POCKET_DEPTH-0.6]) {
+      check({x,z});
+      const dest={x:x===0?lane*0.04:lane*Math.min(EDGE_X,Math.abs(x)),z:Math.max(-POCKET_DEPTH,Math.min(-shore,z))};
+      for (const id of [unit,pair,h?136:244]) check({x,z},dest,true,id);
+      check({x:-lane*0.001,z},undefined,true);
+    }
+    check({x,z:-POCKET_DEPTH-0.601},undefined,true);
+  }
+  for(const raw of [{x:NaN,z:3},{x:Infinity,z:3},{x:0,z:NaN},{x:0,z:16.01},{x:lane*WIDTH,z:1}]) check(raw);
+  const sim=match(faction);
+  sim.queue[0]=unit;
+  const x=lane*BRIDGE_X, foe=sim.spawn(1,h?201:101,x,2.2);
+  const pos=sim.deploymentPoint({x,z:0});
+  assert(sim.preview(0,pos).pulled.includes(foe));
+  assert(sim.deploy(0,pos.x,pos.z));
+  assert.equal(sim.target(foe).unit.id,unit);
+}
+console.log('PASS',snapCases,'snapped landings,',blocked,'rejections, 4 bridge pulls');
 let invitationCases=0;
 for (const faction of ['horde','alliance']){
   for (const [mode,stage,fast,won,reason,expected] of [

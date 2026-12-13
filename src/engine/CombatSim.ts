@@ -31,6 +31,8 @@ import type {
 import {
   EDGE_X,
   EDGE_Z,
+  WIDTH,
+  DEPTH,
   KING_Z,
   PRINCESS_Z,
   BANK,
@@ -434,10 +436,13 @@ export class CombatSim {
       if (id === 136) {
         const front = side ? 1 : -1;
         // Keep the entire detachment on its own bank on deployment.
-        const room = Math.min(1.14, Math.max(0, Math.abs(z) - BANK - 0.08));
-        const center = clamp(x, -EDGE_X + 1.08, EDGE_X - 1.08);
+        const pocket = front * z > BANK && this.canDeploy(side, x, z);
+        const room = pocket ? Math.min(1.14, POCKET_DEPTH - Math.abs(z))
+          : Math.min(1.14, Math.max(0, Math.abs(z) - BANK - 0.08));
+        const center = this.formationCenter(side, x, z, 1.08);
         for (const lane of [-1, 1]) this.summon(a, 101, '亡灵军团', center - x + lane * 1.06, front * room);
-        this.summon(a, 104, '亡灵军团', 0, -front * 1.15);
+        const rear = pocket ? Math.min(1.15, Math.max(0, Math.abs(z) - BANK - 0.04)) : 1.15;
+        this.summon(a, 104, '亡灵军团', 0, -front * rear);
       }
       if (this.units.length > beforeSummons) this.onMetric?.('summon', id, side);
       if (id === 246) a.cd = 1.4;
@@ -446,6 +451,9 @@ export class CombatSim {
   }
   private summon(owner: Actor, id: number, name: string, dx = owner.x > 0 ? -0.92 : 0.92, dz = 0) {
     // Auxiliaries inherit only their summoner's progression. Never recurse or refund elixir.
+    // A companion near the centre line must not spawn in the still locked lane.
+    if (owner.z * (owner.side ? 1 : -1) > BANK && this.canDeploy(owner.side, owner.x, owner.z)
+        && !this.canDeploy(owner.side, owner.x + dx, owner.z)) dx = -dx;
     const pet = this.spawn(owner.side, id, owner.x + dx, owner.z + dz, true, name);
     if (!pet) return;
     pet.level = owner.level;
@@ -467,15 +475,36 @@ export class CombatSim {
         text: name,
       });
   }
+  // Project board input only. Simulation commands still require legal coordinates.
+  deploymentPoint(raw: Point): Point {
+    const { x, z } = raw;
+    if (!Number.isFinite(x + z) || Math.abs(x) > WIDTH / 2 || Math.abs(z) > DEPTH / 2) return raw;
+    const file = clamp(x, -EDGE_X, EDGE_X);
+    const shore = BANK + 0.04;
+    if (z >= 0) return { x: file, z: clamp(z, shore, EDGE_Z) };
+
+    // Never move a touch from a closed enemy lane into the other lane.
+    if (z < -POCKET_DEPTH - 0.6) return raw;
+    const lane = file || (this.canDeploy(0, -BRIDGE_X, -POCKET_DEPTH) ? -0.04 : 0.04);
+    if (!this.canDeploy(0, lane, -POCKET_DEPTH)) return raw;
+    return { x: lane, z: clamp(z, -POCKET_DEPTH, -shore) };
+  }
+
   canDeploy(side: Side, x: number, z: number) {
     if (this.result || !Number.isFinite(x + z) || Math.abs(x) > EDGE_X || Math.abs(z) > EDGE_Z) return false;
     const ownZ = z * (side ? -1 : 1);
     if (ownZ > BANK) return true;
     return ownZ < -BANK && ownZ >= -POCKET_DEPTH && x !== 0 && this.towers[other(side) * 3 + Number(x > 0)].hp <= 0;
   }
-  private landingFiles(id: number, x: number) {
+  private formationCenter(side: Side, x: number, z: number, radius: number) {
+    const center = clamp(x, -EDGE_X + radius, EDGE_X - radius);
+    if (z * (side ? 1 : -1) > BANK && this.canDeploy(side, x, z) && !this.canDeploy(side, -x, z))
+      return Math.sign(x) * Math.max(Math.abs(center), radius + 0.04);
+    return center;
+  }
+  private landingFiles(id: number, x: number, z: number, side: Side) {
     if (UNITS[id].spawnCount !== 2) return [x];
-    const center = clamp(x, -EDGE_X + 0.4, EDGE_X - 0.4);
+    const center = this.formationCenter(side, x, z, 0.4);
     return [center - 0.4, center + 0.4];
   }
   deploy(slot: number, x: number, z: number, side: Side = 0) {
@@ -491,7 +520,7 @@ export class CombatSim {
       !this.canDeploy(side, x, z)
     )
       return false;
-    const [first, second] = this.landingFiles(id, x);
+    const [first, second] = this.landingFiles(id, x, z, side);
     const left = this.spawn(side, id, first, z);
     if (!left) return false;
     if (second !== undefined) {
@@ -857,7 +886,7 @@ export class CombatSim {
   preview(slot: number, p: Point) {
     const u = UNITS[this.queue[slot]];
     const hp = this.store.stats(u.id).finalHp;
-    const probes = this.landingFiles(u.id, p.x).map((x) => {
+    const probes = this.landingFiles(u.id, p.x, p.z, 0).map((x) => {
       const probe = new Actor(0, x, p.z, 'unit');
       probe.unit = u;
       probe.hp = probe.maxHp = hp;

@@ -181,13 +181,15 @@ export class BattleController {
   private el(selector: string) {
     return this.root.querySelector<HTMLElement>(selector)!;
   }
-  private preview(p?: Point) {
-    this.aim = p;
+  private preview(raw?: Point) {
+    // Re-project the original touch if a tower falls while the card is held.
+    this.aim = raw;
     const svg = this.el('.aim');
-    if (!p || this.chosen < 0) {
+    if (!raw || this.chosen < 0) {
       if (svg.childElementCount) svg.replaceChildren();
       return;
     }
+    const p = this.sim.deploymentPoint(raw);
     const { valid, range, pulled, bypass } = this.sim.preview(this.chosen, p);
     const labels: Point[] = [];
     const exceptions = bypass.sort((a,b) => Math.hypot(a.actor.x-p.x,a.actor.z-p.z) -
@@ -226,10 +228,11 @@ export class BattleController {
     this.hud();
   }
   private place(x: number, y: number) {
-    const p = this.field.ground(x, y);
-    if (!p) return;
-    const valid = this.sim.canDeploy(0,p.x,p.z);
-    this.coach.ground(valid,this.chosen,p);
+    const raw = this.field.ground(x, y);
+    if (!raw) return;
+    const p = this.sim.deploymentPoint(raw);
+    const valid = this.sim.canDeploy(0, p.x, p.z);
+    this.coach.ground(valid, this.chosen, raw);
     if (this.chosen >= 0) {
       if (valid && this.sim.secondsToAfford(UNITS[this.sim.queue[this.chosen]].elixirCost)>0) {
         this.hud();

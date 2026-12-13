@@ -88,12 +88,11 @@ export class DeploymentCoach {
     this.nudged=!valid;
     if(valid || slot<0) return;
     metrics.attempt('bad_zone',this.sim.queue[slot],this.sim.elapsed);
-    const bridge=p.x<0?-BRIDGE_X:BRIDGE_X;
-    const open=this.sim.canDeploy(0,bridge,-POCKET_DEPTH);
-    this.zoneHint=p.z>=-BANK ? (p.z<=BANK?'河道不能出兵 · 点己方绿格':'请在绿色网格内出兵')
-      : open?'已破塔 · 点同路桥头绿格':p.x===0?'请在左右两路绿格出兵':'攻破'+(p.x<0?'左':'右')+'塔，解锁对岸桥头';
+    const left=p.x<0 || (p.x===0 && this.sim.canDeploy(0,-BRIDGE_X,-POCKET_DEPTH));
+    const open=this.sim.canDeploy(0,left?-BRIDGE_X:BRIDGE_X,-POCKET_DEPTH);
+    this.zoneHint=open?'已破塔 · 点同路桥头绿格':p.x===0?'攻破守卫塔，解锁对岸桥头':'攻破'+(left?'左':'右')+'塔，解锁对岸桥头';
     this.zoneUntil=this.sim.elapsed+1.8;
-    this.grid.dataset.denied=p.x<0?'left':'right';
+    this.grid.dataset.denied=left?'left':'right';
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.grid.querySelector('.enemy-line.'+this.grid.dataset.denied)?.animate(
         [{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:380});

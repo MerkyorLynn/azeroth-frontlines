@@ -71,12 +71,12 @@ console.log('QA',out);
    await snap('ready');
    const box=await field.boundingBox();
    const pos=v=>({x:box.width*.28,y:box.height*v});
-   await field.tap({position:pos(.5)});
+   await field.tap({position:pos(.46)});
    assert.equal((await state()).hand[2],h?136:244);
    await page.waitForSelector('.blocked-note');
-   assert.match(await page.locator('.blocked-note').innerText(),/河道/);
+   assert.match(await page.locator('.blocked-note').innerText(),/左塔/);
    await snap('blocked');
-   await field.tap({position:pos(.604)});
+   await field.tap({position:pos(.52)});
    assert.notEqual((await state()).hand[2],h?136:244);
    assert.equal(await page.locator('.drop-path,.fee-clock,.opening-mark:visible').count(),0);
    const arrows=()=>page.evaluate(()=>window.__AZEROTH_DEBUG__.getState().daily.skyArrowCount);
@@ -157,7 +157,7 @@ console.log('QA',out);
    assert.equal((await state()).towers[3].hp,1470);
    assert.match(await page.locator('.drop-note').innerText(),/攻城/);
    await action('card',0).tap();
-   await field.tap({position:pos(.62)});
+   await field.tap({position:pos(.96)});
    await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle.units.some(u=>u.faction===window.__AZEROTH_DEBUG__.getState().faction));
    await page.waitForTimeout(3500);
    assert.equal(await page.locator('.arrow-lesson').count(),0);
@@ -225,12 +225,73 @@ console.log('QA',out);
    assert.match(await page.locator('.blocked-note').innerText(),/左塔/);
    await snap('left-lock');
    assert.equal((await state()).hand[0],quick.battle.hand[0]);
-   await field.tap({position:pos(.61)});
+   await field.tap({position:{x:box.width*.96,y:box.height*.65}});
    assert.notEqual((await state()).hand[0],quick.battle.hand[0]);
    await page.waitForFunction(()=>document.querySelector('.drop-grid').hidden);
    await page.waitForTimeout(1200);
    assert(events.some(r=>r[2]==='start'&&r[3]==='rapid'));
    assert(events.some(r=>r[2]==='opening'&&r[3]==='v3'));
+   // Isolated replay: use the opening single hero to compare the actual spawn with
+   // the centre of the SVG preview. Invalid drops must preserve the selected hand.
+   const cases=[
+    ['locked',.28,.47,false],['left',.025,.68,true],['right',.975,.68,true],
+    ['back',.50,.97,true],['bridge',.72,.52,true],['corner',.975,.97,true]
+   ];
+   const prior=events.filter(r=>r[2]==='start').length;
+   for(const [label,u,v,valid] of cases){
+    await page.evaluate(()=>window.__AZEROTH_DEBUG__.startBattle({mode:'campaign',stage:1,rapid:true,ai:false}));
+    await page.waitForSelector('.hand [data-action=card]');
+    const hero=h?136:244, slot=(await state()).hand.indexOf(hero);
+    assert(slot>=0,label+' hero in opening hand');
+    const card=await action('card',slot).boundingBox(), board=await field.boundingBox();
+    await page.mouse.move(card.x+card.width/2,card.y+card.height/2);
+    await page.mouse.down();
+    await page.mouse.move(board.x+board.width*u,board.y+board.height*v,{steps:8});
+    const aim=await page.locator('.aim').evaluate(svg=>{
+     const {width,height}=svg.viewBox.baseVal, c=svg.querySelector('circle');
+     return {color:svg.style.color,x:c.cx.baseVal.value-width/2,z:c.cy.baseVal.value-height/2,width};
+    });
+    const near=(a,b,eps=.002)=>assert(Math.abs(a-b)<eps,label+' '+a+' vs '+b);
+    assert.equal(aim.color,valid?'rgb(115, 255, 223)':'rgb(255, 119, 85)',label);
+    if(u<.10 || u>.90) near(aim.x,Math.sign(u-.5)*aim.width*.4);
+    if(v>.90) near(aim.z,12.8);
+    if(label==='bridge') near(aim.z,1.64);
+    if(!valid) assert(aim.z<0);
+    // Observe synchronously after the controller's pointerup handler, before
+    // the next simulation tick can separate the hero and its companions.
+    await page.evaluate(()=>{
+     window.dropSnapshot=undefined;
+     window.addEventListener('pointerup',()=>{
+      window.dropSnapshot=window.__AZEROTH_DEBUG__.getState().battle;
+     },{once:true});
+    });
+    await page.mouse.up();
+    const after=await page.evaluate(()=>window.dropSnapshot), actor=after.units.find(a=>a.id===hero);
+    if(valid){
+     assert(actor,label+' did not spawn');
+     near(actor.x,aim.x); near(actor.z,aim.z);
+     assert.notEqual(after.hand[slot],hero);
+     assert.equal(await page.locator('.blocked-note').count(),0);
+    } else {
+     assert(!actor);
+     assert.equal(after.hand[slot],hero);
+     await page.waitForSelector('.blocked-note');
+     assert.match(await page.locator('.blocked-note').innerText(),/左塔/);
+    }
+   }
+   await page.evaluate(()=>window.__AZEROTH_DEBUG__.go('battle'));
+   await page.waitForTimeout(6400);
+   // A previous deliberate lock can arrive with a later six-second flush.
+   // Count by match, never by the wall time at which the batch arrives.
+   const starts=events.filter(r=>r[2]==='start').slice(prior);
+   assert.equal(new Set(starts.map(r=>r[6])).size,cases.length);
+   assert.equal(starts.length,cases.length);
+   for(const [i,[label,,,valid]] of cases.entries()){
+    const rows=events.filter(r=>r[6]===starts[i][6]);
+    assert.equal(rows.filter(r=>r[2]==='bad_zone').length,Number(!valid),label+' bad_zone');
+    assert.equal(rows.some(r=>r[2]==='deploy'),valid,label+' deploy');
+   }
+   console.log('PASS',side,'5 green drops, 1 red lock, 1 bad_zone');
    assert.deepEqual(errors,[]);
    console.log('PASS',side,events.length);
   }catch(e){await snap('issue');console.log(errors,events.map(row=>row[2]));throw e}
