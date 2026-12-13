@@ -184,17 +184,24 @@ async function run() {
     await click('exit');
     await click('home');
     assert.equal(await page.locator('[data-action=switch]').count(), 1);
+    // Both matches can drop a random high-rarity shard, including a neutral hero.
+    const beforeCampaign = (await state()).heroShards;
     await click('launch', 'campaign');
-    await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
+    const report = await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
     await page.locator('[data-action=guide-talents]').first().waitFor();
+    const awarded = (await state()).heroShards;
+    for (const id of [144, 145]) assert.equal(awarded[id], beforeCampaign[id] + (report.rewards.drops[id] ?? 0));
     await click('home');
     await click('switch');
     const allianceOwned = (await state()).owned;
     assert.equal(allianceOwned.length, 51);
     assert(allianceOwned.includes(244) && allianceOwned.includes(144) && allianceOwned.includes(145));
-    assert.equal((await state()).heroShards[144], afterGift.heroShards[144]);
+    const switched = (await state()).heroShards;
+    for (const id of [144, 145]) assert.equal(switched[id], awarded[id]);
     await page.reload();
     await page.waitForFunction(() => window.__AZEROTH_DEBUG__?.getState().faction === 'alliance');
+    const restored = (await state()).heroShards;
+    for (const id of [144, 145]) assert.equal(restored[id], awarded[id]);
     await page.evaluate(() => {
       window.azerothRewardedVideo = () => Promise.resolve(true);
     });
