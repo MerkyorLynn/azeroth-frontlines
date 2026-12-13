@@ -73,9 +73,10 @@ function endStudy() {
   stopStudy = undefined;
 }
 let fromDetail = 0;
+let previewFromHall = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
-  if (modalType === 'showcase' && (root.querySelector('.hall') || overlay.querySelector('[data-example]'))) closeModal();
+  if (modalType === 'showcase' && (previewFromHall || overlay.querySelector('[data-example]'))) closeModal();
   else if (modalType === 'showcase' && overlay.querySelector('.practice-card')) showDetail(selected);
   else if (modalType === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
   else if (modalType === 'showcase')
@@ -212,8 +213,10 @@ function startBattle(opts: BattleOptions = {}, guided = false) {
   const sim=battle.sim;
   metrics.begin(sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim);
 }
-function showStage(id: number) {
+function showStage(id: number, fromHall = false) {
   if (battle || chess || !UNITS[id]) return;
+  // Changing heroes keeps the original return path, even on a fresh deep link.
+  if (modalType !== 'showcase') previewFromHall = fromHall;
   metrics.preview(id);
   if (!heroes.includes(id)) {
     const preview = new PlayerStore(undefined, memoryStore(), true);
@@ -280,7 +283,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       );
       break;
     case 'showcase':
-      showStage(n);
+      showStage(n, !!btn.closest('.hall'));
       break;
     case 'art-open':
     case 'art-page': {

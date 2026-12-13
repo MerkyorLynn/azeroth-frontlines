@@ -46,7 +46,10 @@ console.log('QA',out);
     if(h)await snap('hall'+width);
    }
    await page.locator('.leader-skill[data-value="'+(h?136:244)+'"]').tap();
-   await page.waitForSelector('.show-field canvas');await action('close').tap();
+   await page.waitForSelector('.show-field canvas');
+   await page.locator('.show-nav button[data-value="'+(h?244:136)+'"]').tap();
+   await page.locator('.showcase-body[data-hero="'+(h?244:136)+'"] .show-field canvas').waitFor();
+   await action('close').tap();
    await page.waitForSelector('.hall');assert.equal(await page.locator('.modal').count(),0);
    await action('choose-faction',side).tap();
    for(const a of ['guide-red','guide-deck','guide-fight'])await action(a).tap();
