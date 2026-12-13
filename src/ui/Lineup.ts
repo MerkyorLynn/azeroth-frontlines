@@ -63,10 +63,21 @@ function filters(s: PlayerStore, rarity: number, role: string) {
 }
 const filtered = (s: PlayerStore, r: number, type: string) =>
   s.roster.filter((u) => (!r || r === u.rarity) && (!type || type === u.archetype));
-export function lineup(s: PlayerStore, r: number, type: string) {
+function cycleHint(s: PlayerStore, undo: boolean) {
+  if (undo) return `<aside class="cycle-note done"><div><b>周转牌已加入</b><small>红金卡及其位置已保留</small></div>${button('cycle-undo','撤销调整')}</aside>`;
+  const plan = s.cyclePlan();
+  if (!plan) return '';
+  const preview = plan.changes.map(c => UNITS[c.from].name+' → '+UNITS[c.to].name).join('　');
+  const alternative = plan.manual && !plan.changes.length ? button('equip','换入'+UNITS[plan.manual].name,'',plan.manual) : '';
+  return `<aside class="cycle-note"><div><b>均费偏高 · 建议带 2–3 张低费先锋</b>
+    <small>${preview || '红金卡不会自动替换，可手选换出位置。'}</small></div>
+    ${preview ? button('cycle','保留红金 · 降至 '+plan.average.toFixed(2)) : alternative}</aside>`;
+}
+export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
   const deck = s.deck.map((id) => UNITS[id]),
     avg = deck.reduce((n, u) => n + u.elixirCost, 0) / 8;
   return `<section class="panel deck-panel">${heading('皇家卡组', button('autoDeck', '一键最优配卡', 'primary'))}
+  ${cycleHint(s,undo)}
   <div class="deck-row">${s.deck.map((id) => unitCard(s, id)).join('')}</div>
   <div class="coverage"><b>平均圣水 ${avg.toFixed(2)}</b>${archetypes
     .map((t) => {

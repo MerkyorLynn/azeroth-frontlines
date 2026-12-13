@@ -110,7 +110,8 @@ function restore(storage: Storage, unlockAll: boolean) {
     talentPoints: num(s.talentPoints ?? s.talentTomes),
     introMatches: num(s.introMatches, 2),
     introIncome: num(s.introIncome, 280),
-    skyArrowCount: num(s.skyArrowCount, ARROW_CAP),
+    skyArrowCount: num(s.skyArrowCount, unlockAll ? Number.MAX_SAFE_INTEGER : ARROW_CAP),
+    arrowTaught: !!s.arrowTaught || (Array.isArray(s.days) && s.days.some((day: Day) => day?.arrowsUsed > 0)),
     date: String(s.date ?? ''),
     dailyFreeArrowClaimedDate: String(s.dailyFreeArrowClaimedDate ?? ''),
     dailyAdArrowClaimedDate: String(s.dailyAdArrowClaimedDate ?? ''),
@@ -191,7 +192,7 @@ export class PlayerStore {
       date,
       arrow,
       ads: Math.max(num(prior?.ads, 10), same ? d.adsWatchedToday : 0),
-      arrowsUsed: num(prior?.arrowsUsed, 2, same ? Math.max(0, 1 + Number(arrow) - d.skyArrowCount) : 0),
+      arrowsUsed: num(prior?.arrowsUsed, this.unlockAll ? Number.MAX_SAFE_INTEGER : ARROW_CAP, same ? Math.max(0, 1 + Number(arrow) - d.skyArrowCount) : 0),
       gift: !!prior?.gift,
       matches: num(prior?.matches),
       wins: num(prior?.wins),
@@ -212,7 +213,9 @@ export class PlayerStore {
       d.horde.cards[DAY3_RED_ID].owned = true;
       d.alliance.cards[DAY3_RED_ID].owned = true;
     }
-    d.skyArrowCount = Math.max(0, 1 + Number(arrow) - day.arrowsUsed);
+    if (this.unlockAll) {
+      if (!prior && d.dailyFreeArrowClaimedDate !== date) d.skyArrowCount++;
+    } else d.skyArrowCount = Math.max(0, 1 + Number(arrow) - day.arrowsUsed);
     d.adsWatchedToday = day.ads;
     d.date = d.dailyFreeArrowClaimedDate = date;
     d.dailyAdArrowClaimedDate = arrow ? date : '';
@@ -238,7 +241,7 @@ export class PlayerStore {
       dailyFreeArrowClaimedDate,
       remaining: DAILY_AD_LIMIT - adsWatchedToday,
       limit: DAILY_AD_LIMIT,
-      canClaimArrow: !this.day.arrow && adsWatchedToday < 10 && skyArrowCount < ARROW_CAP,
+      canClaimArrow: !this.day.arrow && adsWatchedToday < 10 && (this.unlockAll || skyArrowCount < ARROW_CAP),
     };
   }
   get canSwitch() {
@@ -344,6 +347,51 @@ export class PlayerStore {
     }
     return cards.map((u) => u.id);
   }
+  // Preserve every red/gold slot. Only recommend cheaper cards from this army.
+  cyclePlan() {
+    const deck = this.deck.slice();
+    const cost = () => deck.reduce((n, id) => n + UNITS[id].elixirCost, 0);
+    if (cost() / 8 < 4.6) return;
+    const changes: { slot: number; from: number; to: number }[] = [];
+    const cheap = this.owned.filter(u => u.elixirCost <= 3 && !u.buildingOnly);
+    const front = (id: number) => UNITS[id].archetype === 'melee' && UNITS[id].roleClass === 'tank';
+    const air = (id: number) => UNITS[id].canTargetAir;
+    const low = (id: number) => UNITS[id].elixirCost <= 3;
+    const pick = (slots: number[]) => {
+      let best: { slot: number; from: number; to: number; score: number } | undefined;
+      for (const slot of slots) {
+        const from = deck[slot], old = UNITS[from];
+        if (low(from)) continue;
+        const rest = deck.filter(id => id !== from);
+        for (const u of cheap) {
+          if (deck.includes(u.id)) continue;
+          // Value a live first hand and avoid sacrificing the only answer to a threat.
+          const score = 4 * (old.elixirCost - u.elixirCost) + (slot < 4 ? 3 : 0) +
+            (front(u.id) && !rest.some(front) ? 14 : 0) + (air(u.id) && !rest.some(air) ? 14 : 0) +
+            (u.archetype === old.archetype ? 2 : 0) + (u.tankTaunt ? 1 : 0) +
+            (rest.some(id => UNITS[id].archetype === old.archetype) ? 3 : 0) -
+            (old.buildingOnly && !rest.some(id => UNITS[id].buildingOnly) ? 12 : 0) +
+            Math.min(1, this.level(u.id) / 30);
+          if (!best || score > best.score) best = {slot, from, to:u.id, score};
+        }
+      }
+      return best;
+    };
+    const slots = deck.map((_,i)=>i);
+    while (deck.filter(low).length < 3 && (deck.filter(low).length < 2 || cost()/8 >= 4.6)) {
+      const next = pick(slots.filter(i=>UNITS[deck[i]].rarity < 4));
+      if (!next) break;
+      deck[next.slot] = next.to;
+      changes.push(next);
+    }
+    return { deck, changes, average: cost()/8, manual: pick(slots)?.to };
+  }
+  applyDeck(ids: number[]) {
+    if (ids.length !== 8 || new Set(ids).size !== 8 || !ids.every(id=>this.owned.some(u=>u.id===id))) return false;
+    this.army.deck = ids.slice();
+    this.save();
+    return true;
+  }
   autoDeck() {
     this.army.deck = this.recommendedDeck();
     if (this.data.firstStep === 'deck') this.data.firstStep = 'ready';
@@ -444,9 +492,16 @@ export class PlayerStore {
     this.save();
     return true;
   }
+  rememberArrowLesson() {
+    if (this.data.arrowTaught) return;
+    this.refresh();
+    this.data.arrowTaught = true;
+    this.save();
+  }
   consumeArrow() {
     this.refresh();
-    if (!this.data.skyArrowCount || this.day.arrowsUsed >= ARROW_CAP) return false;
+    if (!this.data.skyArrowCount || (!this.unlockAll && this.day.arrowsUsed >= ARROW_CAP)) return false;
+    this.data.arrowTaught = true;
     this.day.arrowsUsed++;
     this.data.skyArrowCount--;
     this.save();
@@ -471,6 +526,11 @@ export class PlayerStore {
     if (d.history.some((p) => p.matchId === r.matchId)) return;
     const a = d[r.playerFaction];
     this.grant(r.rewards);
+    // The match receipt owns this grant. Doubling rewards never repeats it.
+    if (this.unlockAll && r.reason !== '认输') {
+      d.skyArrowCount++;
+      r.rewards.skyArrow = 1;
+    }
     // A separate account-wide grant closes the two-match gap, even on two losses.
     if (d.introMatches < 2) {
       d.introIncome += r.rewards.arenaPoints;
@@ -501,7 +561,7 @@ export class PlayerStore {
     if (d.adsWatchedToday >= DAILY_AD_LIMIT) return AD_LIMIT_MESSAGE;
     switch (p) {
       case 'arrow':
-        return this.day.arrow ? '今日补给已领取，明日再来' : d.skyArrowCount >= ARROW_CAP ? '箭袋已满' : '';
+        return this.day.arrow ? '今日补给已领取，明日再来' : !this.unlockAll && d.skyArrowCount >= ARROW_CAP ? '箭袋已满' : '';
       case 'training':
         return this.army.cards[ctx.id ?? 0]?.owned ? '' : '请选择已拥有的卡牌';
       case 'double':

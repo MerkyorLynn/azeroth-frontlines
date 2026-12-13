@@ -38,6 +38,7 @@ const root = document.querySelector<HTMLElement>('#app')!;
 const store = new PlayerStore(),
   data = store.data;
 const params = new URLSearchParams(location.search);
+let rapid = store.unlockAll && params.get('pace') === 'quick';
 const direct = params.get('autostart') === '1' || params.has('faction') || params.has('motion');
 let inHall = !direct && (data.firstStep === 'choose' || (params.get('hall') === '1' && store.canSwitch));
 const sound = new SymphonicAudioEngine(data.muted, data.factionChosen && !inHall ? 0 : 8);
@@ -52,6 +53,10 @@ let tab: Tab = 'battle',
   rarity = 0,
   role = '',
   mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
+let cycleUndo: { before:number[]; after:string; faction:FactionId } | undefined;
+function cycleAvailable() {
+  return cycleUndo?.faction === store.faction && cycleUndo.after === store.deck.join(',');
+}
 let swapId = 0,
   heroId = store.deck[0],
   selected = 0;
@@ -107,21 +112,21 @@ function render(reset = false, receipt = '') {
     return;
   }
   if (['red', 'deck', 'ready'].includes(data.firstStep)) {
-    root.innerHTML = briefing(store, receipt);
+    root.innerHTML = briefing(store, receipt, rapid);
     root.querySelector<HTMLElement>('#order-title')?.focus({ preventScroll: true });
     return;
   }
   const scroll = reset ? 0 : (root.querySelector('.page')?.scrollTop ?? 0);
   const body =
     tab === 'deck'
-      ? lineup(store, rarity, role)
+      ? lineup(store, rarity, role, cycleAvailable())
       : tab === 'talents'
         ? talents(store, heroId)
         : tab === 'honorShop'
           ? honorShop(store, rarity, role)
           : tab === 'records'
             ? records(store)
-            : hub(store, mapIndex);
+            : hub(store, mapIndex, rapid);
   root.innerHTML = shell(store, tab, body);
   if (tab === 'battle') warmMotion(store.deck);
   if (tab === 'records') {
@@ -155,6 +160,7 @@ function switchFaction(f: FactionId) {
   if (f !== 'horde' && f !== 'alliance') return;
   leaveBattle();
   sound.playTrack(0);
+  cycleUndo = undefined;
   const gifted = store.switchFaction(f);
   rarity = 0;
   role = '';
@@ -200,7 +206,7 @@ function startBattle(opts: BattleOptions = {}, guided = false) {
       : mode === 'arena'
         ? 1 + ARENAS.indexOf(ladderArena(store.army.rating)) * 10
         : 1);
-  pending = { ...opts, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ARENAS[mapIndex].id : undefined) };
+  pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ARENAS[mapIndex].id : undefined) };
   tab = 'battle';
   if (mode === 'chess') {
     sound.playTrack(3);
@@ -211,7 +217,7 @@ function startBattle(opts: BattleOptions = {}, guided = false) {
   }
   battle = new BattleController(root, store, pending, sound, finish, toast, guided);
   const sim=battle.sim;
-  metrics.begin(sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim);
+  metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim);
 }
 function showStage(id: number, fromHall = false) {
   if (battle || chess || !UNITS[id]) return;
@@ -263,6 +269,13 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
   if (store.watching) return;
   store.daily();
   switch (a) {
+    case 'pace':
+      if (store.unlockAll && !battle && !chess) {
+        rapid = !rapid;
+        render();
+        root.querySelector<HTMLButtonElement>('[data-action="pace"]')?.focus({preventScroll:true});
+      }
+      break;
     case 'privacy': modal(privacyPanel(),'privacy'); break;
     case 'privacy-change': metrics.toggle(); closeModal();render();break;
     case 'feedback':
@@ -449,7 +462,22 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       role = value;
       render();
       break;
+    case 'cycle': {
+      const plan = store.cyclePlan(), before = store.deck.slice();
+      if (tab === 'deck' && plan?.changes.length && store.applyDeck(plan.deck)) {
+        cycleUndo = { before, after:store.deck.join(','), faction:store.faction };
+        render();
+      }
+      break;
+    }
+    case 'cycle-undo':
+      if (tab === 'deck' && cycleUndo && cycleAvailable() && store.applyDeck(cycleUndo.before)) {
+        cycleUndo = undefined;
+        render();
+      }
+      break;
     case 'autoDeck':
+      cycleUndo = undefined;
       store.autoDeck();
       render();
       toast('已按兵种覆盖、费用和战力配卡');
@@ -483,6 +511,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       break;
     case 'swap':
       if (store.equip(swapId, n)) {
+        cycleUndo = undefined;
         closeModal();
         render();
         toast('卡组已更新');
@@ -596,6 +625,7 @@ function getState() {
         enemyFaction: s.factions[1],
         elapsed: s.elapsed,
         energy: s.energy,
+        rapid: s.rapid,
         sigils: s.sigils
           ? {
               round: s.sigils.round,

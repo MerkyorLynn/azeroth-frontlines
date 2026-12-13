@@ -21,7 +21,7 @@ export function battleView(s: CombatSim) {
   return `<main class="duel">
     <img class="backdrop" alt="" src="${skyline(ARENAS.indexOf(s.arena))}">
     <div class="battle-hud">
-      ${button('exit', '认输')}<div class="map-label"><span class="cast-title" aria-live="polite"></span><b id="arena-title">${s.arena.name}</b><small>${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : s.title}</small></div>
+      ${button('exit', '认输')}<div class="map-label"><span class="cast-title" aria-live="polite"></span><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : s.title}</small></div>
       <div class="score">${relic(1)}<b id="crowns">0 – 0</b></div><strong id="timer">02:00</strong>
     </div>
     <div id="field"></div>
@@ -29,7 +29,7 @@ export function battleView(s: CombatSim) {
       ${s.hasBanners ? `<div class="signals">${flag(-1)}${flag(1)}</div>` : ''}
       <span id="guide">拖动卡牌至我方半场</span>
       ${button('arrow', '一支穿云箭', '', '', 'id="arrow"')}</div>
-      <div id="controls">${controls(s)}</div><div class="elixir">${relic(0)}<b id="energy"></b>${bar(0.5, 'energy-meter')}</div>
+      <div id="controls">${controls(s)}</div><div class="elixir">${relic(0)}<b id="energy"></b>${bar(s.energy/10, 'energy-meter')}</div>
     </div></main>`;
 }
 export function controls(s: CombatSim) {

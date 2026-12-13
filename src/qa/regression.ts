@@ -155,12 +155,14 @@ export async function verifyIntegration() {
     sim.fireSkyArrow() &&
       !sim.fireSkyArrow() &&
       sim.energy === 5 &&
-      sim.units.length === 4 &&
+      sim.units.filter(u => !u.summonName).length === 4 &&
+      new Set(sim.units.filter(u => !u.summonName).map(u => u.unit!.id)).size === 4 &&
+      sim.units.every(u => u.unit!.rarity === 4 && u.reinforcement && u.ledger?.key.startsWith('arrow')) &&
       new Set(sim.units.map((u) => u.lane)).size === 2,
     'flare',
   );
   check(
-    sim.units.every((u) => u.haste === 3 && u.level === 1),
+    sim.units.every((u) => u.haste === (u.summonName ? 0 : 3) && u.level === 1),
     'haste',
   );
   const loss = sim.settle(false);

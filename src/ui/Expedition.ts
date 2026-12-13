@@ -1,9 +1,9 @@
 import { ARENAS, arenaKey, ladderArena, stageArena, stageBand, type Arena } from '../data/arenas';
 import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '../data/units';
-import { BANNER, factionTitle } from '../engine/CombatSim';
+import { ARROW_GUARD, BANNER, factionTitle } from '../engine/CombatSim';
 import type { FactionId } from '../types';
 import type { PlayerStore } from '../state/PlayerStore';
-import { talentLesson } from './FirstBattle';
+import { talentLesson, paceControl } from './FirstBattle';
 import { bar, button, disabled, heading, muteButton, portrait, relic } from './common';
 
 export const skyline = (i: number) => './assets/ui/' + (i ? ARENAS[i].id : 'twin-bridges') + '.webp';
@@ -59,7 +59,7 @@ export function preview(i: number, faction: FactionId, trial: boolean) {
     <div class="preview-map" style="${mapArt(a, faction)}"></div>
     ${
       trial
-        ? `<p>开局 ${BANNER.ready} 秒后，点击亮起的旗帜让该路地面部队冲锋。${BANNER.duration} 秒内过桥，支援将对该路守卫塔造成 ${BANNER.support} 点伤害。两路共用 ${BANNER.cooldown} 秒冷却。</p>
+        ? `<p>开局 ${BANNER.ready} 秒后，点击亮起的旗帜让该路地面部队冲锋。${BANNER.duration} 秒内直奔建筑，沿途不接战。过桥后支援将对该路守卫塔造成 ${BANNER.support} 点伤害。两路共用 ${BANNER.cooldown} 秒冷却。</p>
     <p>双桥夺印在第 22、64、100 秒开启。派地面兵抵达桥心，每方每轮限取一印，封锁同路敌方守卫塔 7 秒。灵泉回复 2 点圣水，战鼓呼叫援兵，霜环冰封同路敌军 1.6 秒。</p>
     ${button('launch', '双桥夺印', 'primary', 'practice')} ${button('banners-only', '冲锋旗试炼')} ${button('classic', '常规练习')}`
         : button('launch', '在此练习', 'primary', 'practice')
@@ -103,7 +103,7 @@ function redGiftBox(s: PlayerStore) {
     <h3>${s.day.gift ? '今日补给已领取' : '红卡专属补给'}</h3>
     ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
 }
-export function hub(s: PlayerStore, i: number) {
+export function hub(s: PlayerStore, i: number, rapid = false) {
   const a = ARENAS[i],
     d = s.data,
     f = s.faction,
@@ -143,13 +143,15 @@ export function hub(s: PlayerStore, i: number) {
         ${button('launch', relic(1) + '<span>天梯竞技<small>' + army.rating + ' 杯 · ' + ranked.name + '</small></span>', 'ranked', 'arena')}
         ${button('launch', '<span class="chess-icon">♞</span><span>皇家战棋<small>8 × 8 · 人机对弈</small></span>', '', 'chess')}
       </div>
+      ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
       <div class="ladder"><span>奖杯之路</span>${bar(next ? (army.rating - ranked.cups) / (next.cups - ranked.cups) : 1)}<small>${next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达冰冠王座'}</small></div>
     </div>
     <aside class="supplies panel">
       ${heading('每日补给', '<small>零点刷新</small>')}
       ${redGiftBox(s)}
       <div class="supply"><h3>一支穿云箭 <b>× ${d.skyArrowCount}</b></h3>
-        <p>召集双路援军。每日免费 1 支，每局可用 1 支。</p>
+        <p class="arrow-roll">${ARROW_GUARD[f].map(id=>UNITS[id].name).join(' · ')}</p>
+        <p>四金分推 · 每局限一次 · 对塔伤害 35%<br>${s.unlockAll?'正常完赛送 1 支，可累计':'每日免费 1 支，每天限用 2 支'}</p>
         ${button('ad-arrow', s.day.arrow ? '今日补给已领' : '▷　看广告再领 1 支', '', 0, disabled(!ad.canClaimArrow))}</div>
       <div class="split"><b>今日激励</b><strong>${d.adsWatchedToday} / 10</strong></div>${bar(d.adsWatchedToday / 10)}
       ${button('tab', '<span>军需荣誉商店<small>' + (d.introMatches < 2 ? '前两战保底 220 点，任选金卡' : '指定兑换 · 金卡 220 点') + '</small></span> ›', 'store-link', 'honorShop')}

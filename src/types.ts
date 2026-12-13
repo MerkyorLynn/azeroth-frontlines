@@ -91,4 +91,5 @@ export interface MatchRewards {
   trophyDelta: number;
   doubled: boolean;
   welcomeBonus: number;
+  skyArrow?: number;
 }

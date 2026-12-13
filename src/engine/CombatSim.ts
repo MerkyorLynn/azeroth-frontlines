@@ -54,6 +54,7 @@ export interface BattleOptions {
   bossId?: number;
   location?: string;
   ai?: boolean;
+  rapid?: boolean;
   banners?: boolean;
   sigils?: boolean;
 }
@@ -78,7 +79,9 @@ export const names = {
   chess: '皇家战棋',
 };
 const towerNames = ['左守卫塔', '右守卫塔', '国王主堡'];
-const vanguards = { horde: [103, 104, 110, 108], alliance: [204, 206, 215, 207] };
+// Each pair marches down one bridge, lead first. The drum is a separate practice reward.
+export const ARROW_GUARD = { horde: [133, 138, 135, 142], alliance: [245, 243, 237, 240] } as const;
+const drumRider = { horde: 110, alliance: 215 };
 const summons: Partial<Record<number, [number, string]>> = {
   143: [121, '米莎'],
   133: [133, '镜像'],
@@ -109,6 +112,7 @@ export class Actor {
   command = 0;
   boss = false;
   reinforcement = false;
+  arrowGuard = false;
   atk = 0;
   speed = 0;
   range = 0;
@@ -201,6 +205,7 @@ export class CombatSim {
   readonly ledger = new Map<string, BattleDamageEntry>();
   readonly deck: number[];
   readonly queues: [number[], number[]];
+  readonly rapid: boolean;
   readonly elixir = [5, 5];
   readonly spent = [0, 0];
   readonly crowns: [number, number] = [0, 0];
@@ -260,6 +265,8 @@ export class CombatSim {
         ? ladderArena(store.army.rating)
         : stageArena(this.stage);
     this.boss = this.stage % 5 === 0 || this.mode === 'boss_raid';
+    this.rapid = !!opts.rapid && store.unlockAll && this.mode === 'campaign' && !this.boss;
+    if (this.rapid) this.elixir.fill(6.5);
     this.bossId =
       opts.bossId && UNITS[opts.bossId]?.faction === foe
         ? opts.bossId
@@ -316,9 +323,10 @@ export class CombatSim {
     return this.mode === 'campaign' && this.stage === 1 ? (this.factions[0] === 'horde' ? 150 : 246) : 0;
   }
   get motionLayers() {
-    const ids = new Set([...this.queues.flat(), ...vanguards[this.factions[0]]]);
+    const ids = new Set([...this.queues.flat(), ...ARROW_GUARD[this.factions[0]]]);
     if (this.openingSiege) ids.add(this.openingSiege);
-    if (this.boss || this.sigils) for (const id of vanguards[this.factions[1]]) ids.add(id);
+    if (this.boss) for (const id of ARROW_GUARD[this.factions[1]]) ids.add(id);
+    if (this.sigils) for (const id of Object.values(drumRider)) ids.add(id);
     for (const id of ids) {
       const pet = summons[id];
       if (spiritId(id)) ids.add(spiritId(id));
@@ -331,7 +339,7 @@ export class CombatSim {
   }
   private incomeRate(side: Side, double: boolean) {
     const bonus = side ? 0 : (lit(this.command, 7) ? 0.02 : 0) + (double && lit(this.command, 9) ? 0.02 : 0);
-    return (double ? 2 : 1) * (1 + bonus) / 2.4;
+    return (double ? 2 : 1) * (1 + bonus) / (this.rapid ? 2 : 2.4);
   }
   secondsToAfford(cost: number) {
     const missing = Math.max(0, cost - this.energy);
@@ -464,6 +472,11 @@ export class CombatSim {
     if (ownZ > BANK) return true;
     return ownZ < -BANK && ownZ >= -4.2 && x !== 0 && this.towers[other(side) * 3 + Number(x > 0)].hp <= 0;
   }
+  private landingFiles(id: number, x: number) {
+    if (UNITS[id].spawnCount !== 2) return [x];
+    const center = clamp(x, -EDGE_X + 0.4, EDGE_X - 0.4);
+    return [center - 0.4, center + 0.4];
+  }
   deploy(slot: number, x: number, z: number, side: Side = 0) {
     const q = this.queues[side],
       id = q[slot],
@@ -477,12 +490,11 @@ export class CombatSim {
       !this.canDeploy(side, x, z)
     )
       return false;
-    const squad = UNITS[id].spawnCount === 2;
-    const center = squad ? clamp(x, -EDGE_X + 0.4, EDGE_X - 0.4) : x;
-    const left = this.spawn(side, id, center - (squad ? 0.4 : 0), z);
+    const [first, second] = this.landingFiles(id, x);
+    const left = this.spawn(side, id, first, z);
     if (!left) return false;
-    if (squad) {
-      const right = this.spawn(side, id, center + 0.4, z)!;
+    if (second !== undefined) {
+      const right = this.spawn(side, id, second, z)!;
       this.partners.set(left, right);
       this.partners.set(right, left);
     }
@@ -500,11 +512,17 @@ export class CombatSim {
     this.onSound?.('flare', 0);
     const faction = this.factions[side],
       color = tint(faction);
-    const text = faction === 'horde' ? '🏹 一支穿云箭，部落千军万马来相见！' : '🏹 一支穿云箭，联盟雄狮铁骑来相见！';
+    const text = faction === 'horde' ? '🏹 部落四将 · 传说驰援' : '🏹 联盟四将 · 传说驰援';
     this.onFx?.({ kind: 'flare', from: this.keeps[side], text: side ? '敌方援军 · ' + text : text, color });
-    vanguards[faction].forEach((id, i) => {
+    ARROW_GUARD[faction].forEach((id, i) => {
       const sign = i < 2 ? -1 : 1;
+      const first = this.units.length;
       this.spawn(side, id, sign * (i % 2 ? 0.95 : 1.65), (side ? -1 : 1) * (i % 2 ? 11.3 : 10.25), true);
+      const ledger = side ? undefined : this.record('arrow' + id, id, '穿云箭 · ' + UNITS[id].name);
+      for (let k = first; k < this.units.length; k++) {
+        this.units[k].arrowGuard = true;
+        this.units[k].ledger = ledger;
+      }
     });
     return true;
   }
@@ -556,7 +574,7 @@ export class CombatSim {
       this.onFx?.({ kind: 'shot', from: { x, z: 0 }, to: guard, color, size: 9 });
     }
     if (type === 'spring') this.elixir[side] = Math.min(10, this.elixir[side] + 2);
-    if (type === 'rider') this.spawn(side, vanguards[this.factions[side]][2], x, side ? -2.4 : 2.4, true);
+    if (type === 'rider') this.spawn(side, drumRider[this.factions[side]], x, side ? -2.4 : 2.4, true);
     if (type === 'frost')
       for (const target of this.units) {
         if (target.hp > 0 && target.side !== side && laneAt(target.x) === x && target.unit?.id !== 248) {
@@ -714,6 +732,8 @@ export class CombatSim {
   damage(a: Actor, b: Actor, raw: number, label = '') {
     if (this.result || !this.eligible(a, b) || !(raw > 0)) return;
     if (b.invulnerable > 0) return;
+    // Legendary relief is for clearing the lane. Player-deployed heroes retain full siege damage.
+    if (a.arrowGuard && !b.unit) raw *= 0.35;
     if (a.weaken > 0) raw *= 0.64;
     if (b.armorTime > 0) raw *= 0.65;
     const counter = a.unit ? getCounterMultiplier(a.unit.attackType, b.armor) : 1;
@@ -835,20 +855,36 @@ export class CombatSim {
   // is added to the live list, and selection never consumes resources.
   preview(slot: number, p: Point) {
     const u = UNITS[this.queue[slot]];
-    const probe = new Actor(0, p.x, p.z, 'unit');
-    probe.unit = u;
-    probe.hp = probe.maxHp = this.store.stats(u.id).finalHp;
-    probe.mask = this.store.data[u.faction].cards[u.id].mask;
-    probe.command = this.command;
-    probe.range =
-      u.attackRange + (u.archetype === 'ranged' ? (probe.has(1) ? 0.45 : 0) + (probe.cmd(13) ? 0.25 : 0) : 0);
-    if (u.id === 133) probe.stealth = 5;
+    const hp = this.store.stats(u.id).finalHp;
+    const probes = this.landingFiles(u.id, p.x).map((x) => {
+      const probe = new Actor(0, x, p.z, 'unit');
+      probe.unit = u;
+      probe.hp = probe.maxHp = hp;
+      probe.mask = this.store.data[u.faction].cards[u.id].mask;
+      probe.command = this.command;
+      probe.range =
+        u.attackRange + (u.archetype === 'ranged' ? (probe.has(1) ? 0.45 : 0) + (probe.cmd(13) ? 0.25 : 0) : 0);
+      if (u.id === 133) probe.stealth = 5;
+      return probe;
+    });
     const valid = this.canDeploy(0, p.x, p.z) && u.elixirCost <= this.energy;
-    const candidates = [...this.units, probe];
-    const pulled = valid
-      ? this.units.filter((a) => a.side === 1 && a.hp > 0 && this.target(a, candidates) === probe)
-      : [];
-    return { valid, range: probe.range, pulled };
+    const pulled: Actor[] = [], bypass: { actor: Actor; reason: string }[] = [];
+    if (valid) {
+      const candidates = [...this.units, ...probes];
+      for (const a of this.units) {
+        if (a.side !== 1 || a.hp <= 0 || a.stealth > 0) continue;
+        if (probes.includes(this.target(a, candidates))) pulled.push(a);
+        else if (probes.some((b) => distance(a, b) <= 4.2)) {
+          const reason = this.towerOrder(a);
+          if (reason) bypass.push({ actor: a, reason });
+        }
+      }
+    }
+    return { valid, range: probes[0].range, pulled, bypass };
+  }
+  towerOrder(a: Actor) {
+    if (a.unit?.buildingOnly) return '只攻塔';
+    return a.rushUntil > this.elapsed ? '冲锋中' : '';
   }
   private target(a: Actor, candidates = this.units) {
     const u = a.unit!;
@@ -862,7 +898,7 @@ export class CombatSim {
         if (t.hp > 0 && distance(a, t) < distance(a, target)) target = t;
       }
     }
-    if (u.buildingOnly || a.rushUntil > this.elapsed) return target;
+    if (this.towerOrder(a)) return target;
     let best = Math.min(distance(a, target), Math.max(5.6, a.range + 0.45));
     for (const b of candidates) {
       if (!this.eligible(a, b)) continue;

@@ -16,7 +16,7 @@ ATTEMPTS = {'no_elixir','bad_zone','hand_only'}
 EXTRA = ATTEMPTS | {'breach','opening','checkpoint','reward'}
 KINDS = EXTRA | COMBAT | set('enter exit hide resume button start finish demo item vote leave time'.split())
 VOTES = set('close fun stuck easy hard lag'.split())
-MODES = set('campaign practice sigils banners arena boss chess'.split())
+MODES = set('campaign rapid practice sigils banners arena boss chess'.split())
 def day(ms):
     return dt.datetime.fromtimestamp(ms/1000, ZONE).date().isoformat()
 def now():
@@ -66,7 +66,7 @@ def validate(batch,clock):
         if k=='item' and v not in ('left','right','frost','rider','spring','arrow'):raise ValueError
         if k in EXTRA and not m:raise ValueError
         if k in ATTEMPTS and (not re.fullmatch(r'[12](?:0[1-9]|[1-4][0-9]|50)',v) or x):raise ValueError
-        if k=='opening' and (v!='v2' or x or n):raise ValueError
+        if k=='opening' and (v not in ('v2','v3') or x or n):raise ValueError
         if k=='breach' and (v not in ('1','2') or x not in ('ally','enemy')):raise ValueError
         if k=='checkpoint' and (not re.fullmatch('[0-3]-[0-3]',v) or x not in ('back','pagehide')):raise ValueError
         if k=='reward' and (v!='double' or x not in ('demo','host') or n):raise ValueError
@@ -129,7 +129,7 @@ def report(span=7, uid='', offset=0, clock=None):
         # so old clients are never treated as zero-friction v2 sessions.
         openings=get("""WITH sessions AS (
           SELECT a.u,a.m,a.f,
-            max(e.k='opening' AND e.v='v2') version,
+            max(CASE WHEN a.v='rapid' THEN 2 WHEN e.k='opening' AND e.v='v2' THEN 1 ELSE 0 END) version,
             min(CASE WHEN e.k='deploy' AND e.x='ally' THEN e.n END) first_ms,
             min(CASE WHEN e.k='breach' AND e.x='ally' THEN e.n END) tower_ms,
             max(e.k='finish') ended,
@@ -144,7 +144,7 @@ def report(span=7, uid='', offset=0, clock=None):
             min(CASE WHEN e.k='hand_only' THEN e.n END) hand_ms,
             min(CASE WHEN e.k='bad_zone' THEN e.n END) bad_ms
           FROM events a JOIN events e ON e.m=a.m AND e.u=a.u AND e.m<>''
-          WHERE a.k='start' AND a.v='campaign' AND a.n=1 AND a.d BETWEEN ? AND ?
+          WHERE a.k='start' AND a.v IN ('campaign','rapid') AND a.n=1 AND a.d BETWEEN ? AND ?
           GROUP BY a.u,a.m,a.f)
           SELECT version,f,count(*) starts,count(distinct u) players,
             count(first_ms) deployed, count(CASE WHEN first_ms<=10000 THEN 1 END) within10,

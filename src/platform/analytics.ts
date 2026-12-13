@@ -161,7 +161,7 @@ export const metrics={
   pulse();match=token();finished=abandoned=false;rating='';
   currentSim=sim;
   push('start',mode,map,stage);
-  if(sim && mode==='campaign' && stage===1)push('opening','v2');
+  if(sim && stage===1 && (mode==='campaign'||mode==='rapid'))push('opening',sim.rapid?'v3':'v2');
   if(sim)sim.onMetric=(kind,id,side)=>push(kind,id,side?'enemy':'ally',sim.elapsed*1000);
   void flush();
  },

@@ -7,6 +7,7 @@ import { bar, button, heading, relic } from './common';
 export function income(r: MatchRewards) {
   if (!r.drops) return '旧版战报';
   return `<div class="income"><span>竞技点 +${r.arenaPoints}</span><span>天赋点 +${r.talentPoints}</span><span>英雄碎片 +${r.heroShards}</span></div>
+    ${r.skyArrow ? '<small class="arrow-credit">完赛补给 · 穿云箭 +1</small>' : ''}
     ${r.welcomeBonus ? '<small>新兵补贴 +' + r.welcomeBonus + ' 竞技点</small>' : ''}
     ${r.trophyDelta ? ' <small>奖杯 ' + (r.trophyDelta > 0 ? '+' : '') + r.trophyDelta + '</small>' : ''}${r.doubled ? ' <small>已双倍</small>' : ''}`;
 }

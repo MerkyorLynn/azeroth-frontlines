@@ -65,3 +65,60 @@
   @keyframes recommend{to{box-shadow:0 0 17px #efbc65aa}}
 }
 @media(max-height:530px){.hall .leader-skill{font-size:10px;padding-block:0}.hall button.choice{gap:3px}}
+
+/* Campaign pacing, deck advice and enemy orders. */
+.aim text.bypass {
+  fill: #ffe7ac; font-size: .79px; stroke: #331405; stroke-width: .26;
+  font-family: "PingFang SC", system-ui, sans-serif;
+}
+.campaign-pace, .cycle-note, .pace-toggle { display:flex; align-items:center; gap:10px; }
+.campaign-pace { flex-wrap:wrap; justify-content:space-between; row-gap:3px; }
+.campaign-pace small { font-size:11px; color:#b4bec9; }
+button.pace-toggle {
+  justify-content:center; font-size:13px; padding:6px 11px; gap:8px;
+  background:linear-gradient(#1c3048,#0d1a2c); border:1px solid #687e90; border-radius:24px;
+  min-height:34px; max-width:100%; color:#e7eefb; line-height:1.25; text-shadow:none;
+}
+button.pace-toggle span { font-size:12px; color:#c3d2e4; font-weight:400; }
+button.pace-toggle i {
+  display:block; width:27px; height:15px; flex:none; border-radius:11px;
+  padding:2px; background:#526377; box-shadow:inset 0 1px 3px #020810;
+}
+button.pace-toggle i::after {content:'';display:block;width:11px;height:11px;border-radius:50%;background:#fff}
+button.pace-toggle[aria-pressed=true] {background:linear-gradient(#22324e,#14243b);color:#ffda86;border-color:#dbb672}
+button.pace-toggle[aria-pressed=true] i {background:#21a692}
+button.pace-toggle[aria-pressed=true] i::after {margin-left:12px}
+.brief-ready .pace-toggle { margin:6px auto 0; }
+.cycle-note {
+  margin:10px 0; padding:11px 14px; justify-content:space-between; flex-wrap:wrap;
+  color:#ffe0a5; background:linear-gradient(105deg,#352b22,#131e32); border:1px solid #9c7e4b8c;
+  border-radius:12px; font-size:14px; line-height:1.55;
+}
+.cycle-note.done { background:#112c31; color:#aeefe0; border-color:#487a77; }
+.cycle-note div {flex:1 1 260px}
+.cycle-note small {display:block;color:#e3decf;margin-top:3px;font-size:12px}
+.cycle-note button {border-color:#b69052;min-height:34px;font-size:13px}
+@media(max-width:510px),(max-height:480px) {
+  .cycle-note {padding:9px;gap:6px;font-size:13px}
+  .cycle-note button {width:100%}
+  .campaign-pace {gap:4px}
+  button.pace-toggle {font-size:12px;padding:5px 8px;gap:5px;min-height:30px}
+  button.pace-toggle span {font-size:11px}
+  .campaign-pace small {font-size:10px}
+}
+.arrow-credit {display:block;color:#f9d78f;margin:.25em auto;text-align:center}
+.arrow-roll {color:#ffda95;font-size:12px}
+.arrow-lesson {
+  position:absolute; right:3%; bottom:2.4%; z-index:7; pointer-events:none;
+  display:grid; gap:3px; text-align:left; padding:9px 13px; font-size:clamp(11px,1.55vh,15px);
+  line-height:1.4; color:#fff1d0; border:1px solid #edc779; border-radius:10px;
+  background:linear-gradient(105deg,#221728fa,#162237f7);box-shadow:0 4px 15px #09041777;
+}
+.arrow-lesson b {color:#ffda89;font-size:1.08em}
+.arrow-lesson::after {content:'';position:absolute;right:16%;bottom:-6px;width:10px;height:10px;
+ transform:rotate(45deg);background:#172336;border:solid #edc779;border-width:0 1px 1px 0}
+.duel #arrow.learn-arrow {color:#ffdc83;border-color:#ffd373;box-shadow:0 0 0 2px #ffda80,0 0 13px 4px #eda91c99}
+@media(prefers-reduced-motion:no-preference){
+  .duel #arrow.learn-arrow { animation:arrow-light 1.35s ease-in-out infinite alternate }
+  @keyframes arrow-light {to {box-shadow:0 0 0 1px #efbc51,0 0 6px #eda91c77}}
+}

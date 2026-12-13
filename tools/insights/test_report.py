@@ -63,6 +63,16 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (r['starts'],r['deployed'],r['within10'],r['unknown'],r['tower_sec'])==(3,2,2,0,37)
     assert by_version[0]['starts']==1
     assert res['samples']==[dict(mode='campaign',card='136',games=2,players=2,wins=2)],res['samples']
+    rapid=batch(8,midnight+10,[['start','rapid','map',1],['opening','v3','',0],
+        ['deploy','136','ally',1500],['finish','win','3-0',36]],3)
+    store.ingest(rapid,midnight+5000)
+    measured=store.report(2,clock=midnight+90000)
+    grouped={r['version']:r for r in measured['openings']}
+    assert grouped[1]==by_version[1] and grouped[0]==by_version[0]
+    assert grouped[2]['starts']==grouped[2]['within10']==grouped[2]['finished']==1
+    assert grouped[2]['win_sec']==36
+    assert {s['mode']:s['games'] for s in measured['samples']}=={'campaign':2,'rapid':1}
+    print('PASS isolated standard v2 and rapid v3 including card samples')
     for event in [['bad_zone','136','coords',0],['opening','xx','',0],['checkpoint','9-9','back',0],
                   ['no_elixir','test','',0],['breach','5','ally',0],['reward','double','',0]]:
         try:store.validate(batch(7,now,[event]),now)

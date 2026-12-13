@@ -5,7 +5,12 @@ import type { PlayerStore } from '../state/PlayerStore';
 import { button, factionButtons, relic } from './common';
 import { unitCard } from './Lineup';
 
-export function briefing(s: PlayerStore, receipt = '') {
+export function paceControl(rapid: boolean) {
+  return button('pace', '<i></i><b>' + (rapid?'疾速':'标准') + '战役</b><span>' +
+    (rapid?'6.5 费起 · 2 秒回 1 费':'5 费起 · 2.4 秒回 1 费') + '</span>', 'pace-toggle','',
+    'aria-label="疾速战役" aria-pressed="'+rapid+'" title="切换战役节奏，首领关保持标准"');
+}
+export function briefing(s: PlayerStore, receipt = '', rapid = false) {
   const step = s.data.firstStep;
   const red = step === 'red',
     ready = step === 'ready';
@@ -45,7 +50,7 @@ export function briefing(s: PlayerStore, receipt = '') {
       <div class="order-title">
         <small>${red ? s.theme.name + '专属 · 神话红卡' : ready ? '战役 · 第 1 关' : '推荐卡组 · 平均 ' + cost.toFixed(1) + ' 圣水'}</small>
         <h1 id="order-title" tabindex="-1">${title}</h1>
-        <p>${red ? ability : ready ? '点选手牌，再点己方桥头部署部队。' : '首排四张先上手，后排依次补入。'}</p>
+        ${ready && s.unlockAll ? paceControl(rapid) : '<p>'+(red ? ability : ready ? '点选手牌，再点己方桥头部署部队。' : '首排四张先上手，后排依次补入。')+'</p>'}
       </div>
       <div class="brief-cards">${red ? button('art-open', cards([hero.id]) + '<span aria-hidden="true"></span>', 'art-browse', hero.id, 'aria-label="查看' + hero.name + '原画"') : cards(ready ? deck.slice(0, 4) : deck)}</div>
       <div class="orders-foot">

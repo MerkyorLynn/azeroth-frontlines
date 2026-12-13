@@ -1,5 +1,5 @@
 const el=id=>document.getElementById(id), tabs=['总览','玩家明细','对局与反馈','按钮路径','卡牌与技能','留存','首关体验'];
-const word={no_elixir:'预选时费用不足',bad_zone:'落点不可部署',hand_only:'选牌后未落点',breach:'攻破守卫塔',checkpoint:'离场时比分',opening:'首关版本',reward:'已领取奖励',double:'双倍奖励',host:'宿主激励',pagehide:'离页',back:'返回',hall:'择主大殿',button:'点击',enter:'进入',exit:'退出',start:'开战',finish:'结算',leave:'离开对局',time:'活跃',hide:'切到后台',resume:'回到前台',vote:'体验评价',ally:'我方',enemy:'电脑',demo:'演示',deploy:'部署',skill:'战技',summon:'召唤',revive:'复生',detonate:'亡语自爆',charge:'冲锋命中',dash:'突进',item:'道具',arrow:'穿云箭',left:'左路冲锋',right:'右路冲锋',spring:'灵泉',frost:'霜环',rider:'战鼓',campaign:'远征',practice:'常规练习',sigils:'双桥夺印',banners:'冲锋旗',arena:'天梯',boss:'首领',chess:'战棋',win:'胜利',loss:'失败',surrender:'认输',draw:'平局',close:'势均力敌',fun:'过瘾',stuck:'太僵持',easy:'太简单',hard:'太难',lag:'不流畅',alliance:'联盟',horde:'部落',deck:'卡组',talents:'天赋',honorShop:'荣誉商店',records:'战绩',battle:'主城',field:'战场',details:'详情',showcase:'演示',result:'结算',study:'演武场','intro-red':'领红卡','intro-deck':'一键配牌','intro-ready':'准备开战'};
+const word={rapid:'疾速战役',pace:'切换战役节奏',cycle:'补充低费先锋','cycle-undo':'撤销调牌',no_elixir:'预选时费用不足',bad_zone:'落点不可部署',hand_only:'选牌后未落点',breach:'攻破守卫塔',checkpoint:'离场时比分',opening:'首关版本',reward:'已领取奖励',double:'双倍奖励',host:'宿主激励',pagehide:'离页',back:'返回',hall:'择主大殿',button:'点击',enter:'进入',exit:'退出',start:'开战',finish:'结算',leave:'离开对局',time:'活跃',hide:'切到后台',resume:'回到前台',vote:'体验评价',ally:'我方',enemy:'电脑',demo:'演示',deploy:'部署',skill:'战技',summon:'召唤',revive:'复生',detonate:'亡语自爆',charge:'冲锋命中',dash:'突进',item:'道具',arrow:'穿云箭',left:'左路冲锋',right:'右路冲锋',spring:'灵泉',frost:'霜环',rider:'战鼓',campaign:'远征',practice:'常规练习',sigils:'双桥夺印',banners:'冲锋旗',arena:'天梯',boss:'首领',chess:'战棋',win:'胜利',loss:'失败',surrender:'认输',draw:'平局',close:'势均力敌',fun:'过瘾',stuck:'太僵持',easy:'太简单',hard:'太难',lag:'不流畅',alliance:'联盟',horde:'部落',deck:'卡组',talents:'天赋',honorShop:'荣誉商店',records:'战绩',battle:'主城',field:'战场',details:'详情',showcase:'演示',result:'结算',study:'演武场','intro-red':'领红卡','intro-deck':'一键配牌','intro-ready':'准备开战'};
 const labels={'choose-faction':'选择阵营','guide-red':'领取补给','guide-deck':'一键配牌','guide-fight':'开战','guide-talents':'天赋引导','skip-guide':'跳过','open-guide':'继续引导','guide-pair':'看搭档','pair-back':'返回原牌','lesson-later':'暂缓天赋',detail:'查看卡牌','card-demo':'技能演示',showcase:'红卡演示',study:'逐帧动作','art-open':'查看原画','art-page':'切换原画',launch:'开战',card:'选择手牌',switch:'切换阵营','open-hall':'择主大殿',tab:'底栏',home:'回主城',again:'下一局',exit:'认输',close:'关闭',autoDeck:'一键组牌',map:'地图',track:'播放曲目',mute:'声音',equip:'上阵',swap:'换牌',upgrade:'升级',learn:'学天赋',double:'双倍奖励',role:'兵种',rarity:'品质',banner:'冲锋旗',square:'战棋格',promote:'升变',preview:'预览地图',tree:'天赋树',training:'特训',shards:'碎片',gift:'领取',redeem:'兑换',matrix:'克制表','banners-only':'冲锋旗试炼',classic:'常规练习','demo-replay':'重播','demo-pause':'暂停或继续','demo-speed':'变速','damage-table':'伤害统计',drops:'碎片明细'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 let catalog={},data,tab=({'#opening':6,'#retention':5,'#samples':4})[location.hash]??0,person='',offset=0,seq=0,tables=[],details;
@@ -39,18 +39,18 @@ function desc(r){
  return [who(r.v),name(r.x)].filter(x=>x!=='—').join(' · ');
 }
 function openingView(){
- const rows=data.openings||[], latest=rows.filter(r=>r.version), n=k=>sum(latest,k);
- const sec=v=>v==null?'—':v+' 秒', v=r=>r.version?'新版':'旧版';
- return '<div class="cards">'+tile('新版首关开局',n('starts'),'按开局日归组，含重试')+
+ const rows=data.openings||[], latest=rows.filter(r=>r.version), n=k=>sum(latest.filter(r=>r.version===1),k);
+ const sec=v=>v==null?'—':v+' 秒', v=r=>['旧版','标准 v2','疾速 v3'][r.version]||'未知';
+ return '<div class="cards">'+tile('标准 v2 首关开局',n('starts'),'下列指标仅统计标准 v2，含重试')+
   tile('10 秒内下牌',ratio(n('within10'),n('starts')),n('within10')+' 局成功部署手牌')+
   tile('首关完赛率',ratio(n('finished'),n('starts')),n('finished')+' 局正常结算 · 目标 75%')+
   tile('攻破守卫塔',n('towers'),'完成过破塔的局数')+'</div>'+
   table('首关结果','版本 阵营 人数 开局 部署 完赛 完赛率 胜局 平均胜局 认输 离页 未知',
    rows.map(r=>[v(r),name(r.f),r.players,r.starts,r.deployed,r.finished,ratio(r.finished,r.starts),r.wins,sec(r.win_sec),r.surrender,r.departed,r.unknown]))+
-  table('新版首张手牌与破塔','阵营 开局 费用不足 无效落点 仅选牌 首次下牌 破塔局数 首次破塔',
-   latest.map(r=>[name(r.f),r.starts,r.no_elixir,r.bad_zone,r.hand_only,sec(r.first_sec),r.towers,sec(r.tower_sec)]))+
+  table('首张手牌与破塔','版本 阵营 开局 费用不足 无效落点 仅选牌 首次下牌 破塔局数 首次破塔',
+   latest.map(r=>[v(r),name(r.f),r.starts,r.no_elixir,r.bad_zone,r.hand_only,sec(r.first_sec),r.towers,sec(r.tower_sec)]))+
   '<p>首张手牌前各提示按局去重，可重叠。仅选牌指选牌后满 3 秒仍未尝试落点。时间取发生该行为的对局平均值。离页含刷新，未知含进行中与中断。</p>'+
-  table('新版首关结算','阵营 结算 双倍点击 已发双倍 评价',latest.map(r=>[name(r.f),r.finished+r.surrender,r.clicked,r.rewarded,r.voted]))+
+  table('首关结算','版本 阵营 结算 双倍点击 已发双倍 评价',latest.map(r=>[v(r),name(r.f),r.finished+r.surrender,r.clicked,r.rewarded,r.voted]))+
   table('全部模式 · 操作与奖励','事件 对象 次数 人数 局数',(data.risks||[]).map(r=>[name(r.k),who(r.v),r.total,r.users,r.games]))+
   '<p>费用不足包括预选。成功发放包含演示奖励，不代表广告收入。</p>';
 }

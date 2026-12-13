@@ -34,6 +34,9 @@ export class BattleController {
   private drag?: { x: number; y: number; id: number; ghost?: HTMLElement };
   private aim?: Point;
   private settled = false;
+  private explained = new Set<string>();
+  private arrowTipAt = Infinity;
+  private arrowTip?: HTMLElement;
   private hudAt = 0;
   fps = 0;
   constructor(
@@ -185,13 +188,22 @@ export class BattleController {
       if (svg.childElementCount) svg.replaceChildren();
       return;
     }
-    const { valid, range, pulled } = this.sim.preview(this.chosen, p);
+    const { valid, range, pulled, bypass } = this.sim.preview(this.chosen, p);
+    const labels: Point[] = [];
+    const exceptions = bypass.sort((a,b) => Math.hypot(a.actor.x-p.x,a.actor.z-p.z) -
+      Math.hypot(b.actor.x-p.x,b.actor.z-p.z)).map(({actor,reason}) => {
+      const dx = Math.max(1.9, Math.min(WIDTH-1.9,screenX(actor.x)*WIDTH));
+      const dz = Math.max(1.05,screenZ(actor.z)*DEPTH-(actor.isFlying?4.1:2.85));
+      if (labels.some(l=>Math.abs(l.x-dx)<3.3 && Math.abs(l.z-dz)<1.45)) return '';
+      labels.push({x:dx,z:dz});
+      return `<text class="bypass" x="${dx}" y="${dz}">${reason}</text>`;
+    }).join('');
     const x = screenX(p.x) * WIDTH,
       z = screenZ(p.z) * DEPTH;
     svg.style.color = valid ? '#73ffdf' : '#ff7755';
     svg.innerHTML = `<circle cx="${x}" cy="${z}" r="${range}" stroke-dasharray=".28 .2" />
       <rect x="${x - 0.5}" y="${z - 0.5}" width="1" height="1" rx=".12"/>
-      ${pulled
+      ${exceptions}${pulled
         .map((a) => {
           const dx = screenX(a.x) * WIDTH,
             dz = screenZ(a.z) * DEPTH - (a.isFlying ? 3.9 : 2.55);
@@ -230,8 +242,18 @@ export class BattleController {
     } else this.toast('请先选择出战卡牌');
   }
   deploy(slot: number, x: number, z: number) {
-    if (this.settled || !this.sim.deploy(slot, x, z)) return false;
+    if (this.settled) return false;
+    const incoming = this.sim.units.find(a => a.side===1 && a.hp>0 && a.stealth<=0 &&
+      Math.hypot(a.x-x,a.z-z)<2.8 && this.sim.towerOrder(a));
+    if (!this.sim.deploy(slot, x, z)) return false;
+    const reason = incoming && this.sim.towerOrder(incoming);
+    if (reason && !this.explained.has(reason)) {
+      this.explained.add(reason);
+      this.toast(reason==='只攻塔' ? incoming!.unit!.name+'只攻建筑，集火拦截' : '冲锋旗生效中，敌军暂时直奔防御塔');
+    }
     this.coach.deployed();
+    if (this.sim.mode === 'campaign' && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
+      this.arrowTipAt = Math.min(this.arrowTipAt, this.sim.elapsed + 2.8);
     if (this.suggested >= 0) {
       this.suggested = this.chain && slot === this.suggested && slot < 2 ? slot + 1 : -1;
       this.openingLane = x < 0 ? -1 : 1;
@@ -273,16 +295,39 @@ export class BattleController {
     this.el('#controls').innerHTML = controls(this.sim);
     this.hud();
   }
+  private arrowLesson(arrow: HTMLButtonElement) {
+    const s = this.sim;
+    if (this.arrowTip && (s.usedSkyArrowThisMatch || this.chosen >= 0 || s.elapsed >= this.arrowTipAt + 7)) {
+      this.arrowTip.remove();
+      this.arrowTip = undefined;
+      arrow.classList.remove('learn-arrow');
+      this.arrowTipAt = Infinity;
+    }
+    if (s.elapsed < this.arrowTipAt || this.arrowTip || this.chosen >= 0 || this.drag ||
+        s.store.data.arrowTaught || s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount) return;
+    this.arrowTipAt = s.elapsed;
+    s.store.rememberArrowLesson();
+    arrow.classList.add('learn-arrow');
+    const tip = document.createElement('div');
+    tip.className = 'arrow-lesson';
+    tip.setAttribute('role','status');
+    tip.innerHTML = '<b>点穿云箭 · 四金分两路支援</b><span>不耗圣水，每局一次' +
+      (s.store.unlockAll ? '，完赛送 1 支' : '') + '</span>';
+    this.host.append(tip);
+    this.arrowTip = tip;
+  }
   private hud() {
     const s = this.sim;
     this.field.selected = this.chosen >= 0;
     this.el('#timer').textContent = (s.overtime ? '加时 ' : '') + formatTime(Math.ceil(s.remaining));
     this.el('#crowns').textContent = s.crowns.join(' – ');
-    this.el('#energy').textContent = Math.floor(s.energy) + ' / 10';
+    this.el('#energy').textContent = s.rapid
+      ? (Math.floor(s.energy * 10) / 10).toFixed(1) + '/10' : Math.floor(s.energy) + ' / 10';
     this.el('.energy-meter i').style.width = s.energy * 10 + '%';
     const arrow = this.el('#arrow') as HTMLButtonElement;
     arrow.disabled = s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount;
-    arrow.textContent = s.usedSkyArrowThisMatch ? '本局已用' : '一支穿云箭 ×' + s.store.data.skyArrowCount;
+    arrow.textContent = s.usedSkyArrowThisMatch ? '本局已用' : '穿云箭 · 四金 ×' + s.store.data.skyArrowCount;
+    this.arrowLesson(arrow);
     let guide = '点选或拖动卡牌';
     if (s.hasBanners) {
       const own = s.banners[0];
