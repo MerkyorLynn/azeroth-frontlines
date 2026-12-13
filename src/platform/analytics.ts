@@ -1,4 +1,5 @@
 import type { BattleSettlementReport, FactionId } from '../types';
+import type { Placement } from '../state/PlayerStore';
 import type { CombatSim } from '../engine/CombatSim';
 
 // The game owns no accounts. An opaque first-party browser ID is the only visitor key.
@@ -131,8 +132,10 @@ export const metrics={
    const b=e.target.closest<HTMLElement>('button,summary');
    if(!b||b.hasAttribute('disabled'))return;
    const d=b.dataset;
-   if(d.action==='card'||d.action==='feedback'||d.action?.startsWith('privacy'))return;
+   if(b.closest('dialog.ad')||d.action==='card'||d.action==='feedback'||d.action?.startsWith('privacy'))return;
    const action=d.action||(d.local?'demo-'+d.local:d.study?'study-'+d.study:b.closest('.war-ledger')?'damage-table':'drops');
+   // Reward clicks are logged once at dispatch so receipts can reference their sequence.
+   if(action==='double'||action==='ad-arrow'||action==='training')return;
    push('button',action,d.value||b.closest<HTMLElement>('[data-hero],[data-guide]')?.dataset.hero||'');
   },true);
   document.addEventListener('change',e=>{
@@ -183,6 +186,21 @@ export const metrics={
  leave(){if(match){pulse();if(!finished&&!abandoned)leaveMatch('back');currentSim=undefined;match='';finished=false}},
  attempt(kind:'no_elixir'|'bad_zone'|'hand_only',id:number,seconds:number){
   if(match&&!finished)push(kind,id,'',seconds*1000);
+ },
+ // Keep the original action and card ID. n=0 is legacy, 1 is a demo, 2 is a host callback.
+ // Screen events reference the original click in this session, even without a match.
+ incentive(p:Placement,id:number|undefined,trusted:boolean){
+  if(!enabled || !trusted)return;
+  const source=session;
+  push('button',p==='arrow'?'ad-arrow':p,id??'',window.azerothRewardedVideo?2:1);
+  const click=seq;
+  let closed=false;
+  return (step:'start'|'complete'|'paid'|'cancel'|'blocked'|'error'|'grant-error')=>{
+   if(closed||!enabled||source!==session)return;
+   push('enter','iaa-'+step,click);
+   closed=step!=='start'&&step!=='complete';
+   if(closed || step==='start')void flush();
+  };
  },
  reward(){
   if(match&&finished){push('reward','double',window.azerothRewardedVideo?'host':'demo');void flush()}

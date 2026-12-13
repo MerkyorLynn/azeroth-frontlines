@@ -35,6 +35,8 @@ export class BattleController {
   private aim?: Point;
   private settled = false;
   private explained = new Set<string>();
+  private counterShown = false;
+  private counterTimer?: number;
   private arrowTipAt = Infinity;
   private arrowTip?: HTMLElement;
   private hudAt = 0;
@@ -298,14 +300,37 @@ export class BattleController {
     this.el('#controls').innerHTML = controls(this.sim);
     this.hud();
   }
+  private clearArrowTip() {
+    if (this.counterTimer !== undefined) window.clearTimeout(this.counterTimer);
+    this.counterTimer = undefined;
+    this.arrowTip?.remove();
+    this.arrowTip = undefined;
+    this.arrowTipAt = Infinity;
+    this.el('#arrow').classList.remove('learn-arrow');
+  }
   private arrowLesson(arrow: HTMLButtonElement) {
     const s = this.sim;
-    if (this.arrowTip && (s.usedSkyArrowThisMatch || this.chosen >= 0 || s.elapsed >= this.arrowTipAt + 7)) {
-      this.arrowTip.remove();
-      this.arrowTip = undefined;
-      arrow.classList.remove('learn-arrow');
-      this.arrowTipAt = Infinity;
+    // Enemy casts persist in the simulation. Consume the edge once per controller,
+    // independently of the first-battle lesson and without stopping the clock.
+    if (s.boss && s.usedArrow[1]) {
+      if (arrow.disabled && this.arrowTip) this.clearArrowTip();
+      if (this.counterShown) return;
+      this.counterShown = true;
+      if (arrow.disabled) return;
+      this.clearArrowTip();
+      const tip = document.createElement('div');
+      tip.className = 'arrow-lesson counter-call';
+      tip.setAttribute('role', 'status');
+      tip.textContent = '四金援军待命 · 点击反击';
+      this.el('.console').append(tip);
+      this.arrowTip = tip;
+      arrow.classList.add('learn-arrow');
+      // The simulation caps its frame delta under load. Keep the UI deadline independent.
+      this.counterTimer = window.setTimeout(() => this.clearArrowTip(), 3500);
+      return;
     }
+    if (this.arrowTip && (s.usedSkyArrowThisMatch || this.chosen >= 0 || s.elapsed >= this.arrowTipAt + 7))
+      this.clearArrowTip();
     if (s.elapsed < this.arrowTipAt || this.arrowTip || this.chosen >= 0 || this.drag ||
         s.store.data.arrowTaught || s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount) return;
     this.arrowTipAt = s.elapsed;
@@ -426,12 +451,14 @@ export class BattleController {
     this.cancelDrag();
     this.input.abort();
     this.coach.destroy();
+    if (this.arrowTip) this.clearArrowTip();
     const report = this.sim.settle(win, reason);
     this.field.render(performance.now() * 0.001, 0);
     this.audio.settle(win);
     this.finish(report);
   }
   destroy() {
+    if (this.arrowTip) this.clearArrowTip();
     cancelAnimationFrame(this.frame);
     this.input.abort();
     this.coach.destroy();

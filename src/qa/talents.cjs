@@ -8,12 +8,13 @@ console.log('QA',out);
  const batches=[];
  const base=fixtureOrigin+'/azeroth-frontlines/';
  try {
- for(const [width,height,side,routeName] of [
-  [320,568,'horde','direct'], [390,844,'alliance','direct'],
-  [568,320,'alliance','lobby'], [844,390,'horde','dismiss']
+ const geometry=[];
+ for(const side of ['horde','alliance'])for(const [width,height] of [
+  [320,568], [375,600], [390,844], [568,320], [844,390]
  ]){
+  const routeName=width===568?'lobby':width===844?'dismiss':'direct';
   const h=side==='horde', events=[], errors=[];
-  const page=await probePage(b,{viewport:{width,height},hasTouch:true,reducedMotion:h?'no-preference':'reduce',serviceWorkers:'block'});
+  const page=await probePage(b,{viewport:{width,height},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:h?'no-preference':'reduce',serviceWorkers:'block'});
   page.setDefaultTimeout(8500);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
@@ -53,12 +54,41 @@ console.log('QA',out);
     await tap('guide-sortie');
     await settle();
     await tap('guide-talents');
+    await page.evaluate(()=>document.fonts.ready);
+    const measure=el=>{
+      const rect=el.getBoundingClientRect(),card=el.closest('.talent-coach').getBoundingClientRect();
+      const page=document.querySelector('.page'),tree=document.querySelector('.sanctuary');
+      const clip=page.getBoundingClientRect(),nav=document.querySelector('.home nav').getBoundingClientRect();
+      const w=Math.max(0,Math.min(innerWidth,clip.right,rect.right)-Math.max(0,clip.left,rect.left));
+      const h=Math.max(0,Math.min(innerHeight,nav.top,clip.bottom,rect.bottom)-Math.max(0,clip.top,rect.top));
+      return {x:rect.x,y:rect.y,w:rect.width,h:rect.height,ratio:w*h/(rect.width*rect.height),
+        cardX:card.x,cardY:card.y,scroll:[scrollY,page.scrollTop,tree.scrollTop],focus:document.activeElement===el};
+    };
+    const first=action('learn-first',0);
+    const entry=await first.evaluate(measure), before=await info();
+    assert.equal(before.firstStep,'talent');
+    assert.equal(await first.innerText(),'立即点亮「磨砺」');
+    assert.equal(entry.ratio,1);
+    assert(entry.focus && await first.evaluate(visible));
+    assert.deepEqual(entry.scroll,[0,0,0]);
+    assert(await action('lesson-later').evaluate(visible));
+    await snap('first-'+width);
+    await page.touchscreen.tap(entry.x+entry.w/2,entry.y+entry.h/2);
+    const next=await action('talent-stage2').evaluate(measure);
+    assert.equal(next.ratio,1);
+    assert.deepEqual([next.cardX,next.cardY],[entry.cardX,entry.cardY]);
+    assert.equal((await info()).talentPoints,before.talentPoints-1);
+    assert(await action('learn',0).isDisabled());
+    assert.equal(await first.count(),0);
+    geometry.push({side,width,height,entry,next});
     const order=[0,4,8,1,5,9,2];
     for(const i of order){
-      const node=action('learn',i);
-      // Scroll the next row into the free space below the fixed invitation.
-      await node.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
-      await node.tap({timeout:3000});
+      if(i!==0){
+        const node=action('learn',i);
+        // Scroll the next row into the free space below the fixed invitation.
+        await node.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
+        await node.tap({timeout:3000});
+      }
       await page.waitForTimeout(140);
       const s=await info();
       assert.equal(s.firstStep,'done');
@@ -129,6 +159,8 @@ console.log('QA',out);
     throw ex;
   }finally{await page.close()}
  }
+ assert.equal(geometry.length,10);
+ fs.writeFileSync(path.join(out,'geometry.json'),JSON.stringify(geometry,null,2));
  // Exercise the deployed event contract, never a live ingestion URL.
  const report=require('node:child_process').execFileSync('python3',['-IB','-c',`
 import json,sys,tempfile
@@ -144,7 +176,7 @@ with tempfile.TemporaryDirectory() as folder:
         store.ingest(batch)
     print(json.dumps(store.report(2)['talent_return']['total']))
 `],{input:JSON.stringify(batches),encoding:'utf8'});
- assert.deepEqual(JSON.parse(report),{won:4,learned:4,shown:4,clicked:2,direct:2,study:1,returned:4,second:4});
+ assert.deepEqual(JSON.parse(report),{won:10,learned:10,shown:10,clicked:6,direct:6,study:2,returned:10,second:10});
  console.log('PASS browser → isolated SQLite x2',report.trim());
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

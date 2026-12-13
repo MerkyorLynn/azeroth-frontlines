@@ -116,7 +116,7 @@ function render(reset = false, receipt = '') {
     root.querySelector<HTMLElement>('#order-title')?.focus({ preventScroll: true });
     return;
   }
-  const scrollPane = () => root.querySelector('.stage2-ready + .sanctuary') ?? root.querySelector('.page')!;
+  const scrollPane = () => root.querySelector('.talent-coach + .sanctuary') ?? root.querySelector('.page')!;
   const scroll = reset ? 0 : (scrollPane()?.scrollTop ?? 0);
   const body =
     tab === 'deck'
@@ -254,9 +254,19 @@ function showDetail(id: number) {
     'details',
   );
 }
-async function ad(p: Placement, id?: number) {
+async function ad(p: Placement, trusted: boolean, id?: number) {
   const r = result();
-  const status = await store.watchRewardedAd(p, { id, report: r }, () => playRewarded(p));
+  const receipt = metrics.incentive(p, id, trusted);
+  let started = false, completed = false, cancelled = false;
+  const status = await store.watchRewardedAd(p, { id, report: r }, async () => {
+    started = true;
+    receipt?.('start');
+    completed = await playRewarded(p);
+    if (completed) receipt?.('complete');
+    else cancelled = true;
+    return completed;
+  });
+  receipt?.(status.ok ? 'paid' : !started ? 'blocked' : completed ? 'grant-error' : cancelled ? 'cancel' : 'error');
   if (r && r === result()) {
     if (p === 'double' && status.ok) metrics.reward();
     finish(r);
@@ -280,7 +290,7 @@ function enterFaction(faction: typeof store.faction) {
   mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
   heroId = store.commander.id;
 }
-function action(btn: HTMLButtonElement, keyboard: boolean) {
+function action(btn: HTMLButtonElement, click: MouseEvent) {
   const a = btn.dataset.action!,
     value = btn.dataset.value ?? '',
     n = Number(value);
@@ -398,7 +408,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
     case 'guide-talents':
       heroId = store.commander.id;
       go('talents');
-      root.querySelector<HTMLElement>('.first-node')?.focus({ preventScroll: true });
+      root.querySelector<HTMLElement>('.first-upgrade button:not(:disabled)')?.focus({ preventScroll: true });
       break;
     case 'talent-stage2':
       if (!battle && !chess && tab === 'talents' && store.stage2Ready)
@@ -492,13 +502,13 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       render();
       break;
     case 'ad-arrow':
-      void ad('arrow');
+      void ad('arrow', click.isTrusted);
       break;
     case 'double':
-      void ad('double');
+      void ad('double', click.isTrusted);
       break;
     case 'training':
-      void ad('training', n);
+      void ad('training', click.isTrusted, n);
       break;
     case 'rarity':
       rarity = n;
@@ -570,8 +580,10 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       heroId = n;
       go('talents');
       break;
+    case 'learn-first':
     case 'learn': {
       const first = data.firstStep === 'talent' && heroId === store.commander.id;
+      if (a === 'learn-first' && (!first || tab !== 'talents')) break;
       if (store.learn(heroId, n)) {
         if (first && !store.stage2Ready)
           toast(`${store.commander.name} · ${tree(heroId)[n].name}已点亮，${tree(heroId)[n].desc}。顶部可切换阵营`);
@@ -581,6 +593,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
         const card = first && store.stage2Ready && root.querySelector('.stage2-ready');
         if (card) {
           root.querySelector('.branches')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+          card.querySelector<HTMLElement>('.primary')?.focus({ preventScroll: true });
           metrics.talent('shown');
         }
       }
@@ -613,7 +626,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       } else battle?.action(a, n);
       break;
     case 'card':
-      if (keyboard) battle?.action(a, n);
+      if (click.detail === 0) battle?.action(a, n);
       break;
     default:
       battle?.action(a, n);
@@ -628,7 +641,7 @@ document.addEventListener('pointerdown', (e) => {
 document.addEventListener('click', (e) => {
   const el = e.target as HTMLElement,
     btn = el.closest<HTMLButtonElement>('button[data-action]');
-  if (btn && !btn.disabled) action(btn, e.detail === 0);
+  if (btn && !btn.disabled) action(btn, e);
   else if (el.classList.contains('scrim') && modalType !== 'result') dismissModal();
 });
 document.addEventListener('change', (e) => {

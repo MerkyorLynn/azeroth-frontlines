@@ -1,6 +1,6 @@
 const el=id=>document.getElementById(id), tabs=['总览','玩家明细','对局与反馈','按钮路径','卡牌与技能','留存','首关体验'];
 const word={'talent-win':'首胜解锁天赋教学','talent-learned':'首个统帅天赋已生效','talent-shown':'强化就绪卡展示','talent-joined':'强化后进入第 2 关',direct:'天赋直达',other:'其他入口',rapid:'疾速战役',pace:'切换战役节奏',cycle:'补充低费先锋','cycle-undo':'撤销调牌',no_elixir:'预选时费用不足',bad_zone:'落点不可部署',hand_only:'选牌后未落点',breach:'攻破守卫塔',checkpoint:'离场时比分',opening:'首关版本',reward:'已领取奖励',double:'双倍奖励',host:'宿主激励',pagehide:'离页',back:'返回',hall:'择主大殿',button:'点击',enter:'进入',exit:'退出',start:'开战',finish:'结算',leave:'离开对局',time:'活跃',hide:'切到后台',resume:'回到前台',vote:'体验评价',ally:'我方',enemy:'电脑',demo:'演示',deploy:'部署',skill:'战技',summon:'召唤',revive:'复生',detonate:'亡语自爆',charge:'冲锋命中',dash:'突进',item:'道具',arrow:'穿云箭',left:'左路冲锋',right:'右路冲锋',spring:'灵泉',frost:'霜环',rider:'战鼓',campaign:'远征',practice:'常规练习',sigils:'双桥夺印',banners:'冲锋旗',arena:'天梯',boss:'首领',chess:'战棋',win:'胜利',loss:'失败',surrender:'认输',draw:'平局',close:'势均力敌',fun:'过瘾',stuck:'太僵持',easy:'太简单',hard:'太难',lag:'不流畅',alliance:'联盟',horde:'部落',deck:'卡组',talents:'天赋',honorShop:'荣誉商店',records:'战绩',battle:'主城',field:'战场',details:'详情',showcase:'演示',result:'结算',study:'演武场','intro-red':'领红卡','intro-deck':'一键配牌','intro-ready':'准备开战'};
-const labels={'talent-stage2':'天赋页直达第 2 关','talent-study':'继续研究天赋','try-rapid':'结算尝试疾速','guide-sortie':'领卡配牌并出征','preview-sortie':'演示直达首战','choose-faction':'选择阵营','guide-red':'领取补给','guide-deck':'一键配牌','guide-fight':'开战','guide-talents':'天赋引导','skip-guide':'跳过','open-guide':'继续引导','guide-pair':'看搭档','pair-back':'返回原牌','lesson-later':'暂缓天赋',detail:'查看卡牌','card-demo':'技能演示',showcase:'红卡演示',study:'逐帧动作','art-open':'查看原画','art-page':'切换原画',launch:'开战',card:'选择手牌',switch:'切换阵营','open-hall':'择主大殿',tab:'底栏',home:'回主城',again:'下一局',exit:'认输',close:'关闭',autoDeck:'一键组牌',map:'地图',track:'播放曲目',mute:'声音',equip:'上阵',swap:'换牌',upgrade:'升级',learn:'学天赋',double:'双倍奖励',role:'兵种',rarity:'品质',banner:'冲锋旗',square:'战棋格',promote:'升变',preview:'预览地图',tree:'天赋树',training:'特训',shards:'碎片',gift:'领取',redeem:'兑换',matrix:'克制表','banners-only':'冲锋旗试炼',classic:'常规练习','demo-replay':'重播','demo-pause':'暂停或继续','demo-speed':'变速','damage-table':'伤害统计',drops:'碎片明细'};
+const labels={'learn-first':'一键点亮首个天赋','talent-stage2':'天赋页直达第 2 关','talent-study':'继续研究天赋','try-rapid':'结算尝试疾速','guide-sortie':'领卡配牌并出征','preview-sortie':'演示直达首战','choose-faction':'选择阵营','guide-red':'领取补给','guide-deck':'一键配牌','guide-fight':'开战','guide-talents':'天赋引导','skip-guide':'跳过','open-guide':'继续引导','guide-pair':'看搭档','pair-back':'返回原牌','lesson-later':'暂缓天赋',detail:'查看卡牌','card-demo':'技能演示',showcase:'红卡演示',study:'逐帧动作','art-open':'查看原画','art-page':'切换原画',launch:'开战',card:'选择手牌',switch:'切换阵营','open-hall':'择主大殿',tab:'底栏',home:'回主城',again:'下一局',exit:'认输',close:'关闭',autoDeck:'一键组牌',map:'地图',track:'播放曲目',mute:'声音',equip:'上阵',swap:'换牌',upgrade:'升级',learn:'学天赋',double:'双倍奖励',role:'兵种',rarity:'品质',banner:'冲锋旗',square:'战棋格',promote:'升变',preview:'预览地图',tree:'天赋树',training:'特训',shards:'碎片',gift:'领取',redeem:'兑换',matrix:'克制表','banners-only':'冲锋旗试炼',classic:'常规练习','demo-replay':'重播','demo-pause':'暂停或继续','demo-speed':'变速','damage-table':'伤害统计',drops:'碎片明细'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 let catalog={},data,tab=({'#opening':6,'#retention':5,'#samples':4})[location.hash]??0,person='',offset=0,seq=0,tables=[],details;
 const name=k=>Object.hasOwn(word,k)?word[k]:catalog.maps?.[k]||k||'—';
@@ -40,6 +40,10 @@ function overview(){
  qualityView()+table('每日明细','日期 DAU 访问 开战人数 交互访客 交互开战人数 交互开战率 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.interactive||0,d.interactive_players||0,ratio(d.interactive_players,d.interactive),d.starts,d.games,d.wins,duration(d.active/1000)]))
 }
 function desc(r){
+ if(r.k==='enter' && r.v.startsWith('iaa-')){
+   const phase={start:'开始播放',complete:'播放完成',paid:'奖励到账',cancel:'取消播放',blocked:'播前拦截',error:'播放异常','grant-error':'发奖失败'};
+   return (phase[r.v.slice(4)]||'激励回执')+' · 关联点击 #'+r.x;
+ }
  if(r.k==='pace_offer'||r.k==='pace_join')return (r.k==='pace_offer'?'结算推荐疾速':'从推荐进入疾速')+' · 第 '+r.n+' 关';
  if(r.k==='button')return [click(r.v),who(r.x)].filter(x=>x!=='—').join(' · ');
  if(['no_elixir','bad_zone','hand_only','breach','checkpoint'].includes(r.k))
@@ -73,6 +77,16 @@ function talentView(){
       [side,p.won,p.learned,p.shown,p.clicked,p.direct,p.study,p.returned,p.second]))+
   '<p>只计带新引导标记且有真实开局与胜利结算的首胜浏览器。可跨访问，同阵营普通或疾速第 2 关首次开局计一次。直达要求同次访问先点出征，再匹配同一对局的开局与回流事件。全路径包含跳过天赋。无分母显示 —。</p>';
 }
+function incentiveView(){
+ const totals=data.incentives;
+ if(!totals)return '';
+ const slots=[['结算双倍',totals.double],['穿云箭补给',totals['ad-arrow']],['指定训练',totals.training]];
+ return table('激励回执 · 按点击日归组','入口 点击 人数 开始 播完 到账 到账人数 点击到账率 演示到账 宿主到账',
+   slots.map(([label,g])=>[label,g.clicks,g.users,g.started,g.completed,g.paid,g.paid_users,ratio(g.paid,g.clicks),g.demo,g.host]))+
+  table('激励未到账与历史口径','入口 播前拦截 取消 播放异常 发奖失败 回执未齐 旧版点击',
+   slots.map(([label,g])=>[label,g.blocked,g.cancel,g.error,g.grant_error,g.pending,g.legacy]))+
+  '<p>同一次点击只计一次。开始按调用播放器计，播完以完成回调为准，到账以游戏发奖成功为准。未收到完整回执的尝试不推断取消。旧版点击单列，不计入转化率。演示到账不代表广告收入。</p>';
+}
 function openingView(){
  const invite=data.invites||{offers:0,clicks:0,starts:0,finishes:0};
  const current=data.invites_since;
@@ -82,7 +96,7 @@ function openingView(){
   tile('10 秒内下牌',ratio(n('within10'),n('starts')),n('within10')+' 局成功部署手牌')+
   tile('首关完赛率',ratio(n('finished'),n('starts')),n('finished')+' 局正常结算 · 目标 75%')+
   tile('攻破守卫塔',n('towers'),'完成过破塔的局数')+'</div>'+
-  talentView()+badZoneView()+
+  talentView()+incentiveView()+badZoneView()+
   (current?table('疾速推荐 · 按原局归组','口径 推荐局数 点击尝试 实际开战 正常完赛 开战率',
     [['51974c7 上线后 · 第 2 关起',current],['所选区间 · 含首关',invite]].map(([label,g])=>
       [label,g.offers,g.clicks,g.starts,g.finishes,ratio(g.starts,g.offers)]))+

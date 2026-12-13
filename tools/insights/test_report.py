@@ -282,3 +282,34 @@ with tempfile.TemporaryDirectory() as tmp:
         except sqlite3.OperationalError as error:assert 'readonly' in str(error)
         else:raise AssertionError('report connection writable')
     print('PASS first victory, same faction, direct vs lobby, skip, study, session change, orphan, dedup, read-only DB')
+
+with tempfile.TemporaryDirectory() as tmp:
+    store.ROOT=Path(tmp)
+    store.DB=store.ROOT/'receipts.sqlite3'
+    store.init()
+    # One pre-midnight click. Retries, repeated phase rows and other sessions
+    # must never create another payout, visit or click for the original attempt.
+    clicks=batch(5,midnight-2,[
+        ['enter','hall','',0],['button','ad-arrow','',1],
+        ['enter','iaa-start','2',0],['enter','iaa-start','2',0],
+        ['enter','iaa-complete','2',0],['enter','iaa-paid','2',0],
+        ['enter','iaa-cancel','2',0],['enter','iaa-paid','2',0],
+        ['button','training','101',2],['enter','iaa-start','9',0],
+        ['enter','iaa-complete','9',0],['enter','iaa-grant-error','9',0],
+        ['button','training','101',2],['enter','iaa-blocked','13',0],
+        ['button','double','',0],['button','training','101',2],
+        ['enter','iaa-start','16',0],['enter','iaa-paid','16',0]],2)
+    for _ in range(2):store.ingest(clicks,midnight+100)
+    other=batch(5,midnight+200,[['enter','hall','',0],['enter','iaa-complete','16',0],['enter','iaa-paid','16',0]],3)
+    for row in other['rows']:row[0]+=18
+    store.ingest(other,midnight+500)
+    r=store.report(2,clock=midnight+600)
+    a=r['incentives']
+    assert r['totals']['visits']==2 and r['totals']['users']==1
+    assert a['ad-arrow']['demo']==a['ad-arrow']['paid']==a['ad-arrow']['started']==a['ad-arrow']['clicks']==1
+    assert a['ad-arrow']['cancel']==0
+    assert a['training']['grant_error']==a['training']['blocked']==a['training']['pending']==1
+    assert a['training']['paid']==0 and a['training']['users']==1 and a['training']['clicks']==3
+    assert a['double']['legacy']==1 and not a['double']['clicks']
+    assert not store.report(1,clock=midnight+600)['incentives']['ad-arrow']['clicks']
+    print('PASS reward attempts, click-day midnight, dedup, legacy, incomplete, blocked, grant-error and visit count')

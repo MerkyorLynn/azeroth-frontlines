@@ -145,6 +145,52 @@ def quality_counts(c,limits):
         result[key]=dict(row.fetchone())
     return result
 
+def incentive_funnel(c,limits):
+    """One trusted click per (browser, session, sequence). Attribute delayed replies to click day."""
+    slots=('double','ad-arrow','training')
+    result={v:dict(clicks=0,started=0,completed=0,paid=0,demo=0,host=0,cancel=0,
+                   blocked=0,error=0,grant_error=0,pending=0,legacy=0) for v in slots}
+    users={v:set() for v in slots}
+    paid_users={v:set() for v in slots}
+    # n=0 predates the client protocol. Do not infer payouts from dwell time or
+    # count the historical reward/double event a second time.
+    rows=c.execute("""SELECT a.u,a.s,a.i,a.v,a.n,r.v AS step FROM net_events a
+       LEFT JOIN net_events r ON r.u=a.u AND r.s=a.s AND r.i>a.i
+         AND r.k='enter' AND r.v LIKE 'iaa-%' AND r.x=CAST(a.i AS TEXT) AND r.m=a.m
+       WHERE a.k='button' AND a.v IN ('double','ad-arrow','training') AND a.d BETWEEN ? AND ?
+       ORDER BY a.u,a.s,a.i,r.i""",limits)
+    last=None
+    for u,s,i,v,n,step in rows:
+        row=result[v]
+        if last!=(u,s,i):
+            last=(u,s,i)
+            state='click'
+            if n not in (1,2):
+                row['legacy']+=1
+                continue
+            row['clicks']+=1
+            users[v].add(u)
+            row['pending']+=1
+        if n not in (1,2) or not step or state=='end':continue
+        if state=='click' and step=='iaa-start':
+            row['started']+=1
+            state='start'
+        elif state=='start' and step=='iaa-complete':
+            row['completed']+=1
+            state='complete'
+        elif ((state=='click' and step=='iaa-blocked') or
+              (state=='start' and step in ('iaa-cancel','iaa-error')) or
+              (state=='complete' and step in ('iaa-paid','iaa-grant-error'))):
+            row[step[4:].replace('-','_')]+=1
+            if step=='iaa-paid':
+                row['demo' if n==1 else 'host']+=1
+                paid_users[v].add(u)
+            row['pending']-=1
+            state='end'
+    for v in slots:
+        result[v].update(users=len(users[v]),paid_users=len(paid_users[v]))
+    return result
+
 def talent_return(c,limits):
     """One eligible first victory per browser, across sessions but never across factions."""
     rows=c.execute("""SELECT e.u,e.f,e.s,e.i,e.m,e.k,e.v,e.x,e.n FROM net_events e
@@ -320,6 +366,7 @@ def report(span=7, uid='', offset=0, clock=None):
         invites={k:sum(g[k] for g in groups) for k in keys}
         current={k:sum(g[k] for g in groups if g['current']) for k in keys}
         return dict(bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
+          incentives=incentive_funnel(c,limits),
           invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=totals,quality=quality_counts(c,limits),
           players=get("""SELECT u,min(t) a,max(t) b,count(distinct s) visits,sum(k='start') starts,sum(k='finish') games,

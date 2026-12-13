@@ -776,20 +776,20 @@
 }
 
 /* Retain the next mission while the player spends several points. */
-.home .content.talents:has(.stage2-ready) {
+.home .content.talents:has(.talent-coach) {
   height: 100%;
   margin-block: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
 }
-.home .stage2-ready + .sanctuary {
+.home .talent-coach + .sanctuary {
   overflow: auto;
   overscroll-behavior: contain;
   min-height: 0;
   box-shadow: none;
 }
-.home .stage2-ready {
+.home .talent-coach {
   margin: 6px 0;
   grid-template-columns: minmax(0, 1fr);
   display: flex;
@@ -801,9 +801,9 @@
   border: 1px solid #d8ae67;
   box-shadow: inset 0 0 0 3px #151720, 0 6px 14px #070b18aa;
 }
-.stage2-ready b { color: #a5f6dc; font-size: 17px; }
-.stage2-ready strong { display: inline-block; margin-left: 9px; color: #ffe0a3; font-size: 14px; }
-.stage2-ready p { margin: 3px 0 0; }
+.talent-coach b { color: #a5f6dc; font-size: 17px; }
+.talent-coach strong { display: inline-block; margin-left: 9px; color: #ffe0a3; font-size: 14px; }
+.talent-coach p { margin: 3px 0 0; }
 .ready-actions {
   display: grid;
   flex: none;
@@ -829,19 +829,28 @@
   outline-offset: 3px;
 }
 @media (max-width: 540px) {
-  .home .stage2-ready { display: grid; gap: 7px; padding: 10px; }
-  .stage2-ready b { font-size: 15px; }
-  .stage2-ready strong { margin-left: 6px; font-size: 12px; }
-  .stage2-ready p { font-size: 12px; line-height: 1.4; }
+  .home .talent-coach { display: grid; gap: 7px; padding: 10px; }
+  .talent-coach b { font-size: 15px; }
+  .talent-coach strong { margin-left: 6px; font-size: 12px; }
+  .talent-coach p { font-size: 12px; line-height: 1.4; }
 }
 @media (max-height: 450px) and (min-width: 541px) {
-  .home .stage2-ready { margin-block: 3px; padding: 6px 9px; gap: 6px; }
-  .stage2-ready + .sanctuary .branches button { min-height: 74px; padding-block: 5px; gap: 3px; }
-  .stage2-ready + .sanctuary .branches article { gap: 7px; }
-  .stage2-ready + .sanctuary .branches h3 { font-size: 13px; padding: 3px 14px; }
-  .stage2-ready b { font-size: 14px; }
-  .stage2-ready strong, .stage2-ready p { font-size: 12px; }
+  .home .talent-coach { margin-block: 3px; padding: 6px 9px; gap: 6px; }
+  .talent-coach + .sanctuary .branches button { min-height: 74px; padding-block: 5px; gap: 3px; }
+  .talent-coach + .sanctuary .branches article { gap: 7px; }
+  .talent-coach + .sanctuary .branches h3 { font-size: 13px; padding: 3px 14px; }
+  .talent-coach b { font-size: 14px; }
+  .talent-coach strong, .talent-coach p { font-size: 12px; }
   .ready-actions { gap: 3px; }
   .home .ready-actions button { min-height: 27px; padding: 3px 8px; font-size: 12px; }
   .home .ready-actions button.primary { min-height: 33px; font-size: 15px; }
 }
+
+.home .first-upgrade {
+  background: radial-gradient(ellipse at top left, #503826, transparent 76%), #101928;
+}
+.first-upgrade b { color: #ffdb91; }
+.first-upgrade strong { color: #fff1d1; }
+.first-upgrade .ready-actions { grid-template-columns: minmax(0, 1fr); }
+.home .first-upgrade .ready-actions button.primary { min-height: 44px; }
+.home .first-upgrade .primary:focus-visible { outline: 2px solid #ffe2a2; outline-offset: 2px; }

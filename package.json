@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "motion": "node tools/motion.mjs && node tools/motion-flow.mjs",
     "verify:motion": "node tools/motion.mjs --verify && node tools/motion-flow.mjs --verify",
+    "qa:incentives": "node src/qa/incentives.cjs",
     "qa:talents": "node src/qa/talents.cjs",
     "qa:tempo": "node src/qa/tempo.mjs",
     "qa:landing": "node src/qa/landing.cjs",
