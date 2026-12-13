@@ -1,4 +1,13 @@
+import { rehearsal, startRehearsal } from './ui/Rehearsal';
 import './styles/main.css';
+import './styles/frontlines.css';
+import './styles/rehearsal.css';
+import './styles/first-battle.css';
+import './styles/mythic.css';
+import { mythicStage, playStage, heroes } from './ui/MythicStage';
+import { gallery } from './ui/Gallery';
+import { briefing, talentLesson } from './ui/FirstBattle';
+import { warmMotion } from './engine/motion';
 import { SymphonicAudioEngine } from './audio/SymphonicAudioEngine';
 import { ALL_SHEETS, loaded, loadArt, portraits } from './data/sprites';
 import { ARENAS, arenaKey, findArena, ladderArena, type ArenaId } from './data/arenas';
@@ -12,7 +21,7 @@ import { dismissBootSplash, reportBootProgress, triggerTactilePulse } from './pl
 import { playRewarded } from './platform/rewarded';
 import { PlayerStore, type Placement } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
-import { records } from './ui/Altar';
+import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
 import { chessView, settlement } from './ui/BattleView';
 import { button, heading, shell, tabs, type Tab } from './ui/common';
@@ -24,7 +33,11 @@ import { verifyIntegration } from './qa/regression';
 const root = document.querySelector<HTMLElement>('#app')!;
 const store = new PlayerStore(),
   data = store.data;
-const sound = new SymphonicAudioEngine(data.muted, data.track);
+const params = new URLSearchParams(location.search);
+const direct = params.get('autostart') === '1' || params.has('faction') || params.has('motion');
+let inHall = !direct && (data.firstStep === 'choose' || (params.get('hall') === '1' && store.canSwitch));
+const sound = new SymphonicAudioEngine(data.muted, data.factionChosen && !inHall ? 0 : 8);
+sound.onPlayback = (playing) => reflectPlayback(root, playing);
 const overlay = document.createElement('div'),
   message = document.createElement('div');
 overlay.id = 'overlay';
@@ -43,31 +56,49 @@ let battle: BattleController | undefined,
   chess: Chess | undefined;
 let messageTimer = 0,
   modalType = '',
-  chessTimer = 0,
-  inHall = false;
+  chessTimer = 0;
 function toast(text: string) {
   message.textContent = text;
   message.classList.add('show');
   clearTimeout(messageTimer);
-  messageTimer = window.setTimeout(() => message.classList.remove('show'), 2300);
+  messageTimer = window.setTimeout(() => message.classList.remove('show'), battle ? 1350 : 2300);
+}
+let stopStudy: (() => void) | undefined;
+function endStudy() {
+  stopStudy?.();
+  stopStudy = undefined;
+}
+let fromDetail = 0;
+function dismissModal() {
+  if (modalType === 'showcase')
+    modal(gallery(Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero)), 'gallery');
+  else if (modalType === 'gallery' && fromDetail) showDetail(fromDetail);
+  else closeModal();
 }
 function closeModal() {
+  endStudy();
   overlay.replaceChildren();
   root.inert = false;
   modalType = '';
 }
 function modal(content: string, type = 'normal') {
+  endStudy();
   modalType = type;
   root.inert = true;
   overlay.innerHTML = `<div class="scrim"><section class="modal ${type}" role="dialog" aria-modal="true">
     ${type !== 'result' ? button('close', '×', 'close round', '', 'aria-label="关闭"') : ''}${content}</section></div>`;
   overlay.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
 }
-function render(reset = false) {
+function render(reset = false, receipt = '') {
   document.documentElement.dataset.faction = store.faction;
   if (inHall || !data.factionChosen) {
     sound.playTrack(8);
     root.innerHTML = hall(store);
+    return;
+  }
+  if (['red', 'deck', 'ready'].includes(data.firstStep)) {
+    root.innerHTML = briefing(store, receipt);
+    root.querySelector<HTMLElement>('#order-title')?.focus({ preventScroll: true });
     return;
   }
   const scroll = reset ? 0 : (root.querySelector('.page')?.scrollTop ?? 0);
@@ -82,6 +113,8 @@ function render(reset = false) {
             ? records(store)
             : hub(store, mapIndex);
   root.innerHTML = shell(store, tab, body);
+  if (tab === 'battle') warmMotion(store.deck);
+  if (tab === 'records') reflectPlayback(root, sound.playingIndex);
   root.querySelector('.page')!.scrollTop = scroll;
 }
 function leaveBattle() {
@@ -92,7 +125,6 @@ function leaveBattle() {
     battle = undefined;
     chess = undefined;
     clearTimeout(chessTimer);
-    sound.playTrack(data.track);
   }
   closeModal();
 }
@@ -101,13 +133,14 @@ function go(t: Tab) {
   tab = t;
   rarity = 0;
   role = '';
-  const tabTrack = t === 'talents' ? 2 : t === 'honorShop' ? 7 : t === 'records' ? 1 : data.track;
+  const tabTrack = t === 'talents' ? 2 : t === 'honorShop' ? 7 : t === 'records' ? 1 : 0;
   sound.playTrack(tabTrack);
   render(true);
 }
 function switchFaction(f: FactionId) {
   if (f !== 'horde' && f !== 'alliance') return;
   leaveBattle();
+  sound.playTrack(0);
   const gifted = store.switchFaction(f);
   rarity = 0;
   role = '';
@@ -119,7 +152,8 @@ function switchFaction(f: FactionId) {
 const result = () => battle?.sim.result ?? chess?.result;
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
-  modal(settlement(r, data.adsWatchedToday), 'result');
+  const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
+  modal(settlement(r, data.adsWatchedToday, lesson ? talentLesson(store) : ''), 'result');
 }
 function paintChess() {
   if (!chess) return;
@@ -133,7 +167,7 @@ function paintChess() {
       paintChess();
     }, 380);
 }
-function startBattle(opts: BattleOptions = {}) {
+function startBattle(opts: BattleOptions = {}, guided = false) {
   leaveBattle();
   if (opts.faction) switchFaction(opts.faction);
   const mode = opts.mode ?? 'campaign';
@@ -153,7 +187,18 @@ function startBattle(opts: BattleOptions = {}) {
     paintChess();
     return;
   }
-  battle = new BattleController(root, store, pending, sound, finish, toast);
+  battle = new BattleController(root, store, pending, sound, finish, toast, guided);
+}
+function showStage(id: number) {
+  if (battle || chess || !heroes.includes(id)) return;
+  if (modalType !== 'gallery' && modalType !== 'showcase') fromDetail = 0;
+  modal(mythicStage(id), 'showcase');
+  stopStudy = playStage(overlay, id, sound);
+}
+function showStudy(id: number) {
+  if (!UNITS[id] || battle || chess) return;
+  modal(rehearsal(id), 'study');
+  stopStudy = startRehearsal(overlay, id, sound);
 }
 function showDetail(id: number) {
   selected = id;
@@ -176,22 +221,81 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
   if (store.watching) return;
   store.daily();
   switch (a) {
+    case 'showcase':
+      showStage(n);
+      break;
+    case 'art-open':
+    case 'art-page': {
+      const content = gallery(n);
+      if (!content) break;
+      if (a === 'art-open') fromDetail = modalType === 'details' ? n : 0;
+      modal(content, 'gallery');
+      break;
+    }
     case 'close':
-      closeModal();
+      dismissModal();
       break;
     case 'switch':
-      switchFaction(opposite(store.faction));
+      if (store.canSwitch) switchFaction(opposite(store.faction));
       break;
     case 'open-hall':
+      if (!store.canSwitch) break;
       leaveBattle();
       inHall = true;
       render(true);
       break;
     case 'choose-faction':
-      inHall = false;
-      sound.playTrack(data.track);
-      switchFaction(value as FactionId);
-      if (store.unlockAll) toast(`已统御${store.theme.name}军团 · 全 51 张卡牌（含三红）已全开可选！`);
+      if (value !== 'horde' && value !== 'alliance') break;
+      if (store.canSwitch) {
+        tab = 'battle';
+        switchFaction(value);
+        root.querySelector('.home')?.classList.add('arriving');
+        break;
+      }
+      store.beginGuide(value);
+      mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
+      heroId = store.commander.id;
+      go('battle');
+      break;
+    case 'open-guide':
+      store.beginGuide(store.faction);
+      go('battle');
+      break;
+    case 'skip-guide':
+      store.pauseGuide();
+      go('battle');
+      break;
+    case 'guide-red': {
+      if (data.firstStep !== 'red') break;
+      const reward = store.acceptCommander();
+      if (reward) sound.coins();
+      render(true, reward && store.unlockAll ? '已领取 · 专属碎片 +45 · 天赋点 +12' : reward);
+      break;
+    }
+    case 'guide-deck':
+      if (data.firstStep !== 'deck') break;
+      store.autoDeck();
+      heroId = store.commander.id;
+      sound.play('magic');
+      warmMotion(store.deck);
+      render(true);
+      break;
+    case 'guide-fight':
+      if (data.firstStep !== 'ready') break;
+      store.pauseGuide();
+      startBattle({ mode: 'campaign', stage: 1 }, true);
+      break;
+    case 'guide-talents':
+      heroId = store.commander.id;
+      go('talents');
+      root.querySelector<HTMLElement>('.first-node')?.focus({ preventScroll: true });
+      break;
+    case 'lesson-later':
+      if (data.firstStep === 'talent') {
+        data.firstStep = 'done';
+        store.save();
+        go('battle');
+      }
       break;
     case 'tab':
       if (tabs.includes(value as Tab)) go(value as Tab);
@@ -213,10 +317,20 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       render();
       break;
     case 'preview':
-      modal(preview(n, store.faction), 'preview');
+      modal(preview(n, store.faction, store.unlockAll), 'preview');
+      break;
+    case 'banners-only':
+      startBattle({ mode: 'practice', banners: true });
+      break;
+    case 'classic':
+      startBattle({ mode: 'practice', banners: false });
       break;
     case 'launch':
-      startBattle({ mode: value as BattleMode });
+      startBattle(
+        value === 'campaign' && !store.canSwitch
+          ? { mode: 'campaign', stage: 1 }
+          : { mode: value as BattleMode, sigils: value === 'practice' },
+      );
       break;
     case 'home':
       go('battle');
@@ -228,6 +342,7 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       else startBattle(pending);
       break;
     case 'other-red': {
+      if (!store.canSwitch) break;
       const msg = store.claimOtherStarterRed();
       if (msg) {
         sound.coins();
@@ -273,6 +388,9 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       render();
       toast('已按兵种覆盖、费用和战力配卡');
       break;
+    case 'study':
+      showStudy(n);
+      break;
     case 'detail':
       showDetail(n);
       break;
@@ -303,7 +421,12 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       break;
     case 'learn':
       if (store.learn(heroId, n)) {
-        sound.play('xiu2.mp3');
+        if (data.firstStep === 'talent' && heroId === store.commander.id) {
+          data.firstStep = 'done';
+          store.save();
+          toast(`${store.commander.name} · ${tree(heroId)[n].name}已点亮，${tree(heroId)[n].desc}。顶部可切换阵营`);
+        }
+        sound.play('magic');
         render();
       }
       break;
@@ -344,13 +467,13 @@ document.addEventListener('pointerdown', (e) => {
   const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-action]');
   if (!btn || btn.disabled) return;
   triggerTactilePulse();
-  sound.play(btn.classList.contains('primary') ? 'btn.mp3' : 'click.mp3');
+  sound.ui(btn.dataset.action!);
 });
 document.addEventListener('click', (e) => {
   const el = e.target as HTMLElement,
     btn = el.closest<HTMLButtonElement>('button[data-action]');
   if (btn && !btn.disabled) action(btn, e.detail === 0);
-  else if (el.classList.contains('scrim') && modalType !== 'result') closeModal();
+  else if (el.classList.contains('scrim') && modalType !== 'result') dismissModal();
 });
 document.addEventListener('change', (e) => {
   if (e.target instanceof HTMLSelectElement && e.target.id === 'hero') {
@@ -359,11 +482,23 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && modalType !== 'result') closeModal();
+  if (e.key === 'Escape' && modalType !== 'result') dismissModal();
+  if (modalType === 'showcase' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    if (e.repeat) return;
+    const i = heroes.indexOf(Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero));
+    showStage(heroes[(i + (e.key === 'ArrowRight' ? 1 : 3)) % 4]);
+    return;
+  }
+  if (modalType === 'gallery' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    overlay.querySelectorAll<HTMLButtonElement>('.art-turn')[e.key === 'ArrowRight' ? 1 : 0]?.click();
+  }
 });
 window.addEventListener('storage', () => {
   if (!store.watching && !battle && !chess) {
     store.refresh();
+    if (!store.canSwitch && data.firstStep !== 'choose') inHall = false;
     closeModal();
     render();
   }
@@ -380,10 +515,22 @@ function getState() {
         enemyFaction: s.factions[1],
         elapsed: s.elapsed,
         energy: s.energy,
+        sigils: s.sigils
+          ? {
+              round: s.sigils.round,
+              next: s.sigils.next,
+              until: s.sigils.until,
+              pair: s.sigils.pair,
+              claimed: s.sigils.claimed,
+              counts: s.sigils.counts,
+            }
+          : undefined,
+        banners: s.hasBanners ? s.banners : undefined,
         hand: s.queue.slice(0, 4),
         next: s.queue[4],
         crowns: s.crowns,
         usedSkyArrowThisMatch: s.usedSkyArrowThisMatch,
+        itemUsed: s.itemUsed,
         arenaId: s.arena.id,
         graphics: battle!.graphics(),
         towers: s.towers.map((a) => ({
@@ -421,6 +568,8 @@ function getState() {
     tab,
     deck: store.deck,
     modal: modalType,
+    firstStep: data.firstStep,
+    canSwitch: store.canSwitch,
     arenaPoints: data.arenaPoints,
     talentPoints: data.talentPoints,
     heroShards: Object.fromEntries(store.roster.map((u) => [u.id, store.army.cards[u.id].shards])),
@@ -434,6 +583,7 @@ function getState() {
     battle: snapshot,
     activeBattle: snapshot,
     fps: battle?.fps ?? 0,
+    audio: sound.snapshot(),
     loadedArenas: ARENAS.filter((a) => loaded.has(arenaKey(a.id, store.faction))).map((a) => a.id),
     loadedSpriteSheets: ALL_SHEETS.filter((sh) => loaded.has(sh.name)).map((sh) => sh.name),
   });
@@ -462,7 +612,6 @@ const debug = {
   deploy: (slot: number, x: number, z: number) => battle?.deploy(slot, x, z),
   fireSkyArrow: () => {
     const ok = battle?.sim.fireSkyArrow();
-    if (ok) sound.playTrack(6);
     return ok;
   },
   forceSettleBattle: (win: boolean) => {
@@ -481,9 +630,12 @@ declare global {
 window.__AZEROTH_DEBUG__ = debug;
 reportBootProgress(60, '集结远征军团');
 loadArt();
-const params = new URLSearchParams(location.search);
 const faction = params.get('faction');
-if (faction === 'horde' || faction === 'alliance') store.switchFaction(faction);
+if (
+  (faction === 'horde' || faction === 'alliance') &&
+  (store.canSwitch || data.firstStep === 'choose' || faction === store.faction)
+)
+  store.switchFaction(faction);
 else if (params.get('autostart') === '1') store.switchFaction(store.faction);
 heroId = store.deck[0];
 render();
@@ -493,8 +645,41 @@ if (params.get('autostart') === '1')
     stage: Number(params.get('stage') || 1),
     arenaId: params.has('arena') ? findArena(params.get('arena')!).id : undefined,
   });
+if (params.has('showcase')) showStage(Number(params.get('showcase')));
+else if (params.has('motion') && !battle && !chess) showStudy(Number(params.get('motion')));
 setInterval(() => {
   if (store.daily() && !battle && !chess) render();
 }, 1000);
-reportBootProgress(100, '军团已集结');
-dismissBootSplash();
+const cover = new Image();
+cover.src =
+  data.factionChosen && !inHall
+    ? './assets/ui/' + (mapIndex ? ARENAS[mapIndex].id : 'twin-bridges') + '.webp'
+    : './assets/ui/commanders-' + (matchMedia('(max-aspect-ratio:1/1)').matches ? 'tall' : 'wide') + '.webp';
+Promise.race([cover.decode().catch(() => {}), new Promise((done) => setTimeout(done, 2600))]).then(() => {
+  reportBootProgress(100, '准备就绪');
+  dismissBootSplash();
+});
+
+// Delegate to the root since both a deck edit and a play replace the hand.
+let tilted: HTMLElement | undefined;
+const motionAllowed = matchMedia('(prefers-reduced-motion:no-preference)');
+function clearTilt() {
+  if (!tilted) return;
+  tilted.style.removeProperty('--tilt-x');
+  tilted.style.removeProperty('--tilt-y');
+  tilted.style.removeProperty('--raise');
+  tilted = undefined;
+}
+root.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || e.buttons || !motionAllowed.matches) return;
+  const card = (e.target as Element).closest<HTMLElement>('.hs-card:not(.ghost)');
+  if (card !== tilted) clearTilt();
+  if (!card) return;
+  tilted = card;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty('--tilt-x', ((e.clientX - r.left) / r.width - 0.5) * 17 + 'deg');
+  card.style.setProperty('--tilt-y', (0.5 - (e.clientY - r.top) / r.height) * 15 + 'deg');
+  card.style.setProperty('--raise', '-5px');
+});
+root.addEventListener('pointerleave', clearTilt);
+root.addEventListener('pointerdown', clearTilt);

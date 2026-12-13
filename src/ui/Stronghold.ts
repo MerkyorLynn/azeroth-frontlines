@@ -1,3 +1,4 @@
+import { firstNode } from './FirstBattle';
 import { UNITS } from '../data/units';
 import { cardWings, commandWings, countLit, lit, tree } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -7,6 +8,8 @@ export function talents(s: PlayerStore, id: number) {
   const mask = s.mask(id),
     nodes = tree(id),
     power = id ? s.stats(id).withShield : 0;
+  const teaching = s.data.firstStep === 'talent' && id === s.commander.id;
+  const next = teaching ? firstNode(s) : undefined;
   const wings = id ? cardWings : commandWings;
   return `<section class="sanctuary panel">
     <div class="split"><div class="actions">${button('tree', '单卡专精', id ? 'selected' : '', id || s.deck[0])}
@@ -17,6 +20,15 @@ export function talents(s: PlayerStore, id: number) {
       <div class="meter"><b>${id ? power.toFixed(2) + '×　' : ''}战力上限 &lt; 3.0×</b>
         ${bar((power || 2.55) / 3)}<small>有效生命 × 每秒伤害 · 封顶 2.55×</small></div>
     </div>
+    ${
+      teaching
+        ? `<div class="coach-node">
+      <div><b>${UNITS[id].name} · 单卡专精</b>
+      <p>${next && s.data.talentPoints >= next.cost ? `点亮「${next.name}」，${next.desc}。消耗 ${next.cost} 点，剩余 ${s.data.talentPoints - next.cost} 点。向下逐层解锁。` : '每列从上往下逐层解锁。战斗胜负都能获得天赋点。'}</p>
+      <small>已开放阵营切换，可在顶部切换。两边的卡组和关卡分别保存。</small></div>
+      ${button('lesson-later', '返回大厅')}</div>`
+        : ''
+    }
     <div class="branches">${wings
       .map(
         (name, i) => `<article><h3>${name}</h3>
@@ -29,7 +41,7 @@ export function talents(s: PlayerStore, id: number) {
           return button(
             'learn',
             `<em>${on ? '✦' : n.tier}</em><b>${n.name}</b><small>${n.desc}</small><span>${on ? '已点亮' : blocked ? '需前置节点' : n.cost + ' 天赋点'}</span>`,
-            on ? 'lit' : enabled ? 'available' : '',
+            on ? 'lit' : enabled ? (n.index === next?.index ? 'available first-node' : 'available') : '',
             n.index,
             disabled(!enabled),
           );

@@ -165,7 +165,7 @@
     min-height: clamp(228px, 33dvh, 294px);
   }
   .scene-name {
-    margin-top: 15px;
+    margin-top: 0;
   }
   .scene-name small,
   .scene-name span {
@@ -174,51 +174,11 @@
   .scene-name h1 {
     font-size: 31px;
   }
-  .feature .champ {
-    bottom: 14%;
-    width: min(34%, 156px);
-  }
-  .feature .prev,
-  .feature .next {
-    width: 29px;
-    height: 29px;
-    top: 49%;
-    font-size: 22px;
-  }
-  .feature .prev {
-    left: 7px;
-  }
-  .feature .next {
-    right: 7px;
-  }
-  .scene-actions {
-    margin-bottom: 13px;
-  }
-  .scene-actions button {
-    font-size: 12px;
-    padding: 8px 11px;
-  }
-  .hub .thumbs {
-    gap: 3px;
-  }
-  .thumbs button {
-    padding: 3px 1px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .thumbs i {
-    width: 94%;
-    height: 30px;
-    margin: 1px 0 4px;
-  }
-  .thumbs b {
-    font-size: 10px;
-    margin: auto;
-  }
-  .thumbs small {
-    font-size: 10px;
-  }
+  .hub .thumbs {gap:5px}
+  .thumbs img {height:43px; border-radius:6px}
+  .thumbs b {font-size:10px}
+  .scene-actions p {font-size:11px}
+  .feature {padding:19px}
   .home .modes {
     gap: 5px;
   }

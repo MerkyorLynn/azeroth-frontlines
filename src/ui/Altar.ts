@@ -11,6 +11,14 @@ export function income(r: MatchRewards) {
     ${r.trophyDelta ? ' <small>奖杯 ' + (r.trophyDelta > 0 ? '+' : '') + r.trophyDelta + '</small>' : ''}${r.doubled ? ' <small>已双倍</small>' : ''}`;
 }
 
+export function reflectPlayback(root: HTMLElement, playing: number) {
+  for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-action=track]')) {
+    const current = Number(btn.dataset.value) === playing;
+    btn.classList.toggle('selected', current);
+    btn.setAttribute('aria-pressed', String(current));
+  }
+}
+
 export function records(s: PlayerStore) {
   const a = s.army,
     d = s.data;
@@ -32,5 +40,15 @@ export function records(s: PlayerStore) {
     ${bar(unlocked / s.theme.bonds.length)}
     <div class="bonds">${s.theme.bonds.map((p, i) => `<span class="${i < unlocked ? 'win' : ''}">${i < unlocked ? '✦' : '◇'} ${p} · ${bondMilestones[i]} 胜</span>`).join('')}</div></div>
     <div class="panel">${heading('交响留声机', relic(5))}
-      <div class="tracks">${tracks.map((t, i) => button('track', (i === d.track && !d.muted ? '♫ ' : '▷ ') + t[1], d.track === i ? 'selected' : '', i)).join('')}</div></div></aside></section>`;
+      <div class="tracks">${tracks
+        .map((t, i) => {
+          const [title, scene] = t[1].split(' · ');
+          return button(
+            'track',
+            `<i aria-hidden="true"><i></i><i></i><i></i></i><span><b>${title}</b><small>${scene}</small></span>`,
+            '',
+            i,
+          );
+        })
+        .join('')}</div></div></aside></section>`;
 }

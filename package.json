@@ -7,13 +7,32 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "motion": "node tools/motion.mjs && node tools/motion-flow.mjs",
+    "verify:motion": "node tools/motion.mjs --verify && node tools/motion-flow.mjs --verify",
+    "qa:first-battle": "node src/qa/first-battle.mjs",
+    "qa:onboarding": "node src/qa/onboarding.cjs",
+    "qa:chrome": "node src/qa/chrome.cjs",
+    "qa:trial": "node src/qa/trial.cjs",
+    "qa:river": "node src/qa/river.cjs",
+    "qa:stress:mythic": "node src/qa/stress.cjs --mythic",
+    "qa:stress": "node src/qa/stress.cjs",
+    "qa:crossings": "node src/qa/crossings.mjs",
+    "sound": "node tools/sound.mjs",
+    "qa:rehearsal": "node src/qa/rehearsal.cjs",
+    "qa:powers": "node src/qa/powers.mjs",
+    "qa:sigils": "node src/qa/sigils.cjs",
+    "qa:mythic": "node src/qa/mythic.cjs",
+    "qa:poses": "node src/qa/poses.mjs",
+    "qa:flow": "node src/qa/flow.cjs"
   },
   "dependencies": {
     "three": "^0.172.0"
   },
   "devDependencies": {
     "@types/three": "^0.172.0",
+    "esbuild": "0.25.12",
+    "pngjs": "^7.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   }

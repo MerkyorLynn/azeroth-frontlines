@@ -72,6 +72,8 @@ export interface BattleSettlementReport {
   durationSec: number;
   reason: string;
   crowns: [number, number];
+  rallies?: [number, number];
+  sigils?: [number, number];
   matchId: string;
   stageNumber: number;
   deck: number[];

@@ -21,6 +21,7 @@ async function run() {
       args: ['--use-gl=angle', '--autoplay-policy=no-user-gesture-required'],
     });
     log.browser = browser.version();
+    log.clock = 'native requestAnimationFrame';
     page = await browser.newPage({ viewport: { width: 1360, height: 880 } });
     page.setDefaultTimeout(12000);
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -41,10 +42,21 @@ async function run() {
     await page.waitForFunction(() => {
       const d = window.__AZEROTH_DEBUG__?.getState(),
         c = document.documentElement.classList;
-      return d?.loadedArenas.length === 6 && d.loadedSpriteSheets.length === 20 && c.contains('has-towersNorth') && c.contains('has-hall');
+      return (
+        d?.loadedArenas.length === 6 &&
+        d.loadedSpriteSheets.length === 20 &&
+        c.contains('has-towersNorth') &&
+        c.contains('has-hall')
+      );
     });
     await shot('hall');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot('mobile-hall');
+    await page.setViewportSize({ width: 1360, height: 880 });
     await click('choose-faction', 'horde');
+    await click('skip-guide');
+    await page.locator('.paint img, .thumbs img').evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
+    assert.equal(await page.locator('.thumbs img').count(), 6);
     await shot('hub');
     log.regression = await page.evaluate(() => window.__AZEROTH_DEBUG__.verifyIntegration());
     assert(log.regression.pass);
@@ -158,9 +170,12 @@ async function run() {
     await click('track', 2);
     await shot('records');
     await click('tab', 'battle');
+    const beforeGift = await state();
     await click('gift');
     await click('gift', 144);
-    assert.equal((await state()).heroShards[144], 45);
+    const afterGift = await state();
+    assert.equal(afterGift.heroShards[144] - beforeGift.heroShards[144], 45);
+    assert.equal(afterGift.talentPoints - beforeGift.talentPoints, 12);
     await click('launch', 'chess');
     await click('square', 52);
     await click('square', 36);
@@ -168,11 +183,16 @@ async function run() {
     await shot('chess');
     await click('exit');
     await click('home');
+    assert.equal(await page.locator('[data-action=switch]').count(), 0);
+    await click('launch', 'campaign');
+    await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
+    await page.locator('[data-action=guide-talents]').first().waitFor();
+    await click('home');
     await click('switch');
     const allianceOwned = (await state()).owned;
     assert.equal(allianceOwned.length, 51);
     assert(allianceOwned.includes(244) && allianceOwned.includes(144) && allianceOwned.includes(145));
-    assert.equal((await state()).heroShards[144], 45);
+    assert.equal((await state()).heroShards[144], afterGift.heroShards[144]);
     await page.reload();
     await page.waitForFunction(() => window.__AZEROTH_DEBUG__?.getState().faction === 'alliance');
     await page.evaluate(() => {
@@ -244,6 +264,13 @@ async function run() {
       });
     }
     assert.equal(log.frames.length, 6);
+    for (const s of log.frames) {
+      assert.equal(s.frames, 180);
+      assert.equal(s.fps.toFixed(1), '60.0', s.id + ' fps');
+      assert(s.p99 <= 18, s.id + ' p99');
+      assert.equal(s.over25, 0, s.id + ' over25');
+      assert(s.drawCalls > 0 && s.drawCalls <= 28, s.id + ' draw calls');
+    }
     assert.deepEqual(errors, []);
     log.pass = true;
   } catch (e) {

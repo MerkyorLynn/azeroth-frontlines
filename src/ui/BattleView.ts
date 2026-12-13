@@ -1,20 +1,33 @@
 import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
-import type { CombatSim } from '../engine/CombatSim';
+import { BANNER, type CombatSim } from '../engine/CombatSim';
 import { pieces, type Chess } from '../engine/Chess';
 import { bar, button, disabled, formatTime, heading, portrait, relic } from './common';
+import { ARENAS } from '../data/arenas';
+import { skyline } from './Expedition';
 import { income } from './Altar';
 import { unitCard } from './Lineup';
 
 export function battleView(s: CombatSim) {
+  const flag = (lane: number) =>
+    button(
+      'banner',
+      `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M4 2h2v1l15 2-4 5 4 5-15-2v9H4z"/></svg>${lane < 0 ? '左桥' : '右桥'}<b></b>`,
+      'signal',
+      lane,
+      `aria-label="${lane < 0 ? '左桥' : '右桥'}冲锋旗" title="地面部队冲锋 ${BANNER.duration} 秒，过桥支援 ${BANNER.support} 点，冷却 ${BANNER.cooldown} 秒"`,
+    );
   return `<main class="duel">
+    <img class="backdrop" alt="" src="${skyline(ARENAS.indexOf(s.arena))}">
     <div class="battle-hud">
-      ${button('exit', '认输')}<div><b id="arena-title">${s.arena.name}</b><small>${s.title}</small></div>
+      ${button('exit', '认输')}<div class="map-label"><span class="cast-title" aria-live="polite"></span><b id="arena-title">${s.arena.name}</b><small>${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : s.title}</small></div>
       <div class="score">${relic(1)}<b id="crowns">0 – 0</b></div><strong id="timer">02:00</strong>
     </div>
     <div id="field"></div>
-    <div class="console"><div class="battle-tools"><span id="guide">拖动卡牌至我方半场</span>
+    <div class="console"><div class="battle-tools">
+      ${s.hasBanners ? `<div class="signals">${flag(-1)}${flag(1)}</div>` : ''}
+      <span id="guide">拖动卡牌至我方半场</span>
       ${button('arrow', '一支穿云箭', '', '', 'id="arrow"')}</div>
       <div id="controls">${controls(s)}</div><div class="elixir">${relic(0)}<b id="energy"></b>${bar(0.5, 'energy-meter')}</div>
     </div></main>`;
@@ -24,7 +37,9 @@ export function controls(s: CombatSim) {
   return `<div class="hand">${s.queue
     .slice(0, 4)
     .map((id, slot) => unitCard(s.store, id, { action: 'card', slot }))
-    .join('')}<div class="upcoming"><small>下张</small>${portrait(next)}<small>${UNITS[next].elixirCost} 费</small></div></div>`;
+    .join(
+      '',
+    )}<div class="upcoming"><small>下张</small>${portrait(next)}<small>${UNITS[next].elixirCost} 费</small></div></div>`;
 }
 export function chessView(c: Chess) {
   const state = c.promotion ? '选择升变棋子' : c.side > 0 ? (c.check ? '被将军 · 请应将' : '我方回合') : '对方思考中';
@@ -52,17 +67,19 @@ export function chessView(c: Chess) {
     <div class="split"><b>${state}</b><small>第 ${c.ply + 1} 手 · 我方在下</small></div>
     ${c.promotion ? [5, 4, 3, 2].map((type) => button('promote', pieces[type], '', type)).join('') : ''}</main>`;
 }
-export function settlement(r: BattleSettlementReport, ads: number) {
+export function settlement(r: BattleSettlementReport, ads: number, lesson = '') {
   const drops = Object.entries(r.rewards.drops).map(([id, n]) => UNITS[+id].name + ' ×' + n);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome">
     ${relic(r.victory ? 1 : FACTION_THEMES[r.playerFaction].shield)}
     <h2>${r.reason === '平局' ? '平局' : r.victory ? '胜利' : '落败'}　${r.crowns.join(' – ')}</h2>
     <p>${r.stageTitle} · ${r.reason} · ${formatTime(r.durationSec)}</p>
-    ${income(r.rewards)}<details><summary>碎片明细 (${drops.length})</summary><p>${drops.join('　')}</p></details>
+    ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
+    ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
+    ${income(r.rewards)}${lesson}<details><summary>碎片明细 (${drops.length})</summary><p>${drops.join('　')}</p></details>
     ${
       r.damageStats.length
-        ? `<details open class="war-ledger"><summary>📊 本局伤害统计</summary><table><thead><tr><th>单位</th><th>总伤害</th><th>攻城</th><th>承伤</th><th>击杀</th></tr></thead>
+        ? `<details ${lesson ? '' : 'open'} class="war-ledger"><summary>本局伤害统计</summary><table><thead><tr><th>单位</th><th>总伤害</th><th>攻城</th><th>承伤</th><th>击杀</th></tr></thead>
     <tbody>${r.damageStats
       .slice(0, 6)
       .map(

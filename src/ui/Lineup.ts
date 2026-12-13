@@ -39,12 +39,12 @@ const traits: Record<number, string> = {
   133: '疾风突袭，首击暴击并携带镜像',
   134: '闪电链打断，幽灵狼随行',
   135: '血吼冲锋，濒死锁血一次',
-  136: '穿心箭与群体沉默',
+  136: '召唤三名亡灵，穿透并沉默落点周围敌军',
   138: '地狱火陨石腐蚀敌群',
   142: '太阳井群疗与护盾',
   143: '战熊米莎随行推进',
-  144: '霜冻顺劈，召唤冰霜死灵',
-  145: '地面邪能突进切后，眼棱横扫陆空',
+  144: '召唤死灵，汲魂顺劈后寒气随身 3 秒',
+  145: '突进变身，眼棱扫过陆空，汲取生命 3.2 秒',
   147: '越河投弹，直取敌塔',
   148: '邪能扇形顺劈，恐惧震退',
   149: '液态烈火持续烧塔',
@@ -63,7 +63,7 @@ const traits: Record<number, string> = {
   241: '飞锤打断，天神重甲',
   242: '群星防空，强击光环',
   243: '制裁眩晕与圣光救赎',
-  244: '暴风雪冰封，召唤水元素',
+  244: '召唤水元素，三重暴风雪冰封一片区域',
   245: '双剑冲锋与破阵顺劈',
   246: '架炮蓄力，隔河轰塔',
   247: '极速空中拦截',
@@ -71,7 +71,7 @@ const traits: Record<number, string> = {
   249: '蓄势冲锋造成双倍伤害',
   250: '月刃直线穿透',
 };
-type CardUse = 'detail' | 'shop' | { action: 'swap' | 'card'; slot: number };
+type CardUse = 'display' | 'detail' | 'shop' | { action: 'swap' | 'card'; slot: number };
 
 export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
   const u = UNITS[id],
@@ -81,23 +81,22 @@ export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
     hp = Math.round(st.finalHp),
     role = (u.isNeutral ? '中立' : '') + labels[u.archetype].split(' ')[1],
     redHint = u.rarity === 5 && !c.owned ? (redUnlockDay(id) === 1 ? '选阵营赠送' : `第${redUnlockDay(id)}天解锁`) : '',
-    subtitle = !c.owned && use === 'shop'
-      ? redHint || '🏆 ' + CARD_PRICE[u.rarity]
-      : role + ' · ' + (c.owned ? 'Lv.' + c.level : redHint || '未拥有'),
+    subtitle =
+      !c.owned && use === 'shop'
+        ? redHint || '🏆 ' + CARD_PRICE[u.rarity]
+        : role + ' · ' + (c.owned ? 'Lv.' + c.level : redHint || '未拥有'),
     { action, slot } = typeof use === 'string' ? { action: 'detail', slot: id } : use;
-  return button(
-    action,
-    `<span class="hs-portrait-well">${portrait(id, u.kit)}</span>
+  const face = `<span class="hs-portrait-well">${portrait(id, u.kit)}</span>
     <span class="hs-frame" aria-hidden="true" style="background-position:${(u.rarity - 1) * 25}% 0"></span>
     ${energy(u.elixirCost)}
     <b class="hs-name" style="--letters:${u.name.length}">${u.name}</b>
     <small class="hs-sub">${subtitle}</small>
     <b class="hs-atk">${atk}</b><b class="hs-hp${hp >= 1000 ? ' four-digits' : ''}">${hp}</b>
-    ${u.spawnCount === 2 ? '<em>×2</em>' : ''}`,
-    'unit hs-card q' + u.rarity + (c.owned ? '' : ' locked'),
-    slot,
-    `aria-label="${u.name}，${rarityNames[u.rarity]}，${u.elixirCost} 圣水，${subtitle}，攻击 ${atk}，生命 ${hp}${u.spawnCount === 2 ? '，双人小队' : ''}"`,
-  );
+    ${u.spawnCount === 2 ? '<em>×2</em>' : ''}`;
+  const cls = 'unit hs-card q' + u.rarity;
+  const attrs = `aria-label="${u.name}，${rarityNames[u.rarity]}，${u.elixirCost} 圣水，${subtitle}，攻击 ${atk}，生命 ${hp}${u.spawnCount === 2 ? '，双人小队' : ''}"`;
+  if (use === 'display') return `<div role="img" data-id="${id}" class="${cls}" ${attrs}>${face}</div>`;
+  return button(action, face, cls + (c.owned ? '' : ' locked'), slot, attrs);
 }
 function filters(s: PlayerStore, rarity: number, role: string) {
   return `<div class="filters"><div>${[0, 5, 4, 3, 2, 1].map((r) => button('rarity', r ? rarityNames[r] + ' ' + s.roster.filter((u) => u.rarity === r).length : '全部', r === rarity ? 'selected' : '', r)).join('')}</div>
@@ -115,7 +114,9 @@ export function lineup(s: PlayerStore, r: number, type: string) {
       const n = deck.filter((u) => u.archetype === t).length;
       return '<span class="' + (n ? '' : 'missing') + '">' + labels[t] + ' ' + n + '</span>';
     })
-    .join('')}${button('matrix', '克制军略图')}</div></section>
+    .join(
+      '',
+    )}${button('study', '演武场', 'study-open', s.faction === 'horde' ? 136 : 244)}${button('matrix', '克制军略图')}</div></section>
   <section class="panel">${heading(s.theme.name + '收藏 · ' + s.owned.length + ' / ' + s.roster.length, '<small>49张阵营专属 + 2张中立双神(两边通用)</small>')}
   ${filters(s, r, type)}<div class="grid-cards">${
     filtered(s, r, type)
@@ -146,7 +147,13 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
           return `<article>${unitCard(s, u.id, 'shop')}${
             isLockedRed
               ? button('redeem', day === 1 ? '选阵营即送' : `第 ${day} 天免费解锁`, 'buy', u.id, disabled(true))
-              : button(owned ? 'shards' : 'redeem', (owned ? '碎片 +15' : '兑换') + ' · ' + price, 'buy', u.id, disabled(funds < price))
+              : button(
+                  owned ? 'shards' : 'redeem',
+                  (owned ? '碎片 +15' : '兑换') + ' · ' + price,
+                  'buy',
+                  u.id,
+                  disabled(funds < price),
+                )
           }</article>`;
         })
         .join('') || '暂无符合条件的卡牌'
@@ -158,14 +165,14 @@ export function detail(s: PlayerStore, id: number) {
     skill = SKILLS[id],
     cost = shardCost(c.level, u.rarity),
     v = s.stats(id);
-  return `${heading(u.name)}<div class="inspect q${u.rarity}">${portrait(id)}
+  return `${heading(u.name)}<div class="inspect q${u.rarity}">${button('study', portrait(id) + '<span>查看动作　›</span>', 'study-portrait', id)}
     <div><h3>${u.isNeutral ? '中立' : s.theme.name}${rarityNames[u.rarity]} · ${labels[u.archetype]} · ${u.elixirCost} 圣水</h3>
     <p>${u.race}　${badge(id)}　${u.buildingOnly ? '唯攻建筑' : u.canTargetAir ? '对空对地' : '对地'}${u.spawnCount === 2 ? ' · 双人小队' : ''}</p>
     <b>生命 ${Math.round(v.finalHp)}　攻击 ${Math.round(v.finalAtk)}　射程 ${u.attackRange.toFixed(1)}</b>
     <p>${skill.name} · ${(skill.cd * (u.rarity > 1 && c.mask & 8 ? 0.78 : 1)).toFixed(1)} 秒${u.rarity === 1 && !(c.mask & 8) ? ' · 战技四阶解锁' : ''}</p>
     <p>${traits[id] ?? (u.spawnCount === 2 ? '一张卡同时部署两名士兵。' : u.healerFollow ? '跟随队友，治疗伤员。' : u.chargeTrait ? '冲锋命中造成双倍伤害。' : u.tankTaunt ? '近身嘲讽保护后排。' : '')}</p></div></div>
     <p>${c.owned ? 'Lv.' + c.level + ' / ' + MAX_LEVEL : '尚未拥有'}　专属碎片 ${c.shards}${cost ? ' / ' + cost : ''}</p>
-    <div class="actions">${
+    <div class="actions">${u.rarity === 5 ? button('art-open', '查看原画', '', id) : ''}${
       c.owned
         ? button(
             'upgrade',

@@ -1,6 +1,6 @@
 // Pure fixtures, including in the browser. Never write the live player profile or play ads.
-import { CombatSim } from '../engine/CombatSim';
-import { ground, inRiver, screenX, screenZ, displace, PRINCESS_Z, KING_Z } from '../engine/geometry';
+import { BANNER, CombatSim, other } from '../engine/CombatSim';
+import { BANK, BRIDGE_X, ground, inRiver, screenX, screenZ, displace, PRINCESS_Z, KING_Z } from '../engine/geometry';
 import { initial, perft } from '../engine/Chess';
 import { PlayerStore, memoryStore } from '../state/PlayerStore';
 import { verifyPowerCeiling, tree } from '../data/talents';
@@ -13,9 +13,63 @@ import { SKILLS } from '../data/skills';
 function check(condition: unknown, msg: string) {
   if (!condition) throw Error(msg);
 }
+function verifyFirstBattle() {
+  let profiles = 0;
+  for (const faction of ['horde', 'alliance'] as const)
+    for (const trial of [true, false]) {
+      const storage = memoryStore();
+      const read = () => new PlayerStore(() => '2026-12-13', storage, trial);
+      const s = read(),
+        other = faction === 'horde' ? 'alliance' : 'horde';
+      s.beginGuide(faction);
+      const first = s.commander.id;
+      s.beginGuide(other);
+      check(!s.canSwitch && s.faction === faction && s.army.cards[first].owned === trial, 'faction held during intro');
+      const raw = s.deck.join();
+      check(s.acceptCommander() && !s.acceptCommander() && s.army.cards[first].owned, 'red granted exactly once');
+      check(s.army.cards[first].shards === (trial ? 45 : 0) && s.data.talentPoints === (trial ? 12 : 0), 'red supply');
+      if (!trial)
+        check(
+          !s.data[other].cards[other === 'horde' ? 136 : 244].owned &&
+            !s.army.cards[144].owned &&
+            !s.army.cards[145].owned,
+          'no early red unlocks',
+        );
+      const preview = s.recommendedDeck();
+      check(s.deck.join() === raw && read().data.firstStep === 'deck', 'read-only preview');
+      s.autoDeck();
+      const loaded = read();
+      const [front, range, red] = loaded.deck.map((id) => UNITS[id]);
+      check(
+        loaded.data.firstStep === 'ready' &&
+          loaded.deck.join() === preview.join() &&
+          new Set(loaded.deck).size === 8 &&
+          loaded.deck.every((id) => loaded.army.cards[id]?.owned) &&
+          front.roleClass === 'tank' &&
+          range.canTargetAir &&
+          red.id === first &&
+          front.elixirCost + range.elixirCost <= 5,
+        'opener held across reload',
+      );
+      loaded.pauseGuide();
+      new CombatSim(loaded, { mode: 'practice', ai: false }).settle(true);
+      new CombatSim(loaded, { mode: 'campaign', stage: 1, ai: false }).settle(false, '认输');
+      check(!read().canSwitch, 'practice and surrender do not skip the mission');
+      const combat = new CombatSim(loaded, { mode: 'campaign', stage: 1, ai: false });
+      check(combat.deploy(0, 4.2, 2.5) && combat.deploy(1, 4.2, 3.3) && combat.queue[2] === first, '5-elixir opening');
+      combat.settle(trial);
+      const final = read();
+      check(
+        final.canSwitch && final.data.firstStep === 'talent' && final.learn(first, 0) && !final.learn(first, 0),
+        'first reward and talent',
+      );
+      profiles++;
+    }
+  return profiles;
+}
 export async function verifyIntegration() {
   let date = '2026-01-01';
-  const playable = new PlayerStore(() => date, memoryStore());
+  const playable = new PlayerStore(() => date, memoryStore(), true);
   check(
     playable.data.horde.cards[136].owned &&
       playable.data.horde.cards[144].owned &&
@@ -27,7 +81,10 @@ export async function verifyIntegration() {
     'playable all unlocked on entry',
   );
   playable.switchFaction('alliance');
-  check(playable.owned.length === 51 && playable.equip(244, 0) && playable.equip(144, 1) && playable.equip(145, 2), 'playable triple red equip');
+  check(
+    playable.owned.length === 51 && playable.equip(244, 0) && playable.equip(144, 1) && playable.equip(145, 2),
+    'playable triple red equip',
+  );
   check(
     playable.claimGift(144) &&
       playable.data.alliance.cards[144].shards === 45 &&
@@ -56,10 +113,7 @@ export async function verifyIntegration() {
         store.deck.every((id) => UNITS[id].rarity === 1),
       'starter ' + f,
     );
-    check(
-      store.roster.length === 51 && store.roster.every((u) => !!SKILLS[u.id]),
-      'id ' + f,
-    );
+    check(store.roster.length === 51 && store.roster.every((u) => !!SKILLS[u.id]), 'id ' + f);
     check(
       archetypes.every((type) => store.roster.some((u) => u.archetype === type)),
       'coverage',
@@ -133,7 +187,13 @@ export async function verifyIntegration() {
         'payout',
       );
     }
-  check(!store.claimGift() && store.data.horde.cards[136].owned && store.data.alliance.cards[244].owned && !store.army.cards[144].owned, 'day 1 reds only');
+  check(
+    !store.claimGift() &&
+      store.data.horde.cards[136].owned &&
+      store.data.alliance.cards[244].owned &&
+      !store.army.cards[144].owned,
+    'day 1 reds only',
+  );
   const train = () => store.watchRewardedAd('training', { id: 136 }, paid);
   for (let day = 1; day <= 30; day++) {
     date = '2026-01-' + String(day).padStart(2, '0');
@@ -150,10 +210,7 @@ export async function verifyIntegration() {
       );
     if (day === 3)
       check(
-        store.claimGift() &&
-          !store.claimGift() &&
-          store.army.cards[145].owned &&
-          store.data.alliance.cards[145].owned,
+        store.claimGift() && !store.claimGift() && store.army.cards[145].owned && store.data.alliance.cards[145].owned,
         'day 3 illidan',
       );
     if (day === 4) {
@@ -220,7 +277,10 @@ export async function verifyIntegration() {
     }
     check(
       s.units.every((u) => u.z < -1.65),
-      'squad jammed at bridge ' + laneCenter + ': ' + JSON.stringify(s.units.map((u) => [u.x.toFixed(2), u.z.toFixed(2)])),
+      'squad jammed at bridge ' +
+        laneCenter +
+        ': ' +
+        JSON.stringify(s.units.map((u) => [u.x.toFixed(2), u.z.toFixed(2)])),
     );
   }
   const duel = match(),
@@ -250,7 +310,9 @@ export async function verifyIntegration() {
     collection = verifyCollection();
   return {
     pass: true,
+    introProfiles: verifyFirstBattle(),
     combat,
+    banners: verifyBanners(),
     collection,
     unique,
     pyramid: pyramid(units),
@@ -268,6 +330,97 @@ export async function verifyIntegration() {
     riverSamples: samples,
     chessPerft: 8902,
   };
+}
+
+function verifyBanners() {
+  const date = () => '2026-01-01';
+  const demo = new PlayerStore(date, memoryStore(), true);
+  const full = new PlayerStore(date, memoryStore(), false);
+  const make = () => new CombatSim(demo, { mode: 'practice', ai: false });
+  for (const sim of [
+    new CombatSim(full, { mode: 'practice', banners: true }),
+    new CombatSim(demo, { mode: 'practice', banners: false }),
+    ...(['campaign', 'arena', 'boss_raid', 'chess'] as const).map(
+      (mode) => new CombatSim(demo, { mode, banners: true }),
+    ),
+  ]) {
+    sim.elapsed = 10;
+    sim.spawn(0, 101, BRIDGE_X, 2);
+    check(!sim.hasBanners && !sim.useBanner(0, 1), 'trial mode isolation');
+  }
+  let lanes = 0;
+  for (const side of [0, 1] as const)
+    for (const lane of [-1, 1]) {
+      const x = BRIDGE_X * lane,
+        sign = side ? -1 : 1;
+      const s = make(),
+        b = s.banners[side];
+      const target = other(side) * 3 + Number(lane > 0);
+      const tower = s.towers[target],
+        guard = s.towers[other(side) * 3 + Number(lane < 0)];
+      s.elapsed = BANNER.ready;
+      check(!s.useBanner(side, lane), 'empty lane');
+      const air = s.spawn(side, side ? 247 : 147, x, sign * 2)!;
+      // Keep the flyer present to test eligibility without adding normal ranged damage.
+      air.cd = 10;
+      check(!s.useBanner(side, lane) && !s.itemUsed, 'flying unit alone');
+      const id = side ? 201 : 101;
+      s.spawn(side, id, x - 0.31, sign * 2.1);
+      s.spawn(side, id, x + 0.31, sign * 2.1);
+      s.elapsed -= 0.01;
+      check(!s.useBanner(side, lane), 'too early');
+      s.elapsed = BANNER.ready;
+      const before = s.elixir[side];
+      check(!s.useBanner(side, 0) && !s.useBanner(side, -lane) && s.useBanner(side, lane), 'lane selection');
+      check(
+        air.rushUntil <= s.elapsed && s.elixir[side] === before && !s.useBanner(side, lane),
+        'ground only and free',
+      );
+      check(
+        s.itemUsed && b.ready === s.elapsed + BANNER.cooldown && b.until === s.elapsed + BANNER.duration,
+        'banner timing',
+      );
+      for (let frame = 0; frame < 180 && !b.scored; frame++) {
+        check(tower.hp === tower.maxHp, 'support before crossing');
+        s.tick(1 / 60);
+      }
+      check(s.units.some((a) => !a.isFlying && -sign * a.z > BANK) && b.hits === 1, 'ground crossed');
+      check(tower.maxHp - tower.hp === BANNER.support && guard.hp === guard.maxHp, 'correct target');
+      s.tick(0.45);
+      check(b.hits === 1 && tower.maxHp - tower.hp === BANNER.support, 'once per group');
+      const bare = make();
+      bare.elapsed = BANNER.ready;
+      bare.towers[target].hp = 0;
+      const king = bare.keeps[other(side)];
+      bare.spawn(side, id, x, sign * 2.1);
+      check(bare.useBanner(side, lane), 'rush after tower destroyed');
+      for (let i = 0; i < 180 && !bare.banners[side].scored; i++) bare.tick(1 / 60);
+      check(bare.banners[side].scored && bare.banners[side].hits === 0 && king.hp === king.maxHp, 'no support vs king');
+      lanes++;
+    }
+  const slow = make();
+  slow.elapsed = BANNER.ready;
+  const soldier = slow.spawn(0, 101, BRIDGE_X, 2)!;
+  soldier.root = BANNER.duration + 0.1;
+  check(slow.useBanner(0, 1), 'rooted start');
+  slow.tick(BANNER.duration + 4);
+  check(slow.itemUsed && !slow.banners[0].hits, 'expired rush');
+  slow.elapsed = slow.banners[0].ready - 0.01;
+  slow.spawn(0, 101, -BRIDGE_X, 2);
+  check(!slow.useBanner(0, -1), 'shared cooldown');
+  slow.elapsed = slow.banners[0].ready;
+  check(slow.useBanner(0, -1), 'recharge');
+  const overtime = make();
+  check(!overtime.itemUsed && overtime.fireSkyArrow() && overtime.itemUsed, 'arrow selects combat music');
+  overtime.units.length = 0;
+  overtime.tick(120);
+  check(
+    overtime.overtime && overtime.itemUsed && !make().itemUsed,
+    'combat music outlasts overtime, resets on rematch',
+  );
+  const boss = new CombatSim(demo, { mode: 'boss_raid', ai: false });
+  check(!boss.itemUsed && boss.fireSkyArrow(1) && boss.itemUsed, 'enemy arrow selects combat music');
+  return { lanes, isolation: 6, cooldown: BANNER.cooldown, support: BANNER.support };
 }
 
 export function verifyCombat() {
@@ -308,8 +461,14 @@ export function verifyCombat() {
   test.tick(1);
   test.damage(mage, revive, 9999);
   check(!revive.hp, 'single revive');
-  check(!UNITS[145].isFlying && UNITS[145].archetype === 'melee' && UNITS[145].canTargetAir && UNITS[145].assassinDash, 'grounded illidan');
-  check(!!test.spawn(0, 144, -2, 4) && !!test.spawn(1, 144, -2, -4) && !!test.spawn(1, 145, 2, -4), 'neutral both sides');
+  check(
+    !UNITS[145].isFlying && UNITS[145].archetype === 'melee' && UNITS[145].canTargetAir && UNITS[145].assassinDash,
+    'grounded illidan',
+  );
+  check(
+    !!test.spawn(0, 144, -2, 4) && !!test.spawn(1, 144, -2, -4) && !!test.spawn(1, 145, 2, -4),
+    'neutral both sides',
+  );
   const siege = make(),
     vehicle = siege.spawn(0, 150, -4.2, 2)!;
   const defender = siege.spawn(1, 203, -4.2, -2.2)!;
@@ -369,6 +528,12 @@ export function verifyCollection() {
   const owned = Object.values(UNITS).filter(
     (u) => s.data.horde.cards[u.id]?.owned || s.data.alliance.cards[u.id]?.owned,
   ).length;
-  check(owned === 100 && s.data.alliance.cards[144].owned && s.data.alliance.cards[145].owned && s.data.totalAdsWatched === 0, 'month');
+  check(
+    owned === 100 &&
+      s.data.alliance.cards[144].owned &&
+      s.data.alliance.cards[145].owned &&
+      s.data.totalAdsWatched === 0,
+    'month',
+  );
   return { days: 30, matches: 210, ads: 0, owned, earned, spent: earned - s.data.arenaPoints };
 }

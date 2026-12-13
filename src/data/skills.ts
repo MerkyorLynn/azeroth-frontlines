@@ -54,7 +54,7 @@ export const SKILLS: Record<number, Signature> = {
   133: { name: '疾风步·破隐一击', cd: 6, action: 'cleave_wave', mult: 215, radius: 2.08, color: '#FF5330' },
   134: { name: '先知闪电链', cd: 5.4, action: 'chain', mult: 175, radius: 5.2, count: 4, color: '#4DC4FF' },
   135: { name: '血吼裂地跳劈', cd: 5.8, action: 'cleave_wave', mult: 215, radius: 2.45, color: '#FF4326' },
-  136: { name: '女妖黑暗齐射', cd: 5.5, action: 'chain', mult: 185, radius: 5.33, count: 3, color: '#9D54FF' },
+  136: { name: '沉默射击', cd: 5.5, action: 'chain', mult: 185, radius: 5.33, count: 3, color: '#9D54FF' },
   137: {
     name: '血吼钢铁旋风',
     cd: 6.4,
@@ -80,7 +80,7 @@ export const SKILLS: Record<number, Signature> = {
   },
   143: { name: '回旋狂野战斧', cd: 6, action: 'cleave_wave', mult: 200, radius: 2.56, color: '#F25A30' },
   144: {
-    name: '霜之哀伤·灵魂收割',
+    name: '霜之哀伤·冰封之地',
     cd: 5.4,
     action: 'cleave_wave',
     mult: 230,
@@ -88,7 +88,7 @@ export const SKILLS: Record<number, Signature> = {
     selfHealPct: 18,
     color: '#58D8FF',
   },
-  145: { name: '邪能眼棱乱舞', cd: 5.2, action: 'whirlwind', radius: 2.72, color: '#93ff5b' },
+  145: { name: '恶魔变身·邪能眼棱', cd: 5.2, action: 'whirlwind', radius: 2.72, color: '#93ff5b' },
   201: { name: '盾牌猛击', cd: 6, action: 'stomp', mult: 160, radius: 2.5 },
   202: { name: '伏击', cd: 5.9, action: 'cleave_wave', mult: 205, radius: 2.5 },
   203: { name: '震荡猛击', cd: 6.4, action: 'stomp', mult: 185, radius: 2.5 },

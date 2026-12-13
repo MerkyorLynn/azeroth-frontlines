@@ -9,23 +9,20 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0d1018" />
+    <link rel="preload" as="image" media="(max-aspect-ratio: 1/1)" href="./assets/ui/commanders-tall.webp" />
+    <link rel="preload" as="image" media="(aspect-ratio > 1/1)" href="./assets/ui/commanders-wide.webp" />
     <title>艾泽拉斯战线：部落与联盟</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23161c2a'/><path d='M16 46 L32 12 L48 46 L32 38 Z' fill='%23f4c152' stroke='%23fff' stroke-width='2'/></svg>" />
   </head>
   <body>
     <div id="boot-splash" class="boot-splash">
       <div class="boot-card">
-        <div class="boot-emblem-row">
-          <span class="boot-sigil horde">🔥</span>
-          <span class="boot-vs">⚔</span>
-          <span class="boot-sigil alliance">🦁</span>
-        </div>
+        <div class="hall-star" aria-hidden="true"><i></i></div>
         <h1 class="boot-title">艾泽拉斯战线</h1>
-        <p class="boot-sub">部落远征 · 联盟北伐 · 双阵营史诗战略</p>
         <div class="boot-bar-track">
           <div id="boot-bar-fill" class="boot-bar-fill" style="width: 14%"></div>
         </div>
-        <div id="boot-status" class="boot-status">正在唤醒世界之魂与战歌引擎… 14%</div>
+        <div id="boot-status" class="boot-status">正在载入战场</div>
       </div>
     </div>
     <div id="app"></div>

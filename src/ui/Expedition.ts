@@ -1,47 +1,62 @@
 import { ARENAS, arenaKey, ladderArena, stageArena, stageBand, type Arena } from '../data/arenas';
 import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '../data/units';
-import { factionTitle } from '../engine/CombatSim';
+import { BANNER, factionTitle } from '../engine/CombatSim';
 import type { FactionId } from '../types';
 import type { PlayerStore } from '../state/PlayerStore';
+import { talentLesson } from './FirstBattle';
 import { bar, button, disabled, heading, muteButton, portrait, relic } from './common';
 
+export const skyline = (i: number) => './assets/ui/' + (i ? ARENAS[i].id : 'twin-bridges') + '.webp';
+
 export function hall(s: PlayerStore) {
+  const choose = (h: boolean) => {
+    const side = h ? 'horde' : 'alliance';
+    const leader = UNITS[FACTION_STARTER_RED[side]];
+    return button(
+      'choose-faction',
+      `
+      <span class="standard">${relic(h ? 2 : 3)}</span>
+      <span class="allegiance"><strong>${h ? '部落' : '联盟'}</strong>
+        <small>${h ? '希尔瓦娜斯' : '吉安娜'}</small></span>
+      <span class="join">加入${h ? '部落' : '联盟'} <i></i></span>`,
+      'choice ' + side,
+      side,
+      `aria-label="加入${h ? '部落' : '联盟'} · ${leader.name}"`,
+    );
+  };
   return `<main class="hall">
-    <div class="panorama"></div><div class="edge"></div>
-    <div class="corners"><i></i><i></i><i></i><i></i></div>
+    <div class="panorama"></div><div class="veil"></div>
+    <div class="cinders" aria-hidden="true">${Array.from(
+      { length: 28 },
+      (_, i) =>
+        `<i style="left:${(i * 37 + 3) % 100}%;bottom:${(i * 19) % 55}%;animation-delay:-${i * 0.57}s;--wind:${i % 2 ? 34 : -31}px"></i>`,
+    ).join('')}</div>
     ${muteButton(s)}
     <header class="wordmark">
-      <div class="ornament"><i></i><b></b><i></i></div>
-      <h1 data-text="艾泽拉斯战线">艾泽拉斯战线</h1>
-      <p class="inscription">部落远征 · 联盟北伐</p>
+      <div class="hall-star" aria-hidden="true"><i></i></div>
+      <h1>艾泽拉斯战线</h1>
+      <p>AZEROTH FRONTLINES</p>
     </header>
-    <section class="choose">
-      <p class="inscription">试玩版全 100 卡进去即全部解锁可选 · 49 阵营专属 + 2 中立双神随心组牌</p>
-      <div class="choices">
-        ${button(
-          'choose-faction',
-          `${relic(2)}<div><strong>为了部落</strong><small>全 51 卡全开可选 · 希尔瓦娜斯 / 巫妖王 / 伊利丹 三红齐聚</small></div><i class="chevron"></i>`,
-          'choice horde',
-          'horde',
-        )}
-        ${button(
-          'choose-faction',
-          `${relic(3)}<div><strong>为了联盟</strong><small>全 51 卡全开可选 · 海潮统帅·吉安娜 / 巫妖王 / 伊利丹 三红齐聚</small></div><i class="chevron"></i>`,
-          'choice alliance',
-          'alliance',
-        )}
-      </div>
-      <small>双阵营进度独立保存，中立双神跨阵营共享，随时可一键切换</small>
+    <section class="choose" aria-label="选择阵营">
+      <div class="choices">${choose(true)}${choose(false)}</div>
+      <small>${s.unlockAll ? '试玩版 · 100 张卡牌全开放' : '双阵营进度独立保存'}<i></i>${s.canSwitch ? '可随时切换阵营' : '第 1 关结束后可切换阵营'}</small>
     </section>
   </main>`;
 }
 
 export const mapArt = (map: Arena, faction: FactionId) =>
   `--board:var(--art-${arenaKey(map.id, faction)},var(--art-${arenaKey(ARENAS[0].id, faction)},none))`;
-export function preview(i: number, faction: FactionId) {
+export function preview(i: number, faction: FactionId, trial: boolean) {
   const a = ARENAS[i];
   return `${heading(a.name)}<small>${a.region} · 第 ${stageBand(i)} 关 · ${a.cups}+ 杯</small>
-    <div class="preview-map" style="${mapArt(a, faction)}"></div>${button('launch', '在此练习', 'primary', 'practice')}`;
+    <div class="preview-map" style="${mapArt(a, faction)}"></div>
+    ${
+      trial
+        ? `<p>开局 ${BANNER.ready} 秒后，点击亮起的旗帜让该路地面部队冲锋。${BANNER.duration} 秒内过桥，支援将对该路守卫塔造成 ${BANNER.support} 点伤害。两路共用 ${BANNER.cooldown} 秒冷却。</p>
+    <p>双桥夺印在第 22、64、100 秒开启。派地面兵抵达桥心，每方每轮限取一印，封锁同路敌方守卫塔 7 秒。灵泉回复 2 点圣水，战鼓呼叫援兵，霜环冰封同路敌军 1.6 秒。</p>
+    ${button('launch', '双桥夺印', 'primary', 'practice')} ${button('banners-only', '冲锋旗试炼')} ${button('classic', '常规练习')}`
+        : button('launch', '在此练习', 'primary', 'practice')
+    }`;
 }
 function redGiftBox(s: PlayerStore) {
   const d = s.data,
@@ -52,16 +67,16 @@ function redGiftBox(s: PlayerStore) {
     otherRed = UNITS[FACTION_STARTER_RED[other]],
     otherOwned = d[other].cards[otherRed.id].owned;
   if (s.reds.every((u) => s.army.cards[u.id].owned)) {
-    return `<section class="gift-box">${portrait(s.reds[0].id)}<div><small>每日王牌馈赠 · 三红已全开</small>
-      <h3>${s.day.gift ? '今日补给已领取' : '红卡专属强化补给'}</h3>
-      ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '选红卡 · 45 碎片 + 12 天赋点', 'primary')}</div></section>`;
+    return `<section class="gift-box">${portrait(s.reds[0].id)}<div><small>每日赠礼</small>
+      <h3>${s.day.gift ? '今日补给已领取' : '红卡强化'}</h3>
+      ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
   }
   if (d.loginDays <= 1) {
     return otherOwned
       ? `<section class="gift-box">${portrait(DAY2_RED_ID)}<div><small>三日王牌馈赠 · 首日双红卡已齐</small>
         <h3>明日解锁 · 巫妖王</h3><small>希尔瓦娜斯 & 吉安娜已入列 · 第3天解锁伊利丹</small></div></section>`
       : `<section class="gift-box">${portrait(starter.id)}<div><small>三日王牌馈赠 · 第 1 / 3 天</small>
-        <h3>${starter.name} 已入列</h3>${button('other-red', '兼领' + (h ? '联盟【吉安娜】' : '部落【希尔瓦娜斯】'), 'primary')}</div></section>`;
+        <h3>${starter.name} 已入列</h3>${!s.canSwitch ? '<small>第 1 关结束后可领另一阵营红卡</small>' : button('other-red', '兼领' + (h ? '联盟【吉安娜】' : '部落【希尔瓦娜斯】'), 'primary')}</div></section>`;
   }
   if (d.loginDays === 2) {
     return !s.army.cards[DAY2_RED_ID].owned
@@ -79,32 +94,44 @@ function redGiftBox(s: PlayerStore) {
   }
   return `<section class="gift-box">${portrait(s.reds[0].id)}<div><small>每日王牌馈赠</small>
     <h3>${s.day.gift ? '今日补给已领取' : '红卡专属补给'}</h3>
-    ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '选红卡 · 45 碎片 + 12 天赋点', 'primary')}</div></section>`;
+    ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
 }
 export function hub(s: PlayerStore, i: number) {
   const a = ARENAS[i],
     d = s.data,
     f = s.faction,
     army = s.army;
-  const h = f === 'horde',
-    campaign = stageArena(army.stage),
+  const stage = s.canSwitch ? army.stage : 1;
+  const campaign = stageArena(stage),
     ranked = ladderArena(army.rating);
   const next = ARENAS[ARENAS.indexOf(ranked) + 1];
   const ad = s.getDailyAdStatus();
-  return `<section class="hub">
+  return `${d.firstStep === 'talent' ? talentLesson(s) : ''}
+    <section class="hub">
     <div class="arena-column">
-      <div class="feature" style="${mapArt(a, f)}">
-        <div class="paint"></div>
-        <div class="scene-name"><small>第 ${i + 1} 竞技场　·　${a.cups}+ 杯</small>
-        <h1>${a.name}</h1><span>${a.region}</span></div>
-        ${portrait(h ? 136 : 244, 'champ left')}${portrait(h ? 244 : 136, 'champ right')}
-        ${button('map', '‹', 'prev round', (i + 5) % 6, 'aria-label="上一个战场"')}
-        ${button('map', '›', 'next round', (i + 1) % 6, 'aria-label="下一个战场"')}
-        <div class="scene-actions">${button('preview', '全图预览', '', i)}${button('launch', '练习对决', 'green', 'practice')}</div>
+      <div class="feature">
+        <div class="paint"><img src="${skyline(i)}" alt=""></div>
+        <div class="scene-name">
+          <small>竞技场　0${i + 1}　/　06</small>
+          <h1>${a.name}</h1><span>${a.region}</span>
+        </div>
+        <div class="scene-actions">
+          ${s.unlockAll ? '<p>地面兵抢占桥心 · 夺取圣水、援兵或冰封</p>' : ''}
+          ${button('launch', s.unlockAll ? '双桥夺印　›' : '练习对决　›', 'enter-arena', 'practice')}
+          ${button('preview', '查看战场', 'scout', i)}
+        </div>
       </div>
-      <div class="thumbs">${ARENAS.map((map, j) => button('map', `<i style="${mapArt(map, f)}"></i><b>${map.name}</b><small>${map.cups} 杯</small>`, i === j ? 'chosen' : '', j)).join('')}</div>
+      <div class="thumbs" aria-label="切换战场">${ARENAS.map((map, j) =>
+        button(
+          'map',
+          `<img src="${skyline(j)}" alt=""><b>${map.name.replace('古拉巴什丛林', '古拉巴什')}</b>`,
+          i === j ? 'chosen' : '',
+          j,
+          `aria-pressed="${i === j}"`,
+        ),
+      ).join('')}</div>
       <div class="modes">
-        ${button('launch', relic(s.theme.shield) + '<span>' + factionTitle(f) + '<small>第 ' + army.stage + ' 关 · ' + campaign.name + '</small></span>', 'primary', 'campaign')}
+        ${button('launch', relic(s.theme.shield) + '<span>' + factionTitle(f) + '<small>第 ' + stage + ' 关 · ' + campaign.name + '</small></span>', 'primary', 'campaign')}
         ${button('launch', relic(1) + '<span>天梯竞技<small>' + army.rating + ' 杯 · ' + ranked.name + '</small></span>', 'ranked', 'arena')}
         ${button('launch', '<span class="chess-icon">♞</span><span>皇家战棋<small>8 × 8 · 人机对弈</small></span>', '', 'chess')}
       </div>
@@ -114,7 +141,7 @@ export function hub(s: PlayerStore, i: number) {
       ${heading('每日补给', '<small>零点刷新</small>')}
       ${redGiftBox(s)}
       <div class="supply"><h3>一支穿云箭 <b>× ${d.skyArrowCount}</b></h3>
-        <p>每日免费 1 支已发放。每局限用 1 支，从主堡召集双路援军。</p>
+        <p>召集双路援军。每日免费 1 支，每局可用 1 支。</p>
         ${button('ad-arrow', s.day.arrow ? '今日补给已领' : '▷　看广告再领 1 支', '', 0, disabled(!ad.canClaimArrow))}</div>
       <div class="split"><b>今日激励</b><strong>${d.adsWatchedToday} / 10</strong></div>${bar(d.adsWatchedToday / 10)}
       ${button('tab', '<span>军需荣誉商店<small>' + (d.introMatches < 2 ? '前两战保底 220 点，任选金卡' : '指定兑换 · 金卡 220 点') + '</small></span> ›', 'store-link', 'honorShop')}

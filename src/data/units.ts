@@ -238,6 +238,12 @@ const starters = (f: FactionId) =>
     .slice(0, 8)
     .map((u) => u.id);
 export const STARTERS = { horde: starters('horde'), alliance: starters('alliance') };
+// Opening four, then flyer, support, cheap frontline and a second siege unit.
+// Campaign onboarding only. Enemy and general-purpose decks stay independent.
+export const FIRST_BATTLE_DECK = {
+  horde: [103, 104, 136, 114, 122, 142, 101, 150],
+  alliance: [204, 206, 244, 203, 247, 240, 201, 246],
+} as const;
 export const GOLDEN_DECK = {
   horde: [103, 104, 108, 109, 122, 110, 111, 145],
   alliance: [204, 206, 207, 203, 220, 215, 214, 245],

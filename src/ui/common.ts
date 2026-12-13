@@ -9,6 +9,8 @@ export const button = (a: string, label: string, cls = '', value: string | numbe
 export const portrait = (id: number, cls = '') => {
   const u = UNITS[id],
     { sheet, row } = portraits[u.kit];
+  if (u.rarity === 5)
+    return `<i aria-hidden="true" class="portrait painted q5 ${cls}" data-portrait="${id}" style="--painting:url('${new URL('./assets/ui/portraits/' + id + '.webp', document.baseURI).href}');--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
   return `<i aria-hidden="true" data-placeholder="${u.name.slice(0, 2)}" class="portrait kit-${sheet.name} q${u.rarity} ${cls}" style="--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
 };
 export const energy = (cost: number) => `<b class="cost">${cost}</b>`;
@@ -29,8 +31,12 @@ export function shell(s: PlayerStore, tab: Tab, body: string) {
     labels = ['对战', '卡组', '天赋树', '荣誉商店', '战绩'];
   return `<div class="home">
     <header><div class="brand">${relic(s.theme.shield)}<strong>艾泽拉斯战线</strong></div>
-      ${button('switch', s.theme.name + ' ⇄ ' + (s.faction === 'horde' ? '联盟' : '部落'), 'switcher', '', 'aria-label="切换阵营"')}
-      ${button('open-hall', '择主大殿', 'switcher', '', 'aria-label="打开阵营择主大殿"')}
+      ${
+        s.canSwitch
+          ? button('switch', s.theme.name + ' ⇄', 'switcher', '', 'aria-label="切换阵营"') +
+            button('open-hall', '选阵营', 'switcher', '', 'aria-label="打开阵营择主大殿"')
+          : button('open-guide', '首战引导', 'switcher', '', 'aria-label="继续首战引导"')
+      }
       <div class="wallet"><span>${relic(7)}<small>竞技点</small>${d.arenaPoints}</span>
       <span>${relic(4)}<small>天赋点</small>${d.talentPoints}</span></div>${muteButton(s)}</header>
     <main class="page"><div class="content ${tab}">${body}</div></main>

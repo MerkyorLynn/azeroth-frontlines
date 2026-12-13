@@ -1,0 +1,398 @@
+.inspect .study-portrait {
+  width: 32%;
+  flex: none;
+  padding: 5px 4px 10px;
+  display: block;
+}
+.inspect .study-portrait .portrait {
+  width: 100%;
+}
+.study-portrait span {
+  font-size: 13px;
+  color: #ebce9a;
+  letter-spacing: 0.05em;
+}
+.modal.study {
+  padding: 0;
+  width: min(730px, 100%);
+  overflow: auto;
+  isolation: isolate;
+  border: 1px solid #d5dffd35;
+  background: #0b1426;
+  box-shadow: 0 24px 94px #030714bd;
+}
+.study .close {
+  background: #071122c7 !important;
+  border-radius: 50% !important;
+}
+.rehearsal {
+  --highlight: #ffe0a7;
+  --glimmer: #eaddae;
+}
+.theater {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  height: clamp(290px, 51dvh, 460px);
+  background: #141f31;
+}
+.theater::before,
+.theater::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  z-index: -2;
+  pointer-events: none;
+}
+.theater::before {
+  background: var(--landscape) center 51% / cover;
+  filter: blur(2.7px) saturate(0.72) brightness(0.75);
+}
+.theater::after {
+  z-index: -1;
+  background:
+    linear-gradient(#060b1bea, #05081752 30%, transparent 55%, #091124a6 79%, #0b1426 100%),
+    radial-gradient(ellipse at center, transparent 20%, #03081790 82%);
+}
+.study-caption {
+  position: absolute;
+  inset: 5% 42px auto;
+  text-align: center;
+  color: #fff1cb;
+  text-shadow: 0 2px 6px #000b;
+}
+.study-caption small {
+  color: #ffde9b;
+  letter-spacing: 0.3em;
+  font: 600 11px var(--serif);
+}
+.study-caption small::before,
+.study-caption small::after {
+  display: inline-block;
+  content: '';
+  width: 36px;
+  height: 1px;
+  vertical-align: middle;
+  margin: 0 14px;
+  background: linear-gradient(90deg, transparent, #fbd18d);
+}
+.study-caption small::after {
+  transform: scaleX(-1);
+}
+.study-caption h2 {
+  font-size: clamp(21px, 3.45dvh, 34px);
+  letter-spacing: 0.065em;
+  line-height: 1.25;
+  margin: 6px 0 4px;
+}
+.study-caption p {
+  color: #f0f3ff;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.theater canvas {
+  display: block;
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  height: 59%;
+  width: auto;
+  bottom: 9%;
+  filter: drop-shadow(1px 3px 3px #03060e65) drop-shadow(0 0 7px color-mix(in srgb, var(--glimmer) 24%, transparent));
+}
+.pediment {
+  position: absolute;
+  left: 50%;
+  bottom: 9.2%;
+  translate: -50%;
+  height: 14%;
+  width: min(80%, 330px);
+  border-radius: 50%;
+  box-shadow:
+    0 0 24px #0a1135b0,
+    0 10px 15px #060a1561;
+  background:
+    radial-gradient(ellipse at 50% 55%, #020715c9 2%, #060c2022 42%, transparent 65%),
+    radial-gradient(ellipse, color-mix(in srgb, var(--glimmer) 52%, #293b50) 40%, #151f31 70%);
+  border: 1px solid #e5c88b80;
+}
+.pediment::before,
+.pediment::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 1px solid #f4dfa672;
+}
+.pediment::after {
+  inset: 15%;
+  border-style: dashed;
+  border-color: #ded3be64;
+}
+.study-loading {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  translate: -50%;
+  font-size: 13px;
+  color: #fff2cc;
+}
+.study-meta {
+  position: absolute;
+  bottom: 2%;
+  left: 2%;
+  right: 2%;
+  display: flex;
+  justify-content: center;
+  gap: 13px;
+  align-items: center;
+  color: #f8e6bc;
+  font-size: 13px;
+}
+.study-meta i {
+  height: 4px;
+  width: 4px;
+  rotate: 45deg;
+  background: #eacd96;
+}
+.study-meta span:last-of-type {
+  color: #c6d5eb;
+}
+.theater button[data-study]:is([data-study='prev'], [data-study='next']) {
+  position: absolute;
+  top: 56%;
+  translate: 0 -50%;
+  height: 46px;
+  width: 46px;
+  min-width: 0;
+  display: grid;
+  place-content: center;
+  font-size: 34px;
+  font-weight: 300;
+  border-radius: 24px;
+  background: #0c162b8a;
+  backdrop-filter: blur(8px);
+}
+.theater button[data-study='prev'] {
+  left: 5%;
+}
+.theater button[data-study='next'] {
+  right: 5%;
+}
+.director {
+  padding: 16px 24px 23px;
+  background: linear-gradient(#0b1426, #111d35);
+}
+.study-controls {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.director button[data-study] {
+  height: 38px;
+  padding: 0 3px;
+  line-height: 1;
+  font-size: 14px;
+}
+.director button[data-study][aria-pressed='true'] {
+  border-color: #f3cd86;
+  background: linear-gradient(160deg, #ffeacd, #e8bd73);
+  color: #261b16;
+}
+.timeline {
+  display: grid;
+  grid-template-columns: 56px 36px 1fr 36px 60px 58px;
+  gap: 7px;
+  align-items: center;
+  margin: 14px 0 20px;
+}
+.timeline button[data-study='back'],
+.timeline button[data-study='forward'] {
+  font-size: 24px;
+}
+.timeline input {
+  min-width: 0;
+  width: 100%;
+  accent-color: #f4ce8b;
+  height: 32px;
+  cursor: pointer;
+}
+.timeline output {
+  font-size: 12px;
+  white-space: nowrap;
+  color: #c5d0e4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.study-cast {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 2.25fr;
+  gap: 18px;
+  align-items: center;
+}
+.study-cast label {
+  font-size: 11px;
+  color: #b5c6df;
+}
+.study-cast select {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  border: none;
+  background: #122139;
+  color: #f4e4c8;
+  margin-top: 3px;
+  padding: 6px 3px;
+}
+.portraits {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.portraits button[data-study] {
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  position: relative;
+}
+.portraits button[data-study][aria-pressed='true'] {
+  background: radial-gradient(ellipse at 50% 105%, #bd875077, #45232044);
+  box-shadow: 0 0 12px #efc38b33;
+}
+.rehearsal :focus-visible {
+  outline: 2px solid #a4ecff;
+  outline-offset: 2px;
+}
+@media (max-width: 610px) {
+  .director {
+    padding: 14px 12px 17px;
+  }
+  .study-controls {
+    gap: 3px;
+  }
+  .director button[data-study] {
+    font-size: 12px;
+    min-width: 0;
+  }
+  .timeline {
+    grid-template-columns: 42px 30px 1fr 30px 42px 46px;
+    gap: 3px;
+    margin: 10px 0 12px;
+  }
+  .timeline output {
+    font-size: 11px;
+  }
+  .study-cast {
+    display: flex;
+    gap: 10px;
+    flex-direction: column-reverse;
+  }
+  .study-cast label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .study-cast select {
+    margin: 0 4px;
+    max-width: 66vw;
+  }
+  .portraits {
+    width: 100%;
+    gap: 4px;
+  }
+  .study-caption h2 {
+    font-size: clamp(17px, 5.4vw, 27px);
+  }
+  .theater button[data-study]:is([data-study='prev'], [data-study='next']) {
+    height: 38px;
+    width: 38px;
+    min-width: 0;
+    font-size: 27px;
+  }
+}
+@media (max-height: 630px) {
+  .theater {
+    height: 289px;
+  }
+  .theater canvas {
+    height: 56%;
+  }
+  .study-caption h2 {
+    margin: 2px 0;
+    font-size: 18px;
+  }
+  .study-caption {
+    top: 3%;
+  }
+  .study-meta {
+    font-size: 11px;
+  }
+  .director {
+    padding-top: 9px;
+  }
+}
+
+@media (max-height: 535px) and (min-width: 550px) {
+  .modal.study {
+    width: min(980px, 100%);
+  }
+  .rehearsal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 1.1fr);
+  }
+  .theater {
+    height: min(89dvh, 410px);
+  }
+  .study-caption {
+    inset: 3% 8px auto;
+  }
+  .study-caption h2 {
+    font-size: 18px;
+  }
+  .theater button[data-study]:is([data-study='prev'], [data-study='next']) {
+    height: 35px;
+    width: 35px;
+    font-size: 24px;
+  }
+  .director {
+    display: flex;
+    justify-content: center;
+    flex-direction: column;
+    padding: 36px 12px 6px;
+  }
+  .director button[data-study] {
+    font-size: 12px;
+    min-width: 0;
+  }
+  .timeline {
+    grid-template-columns: 41px 28px 1fr 28px 42px 45px;
+    gap: 4px;
+    margin: 9px 0;
+  }
+  .timeline output {
+    font-size: 11px;
+  }
+  .study-cast {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 9px;
+  }
+  .study-cast label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    white-space: nowrap;
+  }
+  .study-cast select {
+    max-width: 180px;
+  }
+  .portraits {
+    width: 100%;
+  }
+}
+.theater canvas[hidden] {
+  display: none;
+}

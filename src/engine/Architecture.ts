@@ -8,17 +8,22 @@ import type { CombatSim } from './CombatSim';
 export class Architecture {
   private boardTex = new T.Texture();
   private time = { value: 0 };
+  private motion = matchMedia('(prefers-reduced-motion:no-preference)');
   private uniforms = {
     uBoardTex: { value: this.boardTex },
     uTime: this.time,
+    uPressure: { value: 0 },
     uBiomeMode: { value: 0 },
     uCalibrate: { value: 0 },
     uReady: { value: 0 },
+    uWake: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)) },
+    uWakeTint: { value: Array.from({ length: 8 }, () => new T.Color()) },
     uLightPos: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 1, 0)) },
     uLightColor: { value: Array.from({ length: 4 }, () => new T.Color()) },
   };
   private biome = { uTime: this.time, uIndex: { value: 0 }, uScale: { value: 1 } };
   private light = 0;
+  private ripples = 0;
   private stop: () => void;
   private current = '';
   private board = new T.Mesh(
@@ -76,13 +81,23 @@ export class Architecture {
       tex.needsUpdate = true;
     }
   }
+  ripple(x: number, z: number, color: number, strength: number) {
+    if (!this.motion.matches || Math.abs(z) > 3.2) return;
+    const i = this.ripples++ % 8;
+    this.uniforms.uWake.value[i].set(screenX(x), 1 - screenZ(z), 0, strength);
+    this.uniforms.uWakeTint.value[i].setHex(color);
+  }
   flash(pos: Point, color: string, size: number, intensity = 0.87) {
     const i = this.light++ % 4;
     this.uniforms.uLightPos.value[i].set(screenX(pos.x), 1 - screenZ(pos.z), WIDTH / size, intensity);
     this.uniforms.uLightColor.value[i].set(color);
   }
   animate(t: number, dt: number) {
-    this.time.value = t;
+    const phase = this.motion.matches ? (this.sim.overtime ? 2 : this.sim.elapsed >= 60 ? 1 : 0) : 0;
+    const pressure = this.uniforms.uPressure;
+    pressure.value += (phase - pressure.value) * (1 - Math.exp(-dt * 2.6));
+    this.time.value += dt * (1 + pressure.value * 0.27);
+    for (const wave of this.uniforms.uWake.value) if (wave.w > 0 && (wave.z += dt * 1.24) >= 1) wave.w = 0;
     const decay = Math.exp(-dt * 5.6);
     for (const light of this.uniforms.uLightPos.value) light.w *= decay;
   }
@@ -103,6 +118,8 @@ export class Architecture {
       particles: this.motes.geometry.attributes.position.count,
       lights: this.uniforms.uLightPos.value.map((v) => v.w),
       impulses: this.light,
+      ripples: this.ripples,
+      pressure: this.uniforms.uPressure.value,
       shader: this.board.material.type,
     };
   }

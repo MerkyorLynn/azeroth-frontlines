@@ -1,3 +1,4 @@
+import { artId, motionCell, motionImage, airbornePose, wingPhase, recovery } from './motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { boardKey, loaded, portraits, spriteFor } from '../data/sprites';
 import { type Actor, type CombatSim, type Effect, tint } from './CombatSim';
@@ -14,6 +15,14 @@ const launchHeight = (a: Point) => ('type' in a && a.type !== 'unit' ? 63 : 25 +
 export class Battlefield {
   private c: CanvasRenderingContext2D;
   private effects: Spark[] = [];
+  private sheets = new Map<number, HTMLImageElement | null>();
+  private prepare(id: number) {
+    if (this.sheets.has(id)) return;
+    this.sheets.set(id, null);
+    void motionImage(id)
+      .then((img) => this.sheets.set(id, img))
+      .catch(() => {});
+  }
   private mouse?: Point;
   private scenery = document.createElement('canvas');
   selected = false;
@@ -28,16 +37,14 @@ export class Battlefield {
     this.c = host.getContext('2d', { alpha: false })!;
     this.c.scale(host.width / W, host.height / H);
     this.backdrop();
-    sim.onWeapon = (u) => audio.weapon(u);
+    sim.queues.flat().forEach((id) => this.prepare(id));
     sim.onFx = (e) => {
       if (e.kind === 'banner' || e.kind === 'flare') announce(e.text!, e.color);
       if (e.kind === 'banner') return;
       if (e.kind === 'flare') {
         audio.duckBgm(0.14, 2100);
-        audio.play('xiu2.mp3', 1, 0.8);
-        audio.play('zhong.mp3', 1, 0.64);
       }
-      const t = e.to ?? e.from;
+      const t = e.signature ? e.from : (e.to ?? e.from);
       this.effects.push({
         ...e,
         x: X(e.from.x),
@@ -52,6 +59,8 @@ export class Battlefield {
   dispose() {
     this.sim.onFx = undefined;
     this.sim.onWeapon = undefined;
+    this.sim.onSound = undefined;
+    this.sim.onFoot = undefined;
   }
   ground(x: number, y: number) {
     const rect = this.host.getBoundingClientRect();
@@ -184,9 +193,11 @@ export class Battlefield {
       u = a.unit!,
       x = X(a.x),
       y = Y(a.z);
-    const phase = time * 6 + a.x;
-    const height = a.isFlying ? 1.18 + 0.11 * Math.sin(phase) : 0;
-    const z = y - height * 35 - (a.moving ? Math.abs(Math.sin(phase * 1.6)) * 4 : 0);
+    this.prepare(artId(a));
+    const animation = this.sheets.get(artId(a));
+    const phase = wingPhase(a);
+    const height = airbornePose(a) ? (a.isFlying ? 1.18 : 0.31) + 0.11 * Math.sin(phase - 0.47) : 0;
+    const z = y - height * 35 - (a.moving ? Math.abs(Math.sin((a.stride * Math.PI) / 2)) * 1.5 : 0);
     const tintColor = a.side ? '#ff7c63' : '#84eaff';
     this.oval(x, y, 24, 8, '#190f218c', a.isFlying ? undefined : tintColor);
     let { sheet, row } = spriteFor(u.kit, a.right);
@@ -195,7 +206,7 @@ export class Battlefield {
     const size = a.boss ? 100 : u.roleClass === 'tank' ? 82 : 72;
     const span = sheet.cols,
       walkCols = sheet.walkCols ?? 0;
-    const progress = Math.max(0, Math.min(0.999, 1 - a.swing / 0.45));
+    const progress = 0.48 + 0.519 * recovery(a);
     const stepIdx = Math.floor(a.stride);
     const frame =
       a.swing > 0
@@ -214,11 +225,28 @@ export class Battlefield {
                   : stepIdx % 2
           : 0;
     c.save();
-    c.translate(x, z + 6);
-    if (sheet.facesRight !== a.right) c.scale(-1, 1);
+    const p = a.swing > 0 ? 1 - recovery(a) : 0;
+    const thrust = (u.projectileKind ? -3 : 8) * p * p - 3 * a.windup;
+    const jolt = 3 * Math.sin((a.flash / 0.14) * Math.PI);
+    c.translate(x + a.lungeX * thrust + a.hitX * jolt, z + 4 + a.lungeZ * thrust + a.hitZ * jolt);
+    c.scale((animation || sheet.facesRight ? 1 : -1) * (a.turn >= 0 ? 1 : -1) * (0.43 + 0.57 * Math.abs(a.turn)), 1);
+    c.rotate(a.gait * 0.038 * Math.sin((a.stride * Math.PI) / 2));
     if (a.shield > 0) this.oval(0, -31, size * 0.46, size * 0.46, '#87e9ff30', '#a6eeff');
     if (a.flash > 0) c.filter = 'brightness(1.75)';
-    if (img) c.drawImage(img, frame * 192, row * 192, 192, 192, -size / 2, -size * 0.9, size, size);
+    if (animation) {
+      const tile = motionCell(a);
+      c.drawImage(
+        animation,
+        (tile % 8) * 192,
+        Math.floor(tile / 8) * 192,
+        192,
+        192,
+        -size / 2,
+        -size * 0.9,
+        size,
+        size,
+      );
+    } else if (img) c.drawImage(img, frame * 192, row * 192, 192, 192, -size / 2, -size * 0.9, size, size);
     else this.text(u.name.slice(0, 2), 0, -15, 20, tintColor);
     c.restore();
     const top = z - size * 0.79;

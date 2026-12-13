@@ -1,3 +1,4 @@
+import { isMounted } from '../engine/motion';
 import type { UnitDefinition } from '../types';
 
 export const tracks = [
@@ -7,161 +8,321 @@ export const tracks = [
   ['mm_march', '战车进行曲 · 皇家战棋'],
   ['bg_war', '战车恰恰 · 常规战斗'],
   ['getReward', '赏金首之战 · 首领战'],
-  ['xiu3', '战斗！ · 穿云箭冲锋'],
+  ['xiu3', '战斗 · 使用道具'],
   ['gu', '战车商店 · 荣誉军需'],
   ['mm_title', '标题序曲 · 阵营大殿'],
-  ['mm_noah', '诺亚之战 · 终局决战'],
+  ['mm_noah', '诺亚之战 · 留声机特选'],
 ];
-const files = [
-  'btn.mp3',
-  'click.mp3',
-  'xiu2.mp3',
-  'get_coin.wav',
-  'flower1.mp3',
-  'win.mp3',
-  'chuan.mp3',
-  'gugu.mp3',
-  'water.mp3',
-  'zhong.mp3',
-  'attack.mp3',
-  'attack2.mp3',
-  'attack_jian.mp3',
-  'attack_gong.mp3',
-  'attack_gun.mp3',
-  'gun_6.mp3',
-  'attack_mofa.wav',
-  'defeat_horn.mp3',
+const cues = [
+  'touch',
+  'turn',
+  'card',
+  'open',
+  'reward',
+  'deny',
+  'land',
+  'step',
+  'slash',
+  'heavy',
+  'bow',
+  'strike',
+  'siege',
+  'magic',
+  'frost',
+  'storm',
+  'breach',
+  'rally',
+  'flare',
+  'victory',
+  'loss',
+  'splash',
+  'cinder',
+  'icechip',
+  'volley',
+  'armor',
+  'hoof',
+  'gear',
+  'timber',
+  'wing',
+  'cloth',
+  'ward',
+  'surge',
+  'legion',
+  'blizzard',
+  'hush',
+  'harvest',
+  'ascend',
 ] as const;
-type Sample = typeof files[number];
-const notes = [1,1.122,1.26,1.498,1.682,2];
+type Cue = (typeof cues)[number];
+const gaps: Partial<Record<Cue, number>> = {
+  splash: 0.35,
+  cinder: 0.42,
+  icechip: 0.32,
+  volley: 0.28,
+  surge: 0.33,
+  legion: 0.43,
+  blizzard: 0.39,
+  hush: 0.35,
+  harvest: 0.4,
+  ascend: 0.3,
+  step: 0.116,
+  armor: 0.14,
+  hoof: 0.15,
+  gear: 0.19,
+  timber: 0.122,
+  wing: 0.29,
+  cloth: 0.142,
+  ward: 0.155,
+  land: 0.08,
+  bow: 0.083,
+  slash: 0.091,
+  strike: 0.072,
+  frost: 0.14,
+  magic: 0.13,
+  storm: 0.14,
+  siege: 0.18,
+  heavy: 0.13,
+  breach: 0.31,
+};
+const important = new Set<Cue>(['victory', 'loss', 'rally', 'breach', 'open', 'flare', 'reward']);
 let activeBgmElement: HTMLAudioElement | undefined;
 
 export class SymphonicAudioEngine {
-  private ctx?:AudioContext;
-  private master?:GainNode;
-  private music?:GainNode;
-  private player=new Audio();
-  private buffers=new Map<Sample,AudioBuffer>();
-  private pending=new Map<Sample,Promise<void>>();
-  private voices: {gain:GainNode;source?:AudioBufferSourceNode}[]=[];
-  private lastShot=new Map<Sample,number>();
-  private selected=-1;
-  private playSeq=0;
-  private timers=new Set<number>();
-  constructor(public muted:boolean, track:number){
-    if (activeBgmElement && activeBgmElement !== this.player) {
-      activeBgmElement.pause();
-      activeBgmElement.removeAttribute('src');
-      activeBgmElement.load();
-    }
+  private ctx?: AudioContext;
+  private master?: GainNode;
+  private music?: GainNode;
+  private player = new Audio();
+  private buffers = new Map<Cue, AudioBuffer>();
+  private pending = new Map<Cue, Promise<void>>();
+  private voices: { gain: GainNode; pan: StereoPannerNode; source?: AudioBufferSourceNode }[] = [];
+  private lastFoot = -1;
+  private last = new Map<Cue, number>();
+  private selected = -1;
+  private playSeq = 0;
+  onPlayback?: (index: number) => void;
+  get playingIndex() {
+    return this.muted || this.player.paused ? -1 : this.selected;
+  }
+  private count = 0;
+  private peak = 0;
+  private stereo = [0, 0];
+  constructor(
+    public muted: boolean,
+    track: number,
+  ) {
+    activeBgmElement?.pause();
     activeBgmElement = this.player;
-    this.player.loop=true;
-    this.player.preload='none';
+    this.player.loop = true;
+    const notify = () => this.onPlayback?.(this.playingIndex);
+    this.player.addEventListener('playing', notify);
+    this.player.addEventListener('pause', notify);
+    this.player.addEventListener('error', notify);
+    this.player.preload = 'none';
     this.playTrack(track);
-    window.addEventListener('pointerdown',this.unlock,true);
-    window.addEventListener('keydown',this.unlock,true);
-    document.addEventListener('visibilitychange',()=>{
-      if(!this.ctx) return;
-      if(document.hidden){this.player.pause();void this.ctx.suspend().catch(()=>{})}
-      else this.unlock();
+    window.addEventListener('pointerdown', this.unlock, true);
+    window.addEventListener('keydown', this.unlock, true);
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) {
+        this.player.pause();
+        void this.ctx.suspend().catch(() => {});
+      } else this.unlock();
     });
   }
-  private unlock=()=>{
-    if(!window.AudioContext || document.hidden) return;
-    if(!this.ctx){
-      const c=this.ctx=new AudioContext();
-      const limiter=c.createDynamicsCompressor();
-      limiter.threshold.value=-12;limiter.ratio.value=8;
-      this.master=c.createGain();this.master.gain.value=this.muted?0:.82;
+  private unlock = () => {
+    if (!window.AudioContext || document.hidden || this.muted || activeBgmElement !== this.player) return;
+    if (!this.ctx) {
+      const c = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
+      const limiter = c.createDynamicsCompressor();
+      limiter.threshold.value = -10;
+      limiter.knee.value = 8;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.16;
+      this.master = c.createGain();
+      this.master.gain.value = 0.83;
       this.master.connect(limiter).connect(c.destination);
-      this.music=c.createGain();this.music.gain.value=.48;
+      this.music = c.createGain();
+      this.music.gain.value = 0.46;
       c.createMediaElementSource(this.player).connect(this.music).connect(this.master);
-      for(let i=0;i<14;i++){
-        const gain=c.createGain();gain.connect(this.master);
-        this.voices.push({gain});
+      for (let i = 0; i < 24; i++) {
+        const gain = c.createGain(),
+          pan = c.createStereoPanner();
+        gain.connect(pan).connect(this.master);
+        this.voices.push({ gain, pan });
       }
-      for(const file of files) void this.load(file);
+      for (const cue of cues) void this.load(cue);
     }
-    if(this.ctx.state!=='running') void this.ctx.resume().catch(()=>{});
-    if(!this.muted && this.player.paused && this.selected>=0) void this.player.play().catch(()=>{});
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
+    if (this.player.paused && this.selected >= 0) this.resume(this.playSeq);
   };
-  private load(file:Sample){
-    let task=this.pending.get(file);
-    if(!task){
-      const dir=file==='defeat_horn.mp3'?'bgm':'sfx';
-      task=fetch(`./assets/${dir}/${file}`).then(r=>r.arrayBuffer())
-        .then(b=>this.ctx!.decodeAudioData(b)).then(b=>{this.buffers.set(file,b)})
-        .catch(()=>{this.pending.delete(file)});
-      this.pending.set(file,task);
+  private load(cue: Cue) {
+    let task = this.pending.get(cue);
+    if (!task) {
+      task = fetch('./assets/sfx/frontlines/' + cue + '.wav')
+        .then((r) => r.arrayBuffer())
+        .then((b) => this.ctx!.decodeAudioData(b))
+        .then((b) => {
+          this.buffers.set(cue, b);
+        })
+        .catch(() => {
+          this.pending.delete(cue);
+        });
+      this.pending.set(cue, task);
     }
     return task;
   }
-  toggle(){
-    this.muted=!this.muted;
-    if(this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted?0:.82,this.ctx.currentTime,.012);
-    if(this.muted) this.player.pause();
+  toggle() {
+    this.muted = !this.muted;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.83, this.ctx.currentTime, 0.012);
+    if (this.muted) this.player.pause();
     else this.unlock();
     return this.muted;
   }
-  playTrack(i:number){
-    if(!tracks[i] || i===this.selected) return;
-    this.selected=i;
-    const seq=++this.playSeq;
+  private resume(seq: number) {
+    if (!this.ctx || document.hidden || this.muted || seq !== this.playSeq) return;
+    void this.player
+      .play()
+      .then(() => {
+        // An earlier play() may settle after the same element has a new source.
+        if (seq === this.playSeq && (this.muted || document.hidden)) this.player.pause();
+      })
+      .catch(() => {});
+  }
+  playTrack(i: number) {
+    if (!tracks[i] || i === this.selected) return;
+    this.selected = i;
+    this.playSeq++;
     this.player.pause();
-    this.player.currentTime=0;
-    this.player.src='./assets/bgm/'+tracks[i][0]+'.mp3';
-    if(this.ctx && !document.hidden && !this.muted){
-      void this.player.play().then(()=>{
-        if(seq!==this.playSeq || this.muted) this.player.pause();
-      }).catch(()=>{});
+    this.player.src = './assets/bgm/' + tracks[i][0] + '.mp3';
+    if (this.music && this.ctx) {
+      const p = this.music.gain,
+        t = this.ctx.currentTime;
+      p.cancelScheduledValues(t);
+      p.setValueAtTime(0, t);
+      p.linearRampToValueAtTime(0.46, t + 0.23);
     }
+    this.resume(this.playSeq);
   }
-  duckBgm(volume=.16,ms=2800){
-    if(!this.music || !this.ctx)return;
-    const param=this.music.gain,t=this.ctx.currentTime;
-    param.cancelScheduledValues(t);
-    param.setTargetAtTime(volume,t,.045);
-    param.setTargetAtTime(.48,t+ms/1000,.22);
+  duckBgm(volume = 0.19, ms = 1500) {
+    if (!this.music || !this.ctx) return;
+    const p = this.music.gain,
+      t = this.ctx.currentTime;
+    p.cancelScheduledValues(t);
+    p.setTargetAtTime(volume, t, 0.032);
+    p.setTargetAtTime(0.46, t + ms / 1000, 0.2);
   }
-  play(file:Sample,rate=1,volume=.44){
-    const c=this.ctx;
-    if(!c || this.muted || document.hidden)return;
-    const buffer=this.buffers.get(file);
-    if(!buffer){
-      void this.load(file).then(()=>{if(this.buffers.has(file))this.play(file,rate,volume)});
+  play(cue: Cue, volume = 0.31, x = 0, variation = 0.04, delay = 0) {
+    const c = this.ctx;
+    if (!c || this.muted || document.hidden) return;
+    const buffer = this.buffers.get(cue);
+    if (!buffer) {
+      const at = performance.now();
+      void this.load(cue).then(() => {
+        if (this.buffers.has(cue) && performance.now() - at < 220) this.play(cue, volume, x, variation, delay);
+      });
       return;
     }
-    for(const voice of this.voices) {
-      if(voice.source) continue;
-      // Buffer sources are one-shot by WebAudio design. Reuse the gain graph.
-      const src=c.createBufferSource();
-      src.buffer=buffer;src.playbackRate.value=rate;
-      voice.gain.gain.value=volume;src.connect(voice.gain);
-      voice.source=src;
-      src.onended=()=>{src.disconnect();voice.source=undefined};
-      src.start();
-      break;
+    const start = c.currentTime + delay;
+    if (start - (this.last.get(cue) ?? -1) < (gaps[cue] ?? 0.044)) return;
+    // Reserve four voices for objectives, reward chimes and the result.
+    const voice = this.voices.find((v, i) => !v.source && (i < 20 || important.has(cue)));
+    if (!voice) return;
+    this.last.set(cue, start);
+    const src = c.createBufferSource(),
+      pan = Math.max(-0.72, Math.min(0.72, x * 0.085));
+    const active = this.voices.reduce((n, v) => n + Number(!!v.source), 0);
+    const mix = important.has(cue) ? 1 : 1 / Math.sqrt(1 + Math.max(0, active - 3) * 0.26);
+    voice.source = src;
+    src.buffer = buffer;
+    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * variation;
+    voice.gain.gain.value = volume * mix;
+    voice.pan.pan.value = pan;
+    src.connect(voice.gain);
+    src.onended = () => {
+      src.disconnect();
+      voice.source = undefined;
+    };
+    src.start(start);
+    this.count++;
+    this.peak = Math.max(this.peak, active + 1);
+    if (pan !== 0) this.stereo[Number(pan > 0)]++;
+  }
+  foot(u: UnitDefinition, x: number, bridge = false) {
+    if (!this.ctx || this.muted || document.hidden || u.isFlying || u.id === 248) return;
+    const time = this.ctx.currentTime;
+    if (time - this.lastFoot < 0.078) return;
+    const cue = bridge
+      ? 'timber'
+      : isMounted(u.id)
+        ? 'hoof'
+        : [124, 131, 150, 219, 232, 250].includes(u.id)
+          ? 'gear'
+          : u.roleClass === 'tank' || u.armorType === 'heavy'
+            ? 'armor'
+            : u.archetype === 'magic'
+              ? 'cloth'
+              : 'step';
+    if (time - (this.last.get(cue) ?? -1) < (gaps[cue] ?? 0)) return;
+    this.lastFoot = time;
+    this.play(cue, bridge ? 0.093 : cue === 'cloth' ? 0.059 : 0.074, x, 0.088);
+  }
+  ui(action: string) {
+    if (action === 'card' || action === 'mute' || action === 'arrow' || action === 'banner') return;
+    if (['launch', 'guide-fight', 'classic', 'choose-faction', 'switch', 'again'].includes(action))
+      this.play('open', 0.37);
+    else if (['detail', 'guide-talents', 'tab', 'map', 'tree', 'swap', 'equip', 'track'].includes(action))
+      this.play('turn', 0.25);
+    else this.play('touch', 0.24);
+  }
+  coins() {
+    this.play('reward', 0.32, 0, 0);
+  }
+  settle(win: boolean) {
+    this.duckBgm(0.16, 1800);
+    this.play(win ? 'victory' : 'loss', 0.48, 0, 0);
+  }
+  weapon(u: UnitDefinition | undefined, x: number, signature = false) {
+    if (signature && u?.rarity === 5) {
+      const spell = ({ 136: 'hush', 244: 'blizzard', 144: 'harvest', 145: 'ascend' } as const)[
+        u.id as 136 | 244 | 144 | 145
+      ];
+      if (spell) this.play(spell, 0.39, x, spell === 'blizzard' ? 0 : 0.027);
     }
+    if (signature && u?.id === 136) {
+      this.play('volley', 0.33, x);
+      return;
+    }
+    if (signature && u?.id === 144) this.play('icechip', 0.27, x, 0.06, 0.105);
+    if (signature && u?.id === 145) this.play('magic', 0.21, x, 0.04, 0.042);
+    const cue: Cue = !u
+      ? 'bow'
+      : u.frost
+        ? 'frost'
+        : u.zap
+          ? 'storm'
+          : u.projectileKind === 'siege'
+            ? 'siege'
+            : u.projectileKind === 'arrow'
+              ? 'bow'
+              : u.projectileKind
+                ? 'magic'
+                : u.roleClass === 'tank'
+                  ? 'heavy'
+                  : 'slash';
+    this.play(cue, !u ? 0.15 : cue === 'siege' ? 0.31 : 0.23, x, 0.087);
   }
-  private later(ms:number,fn:()=>void){
-    const t=window.setTimeout(()=>{this.timers.delete(t);fn()},ms);
-    this.timers.add(t);
-  }
-  coins(){
-    notes.forEach((r,i)=>this.later(i*92,()=>this.play('get_coin.wav',r,.36)));
-  }
-  settle(win:boolean){
-    this.duckBgm(.16,2800);
-    if(win){this.play('flower1.mp3');this.later(220,()=>this.play('win.mp3'))}
-    else this.play('defeat_horn.mp3');
-  }
-  weapon(unit?:UnitDefinition){
-    const kind=unit?.projectileKind;
-    const file:Sample=!unit?'attack_gong.mp3':kind==='siege'?(unit.attackType==='siege'?'gun_6.mp3':'attack_gun.mp3'):
-      kind==='arrow'?'attack_gong.mp3':kind?'attack_mofa.wav':unit.roleClass==='tank'?'attack2.mp3':unit.id%2?'attack_jian.mp3':'attack.mp3';
-    const now=performance.now();
-    if(now-(this.lastShot.get(file)??-Infinity)<100) return;
-    this.lastShot.set(file,now);
-    this.play(file,.94+Math.random()*.12,.17);
+  snapshot() {
+    return {
+      track: tracks[this.selected]?.[0],
+      playing: !this.player.paused,
+      muted: this.muted,
+      loaded: this.buffers.size,
+      played: this.count,
+      peakVoices: this.peak,
+      stereo: this.stereo,
+      context: this.ctx?.state,
+      time: this.player.currentTime,
+    };
   }
 }

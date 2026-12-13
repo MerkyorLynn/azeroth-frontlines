@@ -30,7 +30,8 @@
   gap: 4px;
 }
 /* One 384 × 576 cell per rarity. Keep the button clear even when selected. */
-button.unit.hs-card {
+button.unit.hs-card,
+.briefing .unit.hs-card {
   container-type: inline-size;
   appearance: none;
   display: block;

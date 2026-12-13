@@ -1,5 +1,15 @@
 import { FACTION_THEMES } from '../config/brand';
-import { STARTERS, ROSTER, UNITS, NEUTRAL_IDS, FACTION_STARTER_RED, DAY2_RED_ID, DAY3_RED_ID, archetypes } from '../data/units';
+import {
+  STARTERS,
+  ROSTER,
+  UNITS,
+  NEUTRAL_IDS,
+  FACTION_STARTER_RED,
+  FIRST_BATTLE_DECK,
+  DAY2_RED_ID,
+  DAY3_RED_ID,
+  archetypes,
+} from '../data/units';
 import { CARD_PRICE, MAX_LEVEL, SHARD_PRICE, TALENT_PRICE, shardCost } from '../data/economy';
 import { combatStats, levelAt, lit, tree } from '../data/talents';
 import { storageGet, storageSet } from '../platform/minigameAdapter';
@@ -11,6 +21,8 @@ export const DAILY_AD_LIMIT = 10,
   KEY = 'azeroth.frontlines.v4';
 export const AD_LIMIT_MESSAGE = '今日激励已达 10/10，明日零点重置。继续对战仍可获得全部基础奖励。';
 export type Placement = 'arrow' | 'double' | 'training';
+const firstSteps = ['choose', 'red', 'deck', 'ready', 'paused', 'talent', 'done'] as const;
+export type FirstStep = (typeof firstSteps)[number];
 type Context = { id?: number; report?: Report };
 type Day = {
   date: string;
@@ -88,6 +100,7 @@ function restore(storage: Storage, unlockAll: boolean) {
   return {
     faction: (s.faction === 'alliance' ? 'alliance' : 'horde') as FactionId,
     factionChosen: !!s.factionChosen,
+    firstStep: (firstSteps.includes(s.firstStep) ? s.firstStep : 'choose') as FirstStep,
     muted: !!s.muted,
     track: num(s.track, 9),
     loginDays: Math.max(num(s.loginDays), Array.isArray(s.days) ? s.days.length : 0),
@@ -228,7 +241,46 @@ export class PlayerStore {
       canClaimArrow: !this.day.arrow && adsWatchedToday < 10 && skyArrowCount < ARROW_CAP,
     };
   }
+  get canSwitch() {
+    return this.data.firstStep === 'talent' || this.data.firstStep === 'done';
+  }
+  get commander() {
+    return UNITS[FACTION_STARTER_RED[this.faction]];
+  }
+  beginGuide(f: FactionId) {
+    if (this.canSwitch || (this.data.firstStep !== 'choose' && f !== this.faction)) return;
+    this.data.faction = f;
+    this.data.factionChosen = true;
+    this.data.firstStep = 'red';
+    this.save();
+  }
+  acceptCommander() {
+    const faction = this.faction;
+    this.refresh();
+    if (this.faction !== faction || this.data.firstStep !== 'red') return '';
+    const { id, name } = this.commander;
+    const owned = this.army.cards[id].owned;
+    // Only the all-cards trial uses the daily shards. In progression the
+    // day-one general gift would otherwise grant the OTHER faction's leader.
+    let reward = '';
+    if (this.unlockAll && !this.day.gift) reward = this.claimGift(id);
+    else if (!owned) {
+      this.army.cards[id].owned = true;
+      reward = name + ' 已加入军团';
+    }
+    this.data.firstStep = 'deck';
+    this.save();
+    return reward;
+  }
+  pauseGuide() {
+    if (!['red', 'deck', 'ready'].includes(this.data.firstStep)) return;
+    // Skipping still honors the day-one starter, without spending the daily gift.
+    this.army.cards[this.commander.id].owned = true;
+    this.data.firstStep = 'paused';
+    this.save();
+  }
   switchFaction(f: FactionId) {
+    if (this.data.firstStep === 'talent' && f !== this.faction) this.data.firstStep = 'done';
     this.data.faction = f;
     this.data.factionChosen = true;
     const redId = FACTION_STARTER_RED[f];
@@ -252,24 +304,44 @@ export class PlayerStore {
     this.save();
     return true;
   }
+  recommendedDeck() {
+    const opening = FIRST_BATTLE_DECK[this.faction];
+    if (this.data.firstStep === 'deck' && opening.every((id) => this.army.cards[id].owned)) return [...opening];
+    const candidates = this.owned
+      .map((u) => {
+        const s = this.stats(u.id);
+        const score = Math.sqrt((s.finalHp * s.finalAtk * u.spawnCount) / s.interval) / Math.pow(u.elixirCost, 0.72);
+        return { u, score };
+      })
+      .sort((a, b) => b.score - a.score || a.u.id - b.u.id);
+    const cards: typeof this.roster = [];
+    const pick = (test: (unit: (typeof cards)[number]) => boolean) => {
+      if (cards.length >= 8) return;
+      const next = candidates.find(({ u }) => !cards.includes(u) && test(u));
+      if (next) cards.push(next.u);
+    };
+    // CombatSim deals in order. The green starters guarantee a playable
+    // front + back line within the initial five elixir in either faction.
+    pick((u) => u.roleClass === 'tank' && u.archetype === 'melee' && u.elixirCost <= 3);
+    pick((u) => u.canTargetAir && u.archetype === 'ranged' && u.elixirCost <= 2);
+    pick((u) => u.id === this.commander.id);
+    pick((u) => u.archetype === 'siege' && u.elixirCost <= 3);
+    for (const type of archetypes) {
+      if (!cards.some((u) => u.archetype === type)) pick((u) => u.archetype === type && u.elixirCost <= 5);
+    }
+    if (!cards.some((u) => u.roleClass === 'support')) pick((u) => u.roleClass === 'support' && u.elixirCost <= 4);
+    // Reserve a cheap cycle slot. Progression can lack flyers and support.
+    for (const cap of [3, 4, Infinity]) {
+      for (const { u } of candidates) {
+        if (cards.length >= 8) break;
+        if (u.elixirCost <= cap && !cards.includes(u)) cards.push(u);
+      }
+    }
+    return cards.map((u) => u.id);
+  }
   autoDeck() {
-    const candidates = this.owned;
-    const score = (u: (typeof candidates)[number]) => {
-      const s = this.stats(u.id);
-      return Math.sqrt((s.finalHp * s.finalAtk) / s.interval) / Math.pow(u.elixirCost, 0.72);
-    };
-    candidates.sort((a, b) => score(b) - score(a));
-    const ids = new Set<number>();
-    const pick = (test: (u: (typeof candidates)[number]) => boolean) => {
-      const unit = candidates.find(test);
-      if (unit && ids.size < 8) ids.add(unit.id);
-    };
-    for (const type of archetypes) pick((u) => u.archetype === type);
-    pick((u) => u.roleClass === 'tank');
-    pick((u) => u.elixirCost === 2);
-    pick((u) => u.canTargetAir && u.elixirCost <= 3);
-    for (const u of candidates) if (ids.size < 8) ids.add(u.id);
-    this.army.deck = [...ids];
+    this.army.deck = this.recommendedDeck();
+    if (this.data.firstStep === 'deck') this.data.firstStep = 'ready';
     this.save();
   }
   level(id: number) {
@@ -402,6 +474,9 @@ export class PlayerStore {
         d.arenaPoints += r.rewards.welcomeBonus;
         this.day.arenaPoints += r.rewards.welcomeBonus;
       }
+    }
+    if (!this.canSwitch && r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输') {
+      d.firstStep = 'talent';
     }
     a.matches++;
     this.day.matches++;

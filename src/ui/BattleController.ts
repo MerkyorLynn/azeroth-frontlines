@@ -1,7 +1,10 @@
+import { BattleCues } from './BattleCues';
+import { WIDTH, DEPTH, BRIDGE_X, screenX, screenZ, type Point } from '../engine/geometry';
 import { Battlefield } from '../engine/Battlefield';
-import { findArena, type ArenaId } from '../data/arenas';
+import { skyline } from './Expedition';
+import { ARENAS, findArena, type ArenaId } from '../data/arenas';
 import { Battlefield3D } from '../engine/Battlefield3D';
-import { CombatSim, type BattleOptions } from '../engine/CombatSim';
+import { BANNER, CombatSim, type BattleOptions } from '../engine/CombatSim';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
@@ -20,7 +23,12 @@ export class BattleController {
   private frames = 0;
   private accumulator = 0;
   private chosen = -1;
+  private cues: BattleCues;
+  private suggested = -1;
+  private openingLane = 0;
+  private markers: HTMLElement[] = [];
   private drag?: { x: number; y: number; id: number; ghost?: HTMLElement };
+  private aim?: Point;
   private settled = false;
   private hudAt = 0;
   fps = 0;
@@ -31,6 +39,7 @@ export class BattleController {
     private audio: SymphonicAudioEngine,
     private finish: (r: BattleSettlementReport) => void,
     private toast: (msg: string) => void,
+    guided = false,
   ) {
     this.sim = new CombatSim(store, opts);
     root.innerHTML = battleView(this.sim);
@@ -43,7 +52,52 @@ export class BattleController {
       this.host.replaceChildren(canvas);
       this.field = new Battlefield(canvas, this.sim, audio, toast);
     }
-    audio.playTrack(this.sim.mode === 'boss_raid' || this.sim.stage % 5 === 0 ? 5 : 4);
+    this.cues = new BattleCues(this.sim, this.host, root);
+    this.host.insertAdjacentHTML(
+      'beforeend',
+      `<svg class="aim" viewBox="0 0 ${WIDTH} ${DEPTH}" preserveAspectRatio="none" aria-hidden="true"></svg>`,
+    );
+    if (guided) {
+      this.suggested = 0;
+      this.markers = [-BRIDGE_X, BRIDGE_X].map((x) => {
+        const mark = document.createElement('i');
+        mark.className = 'opening-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        mark.hidden = true;
+        mark.style.left = screenX(x) * 100 + '%';
+        this.host.append(mark);
+        return mark;
+      });
+    }
+    if (this.sim.hasBanners)
+      this.host.insertAdjacentHTML(
+        'beforeend',
+        '<div class="lane-call ally" hidden></div><div class="lane-call enemy" hidden></div>',
+      );
+    this.sim.onWeapon = (u, x, signature) => audio.weapon(u, x, signature);
+    this.sim.onFoot = (unit, x, bridge) => audio.foot(unit, x, bridge);
+    const levels = {
+      land: 0.26,
+      surge: 0.33,
+      legion: 0.36,
+      ward: 0.22,
+      wing: 0.088,
+      strike: 0.14,
+      rally: 0.38,
+      breach: 0.47,
+      siege: 0.32,
+      flare: 0.41,
+    };
+    this.sim.onSound = (cue, x) => {
+      if (cue === 'bridge') {
+        audio.play((['splash', 'cinder', 'icechip'] as const)[this.sim.arena.mode], 0.096, x, 0.12);
+        return;
+      }
+      if (cue === 'flare' || cue === 'rally') this.music();
+      if (cue === 'breach' || cue === 'rally') audio.duckBgm(0.26, 740);
+      audio.play(cue, levels[cue], x, cue === 'rally' ? 0 : 0.08, cue === 'strike' ? 0.18 : 0);
+    };
+    this.music();
     const options = { signal: this.input.signal };
     this.host.addEventListener(
       'pointerup',
@@ -67,15 +121,24 @@ export class BattleController {
       'pointermove',
       (e) => {
         const d = this.drag;
+        if (!d && e.pointerType === 'mouse' && this.chosen >= 0) {
+          this.preview(this.field.ground(e.clientX, e.clientY));
+          return;
+        }
         if (!d || d.id !== e.pointerId) return;
         if (!d.ghost && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) {
           d.ghost = this.el('.hand .selected').cloneNode(true) as HTMLElement;
           d.ghost.classList.add('ghost');
+          d.ghost.setAttribute('aria-hidden', 'true');
+          d.ghost.removeAttribute('data-action');
+          d.ghost.tabIndex = -1;
           this.el('.hand').append(d.ghost);
         }
         if (d.ghost) {
-          d.ghost.style.transform = `translate(${e.clientX - 34}px,${e.clientY - 43}px)`;
-          this.field?.hover(e.clientX, e.clientY);
+          const point = this.field.ground(e.clientX, e.clientY);
+          d.ghost.hidden = !!point;
+          d.ghost.style.transform = `translate(${e.clientX - 26}px,${e.clientY - 96}px)`;
+          this.preview(point);
         }
       },
       options,
@@ -100,39 +163,79 @@ export class BattleController {
     this.hud();
     this.frame = requestAnimationFrame(this.run);
   }
+  private music() {
+    const s = this.sim;
+    this.audio.playTrack(s.itemUsed ? 6 : s.boss ? 5 : 4);
+  }
   private el(selector: string) {
     return this.root.querySelector<HTMLElement>(selector)!;
+  }
+  private preview(p?: Point) {
+    this.aim = p;
+    const svg = this.el('.aim');
+    if (!p || this.chosen < 0) {
+      if (svg.childElementCount) svg.replaceChildren();
+      return;
+    }
+    const { valid, range, pulled } = this.sim.preview(this.chosen, p);
+    const x = screenX(p.x) * WIDTH,
+      z = screenZ(p.z) * DEPTH;
+    svg.style.color = valid ? '#73ffdf' : '#ff7755';
+    svg.innerHTML = `<circle cx="${x}" cy="${z}" r="${range}" stroke-dasharray=".28 .2" />
+      <rect x="${x - 0.5}" y="${z - 0.5}" width="1" height="1" rx=".12"/>
+      ${pulled
+        .map((a) => {
+          const dx = screenX(a.x) * WIDTH,
+            dz = screenZ(a.z) * DEPTH - (a.isFlying ? 3.9 : 2.55);
+          return `<path d="M${x} ${z}L${dx} ${dz}"/><text x="${dx}" y="${dz}">!</text>`;
+        })
+        .join('')}`;
   }
   private cancelDrag() {
     this.drag?.ghost?.remove();
     this.drag = undefined;
-    this.field?.hover();
+    this.preview();
   }
   private select(slot: number) {
     if (this.sim.energy < UNITS[this.sim.queue[slot]].elixirCost) {
+      this.audio.play('deny');
       this.toast('圣水不足');
       this.chosen = -1;
-    } else this.chosen = slot;
+    } else {
+      this.audio.play('card');
+      this.chosen = slot;
+    }
     this.hud();
   }
   private place(x: number, y: number) {
     const p = this.field.ground(x, y);
     if (!p) return;
     if (this.chosen >= 0) {
-      if (this.deploy(this.chosen, p.x, p.z)) {
-        this.audio.play('chuan.mp3');
-      } else this.toast('请部署在我方草地或已破塔的河对岸');
+      if (!this.deploy(this.chosen, p.x, p.z)) {
+        this.audio.play('deny');
+        this.toast('请部署在我方草地或已破塔的河对岸');
+      }
     } else this.toast('请先选择出战卡牌');
   }
   deploy(slot: number, x: number, z: number) {
     if (this.settled || !this.sim.deploy(slot, x, z)) return false;
+    if (this.suggested >= 0) {
+      this.suggested = slot === this.suggested && slot < 2 ? slot + 1 : -1;
+      this.openingLane = x < 0 ? -1 : 1;
+      if (this.suggested < 0) {
+        this.markers.forEach((mark) => mark.remove());
+        this.markers = [];
+      }
+    }
     this.chosen = -1;
+    this.preview();
     this.refresh();
     return true;
   }
   switchMap(id: ArenaId) {
     this.sim.arena = findArena(id);
     this.el('#arena-title').textContent = this.sim.arena.name;
+    (this.el('.backdrop') as HTMLImageElement).src = skyline(ARENAS.indexOf(this.sim.arena));
     if (this.field instanceof Battlefield3D) this.field.sync();
     return this.graphics();
   }
@@ -142,9 +245,12 @@ export class BattleController {
   action(a: string, i: number) {
     if (this.settled) return;
     if (a === 'exit') this.settle(false, '认输');
+    if (a === 'banner') {
+      if (!this.sim.useBanner(0, i)) this.toast('先把地面部队部署到' + (i < 0 ? '左' : '右') + '桥前');
+      this.hud();
+    }
     if (a === 'arrow') {
       if (!this.sim.fireSkyArrow()) this.toast('本场已使用或箭袋已空');
-      else this.audio.playTrack(6);
       this.hud();
     }
     if (a === 'card' && i >= 0 && i < 4) this.select(i);
@@ -163,11 +269,58 @@ export class BattleController {
     const arrow = this.el('#arrow') as HTMLButtonElement;
     arrow.disabled = s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount;
     arrow.textContent = s.usedSkyArrowThisMatch ? '本局已用' : '一支穿云箭 ×' + s.store.data.skyArrowCount;
-    this.el('#guide').textContent =
-      this.chosen >= 0 ? UNITS[s.queue[this.chosen]].name + ' · 选择落点' : '点选或拖动卡牌';
+    let guide = '点选或拖动卡牌';
+    if (s.hasBanners) {
+      const own = s.banners[0];
+      const wait = Math.ceil(own.ready - s.elapsed);
+      let available = 0;
+      this.root.querySelectorAll<HTMLButtonElement>('.signal').forEach((btn) => {
+        const n = s.units.filter((a) => s.rallyable(a, 0, Number(btn.dataset.value))).length;
+        available += n;
+        btn.disabled = wait > 0;
+        btn.classList.toggle('ready', n > 0 && wait <= 0);
+        btn.querySelector('b')!.textContent = wait > 0 ? '' : n ? String(n) : '';
+      });
+      guide = wait > 0 ? '冲锋旗 · ' + wait + 's' : available ? '点击亮旗冲锋' : '桥头部署地面兵';
+      for (const side of [0, 1] as const) {
+        const signal = s.banners[side],
+          marker = this.el(side ? '.lane-call.enemy' : '.lane-call.ally');
+        marker.hidden = signal.until <= s.elapsed;
+        if (!marker.hidden) {
+          marker.style.left = (signal.lane < 0 ? 10 : 90) + '%';
+          marker.textContent = (side ? '敌' : '我') + '方 ' + Math.ceil(signal.until - s.elapsed) + 's';
+        }
+      }
+      if (own.until > s.elapsed) guide = own.scored ? '已渡河' : '过桥支援 ' + BANNER.support;
+    }
+    guide = this.cues.update(guide);
+    const coaching = this.suggested >= 0 && (this.chosen < 0 || this.chosen === this.suggested);
+    if (coaching) {
+      const next = UNITS[s.queue[this.suggested]];
+      if (this.chosen >= 0) guide = this.openingLane ? '点光圈，跟上前排' : '点任一光圈，部署前排';
+      else if (s.energy < next.elixirCost) guide = '攒到 ' + next.elixirCost + ' 费出统帅，也可先防守';
+      else guide = ['先选前排', '再选援护', '派出统帅'][this.suggested] + ' · ' + next.name;
+    } else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
+    const label = this.el('#guide');
+    label.classList.toggle('coaching', coaching);
+    if (label.textContent !== guide) label.textContent = guide;
+    this.markers.forEach((mark, i) => {
+      const show = coaching && this.chosen >= 0 && (!this.openingLane || this.openingLane === (i ? 1 : -1));
+      if (mark.hidden === show) {
+        mark.hidden = !show;
+        if (show) mark.style.top = screenZ([2.8, 4.6, 4][this.suggested]) * 100 + '%';
+      }
+    });
+    this.el('.duel').classList.toggle('double', s.elapsed >= 60);
+    this.el('.duel').classList.toggle('overtime', s.overtime);
+    this.el('.duel').classList.toggle('full', s.energy >= 10);
     this.root.querySelectorAll<HTMLButtonElement>('.hand button:not(.ghost)').forEach((btn, i) => {
       btn.classList.toggle('short', s.energy < UNITS[s.queue[i]].elixirCost);
       btn.classList.toggle('selected', i === this.chosen);
+      btn.classList.toggle(
+        'suggested',
+        coaching && this.chosen < 0 && i === this.suggested && s.energy >= UNITS[s.queue[i]].elixirCost,
+      );
     });
   }
   private run = (now: number) => {
@@ -196,6 +349,7 @@ export class BattleController {
     this.field.render(now * 0.001, dt);
     if (now > this.hudAt && this.sim.phase === 'combat') {
       this.hudAt = now + 140;
+      if (this.aim) this.preview(this.aim);
       this.hud();
     }
     this.frame = requestAnimationFrame(this.run);

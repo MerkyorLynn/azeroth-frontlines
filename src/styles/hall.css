@@ -1,79 +1,317 @@
 .hall {
-  height:100%;position:relative;isolation:isolate;
-  background:linear-gradient(112deg,#8c2819 5%,#281421 48%,#173f80 85%);
-  color:var(--cream);text-align:center;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff6df;
+  background: #10182a;
+  text-align: center;
 }
-.hall .panorama,.hall .edge {position:absolute;inset:0;z-index:-2}
-.hall .panorama{background:var(--art-hall,none) center 54%/cover no-repeat}
-.hall .edge {
-  background:radial-gradient(ellipse at 50% 4%,#180d1cc7,transparent 44%),
-  linear-gradient(#060513af 0,transparent 34%,transparent 53%,#10081650 63%,#06050de8 100%),
-  radial-gradient(ellipse at center,transparent 54%,#1008159c);
-  z-index:-1;
+.hall .panorama,
+.hall .veil,
+.cinders {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-.hall .edge::after{
-  content:"";position:absolute;inset:clamp(8px,1.3vw,18px);border:1px solid #ffcb687d;
-  box-shadow:0 0 0 4px #0f060944,0 0 0 5px #ffe0a029,inset 0 0 40px #15060c57;
+.hall .panorama {
+  z-index: -3;
+  background: url('/assets/ui/commanders-wide.webp') 50% 42% / cover;
+  transition: transform 1s cubic-bezier(0.2, 0.7, 0.1, 1);
 }
-.hall .sound{position:absolute;right:max(34px,3.2vw);top:max(34px,4vh);background:linear-gradient(#2e2633,#0c0b14);z-index:10}
-.corners{position:absolute;inset:clamp(8px,1.3vw,18px);pointer-events:none}
-.corners i{position:absolute;width:62px;aspect-ratio:1;background:linear-gradient(135deg,#a06621,#ffe79b 35%,#673412 65%,#f4bb5e);
-  clip-path:polygon(0 0,100% 0,79% 6%,31% 6%,21% 12%,37% 25%,25% 37%,12% 21%,6% 31%,6% 79%,0 100%)}
-.corners i:first-child{top:0;left:0}
-.corners i:nth-child(2){top:0;right:0;transform:rotate(90deg)}
-.corners i:nth-child(3){bottom:0;right:0;transform:rotate(180deg)}
-.corners i:last-child{bottom:0;left:0;transform:rotate(270deg)}
-.wordmark{position:absolute;top:clamp(32px,7.2vh,100px);left:0;right:0;pointer-events:none;filter:drop-shadow(0 5px 9px #170714ab)}
-.wordmark h1{
-  position:relative;line-height:1.3;font-size:clamp(48px,min(7.2vw,11.4vh),130px);
-  letter-spacing:.066em;text-indent:.066em;color:#532615;
-  -webkit-text-stroke:.065em #29100b;
-  text-shadow:0 .055em 0 #512109,0 .078em 0 #ffb145,0 .12em .1em #000;
+.hall .veil {
+  z-index: -2;
+  background:
+    linear-gradient(#070a1f47, transparent 37%, transparent 58%, #07091570 78%, #060715f5),
+    radial-gradient(ellipse at 50% 14%, #0a132e66, transparent 36%);
 }
-.wordmark h1::before{
-  content:attr(data-text);position:absolute;inset:0;
-  background:linear-gradient(#fffef5 9%,#fff6c6 27%,#ffd576 49%,#f7ac3b 52%,#fff0a6 79%,#fb9939 89%);
-  background-clip:text;color:transparent;text-shadow:none;-webkit-text-stroke:1px #fff2bb;
+.hall .veil::before,
+.hall .veil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.55s;
+  background: linear-gradient(100deg, #ff654525 5%, transparent 48%, #090d2966);
 }
-.ornament,.inscription {display:flex;align-items:center;justify-content:center;gap:16px}
-.ornament i,.inscription::before,.inscription::after{
-  content:"";display:block;width:clamp(35px,8vw,120px);height:5px;
-  background:linear-gradient(to right,transparent,#f4af43 68%,#fff5b7);
-  clip-path:polygon(0 50%,79% 28%,90% 0,100% 50%,90% 100%,79% 72%);
+.hall .veil::after {
+  background: linear-gradient(-100deg, #58ceff26 5%, transparent 48%, #10082077);
 }
-.ornament i:last-child,.inscription::after{transform:scaleX(-1)}
-.ornament b{display:block;width:14px;height:14px;transform:rotate(45deg);border:2px solid #ffd076;box-shadow:0 0 10px #ff971e; background:linear-gradient(120deg,#ffffd3,#ffa51c 51%,#933800)}
-.inscription{font:900 17px/1.35 var(--serif);letter-spacing:.14em;text-shadow:0 2px 3px #200610,0 0 9px #000}
-.wordmark .inscription{font-size:clamp(20px,2.45vw,38px);letter-spacing:.45em;text-indent:.45em;color:#fff2bd}
-.choose{position:absolute;bottom:max(5.5vh,30px);width:100%;display:grid;justify-items:center;gap:clamp(10px,2.4vh,30px)}
-.choose .inscription{font-size:clamp(19px,2vw,31px);color:#ffe3a4}
-.choose>small{color:#f4d9ae;letter-spacing:.12em;text-shadow:0 1px 4px #000}
-.choices{display:flex;gap:clamp(20px,5vw,100px);width:min(86vw,1100px)}
-button.choice{
-  flex:1;display:flex;align-items:center;justify-content:center;gap:4%;padding:clamp(12px,2vh,27px) 12px;
-  border:2px solid #ffe3a0;border-radius:12px;background:
-    linear-gradient(#ffc74f24,#fff0 46%,#1a000433 49%,#20040a56),
-    radial-gradient(ellipse,#c9331e,#75130f 62%,#320e10 100%);
-  box-shadow:0 0 0 2px #401a0c,0 0 0 4px #b77c35,0 0 0 6px #220e0b,0 9px 15px #000d,
-    inset 0 0 0 3px #5f300d,inset 0 0 0 4px #ffc97f77,inset 0 0 24px #160a15;
+.hall:has(.horde:is(:hover, :focus-visible, :active)) .veil::before,
+.hall:has(.alliance:is(:hover, :focus-visible, :active)) .veil::after {
+  opacity: 1;
 }
-button.choice.alliance{background:linear-gradient(#a2deff29,#fff0 46%,#05143045 49%,#020d2455),
-  radial-gradient(ellipse,#236bc8,#103e8b 62%,#091843)}
-.choice strong{display:block;color:#ffe6a7;font-size:clamp(24px,2.6vw,40px);letter-spacing:.14em;margin-bottom:4px}
-.choice small{color:#ffeccc;font-size:clamp(11px,1vw,15px)}
-.choice .crest{width:clamp(54px,6vw,92px)}
-.chevron{display:block;width:15px;height:15px;transform:rotate(-45deg);border-right:3px solid #ffcd6b;border-bottom:3px solid #ffcd6b;box-shadow:2px 2px 0 #3c1a07}
-@media(max-aspect-ratio:1/1){
-  .hall .panorama{background-size:154% 58%;background-position:center 39%;mask-image:linear-gradient(transparent 16%,black 29%,black 59%,transparent 73%)}
-  .wordmark{top:10%}
-  .hall .sound{right:20px;top:20px;width:32px;height:32px}
-  .wordmark h1{font-size:10.6vw}
-  .wordmark .inscription{font-size:4.6vw}
-  .choices{gap:15px;width:89%}
-  button.choice{flex-direction:column;padding:12px 6px;gap:3px}
-  .choice .crest{width:52px}
-  .choice strong{font-size:clamp(17px,5.1vw,28px)}
-  .choice small{display:block;max-width:11em;line-height:1.45;text-wrap:balance}
-  .chevron{display:none}
-  .choose{gap:12px}
+.hall:has(.horde:hover) .panorama {
+  transform: scale(1.032) translateX(1.1%);
+}
+.hall:has(.alliance:hover) .panorama {
+  transform: scale(1.032) translateX(-1.1%);
+}
+.cinders {
+  z-index: -1;
+}
+.cinders i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 60%;
+  color: #ffae57;
+  background: currentColor;
+  box-shadow:
+    0 0 5px 1px,
+    0 0 13px;
+  animation: loft 8s ease-in-out infinite;
+}
+.cinders i:nth-child(3n) {
+  width: 1.5px;
+  height: 1.5px;
+  animation-duration: 6s;
+}
+.cinders i:nth-child(4n) {
+  color: #bfe9ff;
+  animation-duration: 11s;
+}
+@keyframes loft {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  28%,
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(var(--wind), -29vh);
+  }
+}
+.hall button.sound {
+  position: absolute;
+  right: max(18px, 3vw);
+  top: max(18px, 4vh, env(safe-area-inset-top));
+  background: #090e213f;
+  border: 1px solid #ffeecc52;
+  color: #fff4dc;
+  box-shadow: none;
+}
+.wordmark {
+  position: absolute;
+  top: 8%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  animation: reveal 0.85s ease-out;
+}
+.hall-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  color: #f8d6a0;
+}
+.hall-star::before,
+.hall-star::after {
+  content: '';
+  width: clamp(64px, 8vw, 155px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.hall-star::after {
+  transform: rotate(180deg);
+}
+.hall-star i {
+  width: clamp(21px, 2.1vw, 40px);
+  aspect-ratio: 1;
+  background: linear-gradient(118deg, #c68748, #fffbe6, #cf9556);
+  clip-path: polygon(
+    50% 0,
+    58% 34%,
+    82% 18%,
+    66% 42%,
+    100% 50%,
+    66% 58%,
+    82% 82%,
+    58% 66%,
+    50% 100%,
+    42% 66%,
+    18% 82%,
+    34% 58%,
+    0 50%,
+    34% 42%,
+    18% 18%,
+    42% 34%
+  );
+}
+.hall .wordmark h1,
+#boot-splash .boot-title {
+  font: 900 min(6vw, 10vh) / 1.36 var(--serif);
+  letter-spacing: 0.07em;
+  text-indent: 0.07em;
+  background: linear-gradient(174deg, #fff8db 23%, #fffdf8 47%, #edc789 76%, #f5d9ac);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 8px #080816ad);
+}
+.hall .wordmark p {
+  font:
+    500 clamp(9px, 1vw, 17px) / 1.4 Georgia,
+    serif;
+  letter-spacing: 0.52em;
+  text-indent: 0.52em;
+  color: #ffe9bd;
+  margin: 0.35em 0;
+  text-shadow: 0 1px 6px #040a1f;
+}
+.choose {
+  position: absolute;
+  bottom: max(4.6%, env(safe-area-inset-bottom));
+  width: 100%;
+}
+.choices {
+  display: flex;
+  justify-content: space-between;
+  width: min(82%, 1490px);
+  margin: auto;
+}
+.choose > small {
+  display: flex;
+  gap: 1.2em;
+  justify-content: center;
+  align-items: center;
+  color: #e1e1e9cf;
+  font-size: clamp(11px, 0.97vw, 16px);
+  letter-spacing: 0.1em;
+  margin-top: 3.4vh;
+}
+.choose > small i {
+  width: 4px;
+  height: 4px;
+  background: #ffe7ba;
+  transform: rotate(45deg);
+}
+.hall button.choice {
+  --fire: #ff7768;
+  --base: #6c1c32;
+  font-weight: 500;
+  display: grid;
+  justify-items: center;
+  gap: 1.2vh;
+  padding: 0;
+  background: none;
+  width: clamp(172px, 24vw, 371px);
+  box-shadow: none;
+  border: none;
+  text-shadow:
+    0 2px 8px #000,
+    0 0 15px #000;
+  color: #fff7df;
+}
+.hall button.choice.alliance {
+  --base: #184578;
+  --fire: #78ccff;
+}
+.allegiance {
+  display: grid;
+  gap: 0.35em;
+}
+.choice strong {
+  font-size: clamp(22px, min(3.2vw, 5vh), 56px);
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+}
+.choice small {
+  font-size: clamp(12px, 1vw, 17px);
+  color: #ffffffe3;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+}
+.standard {
+  display: none;
+}
+.choice .join {
+  width: 90%;
+  padding: 1.08em 0.5em;
+  margin-top: 0.45em;
+  background: linear-gradient(90deg, transparent, var(--base) 21%, var(--base) 79%, transparent);
+  position: relative;
+  letter-spacing: 0.18em;
+  font-size: clamp(13px, 1.17vw, 20px);
+  transition:
+    transform 0.4s,
+    filter 0.4s;
+}
+.join::before,
+.join::after {
+  position: absolute;
+  content: '';
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--fire), #ffe6b8, var(--fire), transparent);
+}
+.join::after {
+  top: auto;
+  bottom: 0;
+}
+.join i {
+  display: inline-block;
+  width: 0.54em;
+  height: 0.54em;
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg) translate(-15%, -15%);
+  margin-left: 0.7em;
+}
+.choice:is(:hover, :focus-visible, :active) .join {
+  transform: translateY(-3px) scale(1.055);
+  filter: drop-shadow(0 0 14px var(--fire));
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .hall .panorama {
+    background-image: url('/assets/ui/commanders-tall.webp');
+    background-position: center 46%;
+  }
+  .wordmark {
+    top: 10%;
+  }
+  .hall .wordmark h1,
+  #boot-splash .boot-title {
+    font-size: 10.4vw;
+  }
+  .hall .wordmark p {
+    font-size: 2.45vw;
+  }
+  .hall button.choice {
+    width: 48%;
+  }
+  .choices {
+    width: 98%;
+  }
+  .choice strong {
+    font-size: clamp(23px, 6.5vw, 44px);
+  }
+  .choose {
+    bottom: max(4vh, env(safe-area-inset-bottom));
+  }
+  .choose > small {
+    font-size: clamp(10px, 2.7vw, 15px);
+    margin-top: 2.8vh;
+  }
+}
+@media (max-height: 530px) {
+  .wordmark {
+    top: 3%;
+  }
+  .choice .join {
+    padding: 0.6em;
+    margin: 0;
+  }
+  .choose > small {
+    margin-top: 1vh;
+  }
 }

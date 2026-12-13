@@ -1,0 +1,296 @@
+import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
+import { poseCount } from '../data/motionLayout';
+import { StudyRenderer } from './StudyRenderer';
+import { motionImage, velocityFor, hasWingBeat } from '../engine/motion';
+import { labels, rarityNames, UNITS } from '../data/units';
+import { SKILLS } from '../data/skills';
+import { skyline } from './Expedition';
+import { portrait } from './common';
+
+const cast = Object.values(UNITS).sort((a, b) => b.rarity - a.rarity || a.id - b.id);
+const names = ['连贯', '行进', '普攻', '待机', '受击', '落地', '转身', '技能'];
+const frames = (start: number, n: number) => Array.from({ length: n }, (_, i) => i + start);
+const walk = frames(0, 16),
+  attack = frames(16, 16),
+  idle = frames(32, 8),
+  hit = frames(40, 4),
+  land = frames(44, 4);
+function tracks(id: number) {
+  const rarity = UNITS[id].rarity;
+  const pivot = frames(48, 8),
+    skill = frames(56, 16),
+    end = rarity >= 4 ? frames(72, 12) : [];
+  const entry = rarity === 5 ? frames(84, 16) : [];
+  const all = [...entry, ...idle, ...walk, ...pivot, ...attack, ...hit, ...land, ...skill, ...end];
+  return [all, walk, attack, idle, hit, entry.length ? entry : land, pivot, [...skill, ...end]];
+}
+const speeds = [1, 0.5, 0.25];
+const control = (id: string, content: string, label: string) =>
+  `<button type="button" data-study="${id}" aria-label="${label}">${content}</button>`;
+const namesOf = (id: number) => (UNITS[id].isNeutral ? '中立' : UNITS[id].faction === 'horde' ? '部落' : '联盟');
+
+export function rehearsal(start: number) {
+  return `<div class="rehearsal" data-unit="${start}">
+    <div class="theater">
+      <div class="study-caption"><small>演 武 场</small><h2></h2><p></p></div>
+      <div class="pediment"></div>
+      <canvas width="192" height="192" aria-label="角色动作"></canvas>
+      <span class="study-loading" role="status">准备动作</span>
+      ${control('prev', '‹', '上一个角色')}${control('next', '›', '下一个角色')}
+      <div class="study-meta"><span></span><i></i><span></span></div>
+    </div>
+    <div class="director">
+      <div class="study-controls">${names.map((n, i) => control(String(i), n, n)).join('')}</div>
+      <div class="timeline">
+        ${control('play', '暂停', '暂停')}
+        ${control('back', '‹', '上一帧')}
+        <input type="range" aria-label="动作进度" min="0" max="${poseCount(UNITS[start].rarity) - 1}" value="0" step="1">
+        ${control('forward', '›', '下一帧')}<output></output>
+        ${control('speed', '1×', '切换速度')}
+      </div>
+      <div class="study-cast"><label>选择角色<select aria-label="选择角色">${cast.map((u) => `<option value="${u.id}"${start === u.id ? ' selected' : ''}>${namesOf(u.id)} · ${u.name}</option>`).join('')}</select></label>
+      <div class="portraits"></div></div>
+    </div></div>`;
+}
+
+export function startRehearsal(host: HTMLElement, start: number, audio: SymphonicAudioEngine) {
+  const stage = host.querySelector<HTMLElement>('.rehearsal')!;
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) => stage.querySelector<T>(selector)!;
+  const btn = (key: string) => find<HTMLButtonElement>('[data-study="' + key + '"]');
+  const canvas = find<HTMLCanvasElement>('canvas'),
+    ctx = canvas.getContext('2d')!;
+  const select = find<HTMLSelectElement>('select');
+  const slider = find<HTMLInputElement>('input');
+  const info = find('output');
+  const loading = find('.study-loading');
+  let gpu: StudyRenderer | undefined,
+    hasFlow = false;
+  if (typeof WebGL2RenderingContext !== 'undefined')
+    try {
+      gpu = new StudyRenderer();
+      canvas.after(gpu.element);
+    } catch {
+      /* The original frame canvas works without WebGL2. */
+    }
+  const showFlow = (value: boolean) => {
+    if (gpu && gpu.element.hidden === value) gpu.element.hidden = !value;
+    if (canvas.hidden !== value) canvas.hidden = value;
+  };
+  let image: HTMLImageElement | undefined,
+    active = start,
+    version = 0,
+    stopped = false;
+  let cycles = tracks(start);
+  let mode = 0,
+    cursor = 0,
+    speed = 0,
+    frame = 0,
+    ts = 0,
+    elapsed = 0;
+  let playing = matchMedia('(prefers-reduced-motion:no-preference)').matches;
+  const playback = () => {
+    const text = playing ? '暂停' : '播放';
+    btn('play').textContent = text;
+    btn('play').setAttribute('aria-label', text);
+    ts = 0;
+    elapsed = 0;
+  };
+  function draw(sounds = false, sub = 0) {
+    const u = UNITS[active],
+      sequence = cycles[mode],
+      k = sequence[cursor];
+    if (sounds && image) {
+      if (k === 22 || k === 62) audio.weapon(u, 0, k === 62);
+      if (k === 45 || k === 93) audio.play('land', 0.2);
+      if (k === 0 && hasWingBeat(u.id)) audio.play('wing', 0.108);
+      if (k === 0 || k === 8) audio.foot(u, 0);
+    }
+    if (sub === 0) {
+      slider.value = String(cursor);
+      info.textContent = cursor + 1 + ' / ' + sequence.length;
+      stage.dataset.pose = String(k);
+    }
+    if (!image) return;
+    const hovering = u.isFlying || u.id === 248;
+    const inFlow = gpu && playing && hasFlow;
+    const next = sequence[(cursor + 1) % sequence.length];
+    const adjacent =
+      k === 15
+        ? next === 0
+        : k === 39
+          ? next === 32
+          : next === k + 1 && !(k >= 40 && k < 48) && ![21, 31, 55, 61, 71, 83, 99].includes(k);
+    const phase = k + (inFlow && adjacent ? Math.min(0.999, sub) : 0);
+    const wing = hovering ? 15 + Math.sin(((phase % 16) * Math.PI) / 8) * 5 : 0;
+    const h = (k >= 84 ? 24 * Math.max(0, 1 - ((phase - 84) / 9) ** 2) : k === 44 ? 14 : 0) + wing;
+    const strike = k >= 62 ? 62 : 22;
+    const release = k >= strike && k < strike + 10 ? Math.pow(1 - (phase - strike) / 10, 2) : 0;
+    const reach = release * (u.projectileKind ? -7 : 11);
+    if (inFlow && gpu) {
+      showFlow(true);
+      gpu.draw(phase, reach * 0.52, -h * 0.52);
+      return;
+    }
+    showFlow(false);
+    ctx.clearRect(0, 0, 192, 192);
+    ctx.drawImage(
+      image,
+      (k % 8) * 192,
+      Math.floor(k / 8) * 192,
+      192,
+      192,
+      Math.round(reach * 0.52),
+      Math.round(-h * 0.52),
+      192,
+      192,
+    );
+  }
+  function tick(now: number) {
+    if (stopped || !stage.isConnected) return;
+    if (playing && image && !document.hidden) {
+      const k = cycles[mode][cursor];
+      const duration =
+        k < 16
+          ? 47
+          : k < 32
+            ? 37
+            : k < 40
+              ? 128
+              : k < 44
+                ? 43
+                : k < 48
+                  ? 54
+                  : k < 56
+                    ? 30
+                    : k < 72
+                      ? 36
+                      : k < 84
+                        ? 31
+                        : 24;
+      const hold = [2, 4, 5, 6, 7].includes(mode) && cursor === cycles[mode].length - 1 ? 300 : 0;
+      elapsed += (ts ? Math.min(80, now - ts) : 0) * speeds[speed];
+      if (elapsed >= duration + hold) {
+        elapsed -= duration + hold;
+        cursor = (cursor + 1) % cycles[mode].length;
+        draw(true);
+      } else if (hasFlow && elapsed < duration) draw(false, elapsed / duration);
+    }
+    ts = now;
+    frame = requestAnimationFrame(tick);
+  }
+
+  const neighbor = (offset: number) => {
+    const current = cast.findIndex((u) => u.id === active);
+    return cast[(current + offset + cast.length) % cast.length];
+  };
+  function choose(id: number) {
+    const u = UNITS[id],
+      stamp = ++version;
+    active = id;
+    cycles = tracks(id);
+    slider.max = String(cycles[mode].length - 1);
+    cursor = 0;
+    elapsed = ts = 0;
+    btn('5').textContent = u.rarity === 5 ? '登场' : '落地';
+    stage.dataset.unit = String(id);
+    select.value = String(id);
+    const map =
+      u.frost || u.id === 144
+        ? 5
+        : u.id === 136
+          ? 2
+          : u.race === '血精灵'
+            ? 3
+            : u.faction === 'alliance'
+              ? 0
+              : u.archetype === 'siege'
+                ? 4
+                : 1;
+    stage.style.setProperty('--landscape', 'url("' + new URL(skyline(map), document.baseURI).href + '")');
+    stage.style.setProperty('--glimmer', SKILLS[id].color || '#ffd690');
+    find('h2').textContent = u.name;
+    find('.study-caption p').textContent =
+      namesOf(id) + '　·　' + rarityNames[u.rarity] + '　·　' + labels[u.archetype];
+    find('.study-meta span').textContent = SKILLS[id].name;
+    find('.study-meta span:last-child').textContent = u.race;
+    find('.portraits').innerHTML = Array.from({ length: 7 }, (_, i) => {
+      const n = neighbor(i - 3);
+      return control('hero-' + n.id, portrait(n.id), n.name);
+    }).join('');
+    btn('hero-' + active).setAttribute('aria-pressed', 'true');
+    image = undefined;
+    hasFlow = false;
+    showFlow(false);
+    ctx.clearRect(0, 0, 192, 192);
+    loading.textContent = '准备动作';
+    loading.hidden = false;
+    elapsed = ts = 0;
+    if (playing) cursor = 0;
+    draw();
+    const flow = gpu ? velocityFor(id) : Promise.resolve(null);
+    void motionImage(id)
+      .then((img) => {
+        if (stopped || stamp !== version) return;
+        image = img;
+        void flow.then((v) => {
+          if (!gpu || !v || stopped || stamp !== version) return;
+          gpu.load(img, v);
+          hasFlow = true;
+          draw();
+        });
+        loading.hidden = true;
+        draw();
+      })
+      .catch(() => {
+        if (stamp === version && !stopped) loading.textContent = '载入失败，请重新选择角色';
+      });
+  }
+  const go = (next: number) => {
+    playing = false;
+    playback();
+    cursor = (next + cycles[mode].length) % cycles[mode].length;
+    draw();
+  };
+  function setMode(next: number) {
+    mode = next;
+    cursor = 0;
+    elapsed = ts = 0;
+    slider.max = String(cycles[mode].length - 1);
+    names.forEach((_, i) => btn(String(i)).setAttribute('aria-pressed', String(mode === i)));
+    draw();
+  }
+  const input = new AbortController(),
+    opts = { signal: input.signal };
+  slider.addEventListener('input', () => go(+slider.value), opts);
+  select.addEventListener('change', () => choose(+select.value), opts);
+  stage.addEventListener(
+    'click',
+    (e) => {
+      const op = (e.target as Element).closest<HTMLElement>('[data-study]')?.dataset.study;
+      if (!op) return;
+      if (op === 'prev' || op === 'next') choose(neighbor(op === 'prev' ? -1 : 1).id);
+      else if (op.startsWith('hero-')) choose(Number(op.slice(5)));
+      else if (op === 'play') {
+        playing = !playing;
+        playback();
+        draw();
+      } else if (op === 'back' || op === 'forward') go(cursor + (op === 'forward' ? 1 : -1));
+      else if (op === 'speed') {
+        speed = (speed + 1) % speeds.length;
+        btn(op).textContent = speeds[speed] + '×';
+      } else setMode(Number(op));
+      audio.ui(op === 'next' || op === 'prev' || op.startsWith('hero-') ? 'turn' : 'touch');
+    },
+    opts,
+  );
+  playback();
+  setMode(0);
+  choose(start);
+  frame = requestAnimationFrame(tick);
+  return () => {
+    stopped = true;
+    input.abort();
+    cancelAnimationFrame(frame);
+    gpu?.dispose();
+  };
+}

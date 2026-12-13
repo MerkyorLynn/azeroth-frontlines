@@ -1,9 +1,12 @@
+import { CombatReadouts } from './CombatReadouts';
+import { artId, airbornePose, wingPhase, recovery } from './motion';
 import * as T from 'three';
+import { CombatEffects } from './CombatEffects';
+import { Troops } from './Troops';
 import { Architecture } from './Architecture';
 import { Atlas, type Frame } from './Atlas';
-import { UNITS } from '../data/units';
-import { type Actor, type CombatSim, type Effect, tint } from './CombatSim';
-import { WIDTH, DEPTH, BRIDGE_X, BANK, clamp, ground, screenX, screenZ, type Point } from './geometry';
+import { Actor, type CombatSim, type Effect, tint } from './CombatSim';
+import { WIDTH, DEPTH, BRIDGE_X, BANK, clamp, ground, screenX, screenZ } from './geometry';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 
 const H = WIDTH * 1.5,
@@ -11,7 +14,6 @@ const H = WIDTH * 1.5,
   C = Math.cos(tilt),
   S = Math.sin(tilt);
 const pool = <A>(n: number, fn: () => A) => Array.from({ length: n }, fn);
-const altitude = (p: Point) => ('type' in p && p.type !== 'unit' ? 1.86 : 'isFlying' in p && p.isFlying ? 1.9 : 0.74);
 function gradient() {
   const c = document.createElement('canvas');
   c.width = c.height = 96;
@@ -31,6 +33,12 @@ export class Battlefield3D {
   private camera = new T.OrthographicCamera(-WIDTH / 2, WIDTH / 2, H / 2, -H / 2, 0.1, 100);
   private architecture: Architecture;
   private atlas = new Atlas();
+  private troops: Troops;
+  private sorted: Actor[] = [];
+  private readonly tails = pool(24, () => ({ unit: undefined as Actor | undefined, age: 0 }));
+  private tailCursor = 0;
+  private tailCount = 0;
+  private motionEnabled = matchMedia('(prefers-reduced-motion:no-preference)');
   private plane = new T.PlaneGeometry();
   private ring = new T.RingGeometry(0.89, 1, 40);
   private soft = gradient();
@@ -62,25 +70,12 @@ export class Battlefield3D {
   private bars = this.batch(7);
   private batches = [this.shadows, this.glows, this.tracks, this.bars];
   private bodies = pool(48, () => this.quad(4, this.soft));
-  private rings = pool(24, () => ({ mesh: this.quad(8, null, this.ring), life: 0, radius: 0 }));
-  private bolts = pool(40, () => ({
-    mesh: this.quad(9, this.soft),
-    life: 0,
-    x: 0,
-    z: 0,
-    dx: 0,
-    dz: 0,
-    w: 0,
-    flare: false,
-  }));
+  private effects: CombatEffects;
   private pointer = this.quad(3, null, this.ring);
   private cue = this.quad(2);
   private stamp = new T.Object3D();
   private color = new T.Color();
-  private ringIndex = 0;
-  private boltIndex = 0;
-  private textIndex = 0;
-  private floats = pool(32, () => document.createElement('span'));
+  private labels = new CombatReadouts();
   private towerHp = pool(6, () => document.createElement('b'));
   selected = false;
   constructor(
@@ -90,13 +85,13 @@ export class Battlefield3D {
     announce: (text: string, color: string) => void,
   ) {
     this.renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
-    this.atlas.warm(this.renderer, new Set(sim.queues.flat().map((id) => UNITS[id].kit)));
+    this.troops = new Troops(this.scene, sim.queues.flat(), sim.motionLayers);
     this.camera.position.set(0, 40 * C, 40 * S);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
     this.architecture = new Architecture(this.scene, sim);
-    this.host.append(this.renderer.domElement, ...this.towerHp, ...this.floats);
-    for (const el of this.floats) el.className = 'floating';
+    this.effects = new CombatEffects(this.scene, tilt, C, this.architecture);
+    this.host.append(this.renderer.domElement, ...this.towerHp, ...this.labels.elements);
     this.towerHp.forEach((el, i) => {
       const tower = sim.towers[i];
       el.className = 'tower-life ' + (tower.side ? 'foe' : '');
@@ -114,6 +109,7 @@ export class Battlefield3D {
     const resize = () => {
       const w = host.clientWidth,
         h = host.clientHeight;
+      this.labels.resize(w, h);
       const dpr = Math.min(window.devicePixelRatio, 1024 / Math.max(1, w), 2);
       this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(w, h, false);
@@ -122,13 +118,10 @@ export class Battlefield3D {
     this.observer = new ResizeObserver(resize);
     this.observer.observe(host);
     resize();
-    sim.onWeapon = (u) => audio.weapon(u);
     sim.onFx = (e) => {
       if (e.kind === 'banner' || e.kind === 'flare') announce(e.text!, e.color);
       if (e.kind === 'flare') {
         audio.duckBgm(0.14, 2100);
-        audio.play('xiu2.mp3');
-        audio.play('zhong.mp3');
       }
       this.fx(e);
     };
@@ -148,47 +141,22 @@ export class Battlefield3D {
   }
   private fx(e: Effect) {
     const a = e.from,
-      b = e.to ?? a;
+      b = e.signature ? a : (e.to ?? a);
     if (e.kind === 'banner') return;
+    if (e.kind === 'ring' && a instanceof Actor && a.unit && a.hp <= 0 && this.motionEnabled.matches) {
+      const dead = a;
+      if (!this.tails.some((t) => t.unit === dead)) {
+        const fx = this.tails[this.tailCursor++ % this.tails.length];
+        fx.unit = dead;
+        fx.age = 0;
+      }
+    }
+    if (e.kind === 'hit') this.effects.emit(e);
     if (e.kind === 'hit' || e.kind === 'heal') {
-      const el = this.floats[this.textIndex++ % this.floats.length];
-      el.textContent = e.text!;
-      el.style.color = e.color;
-      el.style.left = screenX(b.x) * 100 + '%';
-      el.style.top = (screenZ(b.z) - altitude(b) / H - 0.03) * 100 + '%';
-      for (const anim of el.getAnimations()) anim.cancel();
-      el.animate(
-        [
-          { transform: 'translate(-50%,-30%)', opacity: 1 },
-          { transform: 'translate(-50%,-185%)', opacity: 0 },
-        ],
-        680,
-      );
+      this.labels.show(this.sim, e, b, this.motionEnabled.matches);
       if (e.kind === 'hit') return;
     }
-    if (e.kind === 'ring') {
-      const r = this.rings[this.ringIndex++ % this.rings.length];
-      r.life = 0.44;
-      r.radius = e.size ?? 1;
-      r.mesh.visible = true;
-      r.mesh.material.color.set(e.color);
-      r.mesh.rotation.x = -Math.PI / 2;
-      r.mesh.position.set(a.x, 0.08, a.z);
-      if (r.radius > 1.25) this.architecture.flash(a, e.color, 1.6 * r.radius);
-      return;
-    }
-    const bolt = this.bolts[this.boltIndex++ % this.bolts.length];
-    bolt.flare = e.kind === 'flare';
-    bolt.life = bolt.flare ? 1.35 : 0.24;
-    bolt.x = a.x;
-    bolt.z = a.z - altitude(a) / C;
-    bolt.dx = b.x - a.x;
-    bolt.dz = bolt.flare ? -16 : b.z - altitude(b) / C - bolt.z;
-    bolt.w = bolt.flare ? 0.72 : (e.size ?? 5) * 0.065;
-    bolt.mesh.visible = true;
-    bolt.mesh.material.color.set(e.color).multiplyScalar(2);
-    bolt.mesh.material.blending = T.AdditiveBlending;
-    this.architecture.flash(b, e.color, bolt.flare ? 6 : 2.7, bolt.flare ? 1.6 : 0.72);
+    this.effects.emit(e);
   }
   private imprint(m: T.InstancedMesh, x: number, z: number, w: number, h: number, ink: number, angle = 0) {
     if (m.count >= m.instanceMatrix.count) return;
@@ -214,12 +182,13 @@ export class Battlefield3D {
       offX = 0,
       offZ = 0,
       flip = 1;
+    const animated = u && this.troops.has(artId(a));
     if (u) {
       const { sheet, row } = this.atlas.cell(u.kit, a.right);
       const walkCols = sheet.walkCols ?? 0;
       let frame = 0;
       if (a.swing > 0) {
-        const sp = clamp(1 - a.swing / 0.45, 0, 0.999);
+        const sp = 0.48 + 0.519 * recovery(a);
         if (walkCols > 0) {
           const atkCols = sheet.cols - walkCols;
           frame = walkCols + Math.min(atkCols - 1, Math.floor(sp * atkCols));
@@ -236,92 +205,95 @@ export class Battlefield3D {
         else if (walkCols === 3) frame = [0, 1, 2, 1][stepIdx % 4];
         else if (sheet.cols === 9) frame = [0, 3, 0, 8][stepIdx % 4];
         else if (sheet.cols === 6) frame = [0, 1, 0, 5][stepIdx % 4];
-        else frame = stepIdx % 2;
+        else frame = 0;
       }
-      cell = this.atlas.get(sheet.name, row * sheet.cols + frame);
-      const rawFlip = sheet.facesRight ? a.turn : -a.turn;
-      flip = (rawFlip >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(rawFlip));
-      w = (a.boss ? 3.05 : u.isApex ? 2.73 : u.roleClass === 'tank' ? 2.47 : 2.23) * (a.summonName ? 0.79 : 1);
-      const fly = a.isFlying,
+      if (!animated) cell = this.atlas.get(sheet.name, row * sheet.cols + frame);
+      const rawFlip = animated || sheet.facesRight ? a.turn : -a.turn;
+      // Briefly narrow the projected silhouette while the hips pivot through the turn.
+      flip = (rawFlip >= 0 ? 1 : -1) * (0.43 + 0.57 * Math.abs(rawFlip));
+      w =
+        (a.boss ? 3.05 : u.isApex ? 2.73 : u.roleClass === 'tank' ? 2.47 : 2.23) *
+        (a.summonName === '水元素' ? 1.06 : a.summonName ? 0.79 : a.demonTime > 0 ? 1.14 : 1);
+      const fly = airbornePose(a),
         heavy = u.roleClass === 'tank' || u.archetype === 'siege',
-        bridge = Math.abs(a.z) < BANK + 0.35 && Math.abs(Math.abs(a.x) - BRIDGE_X) < 1.35;
+        bridge =
+          clamp((BANK + 0.55 - Math.abs(a.z)) * 2, 0, 1) * clamp((1.7 - Math.abs(Math.abs(a.x) - BRIDGE_X)) * 3, 0, 1);
       // 1) Clash Royale parabolic deployment drop-in & landing squash-rebound
       let dropAlt = 0;
       if (a.age < 0.26) {
         if (a.age < 0.14) {
           const k = 1 - a.age / 0.14;
           dropAlt = 0.95 * k * k;
-          sx *= 0.91;
-          sy *= 1.1;
+          sx *= 1 - 0.072 * k;
+          sy *= 1 + 0.09 * k;
         } else {
           const q = (a.age - 0.14) / 0.12,
             sq = Math.sin(q * Math.PI) * (1 - 0.3 * q);
-          sx *= 1 + 0.18 * sq;
-          sy *= 1 - 0.15 * sq;
+          sx *= 1 + 0.1 * sq;
+          sy *= 1 - 0.084 * sq;
         }
       }
       // 2) Distance-driven Clash Royale walk bounce, squash-stretch & miniature waddle tilt
       if (fly) {
-        alt = 1.22 + 0.13 * Math.sin(5.6 * t + i) + dropAlt;
-        rollZ = clamp(-a.vx * 0.045, -0.11, 0.11) + 0.03 * Math.sin(4.2 * t + i);
-      } else if (a.moving) {
-        const phase = a.stride * Math.PI,
-          hop = Math.abs(Math.sin(phase)),
-          gait = hop * 2 - 1;
-        alt = (bridge ? 0.13 : 0) + (heavy ? 0.088 : 0.138) * hop + dropAlt;
-        sy *= 1 + (heavy ? 0.042 : 0.058) * gait;
-        sx *= 1 - (heavy ? 0.032 : 0.044) * gait;
-        rollZ = Math.sin(phase) * (heavy ? 0.052 : 0.08) + clamp(-a.vx * 0.03, -0.075, 0.075);
+        const wing = wingPhase(a);
+        alt = (a.isFlying ? 1.22 : 0.31) + 0.1 * Math.sin(wing - 0.47) + dropAlt;
+        rollZ = clamp(-a.vx * 0.05, -0.13, 0.13) + 0.025 * Math.sin(wing * 0.5);
       } else {
-        const breath = Math.sin(t * 3.4 + i * 1.7);
-        alt = (bridge ? 0.13 : 0) + 0.02 + dropAlt;
-        sy *= 1 + 0.02 * breath;
-        sx *= 1 - 0.014 * breath;
+        // Two planted beats per stride. Ease out the lean on stopping, without
+        // resetting the travelled distance or using array indices as clocks.
+        const phase = a.stride * Math.PI * 0.5;
+        const weight = a.gait * (1 - a.windup);
+        const breath = Math.sin(a.age * 3.25 + a.gaitSeed) * (1 - weight);
+        const impact = Math.cos(phase * 2) * weight;
+        alt = 0.13 * bridge + 0.02 + dropAlt + weight * (heavy ? 0.024 : 0.038) * Math.abs(Math.sin(phase));
+        sy *= 1 + 0.015 * breath - 0.019 * impact;
+        sx *= 1 - 0.009 * breath + 0.013 * impact;
+        rollZ =
+          Math.sin(phase) * weight * (heavy ? 0.028 : 0.044) +
+          clamp(-a.vx * 0.035, -0.085, 0.085) +
+          (a.right ? -1 : 1) * (1 - Math.abs(a.turn)) * 0.09;
       }
-      // 3) Attack wind-up, physical melee lunge, ranged/magic cast recoil
-      if (a.swing > 0) {
-        const sp = clamp(1 - a.swing / 0.45, 0, 1);
-        if (u.attackRange < 2.2) {
-          const thrust =
-            sp < 0.22
-              ? -0.11 * (sp / 0.22)
-              : sp < 0.62
-                ? 0.34 * Math.sin(((sp - 0.22) / 0.4) * Math.PI)
-                : 0;
-          offX += a.lungeX * thrust;
-          offZ += a.lungeZ * thrust;
-          if (sp >= 0.2 && sp < 0.58) {
-            sx *= 1.09;
-            sy *= 0.94;
-            rollZ += (a.right ? -1 : 1) * 0.085 * Math.sin(((sp - 0.2) / 0.38) * Math.PI);
-          }
-        } else {
-          if (sp < 0.3) {
-            sy *= 1 + 0.065 * Math.sin((sp / 0.3) * Math.PI * 0.5);
-            alt += 0.05 * (sp / 0.3);
-          } else {
-            const kick = -0.15 * Math.sin(((sp - 0.3) / 0.7) * Math.PI);
-            offX += a.lungeX * kick;
-            offZ += a.lungeZ * kick;
-          }
-        }
+      // Drive weight transfer and recoil from the same release clock as the artwork.
+      const melee = !u.projectileKind && u.id !== 147;
+      if (a.windup > 0) {
+        const p = a.windup * a.windup;
+        const draw = melee ? -0.12 : -0.045;
+        offX += a.lungeX * draw * p;
+        offZ += a.lungeZ * draw * p;
+        rollZ += (a.right ? 1 : -1) * p * (melee ? 0.059 : 0.036);
+        sy *= 1 + (melee ? -0.035 : 0.036) * p;
+      } else if (a.swing > 0) {
+        const sp = recovery(a);
+        const crest = Math.cos(sp * Math.PI * 0.76) * (1 - sp) ** 2;
+        const distance = melee ? (heavy ? 0.32 : 0.26) * crest : -0.17 * Math.sin(Math.PI * sp ** 0.63) * (1 - sp);
+        offX += a.lungeX * distance;
+        offZ += a.lungeZ * distance;
+        sx *= 1 + 0.054 * crest;
+        sy *= 1 - (melee ? 0.047 : 0.021) * crest;
+        rollZ += (a.right ? -1 : 1) * (melee ? 0.083 : -0.047) * crest;
       }
-      // 4) Hit impact squash & shudder
       if (a.flash > 0) {
-        const fn = clamp(a.flash / 0.14, 0, 1);
-        sx *= 1 + 0.1 * fn;
-        sy *= 1 - 0.075 * fn;
-        offX += Math.sin(fn * Math.PI * 3) * 0.055;
+        const q = clamp(1 - a.flash / 0.14, 0, 1);
+        const jolt = (heavy ? 0.095 : 0.17) * Math.sin(Math.PI * q ** 0.68) * (1 - q);
+        const recoil = (1 - q) ** 2;
+        sx *= 1 + 0.056 * recoil;
+        sy *= 1 - 0.04 * recoil;
+        offX += a.hitX * jolt;
+        offZ += a.hitZ * jolt;
+        rollZ -= a.hitX * jolt * 0.67;
       }
       const px = a.x + offX,
         pz = a.z + offZ;
-      const top = pz - (alt + 0.9 * w * sy) / C;
+      const top = a.z - ((fly ? 1.26 : 0.13 * bridge) + 0.91 * w) / C;
       this.imprint(this.tracks, px, top, 1.52, 0.16, 0x230f16);
       const fill = (1.42 * a.hp) / a.maxHp;
       this.imprint(this.bars, px + (fill - 1.42) / 2, top, fill, 0.092, a.side ? 0xff624d : 0x74ff97);
       if (a.shield > 0 || a.invulnerable > 0) this.imprint(this.bars, px, top - 0.135, 1.42, 0.065, 0x92ebff);
       if (fly || a.invulnerable > 0) this.imprint(this.glows, px, top + 1.14, w * 1.14, w, fly ? 0x3f98be : 0xffc84d);
-      if (a.charged && a.moving) {
+      if (a.rushUntil > this.sim.elapsed) {
+        this.imprint(this.glows, px, pz, w, 0.64, a.side ? 0xff592c : 0x4affd4);
+      }
+      if ((a.charged || a.rushUntil > this.sim.elapsed) && a.moving) {
         for (let j = -1; j <= 1; j++)
           this.imprint(this.glows, px + j * 0.29, pz + (a.side ? -1 : 1) * 0.69, 0.14, 2.85, 0xffd986);
       }
@@ -329,11 +301,14 @@ export class Battlefield3D {
       const row = this.sim.factions[a.side] === 'horde' ? 0 : 1;
       cell =
         a.side === 0 && a.hp > 0
-          ? (this.atlas.get('towersNorth', row * 2 + (king ? 0 : 1)) ?? this.atlas.get('towers', row * 3 + (king ? 0 : 1)))
+          ? (this.atlas.get('towersNorth', row * 2 + (king ? 0 : 1)) ??
+            this.atlas.get('towers', row * 3 + (king ? 0 : 1)))
           : this.atlas.get('towers', row * 3 + (!a.hp ? 2 : king ? 0 : 1));
       w = !a.hp ? 3 : king ? 3.66 : 3.24;
       const life = this.towerHp[i],
-        label = (king && !a.active ? '♛ ' : '') + Math.ceil(a.hp);
+        sealed = Math.ceil(a.sealedUntil - this.sim.elapsed),
+        label = (sealed > 0 ? '封 ' + sealed + 's · ' : king && !a.active ? '♛ ' : '') + Math.ceil(a.hp);
+      if (this.sim.sigils) life.classList.toggle('sealed', sealed > 0);
       if (life.textContent !== label) {
         life.hidden = !a.hp;
         life.textContent = label;
@@ -363,8 +338,36 @@ export class Battlefield3D {
     if (rollZ) m.rotateZ(rollZ);
     m.scale.set(flip * w * sx, w * sy, 1);
     m.position.set(a.x + offX, 0, a.z + offZ);
-    m.translateY(alt + w * sy * (u ? 0.38 : a.hp ? 0.255 : 0.18));
+    m.translateY(alt + w * sy * (u ? (animated ? 78.5 / 192 : 0.38) : a.hp ? 0.255 : 0.18));
+    if (u && this.troops.append(a, m, m.material.opacity)) m.visible = false;
     m.renderOrder = 4 + (a.z + offZ) * 0.02 + (a.isFlying ? 0.67 : 0);
+  }
+  private departures(dt: number) {
+    this.tailCount = 0;
+    for (const fx of this.tails) {
+      const a = fx.unit;
+      if (!a) continue;
+      const heavy = a.unit!.roleClass === 'tank';
+      const q = (fx.age += dt) / (heavy ? 0.4 : 0.33);
+      if (q >= 1 || a.hp > 0 || !this.motionEnabled.matches) {
+        fx.unit = undefined;
+        continue;
+      }
+      const fall = airbornePose(a) ? (a.isFlying ? 1.18 : 0.31) * (1 - q * q) : 0;
+      const size =
+        (a.boss ? 3.05 : a.unit!.isApex ? 2.73 : heavy ? 2.47 : 2.23) *
+        (a.summonName === '水元素' ? 1.06 : a.summonName ? 0.79 : a.demonTime > 0 ? 1.14 : 1);
+      const shift = (heavy ? 0.33 : 0.55) * (1 - (1 - q) ** 3);
+      const lift = 0.18 * Math.sin(Math.PI * q);
+      const o = this.stamp;
+      o.position.set(a.x + a.hitX * shift, 0, a.z + a.hitZ * shift);
+      o.quaternion.copy(this.camera.quaternion);
+      o.rotateZ((a.right ? 1 : -1) * (heavy ? 0.32 : 0.55) * q);
+      o.scale.set((a.right ? 1 : -1) * size * (1 - 0.2 * q), size * (1 - 0.45 * q * q), 1);
+      o.translateY(0.41 * o.scale.y + fall + lift);
+      this.troops.fade(artId(a), o, q);
+      this.tailCount++;
+    }
   }
   render(t: number, dt: number) {
     this.architecture.animate(t, dt);
@@ -372,34 +375,18 @@ export class Battlefield3D {
     for (const batch of this.batches) batch.count = 0;
     let index = 0;
     for (const a of this.sim.towers) this.body(a, index++, t);
-    for (const a of this.sim.units) if (a.hp > 0) this.body(a, index++, t);
+    this.troops.begin();
+    this.departures(dt);
+    this.sorted.length = 0;
+    for (const a of this.sim.units) if (a.hp > 0) this.sorted.push(a);
+    this.sorted.sort((a, b) => Number(a.isFlying) - Number(b.isFlying) || a.z - b.z);
+    for (const a of this.sorted) this.body(a, index++, t);
+    this.troops.flush();
     for (; index < this.bodies.length; index++) this.bodies[index].visible = false;
-    for (const r of this.rings)
-      if (r.life > 0) {
-        r.life -= dt;
-        r.mesh.visible = r.life > 0;
-        r.mesh.material.opacity = Math.max(0, r.life * 1.85);
-        r.mesh.scale.setScalar(r.radius * (1 - r.life * 1.9));
-      }
-    for (const b of this.bolts)
-      if (b.life > 0) {
-        b.life -= dt;
-        b.mesh.visible = b.life > 0;
-        const progress = 1 - b.life / (b.flare ? 1.35 : 0.24);
-        const k = b.flare ? Math.min(1, progress * 1.7) : progress;
-        b.mesh.position.set(b.x + b.dx * k, 0, b.z + b.dz * k - 0.32 * Math.sin(Math.PI * k));
-        b.mesh.rotation.set(-Math.PI / 2 + tilt, 0, Math.atan2(-C * b.dz, b.dx));
-        b.mesh.scale.set(b.flare ? 6 : 1.55, b.w, 1);
-        b.mesh.material.opacity = Math.min(1, b.life * 8);
-        if (b.flare) {
-          this.imprint(this.glows, b.mesh.position.x, b.mesh.position.z, 1.4, 1.4, 0xffeda4);
-          if (k === 1 && progress - dt / 1.35 < 1 / 1.7) {
-            const from = { x: b.x, z: b.z + b.dz };
-            this.fx({ kind: 'ring', from, color: '#ffce4d', size: 5.4 });
-            this.fx({ kind: 'ring', from, color: '#fff6ba', size: 3.4 });
-          }
-        }
-      }
+    this.effects.render(this.sim, t, dt);
+    const trauma = this.effects.trauma;
+    this.camera.position.x = trauma * Math.sin(92 * t);
+    this.camera.position.z = 40 * S + trauma * 0.62 * Math.cos(71 * t);
     for (const batch of this.batches)
       if (batch.count) {
         batch.instanceMatrix.needsUpdate = true;
@@ -415,6 +402,9 @@ export class Battlefield3D {
     return {
       ...this.architecture.snapshot(),
       webgl2: gl instanceof WebGL2RenderingContext,
+      motion: this.troops.info,
+      departures: this.tailCount,
+      readouts: this.labels.stats,
       drawCalls: this.renderer.info.render.calls,
       points: this.renderer.info.render.points,
       towerCells: this.sim.towers.map(
@@ -425,8 +415,12 @@ export class Battlefield3D {
   dispose() {
     this.sim.onFx = undefined;
     this.sim.onWeapon = undefined;
+    this.sim.onSound = undefined;
+    this.sim.onFoot = undefined;
     this.observer.disconnect();
     this.architecture.dispose();
+    this.troops.dispose();
+    this.effects.dispose();
     this.atlas.dispose();
     for (const o of this.scene.children)
       if (o instanceof T.Mesh && o.material instanceof T.MeshBasicMaterial) {
@@ -438,6 +432,6 @@ export class Battlefield3D {
     this.ring.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
-    for (const el of [...this.towerHp, ...this.floats]) el.remove();
+    for (const el of [...this.towerHp, ...this.labels.elements]) el.remove();
   }
 }
