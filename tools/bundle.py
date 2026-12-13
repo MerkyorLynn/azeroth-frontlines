@@ -15,6 +15,7 @@ def collect(folder):
     return [
         path for path in sorted(Path(folder).rglob('*'))
         if path.is_file() and path.name != '.DS_Store' and not path.is_symlink()
+        and '__pycache__' not in path.parts and path.suffix not in {'.pyc', '.pyo'}
     ]
 
 

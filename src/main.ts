@@ -1,3 +1,5 @@
+import {metrics,privacyEntry,privacyPanel,feedback,isMetricsKey} from './platform/analytics';
+import './styles/insights.css';
 import { rehearsal, startRehearsal } from './ui/Rehearsal';
 import './styles/main.css';
 import './styles/frontlines.css';
@@ -99,7 +101,7 @@ function render(reset = false, receipt = '') {
   document.documentElement.dataset.faction = store.faction;
   if (inHall || !data.factionChosen) {
     sound.playTrack(8);
-    root.innerHTML = hall(store);
+    root.innerHTML = hall(store); root.querySelector('.hall')?.insertAdjacentHTML('beforeend',privacyEntry());
     return;
   }
   if (['red', 'deck', 'ready'].includes(data.firstStep)) {
@@ -120,10 +122,14 @@ function render(reset = false, receipt = '') {
             : hub(store, mapIndex);
   root.innerHTML = shell(store, tab, body);
   if (tab === 'battle') warmMotion(store.deck);
-  if (tab === 'records') reflectPlayback(root, sound.playingIndex);
+  if (tab === 'records') {
+    reflectPlayback(root,sound.playingIndex);
+    root.querySelector('.content')?.insertAdjacentHTML('afterbegin',privacyEntry());
+  }
   root.querySelector('.page')!.scrollTop = scroll;
 }
 function leaveBattle() {
+  metrics.leave();
   inHall = false;
   message.classList.remove('show');
   if (battle || chess) {
@@ -159,7 +165,9 @@ const result = () => battle?.sim.result ?? chess?.result;
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
   const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
+  metrics.finish(r);
   modal(settlement(r, data.adsWatchedToday, lesson ? talentLesson(store) : ''), 'result');
+  overlay.querySelector('.outcome details')?.insertAdjacentHTML('beforebegin', feedback());
 }
 function paintChess() {
   if (!chess) return;
@@ -190,13 +198,17 @@ function startBattle(opts: BattleOptions = {}, guided = false) {
   if (mode === 'chess') {
     sound.playTrack(3);
     chess = new Chess(store);
+    metrics.begin('chess','chess',stage);
     paintChess();
     return;
   }
   battle = new BattleController(root, store, pending, sound, finish, toast, guided);
+  const sim=battle.sim;
+  metrics.begin(sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim);
 }
 function showStage(id: number) {
   if (battle || chess || !UNITS[id]) return;
+  metrics.preview(id);
   if (!heroes.includes(id)) {
     const preview = new PlayerStore(undefined, memoryStore(), true);
     preview.switchFaction(UNITS[id].faction);
@@ -239,8 +251,14 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
   if (store.watching) return;
   store.daily();
   switch (a) {
+    case 'privacy': modal(privacyPanel(),'privacy'); break;
+    case 'privacy-change': metrics.toggle(); closeModal();render();break;
+    case 'feedback':
+      if(modalType==='result'){metrics.vote(value);const block=overlay.querySelector('.af-feedback');if(block)block.outerHTML=feedback()}
+      break;
     case 'card-demo':
       if (modalType !== 'details' || n !== selected) break;
+      metrics.preview(n);
       modal(cardStage(store, n), 'showcase');
       stopStudy = playStage(
         overlay,
@@ -545,7 +563,8 @@ document.addEventListener('keydown', (e) => {
     overlay.querySelectorAll<HTMLButtonElement>('.art-turn')[e.key === 'ArrowRight' ? 1 : 0]?.click();
   }
 });
-window.addEventListener('storage', () => {
+window.addEventListener('storage', e => {
+  if(isMetricsKey(e.key)) return;
   if (!store.watching && !battle && !chess) {
     store.refresh();
     if (!store.introduced && data.firstStep !== 'choose') inHall = false;
@@ -688,6 +707,8 @@ if (
   store.switchFaction(faction);
 else if (params.get('autostart') === '1') store.switchFaction(store.faction);
 heroId = store.deck[0];
+metrics.init(()=>modalType||(battle?'field':chess?'chess':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
+ ()=>data.factionChosen?store.faction:'');
 render();
 if (params.get('autostart') === '1')
   startBattle({
@@ -715,21 +736,34 @@ let tilted: HTMLElement | undefined;
 const motionAllowed = matchMedia('(prefers-reduced-motion:no-preference)');
 function clearTilt() {
   if (!tilted) return;
-  tilted.style.removeProperty('--tilt-x');
-  tilted.style.removeProperty('--tilt-y');
-  tilted.style.removeProperty('--raise');
+  for(const property of ['--tilt-x','--tilt-y','--raise','--foil-x','--foil-y','--shift-x','--shift-y'])
+    tilted.style.removeProperty(property);
+  tilted.removeAttribute('data-lit');
   tilted = undefined;
 }
-root.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse' || e.buttons || !motionAllowed.matches) return;
-  const card = (e.target as Element).closest<HTMLElement>('.hs-card:not(.ghost)');
-  if (card !== tilted) clearTilt();
-  if (!card) return;
-  tilted = card;
-  const r = card.getBoundingClientRect();
-  card.style.setProperty('--tilt-x', ((e.clientX - r.left) / r.width - 0.5) * 17 + 'deg');
-  card.style.setProperty('--tilt-y', (0.5 - (e.clientY - r.top) / r.height) * 15 + 'deg');
-  card.style.setProperty('--raise', '-5px');
-});
+function lightCard(e:PointerEvent){
+  if(!motionAllowed.matches || !e.isPrimary)return clearTilt();
+  const card=(e.target as Element).closest<HTMLElement>('button.hs-card:not(.ghost):not(.locked)');
+  if(card!==tilted)clearTilt();
+  if(!card)return;
+  const r=card.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  if(Math.min(x,y)<0||Math.max(x,y)>1)return clearTilt();
+  tilted=card;
+  const style=card.style;
+  style.setProperty('--tilt-x',(x-0.5)*16+'deg');
+  style.setProperty('--tilt-y',(0.5-y)*14+'deg');
+  if(!card.closest('.hand'))style.setProperty('--raise','-4px');
+  card.dataset.lit='';
+  style.setProperty('--foil-x',100*x+'%');
+  style.setProperty('--foil-y',100*y+'%');
+  style.setProperty('--shift-x',(x-0.5)*5+'%');
+  style.setProperty('--shift-y',(y-0.5)*4+'%');
+}
+root.addEventListener('pointermove', e=>{ if(!e.buttons || !e.target || !(e.target as Element).closest('.hand'))lightCard(e);else clearTilt() },{passive:true});
+root.addEventListener('pointerdown', lightCard, {passive:true});
 root.addEventListener('pointerleave', clearTilt);
-root.addEventListener('pointerdown', clearTilt);
+window.addEventListener('pointerup',clearTilt);
+window.addEventListener('pointercancel',clearTilt);
+window.addEventListener('blur',clearTilt);
+motionAllowed.addEventListener?.('change',clearTilt);

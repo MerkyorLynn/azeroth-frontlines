@@ -208,13 +208,14 @@ button.unit.hs-card {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(110deg, transparent 32%, #fffad7a1 47%, transparent 52%) 120% 0/300% 100%;
+  background:linear-gradient(112deg,transparent 34%,#f5bd4b28 41%,#fff3c4bd 47%,#fffef79a 48%,#8eeff740 51%,transparent 57%) 100% 0/305% 100%;
   mask: var(--art-frames) no-repeat 75% 0/500% 100%;
   animation: foil 5s ease-in-out infinite;
 }
 .hs-card.q5 .hs-frame::before {
   mask-position: 100% 0;
   animation-delay: -1.5s;
+  background-image:linear-gradient(112deg,transparent 34%,#fa4c483b 41%,#ffe9a8c9 47%,#fff9dfa1 48%,#bb80ef3d 52%,transparent 58%);
 }
 @keyframes foil {
   0%,
@@ -598,4 +599,25 @@ button.unit.hs-card {
     inset 0 1px #ffe6a086,
     inset 0 -1px #ffe6a052;
   background: linear-gradient(90deg, #312237ba, #1b1728f5 28%, #1b1728f5 72%, #312237ba);
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .hs-card:is(.q4,.q5) .hs-portrait-well .portrait {
+    translate: var(--shift-x,0) var(--shift-y,0);
+    transition: translate .16s ease-out;
+  }
+  .hs-card:is(.q4,.q5)[data-lit] .hs-frame::after {
+    content:'';
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    mask:var(--art-frames) no-repeat 75% 0/500% 100%;
+    background:radial-gradient(ellipse at var(--foil-x) var(--foil-y),#fffbdce3,#ffe29c60 15%,transparent 39%);
+    mix-blend-mode:screen;
+  }
+  .hs-card.q5[data-lit] .hs-frame::after {mask-position:100% 0}
+  .hs-card:is(.q4,.q5)[data-lit] .hs-portrait-well::after {
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(ellipse at var(--foil-x) var(--foil-y),#ffedbf36,transparent 60%);
+  }
 }

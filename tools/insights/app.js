@@ -1,0 +1,89 @@
+const el=id=>document.getElementById(id), tabs=['总览','玩家明细','对局与反馈','按钮路径','卡牌与技能','留存'];
+const word={hall:'择主大殿',button:'点击',enter:'进入',exit:'退出',start:'开战',finish:'结算',leave:'离开对局',time:'活跃',hide:'切到后台',resume:'回到前台',vote:'体验评价',ally:'我方',enemy:'电脑',demo:'演示',deploy:'部署',skill:'战技',summon:'召唤',revive:'复生',detonate:'亡语自爆',charge:'冲锋命中',dash:'突进',item:'道具',arrow:'穿云箭',left:'左路冲锋',right:'右路冲锋',spring:'灵泉',frost:'霜环',rider:'战鼓',campaign:'远征',practice:'常规练习',sigils:'双桥夺印',banners:'冲锋旗',arena:'天梯',boss:'首领',chess:'战棋',win:'胜利',loss:'失败',surrender:'认输',draw:'平局',close:'势均力敌',fun:'过瘾',stuck:'太僵持',easy:'太简单',hard:'太难',lag:'不流畅',alliance:'联盟',horde:'部落',deck:'卡组',talents:'天赋',honorShop:'荣誉商店',records:'战绩',battle:'主城',field:'战场',details:'详情',showcase:'演示',result:'结算',study:'演武场','intro-red':'领红卡','intro-deck':'一键配牌','intro-ready':'准备开战'};
+const labels={'choose-faction':'选择阵营','guide-red':'领取补给','guide-deck':'一键配牌','guide-fight':'开战','guide-talents':'天赋引导','skip-guide':'跳过','open-guide':'继续引导','guide-pair':'看搭档','pair-back':'返回原牌','lesson-later':'暂缓天赋',detail:'查看卡牌','card-demo':'技能演示',showcase:'红卡演示',study:'逐帧动作','art-open':'查看原画','art-page':'切换原画',launch:'开战',card:'选择手牌',switch:'切换阵营','open-hall':'择主大殿',tab:'底栏',home:'回主城',again:'下一局',exit:'认输',close:'关闭',autoDeck:'一键组牌',map:'地图',track:'播放曲目',mute:'声音',equip:'上阵',swap:'换牌',upgrade:'升级',learn:'学天赋',double:'双倍奖励',role:'兵种',rarity:'品质',banner:'冲锋旗',square:'战棋格',promote:'升变',preview:'预览地图',tree:'天赋树',training:'特训',shards:'碎片',gift:'领取',redeem:'兑换',matrix:'克制表','banners-only':'冲锋旗试炼',classic:'常规练习','demo-replay':'重播','demo-pause':'暂停或继续','demo-speed':'变速','damage-table':'伤害统计',drops:'碎片明细'};
+const esc=v=>String(v??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
+let catalog={},data,tab=0,person='',offset=0,seq=0,tables=[],details;
+const name=k=>Object.hasOwn(word,k)?word[k]:catalog.maps?.[k]||k||'—';
+const who=k=>catalog.cards?.[k]?.name||name(k);
+const click=k=>labels[k]||name(k);
+const duration=s=>s===null?'—':Math.floor(Math.round(s)/60)+'分'+Math.round(s)%60+'秒';
+const stamp=t=>new Date(t+28800000).toISOString().slice(5,19).replace('T',' ');
+const sum=(rows,key)=>rows.reduce((a,r)=>a+r[key],0);
+const ratio=(n,d)=>!d?'—':(100*n/d).toFixed(1)+'%';
+const tile=(k,v,t)=>`<div class="tile">${esc(k)}<b>${esc(v)}</b><small>${esc(t)}</small></div>`;
+function table(title,heading,rows,paged=false,player=false){
+ const cols=heading.split(' ');
+ const idx=tables.push([title,cols,rows])-1;
+ return `<article><div class="bar"><h2>${esc(title)}</h2><button data-save="${idx}">导出 CSV</button></div>${!rows.length?'<div class="empty">这段时间暂无记录</div>':`<div class="scroll"><table><thead><tr>${cols.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((v,j)=>'<td>'+(player&&j===0?'<button data-player="'+esc(v)+'">'+esc(v)+'</button>':esc(v))+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`}
+ ${paged?`<div class="pair"><button data-step="-1" ${!offset?'disabled':''}>上一页</button><span>第 ${offset/(person?250:100)+1} 页</span><button data-step="1" ${(person?details.events.length<=250:data.players.length<=100)?'disabled':''}>下一页</button></div>`:''}</article>`;
+}
+function overview(){
+ const t=data.totals;
+ const dates=Array.from({length:data.span},(_,i)=>new Date(Date.parse(data.since)+86400000*i).toISOString().slice(0,10));
+ const days=dates.map(d=>data.daily.find(row=>row.d===d)||{d,users:0,visits:0,players:0,starts:0,games:0,wins:0,active:0});
+ const max=Math.max(1,...days.map(d=>d.users)),today=days.at(-1);
+ return '<div class="cards">'+tile('今日 DAU',today.users,'今天新增 '+(data.cohorts.find(c=>c.d===data.day)?.fresh||0))+
+ tile('区间访客',t.users,t.visits+' 次访问')+tile('实际开战人数',t.players,'开战率 '+ratio(t.players,t.users))+
+ tile('结算局数',t.games,'开局 '+t.starts+' · 认输 '+t.surrenders)+tile('人均活跃',t.users?duration(t.active/t.users/1000):'—','对战活跃 '+duration(t.fighting/1000))+
+ tile('平均局长',t.games?duration(t.duration/t.games):'—','按结算时长统计')+'</div>'+
+ '<article><h2>每日活跃人数</h2><div class="spark">'+days.map(d=>'<i title="'+d.d+' · '+d.users+' 人" style="height:'+Math.max(1,d.users*100/max)+'%"></i>').join('')+'</div><div class="bar"><small>'+data.since+'</small><small>'+data.day+'</small></div></article>'+
+ table('每日明细','日期 DAU 访问 开战人数 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.starts,d.games,d.wins,duration(d.active/1000)]))
+}
+function desc(r){
+ if(r.k==='button')return [click(r.v),who(r.x)].filter(x=>x!=='—').join(' · ');
+ if(['skill','item','deploy','summon','revive','detonate','charge','dash'].includes(r.k))return [who(r.v),r.k==='skill'?catalog.cards[r.v]?.skill:'',name(r.x),'第 '+(r.n/1000).toFixed(1)+' 秒'].filter(Boolean).join(' · ');
+ if(r.k==='start')return name(r.v)+' · '+name(r.x)+' · '+r.n+' 关';
+ if(r.k==='finish')return name(r.v)+' · '+r.x+' · '+duration(r.n);
+ return [who(r.v),name(r.x)].filter(x=>x!=='—').join(' · ');
+}
+function section(){
+ if(person)return '<button data-back="1">‹ 返回玩家</button>　'+esc(person)+
+  table('访问记录','进入 最近活动 活跃 开局 结算 会话',details.sessions.map(r=>[stamp(r.a),stamp(r.b),duration(r.active/1000),r.starts,r.finished,r.s.slice(0,8)]))+
+  table('操作时间线','时间 会话 对局 页面 阵营 事件 详情',details.events.slice(0,250).map(r=>[stamp(r.t),r.s.slice(0,8),r.m.slice(0,8)||'—',name(r.p),name(r.f),name(r.k),desc(r)]),true);
+ if(tab===0)return overview();
+ if(tab===1)return '<p>点击编号查看会话和每局操作。时间仅包括所选日期。</p>'+
+ table('匿名玩家','浏览器编号 首次活动 最近活动 访问 活跃 开局 结算 获胜 点击 我方战技',data.players.slice(0,100).map(r=>[r.u,stamp(r.a),stamp(r.b),r.visits,duration(r.active/1000),r.starts,r.games,r.wins,r.taps,r.skills]),true,true);
+ if(tab===2)return '<div class="cards">'+tile('提交体验的对局',sum(data.votes,'total'),'改选只记最后一次')+tile('记录到的开局',data.totals.starts,'中断与进行中不计完赛')+'</div>'+
+ table('这一局打得怎么样','反馈 局数 反馈人数 票数占比',data.votes.map(r=>[name(r.v),r.total,r.users,ratio(r.total,sum(data.votes,'total'))]))+
+ table('模式与关卡','模式 地图 关卡 阵营 开局 结算 胜率 认输 平均局长',data.modes.map(r=>[name(r.v),name(r.x),r.n,name(r.f),r.starts,r.games,ratio(r.wins,r.games),r.surrenders,duration(r.duration)]));
+ if(tab===3)return table('每个按钮的使用情况','按钮 入口 参数 事件名 点击 人数',data.actions.map(r=>[click(r.v),name(r.p),who(r.x),r.v,r.total,r.users]));
+ if(tab===4)return ['ally','enemy',''].map(side=>table(side===''?'独立演示，不计入施法':name(side)+' · 实战记录','类型 卡牌或道具 战技 次数 触达人数 对局',data.units.filter(r=>r.x===side).map(r=>[name(r.k),who(r.v),r.k==='skill'?catalog.cards[r.v]?.skill:'—',r.total,r.users,r.games]))).join('');
+ return '<p>每行按首次进入日分组。第 N 个自然日再次活跃的人数 ÷ 当天新增人数。当天数据仍在累计。</p>'+
+ table('新玩家回访','首次进入 新增 次日 第3天 第7天 第14天 第30天',data.cohorts.map(r=>[r.d,r.fresh,...[1,3,7,14,30].map(n=>r['r'+n]===null?'未到期':ratio(r['r'+n],r.fresh)+' ('+r['r'+n]+'/'+r.fresh+')')]));
+}
+async function load(){
+ const ticket=++seq;
+ el('note').className='';el('note').textContent='正在更新…';el('csv').disabled=true;
+ try{
+  const q=new URLSearchParams({days:el('period').value,user:person,offset:String(offset)});
+  const res=await fetch('/api/report?'+q,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+  if(!res.ok)throw Error();
+  const rows=await res.json();if(ticket!==seq)return;
+  if(person) details=rows;else data=rows;
+  tables=[];
+  el('tabs').innerHTML=tabs.map((n,i)=>'<button data-tab="'+i+'" class="'+(tab===i?'current':'')+'">'+n+'</button>').join('');
+  el('body').innerHTML=section();
+  el('origin').textContent=(rows.host.includes('129.204')?'新机 · 应急站':'老机 · 主站')+'　'+rows.host;
+  el('note').textContent=rows.since+' — '+rows.day+'　更新于 '+stamp(rows.ts);
+  el('csv').disabled=false;
+ }catch(e){if(ticket!==seq)return;el('note').className='error';el('note').textContent='读取失败。请检查本机统计通道后点击刷新。'}
+}
+function save(list){
+ const safe=v=>'"'+(/^[=+@-]/.test(String(v))?"'":'')+String(v??'').replaceAll('"','""')+'"';
+ const body=list.map(([title,cols,rows])=>[[title],cols,...rows].map(row=>row.map(safe).join(',')).join('\r\n')).join('\r\n\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+body],{type:'text/csv;charset=utf-8'}));a.download='战线-'+tabs[tab]+'-'+(details&&person?details.day:data.day)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if(d.tab){tab=Number(d.tab);person='';offset=0}
+ else if(d.player){person=d.player;offset=0}
+ else if(d.back){person='';offset=0}
+ else if(d.step){offset=Math.max(0,offset+(person?250:100)*Number(d.step))}
+ else if(d.save)return save([tables[Number(d.save)]]);
+ else if(b.id==='csv')return save(tables);
+ else if(b.id!=='refresh')return;
+ load()
+});
+el('period').onchange=()=>{offset=0;load()};
+fetch('/catalog.json').then(r=>r.json()).then(c=>catalog=c).finally(load);

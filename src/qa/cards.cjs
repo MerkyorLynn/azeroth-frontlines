@@ -108,8 +108,20 @@ async function run() {
       await page.close();
     }
     assert.equal(new Set(report.entries.map((x) => x.id)).size, 100);
-    assert.equal(new Set(report.entries.map((x) => x.tip)).size, 100);
-    assert.equal(new Set(report.entries.map((x) => x.risk)).size, 100);
+    assert.equal(report.entries.length, 102);
+    for (const side of ['horde', 'alliance'])
+      assert.equal(new Set(report.entries.filter((x) => x.side === side).map((x) => x.id)).size, 51);
+    // Neutral heroes may teach a different combination in each faction.
+    for (const key of ['tip', 'risk']) {
+      const owner = new Map();
+      for (const row of report.entries) {
+        const text = row[key].replace(/\s/g, '');
+        assert(text);
+        if (owner.has(text)) assert.equal(owner.get(text), row.id, 'shared ' + key + ' ' + row.id);
+        owner.set(text, row.id);
+      }
+      assert(owner.size >= 100);
+    }
     assert.deepEqual(report.errors, []);
     console.log(
       'PASS',

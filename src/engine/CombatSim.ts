@@ -218,6 +218,7 @@ export class CombatSim {
   overtime = false;
   result?: BattleSettlementReport;
   onFx?: (e: Effect) => void;
+  onMetric?: (event: 'skill' | 'item' | 'deploy' | 'summon' | 'revive' | 'detonate' | 'charge' | 'dash', id: number | string, side: Side) => void;
   onWeapon?: (u: UnitDefinition | undefined, x: number, signature?: boolean) => void;
   onFoot?: (unit: UnitDefinition, x: number, bridge: boolean) => void;
   onSound?: (
@@ -264,7 +265,10 @@ export class CombatSim {
         : RAID_BOSSES[f][Math.max(0, Math.floor(this.stage / 5) - 1) % 6];
     this.deck = store.deck.slice();
     this.average = levelMean(this.deck, store);
-    this.queues = [this.deck.slice(), [...GOLDEN_DECK[foe]]];
+    this.advanced = (this.mode === 'campaign' && this.stage >= 21) ||
+      (this.mode === 'arena' && store.army.rating >= 750) || (this.mode === 'boss_raid' && this.stage >= 21);
+    const formation = foe === 'horde' ? [127, 104, 101, 115, 122, 128, 118, 109] : [225, 206, 201, 207, 220, 215, 214, 203];
+    this.queues = [this.deck.slice(), this.advanced ? formation : [...GOLDEN_DECK[foe]]];
     if (this.boss) {
       const q = this.queues[1],
         i = q.indexOf(this.bossId);
@@ -397,6 +401,7 @@ export class CombatSim {
     if (!summonName) {
       if (id === 133) a.stealth = 5;
       const pet = summons[id];
+      const beforeSummons = this.units.length;
       if (pet) this.summon(a, ...pet);
       if (id === 136) {
         const front = side ? 1 : -1;
@@ -406,6 +411,7 @@ export class CombatSim {
         for (const lane of [-1, 1]) this.summon(a, 101, '亡灵军团', center - x + lane * 1.06, front * room);
         this.summon(a, 104, '亡灵军团', 0, -front * 1.15);
       }
+      if (this.units.length > beforeSummons) this.onMetric?.('summon', id, side);
       if (id === 246) a.cd = 1.4;
     }
     return a;
@@ -460,11 +466,13 @@ export class CombatSim {
     this.spent[side] += cost;
     q[slot] = q.splice(4, 1)[0];
     q.push(id);
+    this.onMetric?.('deploy', id, side);
     return true;
   }
   fireSkyArrow(side: Side = 0) {
     if (this.result || this.usedArrow[side] || (side ? !this.boss : !this.store.consumeArrow())) return false;
     this.usedArrow[side] = true;
+    this.onMetric?.('item', 'arrow', side);
     this.onSound?.('flare', 0);
     const faction = this.factions[side],
       color = tint(faction);
@@ -506,6 +514,7 @@ export class CombatSim {
     b.until = this.elapsed + BANNER.duration;
     b.ready = this.elapsed + BANNER.cooldown;
     b.used++;
+    this.onMetric?.('item', lane < 0 ? 'left' : 'right', side);
     this.onSound?.('rally', lane * BRIDGE_X);
     const origin = { x: lane * BRIDGE_X, z: side ? -BANK : BANK };
     this.ring(origin, side ? '#ff8664' : '#59fff0', 2.55);
@@ -514,6 +523,7 @@ export class CombatSim {
   }
   private readonly grantSigil = (side: Side, x: number, type: Sigil) => {
     const { color, label, effect } = SIGILS[type];
+    this.onMetric?.('item', type, side);
     const guard = this.towers[other(side) * 3 + Number(x > 0)];
     if (guard.hp > 0) {
       guard.sealedUntil = this.elapsed + sealSeconds;
@@ -554,6 +564,52 @@ export class CombatSim {
     this.onFx?.({ kind: 'shot', from: support, to: tower, color: '#ffcf66', size: 13 });
     this.damage(support, tower, BANNER.support, '破阵 ');
   }
+  // Count only visible plays. Hold a reserve at high ranks and never give the AI free energy.
+  private advanced = false;
+  private committed?: { lead: Actor; lane: number; until: number };
+  private tacticalPlay(threats: Actor[]) {
+    if (!this.advanced) return false;
+    const own = this.elixir[1], hand = this.queues[1].slice(0, 4).map((id, slot) => ({ slot, u: UNITS[id] }));
+    const usable = hand.filter(({ u }) => u.elixirCost <= own);
+    const charge = threats.find(a => !a.isFlying && a.unit!.chargeTrait && !a.unit!.buildingOnly &&
+      a.z < 1.65 && a.z > -5.6 && a.run >= 0.75 && a.stealth <= 0);
+    if (charge) {
+      const bait = usable.find(({u}) => u.spawnCount === 2 && !u.isFlying);
+      if (bait && !this.units.some(a => a.side === 1 && a.hp > 0 && distance(a,charge)<1.9 && !a.isFlying)) {
+        const x = Math.sign(charge.x) * 1.85;
+        if (this.deploy(bait.slot,x,clamp(charge.z - 2.6,-6.7,-2.15),1)) {
+          this.nextAI = this.elapsed + 1.25;
+          return true;
+        }
+      }
+    }
+    if (threats.some(a => a.z < -1.7 || (a.z < 2 && (a.unit!.buildingOnly || a.isFlying)))) return false;
+    const plan=this.committed;
+    if(plan){
+      if(plan.lead.hp<=0 || plan.until<this.elapsed || plan.lead.z>1.4) this.committed=undefined;
+      else{
+        if(plan.lead.z < -4.5 && own<9.95)return true;
+        const support = usable.filter(({u})=>u.canTargetAir && u.attackRange>=3)
+          .sort((a,b)=>b.u.elixirCost-a.u.elixirCost)[0];
+        if(!support)return own<6;
+        const z=clamp(plan.lead.z-2.8,-8,-2.15);
+        if(this.deploy(support.slot,plan.lane+Math.sign(plan.lane)*0.72,z,1)){
+          this.committed=undefined; this.follow=false; this.pushLane=-plan.lane;this.nextAI=this.elapsed+1.85;
+          return true;
+        }
+      }
+    }
+    const tank=usable.filter(({u})=>u.roleClass==='tank' && u.elixirCost>=4).sort((a,b)=>b.u.baseHp-a.u.baseHp)[0];
+    if(!tank||threats.some(a=>a.z<2.3))return false;
+    if(own<8 || (own-this.elixir[0]<1.5 && own<9.95))return true;
+    const [left,right]=this.towers;
+    const lane=left.hp===right.hp?this.pushLane:(left.hp<right.hp?-BRIDGE_X:BRIDGE_X);
+    const first=this.units.length;
+    if(!this.deploy(tank.slot,lane,-10.65,1))return false;
+    this.committed={lead:this.units[first],lane,until:this.elapsed+13};
+    this.nextAI=this.elapsed+0.85;
+    return true;
+  }
   private think() {
     if (this.elapsed < this.nextAI) return;
     this.nextAI = this.elapsed + 0.5;
@@ -575,6 +631,7 @@ export class CombatSim {
         threats.filter((a) => a.z < 0).length >= 3)
     )
       this.fireSkyArrow(1);
+    if (this.advanced && this.tacticalPlay(threats.filter(a => a.stealth <= 0))) return;
     const threat =
       threats.find((a) => a.z < 3 && a.unit!.buildingOnly) ??
       threats.find((a) => a.isFlying && a.z < 5) ??
@@ -662,6 +719,7 @@ export class CombatSim {
     if (b.hp > 0) return;
     if (!b.revived && !b.summonName && (b.unit?.id === 127 || b.unit?.id === 135)) {
       b.revived = true;
+      this.onMetric?.('revive', b.unit.id, b.side);
       b.hp = b.unit.id === 127 ? b.maxHp * 0.48 : 1;
       b.invulnerable = b.unit.id === 127 ? 0.65 : 1.8;
       this.ring(b, '#ffcd5b', 2.1);
@@ -693,6 +751,7 @@ export class CombatSim {
     }
     if (b.has(11)) this.elixir[b.side] = Math.min(10, this.elixir[b.side] + 1);
     if (b.unit.deathBomb) {
+      this.onMetric?.('detonate', b.unit.id, b.side);
       const radius = 2.15 + (b.has(9) ? 0.8 : 0) + (b.cmd(15) ? 0.3 : 0);
       this.ring(b, '#ff7935', radius);
       for (const v of [...this.units, ...this.towers])
@@ -836,6 +895,7 @@ export class CombatSim {
       limit = Infinity;
     if (awake) {
       a.skillCD = skillCooldown(spec, u.rarity, a.has(3));
+      this.onMetric?.('skill', id, a.side);
       if (id === 244) this.storms.push({ source: a, x: b.x, z: b.z, next: this.elapsed + stormDelay, left: 2 });
       if (id === 144) {
         a.tempest = frostDuration;
@@ -919,6 +979,7 @@ export class CombatSim {
       if (u.isFlying && !u.buildingOnly && a.has(10) && a.strikes % 3 === 0) this.slow(v, 0.18, 1.3);
     };
     if (charge) {
+      this.onMetric?.('charge', id, a.side);
       this.interrupt(b, 0.4);
       this.ring(b, '#ffdd76', 1.6);
     }
@@ -1084,6 +1145,7 @@ export class CombatSim {
       this.ring(a, '#bc96ff');
       displace(a, (b.x - a.x) * (1 - 0.7 / d), (b.z - a.z) * (1 - 0.7 / d));
       a.dashCD = 5;
+      this.onMetric?.('dash', u.id, a.side);
       if (Math.abs(b.x - a.x) > 0.08) a.right = b.x > a.x;
       this.ring(a, '#bc96ff');
       syncKinematics();

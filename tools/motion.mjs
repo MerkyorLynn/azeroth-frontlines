@@ -38,7 +38,7 @@ function bake(u) {
   if (!source.has(sheet.name))
     source.set(sheet.name, PNG.sync.read(readFileSync('tools/source/sprites/' + sheet.name + '.png')));
   const stride =
-    u.rarity === 4
+    (u.rarity === 4 || u.rarity === 3 || u.id === 125)
       ? PNG.sync.read(
           execFileSync('dwebp', ['public/assets/strides/' + u.id + '.webp', '-quiet', '-o', '-'], {
             maxBuffer: 4000000,

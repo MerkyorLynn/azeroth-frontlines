@@ -1,0 +1,169 @@
+import type { BattleSettlementReport, FactionId } from '../types';
+import type { CombatSim } from '../engine/CombatSim';
+
+// The game owns no accounts. An opaque first-party browser ID is the only visitor key.
+// No URLs, free text, input values, device identifiers or precise pointer coordinates.
+const hosts = ['dl.merkyorlynn.com','129.204.3.47'];
+const supported = location.protocol==='https:' && hosts.includes(location.hostname) &&
+ location.pathname.startsWith('/azeroth-frontlines/') && !navigator.webdriver;
+const privacyLock = navigator.doNotTrack==='1' || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl;
+const path='/azeroth-frontlines/events';
+const pref='af.stats.choice', ident='af.stats.browser', spool='af.stats.pending';
+export const isMetricsKey=(key:string|null)=>key?.startsWith('af.stats.');
+const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+type Row=[number,number,string,string,string,string,string,number,string];
+type Batch={u:string;s:string;rows:Row[]};
+let enabled=false,player='',session='',seq=0,last=0,input=0;
+let match='',finished=false,rating='',abandoned=false;
+let pageName=()=>'hall', faction=():FactionId|''=>'';
+let backlog:Batch[]=[], sending=false,failures=0,nextAttempt=0;
+const safe=(value:string|number)=>/^[a-zA-Z0-9._:-]{1,40}$/.test(String(value))?String(value):'';
+function save() {
+ try {
+  if(!enabled||!backlog.length)sessionStorage.removeItem(spool);
+  else sessionStorage.setItem(spool,JSON.stringify(backlog));
+ } catch { /* No storage access must block gameplay. */ }
+}
+function push(k:string,v:string|number='',x:string|number='',n=0) {
+ if(!enabled)return;
+ let b=backlog[backlog.length-1];
+ if(!b||b.s!==session||b.rows.length>=48){b={u:player,s:session,rows:[]};backlog.push(b)}
+ b.rows.push([++seq,Date.now(),k,safe(v),safe(x),safe(pageName()),match,Math.max(0,Math.round(n)),faction()]);
+ if(backlog.length>20)backlog.splice(sending?1:0,1);
+ if(b.rows.length===48)void flush();
+}
+async function flush(final=false){
+ if(!enabled || !backlog.length)return;
+ save();
+ if(final){
+  // The next page may retry a queued beacon. The backend deduplicates (browser,session,seq).
+  for(const b of backlog.slice(0,3)){
+   try{navigator.sendBeacon(path,new Blob([JSON.stringify(b)],{type:'application/json'}))}catch{}
+  }
+  return;
+ }
+ if(sending||Date.now()<nextAttempt)return;
+ sending=true;
+ const first=backlog[0],size=first.rows.length;
+ const c=new AbortController(),tid=window.setTimeout(()=>c.abort(),8000);
+ try{
+  const r=await fetch(path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',keepalive:true,
+   headers:{'Content-Type':'application/json'},body:JSON.stringify(first),signal:c.signal});
+  if(r.status!==204 && ![400,413,422].includes(r.status))throw Error();
+  if(backlog[0]===first){ first.rows.splice(0,size); if(!first.rows.length)backlog.shift(); }
+  failures=nextAttempt=0;
+ }catch{ nextAttempt=Date.now()+Math.min(60000,1000*2**Math.min(++failures,6)) }
+ finally{ clearTimeout(tid);sending=false;save() }
+ if(backlog.length>1 && !failures)void flush();
+}
+function pulse(){
+ const now=performance.now();
+ if(enabled&&last>0){
+  const until=match&&!finished?now:Math.min(now,input+90000);
+  const elapsed=Math.min(until-last,20000);
+  if(elapsed>=1)push('time',match&&!finished?'battle':'browse','',elapsed);
+ }
+ last=document.hidden?0:now;
+}
+function start(){
+ if(!supported||privacyLock||enabled)return;
+ try{
+  if(localStorage.getItem(pref)==='off')return;
+  let id=localStorage.getItem(ident);
+  if(!id||!/^([a-f0-9]{32})$/.test(id)){id=token();localStorage.setItem(ident,id)}
+  player=id;session=token();seq=0;
+  try{const data=JSON.parse(sessionStorage.getItem(spool)||'[]');
+   if(Array.isArray(data))backlog=data.filter(b=>b?.u===id&&Array.isArray(b.rows)&&b.rows.length<=48).slice(-16);
+  }catch{backlog=[]}
+  enabled=true;input=performance.now();last=document.hidden?0:input;
+  push('enter',pageName());save();
+ }catch{enabled=false}
+}
+function stop(){
+ enabled=false;backlog=[];player=session=match='';save();
+ try{localStorage.removeItem(ident)}catch{}
+}
+function choice(on:boolean){
+ try{localStorage.setItem(pref,on?'on':'off')}catch{}
+ if(on)start();else stop();
+}
+export function privacyEntry(){
+ if(!supported)return '';
+ return '<button type="button" class="af-privacy" data-action="privacy">匿名统计 · '+(enabled?'已开启':'已关闭')+'</button>';
+}
+export function privacyPanel(){
+ return '<div class="af-policy"><h2>游玩统计</h2><p>用于了解哪些卡好用、哪里容易卡关。本站用一个随机浏览器编号，记录进入时间、前台活跃时长、页面和按钮、出牌、战技、对局结果与自选评价，统计回访。</p><p>数据保存在自有服务器，明细保留 90 天，滚动备份另保留最近 7 份。不采集姓名、聊天、精确位置或设备指纹。关闭后停止发送，清除本机编号和待发送记录，不影响游戏进度。</p>'+
+ (privacyLock?'<p>已按浏览器隐私设置关闭统计。</p>':'<button data-action="privacy-change" class="primary">'+(enabled?'关闭统计':'开启统计')+'</button>')+'</div>';
+}
+export function feedback(){
+ if(!enabled||!finished||!match)return '';
+ const labels=[['fun','过瘾'],['close','势均力敌'],['stuck','太僵持'],['easy','太简单'],['hard','太难'],['lag','不流畅']];
+ return '<section class="af-feedback" aria-label="本局体验"><small>'+(rating?'已记录，可改选':'这局打得怎么样？可跳过')+'</small><div>'+labels.map(([v,label])=>'<button type="button" data-action="feedback" data-value="'+v+'" aria-pressed="'+(rating===v)+'">'+label+'</button>').join('')+'</div></section>';
+}
+function entry(){
+ const now=performance.now();
+ if(now-input>90000&&(!match||finished)) last=now;
+ input=now;
+}
+export const metrics={
+ init(screen:()=>string,side:()=>FactionId|''){
+  if(!supported)return;
+  pageName=screen;faction=side;
+  start();
+  window.addEventListener('storage',e=>{
+   if(e.key===pref||e.key===ident||e.key===null){
+    if(e.key===pref&&e.newValue==='on')start();
+    else if(e.key!==ident||e.newValue!==player)stop();
+    document.querySelectorAll('.af-privacy').forEach(el=>el.textContent='匿名统计 · '+(enabled?'已开启':'已关闭'));
+   }
+  });
+  document.addEventListener('pointerdown',entry,{passive:true,capture:true});
+  document.addEventListener('keydown',entry,true);
+  document.addEventListener('click',e=>{
+   if(!e.isTrusted||!(e.target instanceof Element))return;
+   const b=e.target.closest<HTMLElement>('button,summary');
+   if(!b||b.hasAttribute('disabled'))return;
+   const d=b.dataset;
+   if(d.action==='card'||d.action==='feedback'||d.action?.startsWith('privacy'))return;
+   const action=d.action||(d.local?'demo-'+d.local:d.study?'study-'+d.study:b.closest('.war-ledger')?'damage-table':'drops');
+   push('button',action,d.value||b.closest<HTMLElement>('[data-hero],[data-guide]')?.dataset.hero||'');
+  },true);
+  document.addEventListener('change',e=>{
+   const el=e.target;
+   if(el instanceof HTMLSelectElement)push('button',el.id==='hero'?'hero-select':'study-unit',Number(el.value));
+   if(el instanceof HTMLInputElement&&el.type==='range')push('button','study-slider',Number(el.value));
+  },true);
+  document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){pulse();push('hide');void flush(true)}
+   else{last=input=performance.now();push('resume')}
+  });
+  window.addEventListener('pagehide',()=>{
+   pulse();last=0;
+   if(match&&!finished){abandoned=true;push('leave','pagehide')}
+   push('exit');void flush(true);
+  });
+  window.addEventListener('pageshow',e=>{
+   if(e.persisted){abandoned=false;last=input=performance.now();push('resume')}
+  });
+  setInterval(()=>{if(enabled&&!document.hidden){pulse();void flush()}},15000);
+  setInterval(()=>{if(backlog.length&&enabled&&!document.hidden)void flush()},6000);
+ },
+ toggle(){choice(!enabled)},
+ begin(mode:string,map:string,stage:number,sim?:CombatSim){
+  if(!enabled)return;
+  pulse();match=token();finished=abandoned=false;rating='';
+  push('start',mode,map,stage);
+  if(sim)sim.onMetric=(kind,id,side)=>push(kind,id,side?'enemy':'ally',sim.elapsed*1000);
+  void flush();
+ },
+ finish(r:BattleSettlementReport){
+  if(!match||finished)return;
+  pulse();finished=true;
+  push('finish',r.reason==='认输'?'surrender':r.reason==='平局'?'draw':r.victory?'win':'loss',r.crowns.join('-'),r.durationSec);
+  void flush();
+ },
+ leave(){if(match){pulse();if(!finished&&!abandoned)push('leave','back');match='';finished=false}},
+ select(id:number){if(match&&!finished)push('button','card',id)},
+ preview(id:number){push('demo',id)},
+ vote(v:string){if(match&&finished&&v!==rating){rating=v;push('vote',v);void flush()}},
+};

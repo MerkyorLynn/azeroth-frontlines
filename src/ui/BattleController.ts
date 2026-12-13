@@ -1,3 +1,4 @@
+import { metrics } from '../platform/analytics';
 import { BattleCues } from './BattleCues';
 import { WIDTH, DEPTH, BRIDGE_X, screenX, screenZ, type Point } from '../engine/geometry';
 import { Battlefield } from '../engine/Battlefield';
@@ -197,6 +198,7 @@ export class BattleController {
     this.preview();
   }
   private select(slot: number) {
+    metrics.select(this.sim.queue[slot]);
     if (this.sim.energy < UNITS[this.sim.queue[slot]].elixirCost) {
       this.audio.play('deny');
       this.toast('圣水不足');

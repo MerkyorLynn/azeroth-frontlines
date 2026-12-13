@@ -58,7 +58,7 @@ export async function motionImage(id: number) {
     { sheet, row } = spriteFor(u.kit, true);
   const [source, stride] = await Promise.all([
     read(sheet.url, sheet.cols, row, loaded.get(sheet.name)),
-    u.rarity === 4 ? read('./assets/strides/' + id + '.webp', 8, 0) : undefined,
+    (u.rarity === 4 || u.rarity === 3 || u.id === 125) ? read('./assets/strides/' + id + '.webp', 8, 0) : undefined,
   ]);
   if (stamp !== generation) throw new DOMException('Selection changed', 'AbortError');
   const result = await draw([u, sheet, 0, source, stride]);

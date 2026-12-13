@@ -27,7 +27,7 @@ const passives: Record<number, string> = {
   136: '部署时召唤 3 名亡灵，两名前卫、一名后排。',
   143: '部署时带战熊米莎同行。',
   144: '部署时召唤一名冰霜死灵。',
-  145: '沿地面突进切入后排，也能攻击飞兵。',
+  145: '沿地面突进切入同岸后排，也能攻击飞兵。',
   149: '每次命中附加 3 次灼烧，每次造成攻击力 29% 的伤害。',
   232: '部署时召唤发条卫士。',
   233: '部署时带禁卫同行。',
@@ -69,7 +69,7 @@ function bonus(id: number) {
   return extra.join('');
 }
 
-function active(id: number, mask: number) {
+function active(id: number, mask: number, command: number) {
   const u = UNITS[id],
     s = SKILLS[id];
   if (u.buildingOnly)
@@ -98,12 +98,23 @@ function active(id: number, mask: number) {
       `穿透前方直线${id === 136 ? '及落点周围 2.35 格内' : ''}的敌兵，每个次要目标受到攻击力 ${pct(lineScale)} 的伤害，重叠只算一次。` +
       bonus(id)
     );
+  if (s.action === 'chain' && s.count === 1)
+    return (
+      (u.canTargetAir ? '瞄准单个地面或空中目标，伤害与普通攻击相同，不会弹射。' : '贴身锤击单个地面目标，不会弹射。') +
+      bonus(id)
+    );
   const cleave =
     u.archetype === 'melee' &&
     (mask & 512 || (mask & 2 && !u.assassinDash && !u.chargeTrait) || [121, 128, 135, 137, 144, 148, 245].includes(id));
   const center = s.action === 'stomp' || s.action === 'whirlwind' || cleave ? '自身' : '目标';
   const where = id === 148 ? '前方' : center + '周围';
-  const radius = Math.max(s.radius ?? 2, cleave ? 1.55 + (mask & 512 ? 0.55 : 0) : u.splashRadius);
+  const splash = cleave ? 1.55 + (mask & 512 ? 0.55 : 0) : u.splashRadius;
+  const radius = Number(
+    Math.max(
+      s.radius ?? 2,
+      u.archetype === 'magic' ? splash * (mask & 2 ? 1.15 : 1) * (command & 16384 ? 1.08 : 1) : splash,
+    ).toFixed(2),
+  );
   const shape =
     s.action === 'chain'
       ? '连击'
@@ -125,28 +136,34 @@ export function fieldGuide(id: number, mask: number, faction: FactionId, command
   const [role, ally, play, caution] = tips[id];
   const partner = ally || (id === 144 ? (faction === 'horde' ? 105 : 206) : faction === 'horde' ? 103 : 216);
   const traits = [passives[id]];
-  if (u.chargeTrait) traits.push('助跑后首击双倍，打断 0.4 秒。');
+  if (u.chargeTrait) traits.push(`连续助跑 ${mask & 2 ? 1.4 : 1.8} 秒后首击双倍，打断 0.4 秒。`);
   if (u.assassinDash && id !== 145) traits.push('可突进至同岸远程敌人身边。');
   if (u.deathBomb)
     traits.push(
       `阵亡时爆炸，对 ${Number((2.15 + (mask & 512 ? 0.8 : 0) + (command & 32768 ? 0.3 : 0)).toFixed(2))} 格内的地面敌军与建筑造成攻击力 135% 的伤害。`,
     );
-  if (u.healerFollow) traits.push('跟随友军，优先治疗附近生命比例最低的伤兵。');
+  if (u.healerFollow)
+    traits.push(
+      `跟随非治疗友军，每 ${mask & 512 ? 1.6 : 1.9} 秒为 ${mask & 32 ? 5 : 4} 格内生命比例最低的这类伤兵恢复攻击力的 110%。`,
+    );
+  if (u.attackType === 'pierce') traits.push('命中轻甲敌兵时使其减速 18%，持续 1.2 秒。');
   if (u.tankTaunt) traits.push('吸引近处守军的注意。');
-  if (u.frost) traits.push('命中附带 28% 冰霜减速。');
+  if (u.frost) traits.push(`命中附带 28% 冰霜减速，持续 ${mask & 512 ? 1.95 : 1.35} 秒。`);
   if (u.artillery && !u.buildingOnly) traits.push('命中击退敌兵。');
   if (u.zap && id !== 134) traits.push('攻击可打断 0.35 秒。');
   if (u.spawnCount === 2) traits.push('每次部署两名士兵，面板显示单兵数值。');
   return {
     role,
     partner,
-    play,
+    play: id === 144 ? faction === 'horde'
+      ? '等地面兵挤上桥，巫妖王贴身开冰域。两名暗矛猎头留在己岸，趁减速集中投矛。'
+      : '等地面兵挤上桥，让巫妖王在桥尾拦住前排。暗夜哨兵从塔侧弹射，兼顾飞兵。' : play,
     caution,
     trait: traits.filter(Boolean).join(''),
     name: spec.name,
     enabled: hasSignature(u.rarity, trained),
     cooldown: Number(skillCooldown(spec, u.rarity, trained).toFixed(2)),
-    effect: active(id, mask),
+    effect: active(id, mask, command),
     range: Number(
       (u.attackRange + (u.archetype === 'ranged' ? (mask & 2 ? 0.45 : 0) + (command & 8192 ? 0.25 : 0) : 0)).toFixed(2),
     ),

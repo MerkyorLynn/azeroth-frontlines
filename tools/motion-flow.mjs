@@ -86,7 +86,8 @@ for (const [idx, name] of ids.entries()) {
   if (!frames) throw Error('Unrecognized atlas ' + id);
   const order = keys.filter((k) => k < frames),
     base = dest + '/' + id;
-  if (!verify) bake(PNG.sync.read(input), frames, order, id);
+  const selected = !process.env.MOTION_IDS || process.env.MOTION_IDS.split(',').includes(String(id));
+  if (!verify && selected) bake(PNG.sync.read(input), frames, order, id);
   const art = readFileSync(base + '.webp'),
     v = readFileSync(base + '.bin'),
     study = readFileSync(base + '.study.bin');
@@ -109,7 +110,7 @@ for (const [idx, name] of ids.entries()) {
     study: hash(study),
     battleBytes: art.length + v.length,
   };
-  if (verify && JSON.stringify(previous[id]) !== JSON.stringify(record)) throw Error('Stale atlas ' + id);
+  if ((verify || !selected) && JSON.stringify(previous[id]) !== JSON.stringify(record)) throw Error('Stale atlas ' + id);
   manifest[id] = record;
   bytes += record.battleBytes;
   if ((idx + 1) % 5 === 0) console.log(idx + 1, '/ 100, average battle bytes', Math.round(bytes / (idx + 1)));

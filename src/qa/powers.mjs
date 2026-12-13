@@ -5,6 +5,9 @@ const code = (
   await build({
     stdin: {
       contents: `
+export {fieldGuide} from './src/data/fieldGuide';
+export {SKILLS,lineSkills} from './src/data/skills';
+export {UNITS} from './src/data/units';
 export {CombatSim} from './src/engine/CombatSim';
 export {artId,motionSample} from './src/engine/motion';
 export {memoryStore,PlayerStore} from './src/state/PlayerStore';
@@ -18,9 +21,19 @@ export {BRIDGE_X,inRiver} from './src/engine/geometry';
     write: false,
   })
 ).outputFiles[0].text;
-const { CombatSim, artId, motionSample, memoryStore, PlayerStore, BRIDGE_X, inRiver } = await import(
-  'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
-);
+const {
+  fieldGuide,
+  SKILLS,
+  lineSkills,
+  UNITS,
+  CombatSim,
+  artId,
+  motionSample,
+  memoryStore,
+  PlayerStore,
+  BRIDGE_X,
+  inRiver,
+} = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 const game = (faction = 'horde', opts = {}) => {
   const s = new PlayerStore(undefined, memoryStore(), true);
   s.switchFaction(faction);
@@ -38,6 +51,39 @@ function dummy(sim, x, z, id = 204, side = 1) {
   a.age = 1;
   return a;
 }
+// Place five eligible opponents in reach. Read actual damage and control, independently of the description.
+const chains = [];
+for (const unit of Object.values(UNITS)) {
+  const { id, faction } = unit;
+  const spec = SKILLS[id];
+  if (spec.action !== 'chain' || !spec.count || lineSkills.includes(id) || unit.buildingOnly) continue;
+  const sim = game(faction);
+  const a = sim.spawn(0, id, 0, 4);
+  a.mask |= 8;
+  const foes = Array.from({ length: 5 }, (_, i) => dummy(sim, 1, 4 + i * 0.5, faction === 'horde' ? 204 : 103));
+  sim.strike(a, foes[0]);
+  const guide = fieldGuide(id, a.mask, faction);
+  assert(a.casting && a.skillCD > 0, 'cast ' + id);
+  assert.equal(foes.filter((v) => v.hp < v.maxHp).length, spec.count, 'hits ' + id);
+  if (spec.count === 1) {
+    assert.match(guide.effect, /单个/);
+    assert.doesNotMatch(guide.effect + guide.play, /连击|连锁|次要目标|目标周围/);
+    if (id === 241) {
+      near(foes[0].stun, 0.65);
+      near(a.armorTime, 2.4);
+      assert(foes.slice(1).every((v) => v.stun === 0));
+    }
+    if (id === 211) {
+      const damage = foes[0].maxHp - foes[0].hp;
+      sim.strike(a, foes[1]);
+      near(foes[1].maxHp - foes[1].hp, damage);
+    }
+  } else assert(guide.effect.includes('最多命中 ' + spec.count + ' 个目标'), 'guide ' + id);
+  chains.push(id);
+}
+assert(chains.includes(211) && chains.includes(241));
+console.log('Single and multi-target attacks', chains.length, 'PASS');
+
 function setup(id) {
   const team = id === 244 ? 'alliance' : 'horde',
     s = game(team),
@@ -243,3 +289,39 @@ function setup(id) {
   assert(t.itemUsed);
   console.log('Sigils: real elixir, reinforcement, frost lane and immunity PASS');
 }
+// The tactical tier changes the opponent hand, timing and placement only.
+for (const faction of ['horde', 'alliance']) {
+ const s = game(faction, { mode:'campaign',stage:21,ai:true });
+ const initial=s.queues[1].slice();
+ assert(s.advanced);
+ s.elixir[1]=8;
+ s.elixir[0]=8;
+ s.tick(1.7);
+ assert(!s.units.some(a=>a.side===1));
+ s.elixir[0]=2;s.tick(.6);
+ const tank=s.units.find(a=>a.side===1&&a.unit.roleClass==='tank');
+ assert(tank&&tank.z < -9,'backline tank');
+ assert.equal(s.spent[1],tank.unit.elixirCost);
+ s.tick(6);
+ const follow=s.units.find(a=>a.side===1&&a.unit.attackRange>3);
+ assert(follow&&follow.z<tank.z&&follow.x*tank.x>0,'same lane escort');
+ near(s.spent[1],tank.unit.elixirCost+follow.unit.elixirCost);
+ assert.deepEqual(s.queues[1].slice().sort(),initial.sort());
+ const bait=game(faction,{mode:'campaign',stage:31});
+ const runner=bait.spawn(0,faction==='horde'?110:215,4.2,0.38);
+ runner.run=2;runner.age=3;
+ bait.elapsed=2; bait.think();
+ const two=bait.units.filter(v=>v.side===1);
+ assert.equal(two.length,2);
+ assert(two.every(u=>u.z< -1.6&&u.x<2.5&&u.x>1),'center pull');
+ assert.equal(bait.spent[1],2);
+ for (const stage of [1,9,20]) assert(!game(faction,{ mode:'campaign',stage }).advanced);
+ assert(!game(faction,{mode:'practice',stage:35}).advanced);
+ const profile = new PlayerStore(undefined,memoryStore(),true);
+ profile.switchFaction(faction);
+ profile.army.rating=749;
+ assert(!new CombatSim(profile,{mode:'arena'}).advanced);
+ profile.army.rating=750;
+ assert(new CombatSim(profile,{mode:'arena'}).advanced);
+}
+console.log('Both factions: reserve, tank, escort, central pull, equal elixir, campaign and ladder boundaries PASS');
