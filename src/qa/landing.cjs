@@ -1,15 +1,15 @@
-// Serve the production build entirely from memory. No test traffic reaches analytics.
+const { probePage, fixtureOrigin, fixtureBundle } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const out = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'frontlines-landing-'));
 console.log('QA',out);
 (async () => {
  const b = await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--use-gl=angle']});
- const base='https://dl.merkyorlynn.com/azeroth-frontlines/';
+ const base=fixtureOrigin+'/azeroth-frontlines/';
  try {
  for(const side of ['horde','alliance']){
   const h=side==='horde', events=[], errors=[];
-  const page=await b.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:h?'no-preference':'reduce',serviceWorkers:'block'});
+  const page=await probePage(b,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:h?'no-preference':'reduce',serviceWorkers:'block'});
   page.setDefaultTimeout(8500);
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
@@ -24,8 +24,7 @@ console.log('QA',out);
    if(!file.startsWith(path.resolve('dist')+path.sep)||!fs.existsSync(file))return route.abort();
    if(/^assets\/index-.*\.js$/.test(sub)){
     const js=fs.readFileSync(file,'utf8');
-    assert(js.includes('&&!navigator.webdriver'));
-    return route.fulfill({contentType:'application/javascript',body:js.replace('&&!navigator.webdriver','')});
+    return route.fulfill({contentType:'application/javascript',body:fixtureBundle(url,js)});
    }
    return route.fulfill({path:file});
   });

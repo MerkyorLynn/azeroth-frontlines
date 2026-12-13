@@ -87,16 +87,54 @@ def ingest(batch,clock=None):
         days=[r[4] for r in rows]
         c.execute('''INSERT INTO visitors VALUES(?,?,?) ON CONFLICT(u) DO UPDATE SET
             first=min(first,excluded.first),last=max(last,excluded.last)''',(rows[0][0],min(days),max(days)))
+# Local time of the verified main-site 51974c7 cutover. Older clients can stay open.
+INVITE_CUTOVER = int(dt.datetime(2026,12,13,15,10,tzinfo=ZONE).timestamp()*1000)
+
+def report_views(c):
+    """Read only main; TEMP objects are private to this single report snapshot."""
+    # Lookup by browser and match over all retained days. A delayed start repairs
+    # this classification on the next read. Never suppress a whole browser.
+    c.execute("""CREATE TEMP TABLE missing(u TEXT,m TEXT,PRIMARY KEY(u,m)) WITHOUT ROWID""")
+    c.execute("""INSERT INTO missing SELECT u,m FROM main.events WHERE m<>''
+                 EXCEPT SELECT u,m FROM main.events WHERE k='start' AND m<>''""")
+    c.execute("""CREATE TEMP VIEW matched_events AS SELECT e.* FROM main.events e
+                 WHERE e.m='' OR NOT EXISTS
+                 (SELECT 1 FROM missing x WHERE x.u=e.u AND x.m=e.m)""")
+    # Only an unanchored, late-sequence lifecycle tail. Do not infer a bot from
+    # dwell time, zero taps, a lost enter, or from a single date's events.
+    c.execute("""CREATE TEMP TABLE tails(u TEXT,s TEXT,PRIMARY KEY(u,s)) WITHOUT ROWID""")
+    c.execute("""INSERT INTO tails SELECT u,s FROM matched_events GROUP BY u,s
+                 HAVING min(i)>1 AND max(m<>'')=0 AND max(k IN ('exit','hide'))=1
+                 AND max(k NOT IN ('time','exit','hide'))=0""")
+    c.execute("""CREATE TEMP VIEW net_events AS SELECT e.* FROM matched_events e
+                 WHERE NOT EXISTS (SELECT 1 FROM tails x WHERE x.u=e.u AND x.s=e.s)""")
+
+def quality_counts(c,limits):
+    """Same transaction and distinct-user denominators at all three steps."""
+    result={}
+    for key,source in [('raw','main.events'),('matched','matched_events'),('net','net_events')]:
+        row=c.execute(f"""WITH per_user AS (
+              SELECT u,max(k='button') tap,max(k='start') started,count(*) qty,
+                  sum(k='bad_zone') bad,sum(k='start') starts,sum(k='finish') finishes
+              FROM {source} WHERE d BETWEEN ? AND ? GROUP BY u)
+            SELECT count(*) users,coalesce(sum(tap),0) interactive,
+              coalesce(sum(tap*started),0) interactive_players,coalesce(sum(started),0) players,
+              coalesce(sum(qty),0) events,coalesce(sum(bad),0) bad_zone,
+              coalesce(sum(starts),0) starts,coalesce(sum(finishes),0) games FROM per_user""",limits)
+        result[key]=dict(row.fetchone())
+    return result
+
 def report(span=7, uid='', offset=0, clock=None):
     ms=clock or now()
     today=day(ms)
     since=day(ms-(span-1)*DAY)
     with open_db() as c:
         c.execute('BEGIN')
+        report_views(c)
         def get(sql,args=()):
             return [dict(r) for r in c.execute(sql,args)]
         limits=(since,today)
-        where=' FROM events WHERE d BETWEEN ? AND ? '
+        where=' FROM net_events WHERE d BETWEEN ? AND ? '
         if uid:
             if not re.fullmatch('[0-9a-f]{20}',uid):raise ValueError
             return {'day':today,'since':since,'ts':ms,'events':get('SELECT t,s,m,p,k,v,x,n,f'+where+' AND u=? AND k<>"time" ORDER BY t DESC,i DESC LIMIT 251 OFFSET ?',(*limits,uid,offset)),
@@ -114,7 +152,7 @@ def report(span=7, uid='', offset=0, clock=None):
         def engagement(group):
             return get("""WITH by_visitor AS (
                 SELECT """ + group + """ AS day,u,max(k='button') tapped,max(k='start') started
-                FROM events WHERE d BETWEEN ? AND ? AND k IN ('button','start') GROUP BY day,u
+                FROM net_events WHERE d BETWEEN ? AND ? AND k IN ('button','start') GROUP BY day,u
             ) SELECT day, sum(tapped) interactive, sum(tapped*started) interactive_players
                 FROM by_visitor GROUP BY day""",limits)
         totals=get('SELECT '+metric+where,limits)[0]
@@ -123,22 +161,27 @@ def report(span=7, uid='', offset=0, clock=None):
             for row in rows:
                 item=counts.get(row.get('d'),{})
                 row.update(interactive=item.get('interactive',0),interactive_players=item.get('interactive_players',0))
-        cohorts=get("""WITH active AS (SELECT DISTINCT d,u FROM events WHERE d BETWEEN ? AND ?)
-             SELECT first d,count(distinct visitors.u) fresh,"""+
-             ','.join(f"count(distinct case when active.d=date(first,'+{n} days') then visitors.u end) r{n}" for n in [1,3,7,14,30])+
-             """ FROM visitors LEFT JOIN active ON active.u=visitors.u WHERE first BETWEEN ? AND ? GROUP BY first ORDER BY first DESC""",limits*2)
+        # Unmatched events must not invent a first visit. Keep original first dates
+        # older than the retained history for returning visitors.
+        cohorts=get("""WITH active AS (SELECT DISTINCT d,u FROM net_events WHERE d BETWEEN ? AND ?),
+             arrivals AS (SELECT e.u,CASE WHEN v.first<(SELECT min(d) FROM main.events)
+                      THEN v.first ELSE min(e.d) END first
+                 FROM net_events e JOIN visitors v ON v.u=e.u GROUP BY e.u)
+             SELECT first d,count(distinct arrivals.u) fresh,"""+
+             ','.join(f"count(distinct case when active.d=date(first,'+{n} days') then arrivals.u end) r{n}" for n in [1,3,7,14,30])+
+             """ FROM arrivals LEFT JOIN active ON active.u=arrivals.u WHERE first BETWEEN ? AND ? GROUP BY first ORDER BY first DESC""",limits*2)
         for cohort in cohorts:
             age=(dt.date.fromisoformat(today)-dt.date.fromisoformat(cohort['d'])).days
             for n in (1,3,7,14,30):
                 if age<n:cohort['r'+str(n)]=None
         # Use the last submitted option for each match, including a changed rating.
         votes=get("""WITH rated AS (SELECT u,m,v,row_number() over(partition by u,m order by t desc,i desc) rn
-          FROM events WHERE k='vote' AND d BETWEEN ? AND ?)
+          FROM net_events WHERE k='vote' AND d BETWEEN ? AND ?)
           SELECT r.v,count(*) total,count(distinct r.u) users FROM rated r
-          WHERE rn=1 AND EXISTS(SELECT 1 FROM events e WHERE e.m=r.m AND e.u=r.u AND e.k='finish') GROUP BY r.v ORDER BY total DESC""",limits)
+          WHERE rn=1 AND EXISTS(SELECT 1 FROM net_events e WHERE e.m=r.m AND e.u=r.u AND e.k='finish') GROUP BY r.v ORDER BY total DESC""",limits)
         modes=get("""SELECT a.v,a.x,a.f,a.n,count(*) starts,count(b.u) games,sum(CASE WHEN b.v='win' THEN 1 ELSE 0 END) wins,
               sum(CASE WHEN b.v='surrender' THEN 1 ELSE 0 END) surrenders,round(avg(b.n),1) duration
-              FROM events a LEFT JOIN events b ON a.m=b.m AND a.u=b.u AND b.k='finish'
+              FROM net_events a LEFT JOIN net_events b ON a.m=b.m AND a.u=b.u AND b.k='finish'
               WHERE a.k='start' AND a.d BETWEEN ? AND ? GROUP BY a.v,a.x,a.f,a.n ORDER BY starts DESC""",limits)
         # Match on both browser and match. The opening marker travels with start,
         # so old clients are never treated as zero-friction v2 sessions.
@@ -158,7 +201,7 @@ def report(span=7, uid='', offset=0, clock=None):
             min(CASE WHEN e.k='no_elixir' THEN e.n END) short_ms,
             min(CASE WHEN e.k='hand_only' THEN e.n END) hand_ms,
             min(CASE WHEN e.k='bad_zone' THEN e.n END) bad_ms
-          FROM events a JOIN events e ON e.m=a.m AND e.u=a.u AND e.m<>''
+          FROM net_events a JOIN net_events e ON e.m=a.m AND e.u=a.u AND e.m<>''
           WHERE a.k='start' AND a.v IN ('campaign','rapid') AND a.n=1 AND a.d BETWEEN ? AND ?
           GROUP BY a.u,a.m,a.f)
           SELECT version,f,count(*) starts,count(distinct u) players,
@@ -177,29 +220,44 @@ def report(span=7, uid='', offset=0, clock=None):
           """ AND k IN ('no_elixir','bad_zone','hand_only','reward') GROUP BY k,v ORDER BY total DESC""",limits)
         samples=get("""WITH deployed AS (
             SELECT DISTINCT a.u,a.m,a.v mode,e.v card,b.v outcome
-            FROM events a JOIN events e ON e.u=a.u AND e.m=a.m AND e.m<>''
-            JOIN events b ON b.u=a.u AND b.m=a.m AND b.k='finish'
+            FROM net_events a JOIN net_events e ON e.u=a.u AND e.m=a.m AND e.m<>''
+            JOIN net_events b ON b.u=a.u AND b.m=a.m AND b.k='finish'
             WHERE a.k='start' AND a.d BETWEEN ? AND ? AND b.v<>'surrender'
               AND e.k='deploy' AND e.x='ally')
           SELECT mode,card,count(*) games,count(distinct u) players,sum(outcome='win') wins
           FROM deployed GROUP BY mode,card ORDER BY games DESC,mode,card""",limits)
-        # Cohort by recommendation day. Both the click and the following match
-        # must belong to the same visitor and session, including across midnight.
-        invites=get("""WITH offers AS (
-          SELECT u,s,m,n,min(i) seq FROM events WHERE k='pace_offer' AND d BETWEEN ? AND ? GROUP BY u,s,m,n
+        # Cohort by offer day. Attribute the origin from the source campaign,
+        # never from the target alone (a stage-one win also targets stage two).
+        groups=get("""WITH offers AS (
+          SELECT o.u,o.s,o.m,o.n,min(o.i) seq,
+            max(a.t>=?1 AND o.t>=?1 AND a.n>=2 AND o.n>=2) current
+          FROM net_events o JOIN net_events a ON a.u=o.u AND a.s=o.s AND a.m=o.m
+            AND a.k='start' AND a.v='campaign' AND a.i<o.i
+          JOIN net_events f ON f.u=o.u AND f.s=o.s AND f.m=o.m
+            AND f.k='finish' AND f.v!='surrender' AND f.i>a.i
+          WHERE o.k='pace_offer' AND o.d BETWEEN ? AND ? AND a.n>0 AND a.n%5<>0
+            AND o.n=a.n+(f.v='win') GROUP BY o.u,o.s,o.m,o.n
+        ), clicks AS (
+          SELECT o.*,(SELECT min(b.i) FROM net_events b
+            WHERE b.u=o.u AND b.s=o.s AND b.m=o.m AND b.i>o.seq
+              AND b.k='button' AND b.v='try-rapid') click_seq FROM offers o
         ), responses AS (
-          SELECT o.u,o.s,o.m,
-            EXISTS(SELECT 1 FROM events b WHERE b.u=o.u AND b.s=o.s AND b.m=o.m AND b.i>o.seq
-              AND b.k='button' AND b.v='try-rapid') clicked,
-            (SELECT j.m FROM events j WHERE j.u=o.u AND j.s=o.s AND j.i>o.seq AND j.k='pace_join'
-              AND j.n=o.n AND EXISTS(SELECT 1 FROM events a WHERE a.u=j.u AND a.s=j.s AND a.m=j.m
-                  AND a.k='start' AND a.v='rapid' AND a.n=o.n) ORDER BY j.i LIMIT 1) joined
-            FROM offers o
-        ) SELECT count(*) offers,coalesce(sum(clicked),0) clicks,count(joined) starts,
-           count(CASE WHEN EXISTS(SELECT 1 FROM events f WHERE f.u=r.u AND f.s=r.s AND f.m=r.joined
-             AND f.k='finish' AND f.v!='surrender') THEN 1 END) finishes FROM responses r""",limits)[0]
-        return dict(invites=invites,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
-          totals=totals,
+          SELECT o.*,(SELECT j.m FROM net_events j JOIN net_events a
+              ON a.u=j.u AND a.s=j.s AND a.m=j.m AND a.k='start' AND a.v='rapid'
+              AND a.n=o.n AND a.i>o.click_seq AND a.i<j.i
+            WHERE j.u=o.u AND j.s=o.s AND j.m<>o.m AND j.k='pace_join' AND j.n=o.n
+              AND NOT EXISTS (SELECT 1 FROM net_events other WHERE other.u=o.u
+                AND other.s=o.s AND other.k='start' AND other.i>o.seq AND other.i<a.i)
+            ORDER BY j.i LIMIT 1) joined FROM clicks o
+        ) SELECT current,count(*) offers,count(click_seq) clicks,count(joined) starts,
+           count(CASE WHEN EXISTS(SELECT 1 FROM net_events f WHERE f.u=r.u AND f.s=r.s
+             AND f.m=r.joined AND f.k='finish' AND f.v!='surrender') THEN 1 END) finishes
+          FROM responses r GROUP BY current""",(INVITE_CUTOVER,*limits))
+        keys=('offers','clicks','starts','finishes')
+        invites={k:sum(g[k] for g in groups) for k in keys}
+        current={k:sum(g[k] for g in groups if g['current']) for k in keys}
+        return dict(invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
+          totals=totals,quality=quality_counts(c,limits),
           players=get("""SELECT u,min(t) a,max(t) b,count(distinct s) visits,sum(k='start') starts,sum(k='finish') games,
            sum(k='finish' and v='win') wins,sum(k='button') taps,sum(k='skill' AND x='ally') skills,
            sum(CASE WHEN k='time' THEN n ELSE 0 END) active"""+where+'GROUP BY u ORDER BY b DESC LIMIT 101 OFFSET ?',(*limits,offset)),

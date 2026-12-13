@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { probePage } = require('./probe.cjs');
 const assert = require('node:assert/strict'),
   fs = require('node:fs/promises');
 async function run() {
@@ -14,7 +15,7 @@ async function run() {
   const report = { base, factions: {}, errors: [] };
   try {
     for (const side of ['horde', 'alliance']) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      const page = await probePage(browser, { viewport: { width: 390, height: 844 } });
       page.setDefaultTimeout(process.env.FRONTLINES_URL ? 90000 : 12000);
       page.on('pageerror', (e) => report.errors.push(e.message));
       page.on('response', (r) => {

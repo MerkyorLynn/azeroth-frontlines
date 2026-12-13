@@ -6,9 +6,14 @@ with tempfile.TemporaryDirectory() as tmp:
     os.environ["AF_STATE"]=tmp
     import store,backup
     store.init()
-    now=store.now()
+    now=int(dt.datetime.now(store.ZONE).replace(hour=16,minute=0,second=0,microsecond=0).timestamp()*1000)
     def batch(index,t,rows,session=1):
-        return {'u':str(index)*32,'s':str(session)*32,'rows':[[i+1,t+i,*r[:3],'field','a'*32,r[3],'horde'] for i,r in enumerate(rows)]}
+        match=''
+        data=[]
+        for i,r in enumerate(rows):
+            if r[0]=='start':match=f'{session:032x}'
+            data.append([i+1,t+i,*r[:3],'field',match,r[3],'horde'])
+        return {'u':str(index)*32,'s':str(session)*32,'rows':data}
     prior=batch(1,now-7*store.DAY,[['enter','hall','',0]])
     store.ingest(prior,now-7*store.DAY)
     for n in (1,3):
@@ -40,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with sqlite3.connect(target) as c:
         assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok' and c.execute('SELECT count(*) FROM events').fetchone()[0]==14
     # The first episode crosses midnight, repeated warnings are deduplicated by game.
-    midnight=int(dt.datetime.combine(dt.datetime.now(store.ZONE).date(),dt.time(),store.ZONE).timestamp()*1000)
+    midnight=int(dt.datetime.combine(dt.datetime.fromtimestamp(now/1000,store.ZONE).date(),dt.time(),store.ZONE).timestamp()*1000)
     trial=batch(4,midnight-4,[
         ['start','campaign','map',1],['opening','v2','',0],
         ['no_elixir','136','',100],['no_elixir','136','',300],['hand_only','136','',3150],
@@ -90,11 +95,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert counts(new)==(old['interactive']+1,old['interactive_players'])
     print('PASS unique interactive visitors, intersection, cross-day and empty page')
     assert daily['invites']==dict(offers=0,clicks=0,starts=0,finishes=0)
-    events=[['pace_offer','rapid','',2],['button','try-rapid','2',0],['button','try-rapid','2',0],
+    events=[['start','campaign','map',1],['pace_offer','rapid','',2],['finish','win','3-0',41],
+            ['button','try-rapid','2',0],['button','try-rapid','2',0],
             ['start','rapid','durotar_elwynn',2],['pace_join','rapid','',2],['finish','win','3-0',44]]
-    for index,count in [(4,6),(5,3),(6,1)]:
-        offer=batch(index,midnight-2,events[:count],2)
-        for row in offer['rows'][3:]:row[6]='b'*32
+    for index,count in [(4,8),(5,5),(6,3)]:
+        offer=batch(index,midnight-3,events[:count],2)
+        for row in offer['rows'][5:]:row[6]='b'*32
         for _ in range(2):store.ingest(offer,midnight+4000)
     assert store.report(2,clock=midnight+90000)['invites']==dict(offers=3,clicks=2,starts=1,finishes=1)
     assert store.report(1,clock=midnight+90000)['invites']['offers']==0
@@ -102,8 +108,91 @@ with tempfile.TemporaryDirectory() as tmp:
     print('PASS isolated standard v2 and rapid v3 including card samples')
     for event in [['pace_offer','rapid','',5],['pace_join','rapid','',0],['bad_zone','136','coords',0],['opening','xx','',0],['checkpoint','9-9','back',0],
                   ['no_elixir','test','',0],['breach','5','ally',0],['reward','double','',0]]:
-        try:store.validate(batch(7,now,[event]),now)
+        try:store.validate(batch(7,now,[['start','campaign','map',1],event]),now)
         except ValueError:continue
         raise AssertionError(event)
     print('PASS opening versions, warning counts, cross-day deployment, first guard, exit, reward and validation')
     print('PASS dedup x3, DAU=2, new cohort=2, D1/D3/D7=1 of 2, immature D30, vote changes, timeline, backup restore')
+
+    # These tests use a fresh DB. The report must never mutate or delete a row.
+    store.DB=Path(tmp)/'orphan-tests.sqlite3'
+    store.init()
+    mid=store.INVITE_CUTOVER-15*3600000-10*60000
+    def send(u,s,t,items):
+        rows=[[i,t+i,k,v,x,'field',m*32,n,'alliance'] for i,k,v,x,m,n in items]
+        data=dict(u=u*32,s=s*32,rows=rows)
+        store.ingest(data,t+1000)
+        store.ingest(data,t+1000)
+    def today(uid=''):
+        return store.report(1,store.alias(uid*32) if uid else '',clock=mid+19*3600000)
+    def snapshot():
+        with store.open_db() as conn:
+            return list(conn.iterdump())
+    assert all(v==0 for v in today()['quality']['net'].values())
+    tail=[(51,'time','browse','','',6400),(52,'exit','','','',0),(53,'hide','','','',0)]
+    orphan=[(12,'button','card','204','b',0),(13,'bad_zone','204','','b',600),
+            (14,'deploy','204','ally','b',850),(15,'time','battle','','b',1900),
+            (16,'checkpoint','0-0','pagehide','b',1900),(17,'exit','','','b',0)]
+    send('1','1',mid,orphan)
+    send('2','2',mid,tail)
+    send('3','3',mid-1000,[(1,'enter','hall','','',0)])
+    send('3','3',mid,tail)  # Legal browse continues after midnight.
+    send('4','4',mid-1000,[(1,'start','campaign','map','b',1)])
+    send('4','4',mid,orphan+[(18,'finish','win','2-1','b',74)])
+    send('5','5',mid,[(1,'enter','hall','','',0),(2,'button','choose-faction','','',0)]+orphan)
+    send('6','6',mid,[(1,'enter','hall','','',0)]+tail)
+    send('7','7',mid,[(1,'start','campaign','map','c',2),(2,'button','card','103','c',0)]+orphan)
+    send('8','8',mid-1000,orphan)
+    send('8','9',mid,[(1,'enter','hall','','',0)])
+    before=snapshot()
+    clean=today()
+    raw,matched,net=[clean['quality'][key] for key in ('raw','matched','net')]
+    def stats(r):return r['users'],r['interactive'],r['interactive_players'],r['bad_zone']
+    assert stats(raw)==(8,4,1,4) and stats(matched)==(7,3,1,1) and stats(net)==(6,3,1,1)
+    assert clean['daily'][0]['users']==clean['totals']['users']==len(clean['players'])==6
+    assert clean['daily'][0]['interactive']==clean['totals']['interactive']==3
+    assert clean['totals']['active']==2*6400+1900
+    assert clean['cohorts'][0]['fresh']==4
+    assert clean['risks']==[dict(k='bad_zone',v='204',users=1,games=1,total=1)]
+    assert sum(r['total'] for r in clean['units'])==1 and sum(r['total'] for r in clean['actions'])==3
+    assert not today('1')['events'] and not today('2')['sessions']
+    assert {r['k'] for r in today('5')['events']}=={'enter','button'}
+    assert len(today('4')['events'])==6 and clean['totals']['games']==1
+    two=store.report(2,clock=mid+19*3600000)
+    assert two['cohorts'][-1]['fresh']==two['cohorts'][-1]['r1']==2
+    assert two['openings'][0]['finished']==1 and two['openings'][0]['bad_zone']==1
+    assert snapshot()==before
+    send('1','1',mid-500,[(1,'start','campaign','map','b',1)])
+    assert stats(today()['quality']['net'])==(7,4,1,2)
+    assert today('1')['events']
+    print('PASS missing starts, mixed sessions, timing-only tails, same match across visitors, late and cross-day events, retention, unchanged raw tables')
+
+    store.DB=Path(tmp)/'invite-tests.sqlite3'
+    store.init()
+    def journey(u,stamp,stage,won,target,option='complete'):
+        result='win' if won else 'loss'
+        rows=[(1,'start','campaign','map','d',stage),(2,'pace_offer','rapid','','d',target),
+              (3,'finish',result,'1-0','d',55),(4,'button','try-rapid',str(target),'d',0),
+              (5,'button','try-rapid',str(target),'d',0),(6,'start','rapid','map','e',target),
+              (7,'pace_join','rapid','','e',target),(8,'finish','surrender' if option=='surrender' else 'win','1-0','e',30)]
+        if option=='manual':rows.pop(6)
+        if option=='interrupted':rows.insert(5,(10,'start','campaign','map','f',2))
+        if option=='interrupted':rows=[(i+1,*r[1:]) for i,r in enumerate(rows)]
+        if option=='missing':rows.pop(0)
+        if option=='no-click':rows=rows[:3]
+        send(u,u,stamp,rows)
+    cut=store.INVITE_CUTOVER
+    journey('1',cut+50,1,True,2)       # Old first-win CTA after rollout.
+    journey('2',cut-2,2,True,3)       # Old game, offer exactly at cutoff.
+    journey('3',cut+100,2,True,3)
+    journey('4',cut+200,2,False,2,'surrender')
+    journey('5',cut+300,2,True,3,'manual')
+    journey('6',cut+400,2,True,3,'interrupted')
+    journey('7',cut+500,2,True,3,'missing')
+    journey('8',cut+600,2,True,3,'no-click')
+    journey('9',cut+700,2,True,2)     # Inconsistent target.
+    journey('a',mid+store.DAY-4,3,True,4)
+    assert today()['invites']==dict(offers=8,clicks=7,starts=5,finishes=4)
+    assert today()['invites_since']==dict(offers=6,clicks=5,starts=3,finishes=2)
+    assert store.report(1,clock=mid+store.DAY+2000)['invites_since']['offers']==0
+    print('PASS post-cutover stage 2+, first-win exclusion, stage-2 retry, duplicate taps, manual switch, intervening game, missing start, surrender, midnight')

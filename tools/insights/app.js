@@ -17,6 +17,14 @@ function table(title,heading,rows,paged=false,player=false){
  return `<article><div class="bar"><h2>${esc(title)}</h2><button data-save="${idx}">导出 CSV</button></div>${!rows.length?'<div class="empty">这段时间暂无记录</div>':`<div class="scroll"><table><thead><tr>${cols.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((v,j)=>'<td>'+(player&&j===0?'<button data-player="'+esc(v)+'">'+esc(v)+'</button>':esc(v))+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`}
  ${paged?`<div class="pair"><button data-step="-1" ${!offset?'disabled':''}>上一页</button><span>第 ${offset/(person?250:100)+1} 页</span><button data-step="1" ${(person?details.events.length<=250:data.players.length<=100)?'disabled':''}>下一页</button></div>`:''}</article>`;
 }
+function qualityView(){
+ const q=data.quality;
+ if(!q)return '';
+ const rows=[['原始',q.raw],['剔除无开局对局',q.matched],['再剔除纯离页尾包',q.net]];
+ return table('统计口径核对 · 所选区间','口径 访客 交互访客 交互开战人数 交互开战率 无效落点次数',
+  rows.map(([label,r])=>[label,r.users,r.interactive,r.interactive_players,ratio(r.interactive_players,r.interactive),r.bad_zone]))+
+  '<p>报表使用第三行，访客按浏览器去重。保留有进站记录的零点击访问。跨日对局回查开局，迟到的开局补报后自动恢复。残片也可能来自网络丢包。</p>';
+}
 function overview(){
  const t=data.totals;
  const dates=Array.from({length:data.span},(_,i)=>new Date(Date.parse(data.since)+86400000*i).toISOString().slice(0,10));
@@ -29,7 +37,7 @@ function overview(){
  tile('结算局数',t.games,'开局 '+t.starts+' · 认输 '+t.surrenders)+tile('人均活跃',t.users?duration(t.active/t.users/1000):'—','对战活跃 '+duration(t.fighting/1000))+
  tile('平均局长',t.games?duration(t.duration/t.games):'—','按结算时长统计')+'</div>'+
  '<article><h2>每日活跃人数</h2><div class="spark">'+days.map(d=>'<i title="'+d.d+' · '+d.users+' 人" style="height:'+Math.max(1,d.users*100/max)+'%"></i>').join('')+'</div><div class="bar"><small>'+data.since+'</small><small>'+data.day+'</small></div></article>'+
- table('每日明细','日期 DAU 访问 开战人数 交互访客 交互开战人数 交互开战率 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.interactive||0,d.interactive_players||0,ratio(d.interactive_players,d.interactive),d.starts,d.games,d.wins,duration(d.active/1000)]))
+ qualityView()+table('每日明细','日期 DAU 访问 开战人数 交互访客 交互开战人数 交互开战率 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.interactive||0,d.interactive_players||0,ratio(d.interactive_players,d.interactive),d.starts,d.games,d.wins,duration(d.active/1000)]))
 }
 function desc(r){
  if(r.k==='pace_offer'||r.k==='pace_join')return (r.k==='pace_offer'?'结算推荐疾速':'从推荐进入疾速')+' · 第 '+r.n+' 关';
@@ -43,13 +51,18 @@ function desc(r){
 }
 function openingView(){
  const invite=data.invites||{offers:0,clicks:0,starts:0,finishes:0};
+ const current=data.invites_since;
  const rows=data.openings||[], latest=rows.filter(r=>r.version), n=k=>sum(latest.filter(r=>r.version===1),k);
  const sec=v=>v==null?'—':v+' 秒', v=r=>['旧版','标准 v2','疾速 v3'][r.version]||'未知';
  return '<div class="cards">'+tile('标准 v2 首关开局',n('starts'),'下列指标仅统计标准 v2，含重试')+
   tile('10 秒内下牌',ratio(n('within10'),n('starts')),n('within10')+' 局成功部署手牌')+
   tile('首关完赛率',ratio(n('finished'),n('starts')),n('finished')+' 局正常结算 · 目标 75%')+
   tile('攻破守卫塔',n('towers'),'完成过破塔的局数')+'</div>'+
-  '<article><h2>普通战役结算 → 疾速体验</h2><div class="cards">'+
+  (current?table('疾速推荐 · 按原局归组','口径 推荐局数 点击尝试 实际开战 正常完赛 开战率',
+    [['51974c7 上线后 · 第 2 关起',current],['所选区间 · 含首关',invite]].map(([label,g])=>
+      [label,g.offers,g.clicks,g.starts,g.finishes,ratio(g.starts,g.offers)]))+
+    '<p>按推荐日归组。新口径要求原普通战役于北京时间 2026-12-13 15:10 起开局，原关和目标关均至少为第 2 关。排除旧版首关胜利推荐。客户端未上报构建号，部分旧页面可能仍在使用。</p>':'')+
+  '<article><h2>普通战役结算 → 疾速体验 · 全部关卡</h2><div class="cards">'+
   tile('推荐局数',invite.offers,'按标准战役结算日归组')+tile('点击尝试',invite.clicks,'按推荐局去重')+
   tile('实际开战',invite.starts,'转化率 '+ratio(invite.starts,invite.offers))+
   tile('正常完赛',invite.finishes,'完赛率 '+ratio(invite.finishes,invite.starts))+
