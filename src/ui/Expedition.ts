@@ -139,7 +139,7 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
         ),
       ).join('')}</div>
       <div class="modes">
-        ${button('launch', relic(s.theme.shield) + '<span>' + factionTitle(f) + '<small>第 ' + stage + ' 关 · ' + campaign.name + '</small></span>', 'primary', 'campaign')}
+        ${button('launch', relic(s.theme.shield) + '<span>' + factionTitle(f) + '<small>第 ' + stage + ' 关 · ' + campaign.name + '</small></span>', s.stage2Ready ? 'primary stage2-gateway' : 'primary', 'campaign')}
         ${button('launch', relic(1) + '<span>天梯竞技<small>' + army.rating + ' 杯 · ' + ranked.name + '</small></span>', 'ranked', 'arena')}
         ${button('launch', '<span class="chess-icon">♞</span><span>皇家战棋<small>8 × 8 · 人机对弈</small></span>', '', 'chess')}
       </div>

@@ -25,8 +25,9 @@ def alias(s):
     return hashlib.sha256(s.encode('ascii')).hexdigest()[:20]
 
 @contextmanager
-def open_db():
-    c=sqlite3.connect(DB,timeout=5)
+def open_db(readonly=False):
+    c=sqlite3.connect(DB.absolute().as_uri()+'?mode=ro' if readonly else DB,uri=readonly,timeout=5)
+    if readonly:c.execute('PRAGMA temp_store=MEMORY')
     c.row_factory=sqlite3.Row
     try:
         with c: yield c
@@ -144,11 +145,53 @@ def quality_counts(c,limits):
         result[key]=dict(row.fetchone())
     return result
 
+def talent_return(c,limits):
+    """One eligible first victory per browser, across sessions but never across factions."""
+    rows=c.execute("""SELECT e.u,e.f,e.s,e.i,e.m,e.k,e.v,e.x,e.n FROM net_events e
+      WHERE e.d BETWEEN ? AND ? AND e.f IN ('horde','alliance') AND (
+        (e.k='enter' AND e.v='talent-win' AND e.m<>''
+         AND EXISTS (SELECT 1 FROM net_events a WHERE (a.u,a.s,a.f,a.m)=(e.u,e.s,e.f,e.m)
+           AND a.k='start' AND a.v IN ('campaign','rapid') AND a.n=1 AND a.i<e.i)
+         AND EXISTS (SELECT 1 FROM net_events b WHERE (b.u,b.s,b.f,b.m)=(e.u,e.s,e.f,e.m)
+           AND b.k='finish' AND b.v='win' AND b.i>e.i))
+        OR (e.k='enter' AND e.v IN ('talent-learned','talent-shown','talent-joined'))
+        OR (e.k='button' AND e.v IN ('talent-stage2','talent-study') AND e.p='talents')
+        OR (e.k='start' AND e.m<>'' AND e.n=2 AND e.v IN ('campaign','rapid')))
+      ORDER BY e.t,e.s,e.i""",limits)
+    people={}
+    for u,f,s,i,m,k,v,x,n in rows:
+        if v=='talent-win':
+            people.setdefault(u,dict(side=f))
+            continue
+        person=people.get(u)
+        if not person or person['side']!=f:continue
+        if k=='start':
+            if 'second' not in person:
+                person['second']=(s,m)
+                if 'learned' in person:person['returned']=True
+            continue
+        if v=='talent-joined':
+            if (person.get('second')==(s,m) and person.get('clicked')==s and
+                    x=='direct' and 'returned' in person and 'study' not in person):
+                person['direct']=True
+            continue
+        if 'second' in person or 'study' in person or m:continue
+        if v=='talent-learned':person['learned']=True
+        if v=='talent-shown' and 'learned' in person:person['shown']=True
+        if 'shown' in person:
+            if v=='talent-stage2':person['clicked']=s
+            if v=='talent-study':person['study']=True
+    def counts(side):
+        group=[p for p in people.values() if not side or p['side']==side]
+        return dict(won=len(group),**{key:sum(key in p for p in group) for key in
+            ('learned','shown','clicked','direct','study','returned','second')})
+    return {key:counts(side) for key,side in [('total',''),('horde','horde'),('alliance','alliance')]}
+
 def report(span=7, uid='', offset=0, clock=None):
     ms=clock or now()
     today=day(ms)
     since=day(ms-(span-1)*DAY)
-    with open_db() as c:
+    with open_db(readonly=True) as c:
         c.execute('BEGIN')
         report_views(c)
         def get(sql,args=()):
@@ -276,7 +319,7 @@ def report(span=7, uid='', offset=0, clock=None):
         keys=('offers','clicks','starts','finishes')
         invites={k:sum(g[k] for g in groups) for k in keys}
         current={k:sum(g[k] for g in groups if g['current']) for k in keys}
-        return dict(bad_zone_compare=bad_zone_comparison(c,limits),
+        return dict(bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
           invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=totals,quality=quality_counts(c,limits),
           players=get("""SELECT u,min(t) a,max(t) b,count(distinct s) visits,sum(k='start') starts,sum(k='finish') games,

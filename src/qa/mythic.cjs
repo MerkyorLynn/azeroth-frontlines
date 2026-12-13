@@ -1,3 +1,4 @@
+const { probePage } = require('./probe.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises'),
   path = require('node:path'),
@@ -19,7 +20,7 @@ async function main() {
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       args: ['--use-gl=angle'],
     });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await probePage(browser, { viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(9000);
     page.on('pageerror', (e) => {
       errors.push(String(e));

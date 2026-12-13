@@ -116,7 +116,8 @@ function render(reset = false, receipt = '') {
     root.querySelector<HTMLElement>('#order-title')?.focus({ preventScroll: true });
     return;
   }
-  const scroll = reset ? 0 : (root.querySelector('.page')?.scrollTop ?? 0);
+  const scrollPane = () => root.querySelector('.stage2-ready + .sanctuary') ?? root.querySelector('.page')!;
+  const scroll = reset ? 0 : (scrollPane()?.scrollTop ?? 0);
   const body =
     tab === 'deck'
       ? lineup(store, rarity, role, cycleAvailable())
@@ -133,7 +134,7 @@ function render(reset = false, receipt = '') {
     reflectPlayback(root,sound.playingIndex);
     root.querySelector('.content')?.insertAdjacentHTML('afterbegin',privacyEntry());
   }
-  root.querySelector('.page')!.scrollTop = scroll;
+  scrollPane().scrollTop = scroll;
 }
 function leaveBattle() {
   metrics.leave();
@@ -173,7 +174,7 @@ const result = () => battle?.sim.result ?? chess?.result;
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
   const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
-  metrics.finish(r);
+  metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
   modal(settlement(r, data.adsWatchedToday, lesson ? talentLesson(store) : ''), 'result');
   overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
   if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
@@ -194,7 +195,7 @@ function paintChess() {
       paintChess();
     }, 380);
 }
-function startBattle(opts: BattleOptions = {}, guided = false, invited = false) {
+function startBattle(opts: BattleOptions = {}, guided = false, invited = false, fromTalent = false) {
   leaveBattle();
   if (opts.faction) switchFaction(opts.faction);
   const mode = opts.mode ?? 'campaign';
@@ -218,6 +219,8 @@ function startBattle(opts: BattleOptions = {}, guided = false, invited = false) 
   battle = new BattleController(root, store, pending, sound, finish, toast, guided);
   const sim=battle.sim;
   metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim,invited);
+  if (mode === 'campaign' && stage === 2 && store.endStage2Coach())
+    metrics.talent('joined', fromTalent ? 'direct' : 'other');
   if (invited) pending = { ...pending, rapid }; // One round only. Preserve the player's default.
 }
 function showStage(id: number, fromHall = false) {
@@ -397,9 +400,17 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       go('talents');
       root.querySelector<HTMLElement>('.first-node')?.focus({ preventScroll: true });
       break;
+    case 'talent-stage2':
+      if (!battle && !chess && tab === 'talents' && store.stage2Ready)
+        startBattle({ mode: 'campaign', stage: 2 }, false, false, true);
+      break;
+    case 'talent-study':
+      if (tab === 'talents' && store.stage2Ready && store.endStage2Coach()) render();
+      break;
     case 'lesson-later':
       if (data.firstStep === 'talent') {
         data.firstStep = 'done';
+        data.stage2Lesson = undefined;
         store.save();
         go('battle');
       }
@@ -559,17 +570,22 @@ function action(btn: HTMLButtonElement, keyboard: boolean) {
       heroId = n;
       go('talents');
       break;
-    case 'learn':
+    case 'learn': {
+      const first = data.firstStep === 'talent' && heroId === store.commander.id;
       if (store.learn(heroId, n)) {
-        if (data.firstStep === 'talent' && heroId === store.commander.id) {
-          data.firstStep = 'done';
-          store.save();
+        if (first && !store.stage2Ready)
           toast(`${store.commander.name} · ${tree(heroId)[n].name}已点亮，${tree(heroId)[n].desc}。顶部可切换阵营`);
-        }
+        if (first && store.stage2Ready) metrics.talent('learned');
         sound.play('magic');
         render();
+        const card = first && store.stage2Ready && root.querySelector('.stage2-ready');
+        if (card) {
+          root.querySelector('.branches')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+          metrics.talent('shown');
+        }
       }
       break;
+    }
     case 'shards':
     case 'redeem':
     case 'talent-pack':

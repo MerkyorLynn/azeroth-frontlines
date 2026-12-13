@@ -1,3 +1,4 @@
+const { probePage } = require('./probe.cjs');
 // Test-only bundle, never exposed to the live game or its player profile.
 const { chromium } = require('playwright');
 const { build } = require('esbuild');
@@ -26,7 +27,7 @@ async function flow() {
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       args: ['--use-gl=angle'],
     });
-    const page = await browser.newPage({ viewport: { width: 480, height: 720 }, deviceScaleFactor: 2 });
+    const page = await probePage(browser, { viewport: { width: 480, height: 720 }, deviceScaleFactor: 2 });
     page.on('pageerror', (e) => {
       report.errors.push(String(e));
       console.log(e.message);

@@ -1,3 +1,4 @@
+const { probePage } = require('./probe.cjs');
 // Run after build with Playwright on NODE_PATH. No user profile or server required.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -21,7 +22,7 @@ async function trial() {
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       args: ['--use-gl=angle', '--autoplay-policy=no-user-gesture-required'],
     });
-    page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    page = await probePage(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     page.setDefaultTimeout(12000);
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {

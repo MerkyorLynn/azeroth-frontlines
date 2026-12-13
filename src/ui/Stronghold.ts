@@ -4,6 +4,18 @@ import { cardWings, commandWings, countLit, lit, tree } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import { bar, button, disabled, heading, portrait } from './common';
 
+function readyCard(s: PlayerStore) {
+  const points = s.data.talentPoints;
+  return `<div class="coach-node stage2-ready">
+    <div aria-live="polite"><b>✦ 天赋已生效</b><strong>${s.commander.name}已强化</strong>
+    <p>${points ? `还剩 ${points} 点，可继续点亮下方天赋，或随时出战。` : '已用完天赋点，出战检验强化效果。'}</p></div>
+    <div class="ready-actions">
+      ${button('talent-stage2', '立即出征 · 第 2 关 ›', 'primary')}
+      ${button('talent-study', '继续研究天赋')}
+      ${button('home', '返回大厅')}
+    </div></div>`;
+}
+
 export function talents(s: PlayerStore, id: number) {
   const mask = s.mask(id),
     nodes = tree(id),
@@ -11,7 +23,7 @@ export function talents(s: PlayerStore, id: number) {
   const teaching = s.data.firstStep === 'talent' && id === s.commander.id;
   const next = teaching ? firstNode(s) : undefined;
   const wings = id ? cardWings : commandWings;
-  return `<section class="sanctuary panel">
+  return `${s.stage2Ready ? readyCard(s) : ''}<section class="sanctuary panel">
     <div class="split"><div class="actions">${button('tree', '单卡专精', id ? 'selected' : '', id || s.deck[0])}
       ${button('tree', '统帅星图', id ? '' : 'selected', 0)}</div><b>${countLit(mask)} / ${nodes.length} 节点</b></div>
     <div class="tree-title">${id ? portrait(id) : '<span>✧</span>'}

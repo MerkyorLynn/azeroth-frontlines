@@ -1,3 +1,4 @@
+const { probePage } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path'),
@@ -15,7 +16,7 @@ async function run() {
       headless: true,
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 810 }, deviceScaleFactor: 1 });
+    const page = await probePage(browser, { viewport: { width: 1280, height: 810 }, deviceScaleFactor: 1 });
     page.setDefaultTimeout(7000);
     page.on('pageerror', (e) => report.errors.push(String(e)));
     page.on('response', (r) => {

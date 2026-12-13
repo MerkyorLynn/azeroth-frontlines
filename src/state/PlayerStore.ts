@@ -111,6 +111,10 @@ function restore(storage: Storage, unlockAll: boolean) {
     introMatches: num(s.introMatches, 2),
     introIncome: num(s.introIncome, 280),
     skyArrowCount: num(s.skyArrowCount, unlockAll ? Number.MAX_SAFE_INTEGER : ARROW_CAP),
+    stage2Lesson: (s.firstStep === 'talent' && (s.stage2Lesson === 'horde' || s.stage2Lesson === 'alliance')
+      ? s.stage2Lesson : undefined) as FactionId | undefined,
+    postTalentStage2: (s.postTalentStage2 === 'alliance' || s.postTalentStage2 === 'horde'
+      ? s.postTalentStage2 : undefined) as FactionId | undefined,
     rapidSeen: !!s.rapidSeen,
     arrowTaught: !!s.arrowTaught || (Array.isArray(s.days) && s.days.some((day: Day) => day?.arrowsUsed > 0)),
     date: String(s.date ?? ''),
@@ -481,6 +485,21 @@ export class PlayerStore {
     this.save();
     return hero.name + ' · 专属碎片 +45 · 天赋点 +12';
   }
+  // Separate from the completed tutorial. A different faction cannot consume this invitation.
+  get stage2Ready() {
+    return this.data.postTalentStage2 === this.faction && this.army.stage === 2;
+  }
+  endStage2Coach() {
+    if (this.data.stage2Lesson === this.faction) {
+      this.data.stage2Lesson = undefined;
+      this.save();
+      return false;
+    }
+    if (this.data.postTalentStage2 !== this.faction) return false;
+    this.data.postTalentStage2 = undefined;
+    this.save();
+    return true;
+  }
   learn(id: number, index: number) {
     if (id && !this.army.cards[id]?.owned) return false;
     const node = tree(id)[index],
@@ -490,6 +509,12 @@ export class PlayerStore {
     this.data.talentPoints -= node.cost;
     if (id) this.army.cards[id].mask |= 1 << index;
     else this.army.command |= 1 << index;
+    if (this.data.firstStep === 'talent' && id === this.commander.id) {
+      this.data.firstStep = 'done';
+      if (this.data.stage2Lesson === this.faction && this.army.stage === 2)
+        this.data.postTalentStage2 = this.faction;
+      this.data.stage2Lesson = undefined;
+    }
     this.save();
     return true;
   }
@@ -553,6 +578,7 @@ export class PlayerStore {
     }
     if (!this.introduced && r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输') {
       d.firstStep = 'talent';
+      if (r.victory && a.stage === 1) d.stage2Lesson = r.playerFaction;
     }
     a.matches++;
     this.day.matches++;

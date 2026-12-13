@@ -166,9 +166,16 @@ export const metrics={
   if(sim)sim.onMetric=(kind,id,side)=>push(kind,id,side?'enemy':'ally',sim.elapsed*1000);
   void flush();
  },
- finish(r:BattleSettlementReport){
+ // Screen milestones share the deployed 'enter' transport. Only trusted
+ // clicks count as buttons. Visits are keyed by session, not screen entries.
+ talent(step:'learned'|'shown'|'joined',source:''|'direct'|'other'=''){
+  push('enter','talent-'+step,source);
+  if(step!=='learned')void flush();
+ },
+ finish(r:BattleSettlementReport,talentWin=false){
   if(!match||finished)return;
   pulse();finished=true;currentSim=undefined;
+  if(talentWin)push('enter','talent-win');
   if(r.rapidOffer)push('pace_offer','rapid','',r.rapidOffer);
   push('finish',r.reason==='认输'?'surrender':r.reason==='平局'?'draw':r.victory?'win':'loss',r.crowns.join('-'),r.durationSec);
   void flush();

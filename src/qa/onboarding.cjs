@@ -1,3 +1,4 @@
+const { probePage } = require('./probe.cjs');
 // Exercise real UI controls in a new, disposable browser profile per faction.
 // Only the outcome is accelerated. All rewards, saves and level-ups run normally.
 const { chromium } = require('playwright');
@@ -25,7 +26,7 @@ async function run() {
     for (const faction of ['horde', 'alliance']) {
       const win = faction === 'horde',
         leader = win ? 136 : 244;
-      const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
+      const page = await probePage(browser, { viewport: { width: 1360, height: 860 } });
       page.setDefaultTimeout(6500);
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('console', (m) => {

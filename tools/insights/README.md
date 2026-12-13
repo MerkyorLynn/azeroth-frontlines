@@ -36,3 +36,11 @@
 以独立无登录用户运行 `python3 -B server.py`，配置 AF_STATE、AF_RUN、AF_ORIGIN、AF_INGEST_GROUP 和可选 AF_READ_GROUP。AF_ORIGIN 必须是包括 HTTPS 协议的准确站点，不带路径。用户需属于上述组。ingest.sock 只向站点开放 POST /events，Nginx 只代理游戏路径下的同名入口，按 16 KiB 限制并禁用事件访问日志。admin.sock 供本机 SSH 端口转发使用，禁止公网代理。统计只依赖 Python 标准库和 SQLite。用同一账户每日运行 backup.py，在数据库目录的 backups 下生成一致性快照。旧机和应急机的数据库互相独立。严禁将数据库或导出记录放入网页、源码包、Git 或截图示例。
 
 统计运行期间只要游戏服务可用，统计失败不会阻塞战斗。检查服务先看 systemd 状态，再从本机 SSH 转发回读 /api/report，不向正式库写入测试玩家。
+
+## 首胜后的天赋回流
+
+主站私密只读入口为 [首关体验](http://127.0.0.1:4176/#opening)。在工程根目录启动 `python3 -B tools/insights/local_admin.py` 可独立运行该入口。仅监听本机，沿用已配置的主站 SSH 路由，向统计账户传入本地报表查询程序，以 SQLite `mode=ro` 读库，临时表只在内存中生成。没有上报接口，无需替换线上采集进程。原有 4174 和 4175 隧道仍可独立使用。
+
+- 新版对满足首胜教学条件的结算记录 `enter/talent-win`，第一次成功点亮统帅天赋与就绪卡首次渲染分别记录 `enter/talent-learned`、`enter/talent-shown`。再次点亮、重绘、刷新、切走切回不重复计数。点击使用原有可信按钮事件 `talent-stage2`、`talent-study`，不合成点击。
+- 以同一浏览器首次带标记的有效第 1 关胜利为分母，按北京时间选择日期。要求同会话、同阵营、同局的真实开局和胜利结算，剔除旧页面、孤儿对局。窗口内可以跨日、跨访问，首胜后的首次同阵营普通或疾速第 2 关开局计入全路径。点亮后开战包含大厅及收起后再进入。直达另需同次访问先点出征，再有与该开局相同对局号的 `enter/talent-joined` 且来源为 `direct`。没有合格分母时转化率显示横线。
+- `npm run qa:talents` 仅在 `https://frontlines.invalid` 进行事件回放，写入进程独占的临时测试库。真实域名和本地预览必须使用 `probePage`，预置 `af.stats.choice=off`，同步阻断信标和上报。

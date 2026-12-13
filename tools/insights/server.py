@@ -17,6 +17,7 @@ class Server(socketserver.ThreadingMixIn,socketserver.UnixStreamServer):
         print('request aborted',file=sys.stderr)
 
 class Handler(BaseHTTPRequestHandler):
+    get_report=staticmethod(store.report)
     server_version='Frontlines'
     sys_version=''
     def log_message(self,*args): pass
@@ -72,10 +73,11 @@ class Handler(BaseHTTPRequestHandler):
                 q=urllib.parse.parse_qs(p.query,max_num_fields=4)
                 span=max(1,min(90,int(q.get('days',['7'])[0])))
                 offset=max(0,min(10000000,int(q.get('offset',['0'])[0])))
-                result=store.report(span,q.get('user',[''])[0],offset)
+                result=self.get_report(span,q.get('user',[''])[0],offset)
                 result.update(host=origin,span=span)
                 return self.reply(200,result)
             except (TypeError, ValueError):return self.reply(400)
+            except RuntimeError:return self.reply(503)
         self.reply(404)
 
 def serve(admin):

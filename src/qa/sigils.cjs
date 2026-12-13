@@ -1,3 +1,4 @@
+const { probePage } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const fs = require('node:fs/promises'),
   os = require('node:os'),
@@ -19,7 +20,7 @@ async function test() {
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       args: ['--use-gl=angle'],
     });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await probePage(browser, { viewport: { width: 1440, height: 900 } });
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());

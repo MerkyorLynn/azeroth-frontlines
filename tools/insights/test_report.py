@@ -244,3 +244,41 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (new['d'],new['fresh'],new['r1'])==('2026-12-14',1,None)
     assert report['daily'][0]['users']==2
     print('PASS Beijing 23:59:59.999 -> 00:00:00.000, D1 not due -> 0/2 -> 1/2, dedup and orphan exclusion')
+
+    # The existing production event vocabulary must accept the entire batch.
+    def journey(index,side,route):
+        uid=f'{index:032x}'
+        first,second,orphan=('e'*32,'f'*32,'b'*32)
+        s=1
+        rows=[]
+        def send_step(k,v,m='',x='',n=0):
+            i=len(rows)+1
+            rows.append([i,now+100*s+i,k,v,x,'talents' if not m else 'field',m,n,side])
+        send_step('start','campaign',first,n=1)
+        send_step('enter','talent-win',first)
+        send_step('finish','loss' if route=='loss' else 'win',first)
+        if route!='skip':
+            send_step('enter','talent-learned')
+            send_step('enter','talent-shown')
+            send_step('enter','talent-shown')
+        if route=='study':send_step('button','talent-study')
+        if route=='reload':
+            store.ingest(dict(u=uid,s=f'{s:032x}',rows=rows.copy()),now)
+            s+=1
+            rows.clear()
+        if route not in ('study','skip','lobby'):send_step('button','talent-stage2')
+        if route=='switch':side='alliance'
+        if route!='orphan':send_step('start','rapid',second,n=2)
+        send_step('enter','talent-joined',orphan if route=='orphan' else second,'other' if route=='lobby' else 'direct')
+        for _ in range(2):store.ingest(dict(u=uid,s=f'{s:032x}',rows=rows),now)
+
+    for i,route in enumerate(('direct','reload','lobby','skip','switch','study','orphan','loss'),100):
+        journey(i,'alliance' if route=='reload' else 'horde',route)
+    scores=store.report(1,clock=now+1000)['talent_return']
+    assert scores['total']==dict(won=7,learned=6,shown=6,clicked=4,direct=2,study=1,returned=4,second=5),scores
+    assert scores['alliance']['direct']==scores['horde']['direct']==1
+    with store.open_db(readonly=True) as c:
+        try:c.execute('DELETE FROM main.events WHERE 0')
+        except sqlite3.OperationalError as error:assert 'readonly' in str(error)
+        else:raise AssertionError('report connection writable')
+    print('PASS first victory, same faction, direct vs lobby, skip, study, session change, orphan, dedup, read-only DB')

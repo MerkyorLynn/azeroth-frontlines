@@ -1,3 +1,4 @@
+const { probePage } = require('./probe.cjs');
 // Build first, then run with Playwright on NODE_PATH. A private browser context
 // and an ephemeral loopback server keep the player's localStorage untouched.
 const { chromium } = require('playwright');
@@ -22,7 +23,7 @@ async function run() {
     });
     log.browser = browser.version();
     log.clock = 'native requestAnimationFrame';
-    page = await browser.newPage({ viewport: { width: 1360, height: 880 } });
+    page = await probePage(browser, { viewport: { width: 1360, height: 880 } });
     page.setDefaultTimeout(12000);
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {
