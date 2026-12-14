@@ -1,13 +1,15 @@
 # 双纪元资产制作记录
 
+V17 保留原始 16 格画稿作为行军、普攻的输入。完整动作由 `npm run motion` 生成，红卡 64 格，其余 48 格。复核可运行 `npm run verify:motion`。
+
 本版使用内置 ImageGen 编辑用户指定的四张现世母版。每张起源立绘的输入为同号 `public/assets/ui/portraits/{id}.webp`。人物动作同时输入该母版及本次对应起源大图。画卷底画使用四幅母版定调，前景由实时舞台根据存档逐人合成。144 的母版为全盔造型，露面版按圣骑士时代的描述绘制。145 两个时代均以眼罩覆盖双眼，取消眼睑动画。
 
 | 卡号 | 形态 | 输入母版 SHA-256 | 立绘 | 战斗图集 |
 | --- | --- | --- | --- | --- |
-| 136 | 银月城游侠将军 | `de1386f74b8194261501e4565d78ad6f83297ee7d8ba526bb14bf4357e4e9fa5` | `epochs/136.webp` | `motion/era/1136.webp` |
-| 144 | 洛丹伦圣骑王子 | `f8961fe45ef89ea403fe123b720b374bf50da4aafd3934e76e2ccc3e8b2e0dc5` | `epochs/144.webp` | `motion/era/1144.webp` |
-| 145 | 上古猎魔者 | `0e91f5f2ae6607c07d1ad25198dad984f53c6453a8f6d4803c78bf0476dfb1c3` | `epochs/145.webp` | `motion/era/1145.webp` |
-| 244 | 达拉然魔法学徒 | `9c59d21018e65e86281b23207c1e5cf8e4cfae1d0350e193f51e113a4c112c9a` | `epochs/244.webp` | `motion/era/1244.webp` |
+| 136 | 银月城游侠将军 | `de1386f74b8194261501e4565d78ad6f83297ee7d8ba526bb14bf4357e4e9fa5` | `epochs/136.webp` | `motion/v17/1136.webp` |
+| 144 | 洛丹伦圣骑王子 | `f8961fe45ef89ea403fe123b720b374bf50da4aafd3934e76e2ccc3e8b2e0dc5` | `epochs/144.webp` | `motion/v17/1144.webp` |
+| 145 | 上古猎魔者 | `0e91f5f2ae6607c07d1ad25198dad984f53c6453a8f6d4803c78bf0476dfb1c3` | `epochs/145.webp` | `motion/v17/1145.webp` |
+| 244 | 达拉然魔法学徒 | `9c59d21018e65e86281b23207c1e5cf8e4cfae1d0350e193f51e113a4c112c9a` | `epochs/244.webp` | `motion/v17/1244.webp` |
 
 运行资源路径相对 `public/assets/`。全图 1024 × 1536，卡面使用同目录的 `-card.webp` 文件。两张画卷为 `epochs/day.webp` 和 `epochs/night.webp`。每套战斗图集包含八帧行进和八帧攻击与收势。`tools/art/epochs/` 保存统一缩放和对齐后的透明母版。`node tools/epochs.mjs` 从这些文件导出 WebP 与 16 × 16 区间光流。运行 `npm run verify:epochs` 校验资产，运行 `npm run qa:flow` 检查渲染结果。
 

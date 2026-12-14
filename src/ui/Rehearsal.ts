@@ -1,8 +1,8 @@
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
-import { poseCount } from '../data/motionLayout';
+import { layoutFor, poseCount } from '../data/motionLayout';
 import { StudyRenderer } from './StudyRenderer';
-import { motionImage } from '../engine/studyAtlas';
-import { velocityFor, hasWingBeat } from '../engine/motion';
+import { cancelStudy, motionImage } from '../engine/studyAtlas';
+import { paintingKey, velocityFor, hasWingBeat, riderOffset } from '../engine/motion';
 import { labels, rarityNames, UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
 import { skyline } from './Expedition';
@@ -11,19 +11,25 @@ import { portrait } from './common';
 const cast = Object.values(UNITS).sort((a, b) => b.rarity - a.rarity || a.id - b.id);
 const names = ['连贯', '行进', '普攻', '待机', '受击', '落地', '转身', '技能'];
 const frames = (start: number, n: number) => Array.from({ length: n }, (_, i) => i + start);
-const walk = frames(0, 16),
-  attack = frames(16, 16),
-  idle = frames(32, 8),
-  hit = frames(40, 4),
-  land = frames(44, 4);
 function tracks(id: number) {
-  const rarity = UNITS[id].rarity;
-  const pivot = frames(48, 8),
-    skill = frames(56, 16),
-    end = rarity >= 4 ? frames(72, 12) : [];
-  const entry = rarity === 5 ? frames(84, 16) : [];
-  const all = [...entry, ...idle, ...walk, ...pivot, ...attack, ...hit, ...land, ...skill, ...end];
-  return [all, walk, attack, idle, hit, entry.length ? entry : land, pivot, [...skill, ...end]];
+  const l = layoutFor(UNITS[id].rarity);
+  const walk = frames(0, 16),
+    attack = frames(l.attack, l.skill - l.attack),
+    skill = frames(l.skill, l.land - l.skill);
+  const land = frames(l.land, l.turn - l.land),
+    turn = frames(l.turn, l.idle - l.turn);
+  const idle = frames(l.idle, l.hit - l.idle),
+    hit = frames(l.hit, l.count - l.hit);
+  return [
+    [...land, ...idle, ...walk, ...turn, ...attack, ...skill, ...hit],
+    walk,
+    attack,
+    idle,
+    hit,
+    land,
+    turn,
+    skill,
+  ];
 }
 const speeds = [1, 0.5, 0.25];
 const control = (id: string, content: string, label: string) =>
@@ -54,7 +60,12 @@ export function rehearsal(start: number) {
     </div></div>`;
 }
 
-export function startRehearsal(host: HTMLElement, start: number, audio: SymphonicAudioEngine) {
+export function startRehearsal(
+  host: HTMLElement,
+  start: number,
+  audio: SymphonicAudioEngine,
+  origins: readonly number[] = [],
+) {
   const stage = host.querySelector<HTMLElement>('.rehearsal')!;
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => stage.querySelector<T>(selector)!;
   const btn = (key: string) => find<HTMLButtonElement>('[data-study="' + key + '"]');
@@ -100,9 +111,10 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
     const u = UNITS[active],
       sequence = cycles[mode],
       k = sequence[cursor];
+    const l = layoutFor(u.rarity);
     if (sounds && image) {
-      if (k === 22 || k === 62) audio.weapon(u, 0, k === 62);
-      if (k === 45 || k === 93) audio.play('land', 0.2);
+      if (k === l.strike || k === l.release) audio.weapon(u, 0, k === l.release);
+      if (k === l.land + 1) audio.play('land', 0.2);
       if (k === 0 && hasWingBeat(u.id)) audio.play('wing', 0.108);
       if (k === 0 || k === 8) audio.foot(u, 0);
     }
@@ -115,21 +127,18 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
     const hovering = u.isFlying || u.id === 248;
     const inFlow = gpu && playing && hasFlow;
     const next = sequence[(cursor + 1) % sequence.length];
-    const adjacent =
-      k === 15
-        ? next === 0
-        : k === 39
-          ? next === 32
-          : next === k + 1 && !(k >= 40 && k < 48) && ![21, 31, 55, 61, 71, 83, 99].includes(k);
+    const adjacent = l.next[k] === next;
     const phase = k + (inFlow && adjacent ? Math.min(0.999, sub) : 0);
-    const wing = hovering ? 15 + Math.sin(((phase % 16) * Math.PI) / 8) * 5 : 0;
-    const h = (k >= 84 ? 24 * Math.max(0, 1 - ((phase - 84) / 9) ** 2) : k === 44 ? 14 : 0) + wing;
-    const strike = k >= 62 ? 62 : 22;
-    const release = k >= strike && k < strike + 10 ? Math.pow(1 - (phase - strike) / 10, 2) : 0;
+    const wing = hovering ? 12 + Math.sin(((phase % 16) * Math.PI) / 8) * 3 : 0;
+    const h = Math.max(wing, k >= l.land && k < l.turn ? 12 * Math.max(0, 1 - (phase - l.land) / 2) : 0);
+    const shiftY = riderOffset(u.id, phase) - h * 0.52;
+    const strike = k >= l.release ? l.release : l.strike;
+    const end = strike === l.release ? l.land : l.skill;
+    const release = k >= strike && k < end ? (1 - (phase - strike) / (end - strike)) ** 2 : 0;
     const reach = release * (u.projectileKind ? -7 : 11);
     if (inFlow && gpu) {
       showFlow(true);
-      gpu.draw(phase, reach * 0.52, -h * 0.52);
+      gpu.draw(phase, reach * 0.52, shiftY, u.rarity);
       return;
     }
     showFlow(false);
@@ -141,7 +150,7 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
       192,
       192,
       Math.round(reach * 0.52),
-      Math.round(-h * 0.52),
+      Math.round(shiftY),
       192,
       192,
     );
@@ -150,24 +159,21 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
     if (stopped || !stage.isConnected) return;
     if (playing && image && !document.hidden) {
       const k = cycles[mode][cursor];
+      const l = layoutFor(UNITS[active].rarity);
       const duration =
         k < 16
           ? 47
-          : k < 32
-            ? 37
-            : k < 40
-              ? 128
-              : k < 44
-                ? 43
-                : k < 48
-                  ? 54
-                  : k < 56
-                    ? 30
-                    : k < 72
-                      ? 36
-                      : k < 84
-                        ? 31
-                        : 24;
+          : k < l.skill
+            ? 41
+            : k < l.land
+              ? 48
+              : k < l.turn
+                ? 260 / (l.turn - l.land)
+                : k < l.idle
+                  ? 140 / (l.idle - l.turn)
+                  : k < l.hit
+                    ? 1050 / (l.hit - l.idle)
+                    : 140 / (l.count - l.hit);
       const hold = [2, 4, 5, 6, 7].includes(mode) && cursor === cycles[mode].length - 1 ? 300 : 0;
       elapsed += (ts ? Math.min(80, now - ts) : 0) * speeds[speed];
       if (elapsed >= duration + hold) {
@@ -228,8 +234,10 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
     elapsed = ts = 0;
     if (playing) cursor = 0;
     draw();
-    const flow = gpu ? velocityFor(id, true) : Promise.resolve(null);
-    void motionImage(id)
+    const key = paintingKey(id, origins);
+    stage.dataset.sheet = String(key);
+    const flow = gpu ? velocityFor(id, true, key) : Promise.resolve(null);
+    void motionImage(key)
       .then((img) => {
         if (stopped || stamp !== version) return;
         image = img;
@@ -312,6 +320,7 @@ export function startRehearsal(host: HTMLElement, start: number, audio: Symphoni
   return () => {
     observer.disconnect();
     stopped = true;
+    cancelStudy();
     input.abort();
     cancelAnimationFrame(frame);
     gpu?.dispose();

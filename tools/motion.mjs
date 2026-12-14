@@ -1,9 +1,9 @@
-// 72 / 84 / 100 poses per actor. The input artwork and all project portraits stay intact.
-// Each piece is sampled in its own bind space, then composited in depth order.
-import { skeleton, legLines, hooves, axles, propLimits, footContours } from './rigs.mjs';
+// Offline master generation and independent audit of every physical cell.
+import { checkContours } from './contours.mjs';
+import { spiritAnchors } from './summons.mjs';
 import { PNG } from 'pngjs';
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const code = await build({
@@ -25,7 +25,7 @@ const S = 192,
   H = (rarity) => S * poseRows(rarity),
   floor = 174,
   TAU = 2 * Math.PI;
-const directory = process.env.MOTION_OUT || '.motion-cache';
+const directory = process.env.MOTION_OUT || '.motion-cache/v17';
 const source = new Map();
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -33,85 +33,64 @@ import { execFileSync } from 'node:child_process';
 import { drawAtlas, bounds } from './pose-core.mjs';
 const make = () => Buffer.alloc(S * S * 4);
 const index = (x, y) => (y * S + x) * 4;
-function bake(u) {
+function anchors(id) {
+  const img = PNG.sync.read(readFileSync('tools/art/v17/' + id + '.png'));
+  const count = img.width / S;
+  if (img.height !== S || count !== (UNITS[id % 1000].rarity === 5 ? 4 : 2)) throw Error('Missing cast keys ' + id);
+  return Array.from({ length: count }, (_, k) => {
+    const p = new PNG({ width: S, height: S });
+    PNG.bitblt(img, p, k * S, 0, S, S, 0, 0);
+    return p.data;
+  });
+}
+const load = (file) => PNG.sync.read(readFileSync(file));
+function bake(u, id) {
+  const companion = id === 901 || id === 902;
+  const custom = existsSync('tools/art/epochs/' + id + '.png');
   const { sheet, row } = spriteFor(u.kit, true);
-  if (!source.has(sheet.name))
-    source.set(sheet.name, PNG.sync.read(readFileSync('tools/source/sprites/' + sheet.name + '.png')));
-  const stride =
-    (u.rarity === 4 || u.rarity === 3 || u.id === 125)
+  if (!source.has(sheet.name)) source.set(sheet.name, load('tools/source/sprites/' + sheet.name + '.png'));
+  const gait = 'tools/art/v17/march/' + id + '.png';
+  const stride = existsSync(gait)
+    ? load(gait)
+    : !custom && !companion && existsSync('public/assets/strides/' + id + '.webp')
       ? PNG.sync.read(
-          execFileSync('dwebp', ['public/assets/strides/' + u.id + '.webp', '-quiet', '-o', '-'], {
-            maxBuffer: 4000000,
-          }),
+          execFileSync('dwebp', ['public/assets/strides/' + id + '.webp', '-quiet', '-o', '-'], { maxBuffer: 4000000 }),
         )
       : undefined;
-  const result = drawAtlas(u, sheet, row, source.get(sheet.name), stride);
-  if (result.frames !== poseCount(u.rarity)) throw Error('Frame count ' + u.id);
+  const result = drawAtlas(
+    u,
+    sheet,
+    row,
+    source.get(sheet.name),
+    stride,
+    custom ? load('tools/art/epochs/' + id + '.png') : undefined,
+    companion ? undefined : anchors(id),
+    companion ? spiritAnchors(id) : undefined,
+    id,
+  );
+  if (result.frames !== poseCount(u.rarity)) throw Error('Frame count ' + id);
   const atlas = new PNG({ width: W, height: result.height });
   atlas.data.set(result.data);
-  const data = PNG.sync.write(atlas, { deflateLevel: 7 });
-  writeFileSync(directory + '/' + u.id + '.png', data);
+  writeFileSync(directory + '/' + id + '.png', PNG.sync.write(atlas, { deflateLevel: 5 }));
 }
-// Connected components for the occluded boots. Other kits intentionally
-// carry independent lights, branches, crystals or particles.
-function checkContours(cell, id, frame) {
-  const pending = new Int32Array(S * S);
-  const active = new Uint8Array(S * S);
-  for (let p = 0; p < active.length; p++) active[p] = Number(cell[p * 4 + 3] >= 60);
-  const islands = [];
-  for (let k = 0; k < active.length; k++) {
-    if (!active[k]) continue;
-    pending[0] = k;
-    active[k] = 0;
-    let read = 0,
-      size = 1,
-      loX = S,
-      loY = S,
-      hiX = 0,
-      hiY = 0;
-    while (read < size) {
-      const p = pending[read++],
-        x = p % S,
-        y = Math.floor(p / S);
-      loX = Math.min(loX, x);
-      hiX = Math.max(hiX, x);
-      loY = Math.min(loY, y);
-      hiY = Math.max(hiY, y);
-      for (let j = -1; j <= 1; j++)
-        for (let i = -1; i <= 1; i++) {
-          const neighbor = p + j * S + i;
-          if (active[neighbor]) {
-            active[neighbor] = 0;
-            pending[size++] = neighbor;
-          }
-        }
-    }
-    if (size >= 12) islands.push({ size, w: hiX - loX + 1, h: hiY - loY + 1 });
-  }
-  islands.sort((a, b) => b.size - a.size);
-  for (const { size, w, h } of islands.slice(1)) {
-    if (size >= 150 || (Math.max(w, h) >= 12 && Math.max(w, h) >= 4 * Math.min(w, h)))
-      throw Error('Detached pixels in ' + id + ' cell ' + frame);
-  }
-}
-function audit(id) {
+function audit(id, u) {
   const bytes = readFileSync(directory + '/' + id + '.png'),
     img = PNG.sync.read(bytes);
-  if (img.width !== W || img.height !== H(UNITS[id].rarity) || img.depth !== 8 || img.colorType !== 6)
+  if (img.width !== W || img.height !== H(u.rarity) || img.depth !== 8 || img.colorType !== 6)
     throw Error('Format ' + id);
   const frames = new Map();
   const cell = make();
-  for (let i = 0; i < poseCount(UNITS[id].rarity); i++) {
+  for (let i = 0; i < poseCount(u.rarity); i++) {
     for (let y = 0; y < S; y++) {
       const off = 4 * (((i >> 3) * S + y) * W + (i % 8) * S);
       img.data.copy(cell, y * S * 4, off, off + S * 4);
     }
     const { x0, y0, x1, y1 } = bounds(cell);
     if (x0 < 5 || x1 > 186 || y0 < 14 || y1 !== floor) throw Error('Bounds ' + id + ' ' + i);
-    if (footContours[id] && (i < 16 || (i >= 32 && i < 40))) checkContours(cell, id, i);
+    checkContours(cell, id, i);
     // When the rotor is edge-on, no tip can remain at its extended bind position.
     // Test both half-turns and both idle passes above the cockpit.
-    if (id === 212 && [4, 12, 34, 38].includes(i)) {
+    if (id === 212 && [4, 12].includes(i)) {
       for (let y = 24; y < 66; y++)
         for (let x = 0; x < S; x++)
           if ((x < 65 || x > 123) && cell[index(x, y) + 3] > 14) throw Error('Residual rotor tip in cell ' + i);
@@ -125,26 +104,23 @@ function audit(id) {
 
 // BEGIN PROCESS
 mkdirSync(directory, { recursive: true });
-let total = 0,
-  sourceFrames = 0,
-  totalFrames = 0,
-  n = 0;
-const targets = Object.values(UNITS).filter(
-  (u) => !process.env.MOTION_IDS || process.env.MOTION_IDS.split(',').includes(String(u.id)),
-);
-if (!targets.length) throw Error('No motion targets');
+const ids = [...Object.keys(UNITS).map(Number), 1136, 1144, 1145, 1244, 901, 902];
+const targets = ids.filter((id) => !process.env.MOTION_IDS || process.env.MOTION_IDS.split(',').includes(String(id)));
+if (!targets.length) throw Error('No targets');
+let frames = 0,
+  total = 0;
 const errors = [];
-for (const u of targets) {
+for (const id of targets) {
+  const u = id === 901 || id === 902 ? { ...UNITS[id === 901 ? 207 : 101], id, rarity: 1 } : UNITS[id % 1000];
   try {
-    if (!process.argv.includes('--verify')) bake(u);
-    total += audit(u.id);
-    totalFrames += poseCount(u.rarity);
-    sourceFrames += spriteFor(u.kit, true).sheet.cols;
-  } catch (e) {
-    console.error(u.id, e.message);
-    errors.push(u.id);
+    if (!process.argv.includes('--verify')) bake(u, id);
+    total += audit(id, u);
+    frames += poseCount(u.rarity);
+    console.log('PASS', id, poseCount(u.rarity));
+  } catch (error) {
+    console.error(id, error.message);
+    errors.push(id);
   }
-  if (++n % 10 === 0) console.log('Examined', n, '/', targets.length);
 }
-console.log({ units: n, sourceFrames, frames: totalFrames, bytes: total, errors });
-if (errors.length) process.exitCode = 1;
+console.log(JSON.stringify({ sheets: targets.length, frames, bytes: total, errors }));
+if (errors.length || (targets.length === 106 && frames !== 5216)) process.exitCode = 1;

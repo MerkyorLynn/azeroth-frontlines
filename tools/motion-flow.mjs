@@ -1,119 +1,148 @@
+// Bake both consumers from one source grid. Vectors use quarter pixels in
+// 192px bind space for both resolutions (the shader divides by 4*192).
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 import { build } from 'esbuild';
 import { measureFlow, gridSide as grid } from './pose-tracking.mjs';
-const code = await build({ entryPoints: ['src/data/motionLayout.ts'], write: false, format: 'esm' });
-const { keys } = await import(
+import assert from 'node:assert/strict';
+const code = await build({
+  stdin: {
+    contents: "export {layoutFor} from './src/data/motionLayout';export {UNITS} from './src/data/units'",
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  write: false,
+  format: 'esm',
+});
+const { layoutFor, UNITS } = await import(
   'data:text/javascript;base64,' + Buffer.from(code.outputFiles[0].text).toString('base64')
 );
-const speed = 4 * grid * grid;
-const folder = process.env.MOTION_OUT || '.motion-cache',
-  dest = 'public/assets/motion';
-const ids = readdirSync(folder)
-  .filter((s) => /^\d+\.png$/.test(s))
-  .sort();
+const folder = process.env.MOTION_OUT || '.motion-cache/v17',
+  dest = 'public/assets/motion/v17';
+const ids = [...Object.keys(UNITS).map(Number), 901, 902, 1136, 1144, 1145, 1244];
+const selected = process.env.MOTION_IDS?.split(',').map(Number);
 const file = dest + '/atlas.json',
-  verify = process.argv.includes('--verify');
-if (!verify) mkdirSync(dest, { recursive: true });
-const previous = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  verify = process.argv.includes('--verify'),
+  indexOnly = process.argv.includes('--index');
 const hash = (b) => createHash('sha256').update(b).digest('hex');
+const speed = 4 * grid * grid;
+if (!verify) mkdirSync(dest, { recursive: true });
+const expected = verify ? JSON.parse(readFileSync(file)) : null;
 const manifest = {};
-function cell(data, i) {
-  const p = Buffer.alloc(192 * 192 * 4);
-  for (let y = 0; y < 192; y++) {
-    const k = (((i >> 3) * 192 + y) * 1536 + (i % 8) * 192) * 4;
-    data.copy(p, y * 768, k, k + 768);
+function vectors(cells, l) {
+  const out = Buffer.alloc(speed * l.count, 128);
+  for (let k = 0; k < l.count; k++) {
+    const next = l.next[k];
+    if (k !== next) out.set(measureFlow(cells[k], cells[next]), k * speed);
   }
-  return p;
+  return gzipSync(out, { level: 9 });
 }
-function vectors(cells, order, pairs) {
-  const bytes = Buffer.alloc(speed * order.length, 128);
-  order.forEach((i, k) => {
-    if ([21, 31, 55, 61, 71, 83, 99].includes(i) || (i >= 40 && i <= 47)) return;
-    const next = order[k + 1] === 16 ? 0 : order[k + 1] === 40 ? 32 : order[k + 1];
-    const key = i * 100 + next;
-    if (!pairs.has(key)) pairs.set(key, measureFlow(cells[i], cells[next]));
-    bytes.set(pairs.get(key), k * speed);
-  });
-  return gzipSync(bytes, { level: 9 });
+function encode(source, output, opts) {
+  execFileSync('cwebp', ['-quiet', '-m', '5', '-sharp_yuv', ...opts.map(String), source, '-o', output]);
+  return readFileSync(output).length;
 }
-function bake(image, frames, order, id) {
-  const cells = Array.from({ length: frames }, (_, i) => cell(image.data, i)),
-    pairs = new Map();
-  const base = dest + '/' + id;
-  writeFileSync(base + '.bin', vectors(cells, order, pairs));
-  writeFileSync(
-    base + '.study.bin',
-    vectors(
-      cells,
-      cells.map((_, i) => i),
-      pairs,
-    ),
-  );
-  const pack = new PNG({ width: 1536, height: 192 * Math.ceil(order.length / 8) });
-  order.forEach((frame, k) => {
-    for (let y = 0; y < 192; y++)
-      cells[frame].copy(pack.data, (((k >> 3) * 192 + y) * 1536 + (k % 8) * 192) * 4, y * 768, (y + 1) * 768);
-  });
-  const path = folder + '/key-' + id + '.png';
-  writeFileSync(path, PNG.sync.write(pack, { deflateLevel: 2 }));
-  execFileSync('cwebp', [
-    '-quiet',
-    '-m',
-    '4',
-    '-q',
-    '79',
-    '-alpha_q',
-    '84',
-    '-sharp_yuv',
-    '-resize',
-    '1024',
-    String((pack.height * 2) / 3),
-    path,
-    '-o',
-    base + '.webp',
-  ]);
-}
-if (ids.length !== 100) throw Error('Expected 100 units, got ' + ids.length);
-let bytes = 0;
-for (const [idx, name] of ids.entries()) {
-  const id = parseInt(name),
-    input = readFileSync(folder + '/' + name);
-  const frames = { 9: 72, 11: 84, 13: 100 }[input.readUInt32BE(20) / 192];
-  if (!frames) throw Error('Unrecognized atlas ' + id);
-  const order = keys.filter((k) => k < frames),
-    base = dest + '/' + id;
-  const selected = !process.env.MOTION_IDS || process.env.MOTION_IDS.split(',').includes(String(id));
-  if (!verify && selected) bake(PNG.sync.read(input), frames, order, id);
-  const art = readFileSync(base + '.webp'),
-    v = readFileSync(base + '.bin'),
-    study = readFileSync(base + '.study.bin');
-  for (const [data, n] of [
-    [v, order.length],
-    [study, frames],
+function bake(source, base, l, id, cap) {
+  if (!process.argv.includes('--battle-only')) {
+    const image = PNG.sync.read(readFileSync(source));
+    const cells = l.next.map((_, k) => {
+      const cell = new PNG({ width: 192, height: 192 });
+      PNG.bitblt(image, cell, (k % 8) * 192, (k >> 3) * 192, 192, 192, 0, 0);
+      return cell.data;
+    });
+    const data = vectors(cells, l);
+    for (const ext of ['.bin', '.study.bin']) writeFileSync(base + ext, data);
+    encode(source, base + '.study.webp', ['-q', 92, '-alpha_q', 100]);
+  }
+  const velocity = readFileSync(base + '.bin').length;
+  const out = base + '.webp';
+  // Target sizes from cwebp do not include its entire alpha stream.
+  // Budget the *measured* bytes, trying the highest detail first.
+  for (const [q, alpha] of [
+    [84, 68],
+    [81, 65],
+    [78, 63],
+    [75, 61],
+    [72, 60],
+    [69, 57],
+    [66, 56],
+    [63, 54],
+    [60, 53],
+    [57, 50],
+    [53, 46],
+    [49, 42],
+    [45, 39],
+    [40, 35],
   ]) {
-    const raw = gunzipSync(data);
-    if (raw.length !== speed * n || !raw.some((x) => x !== 128)) throw Error('Bad vectors ' + id);
+    const n = encode(source, out, ['-alpha_q', alpha, '-resize', 1024, l.count * 16, '-q', q]);
+    if (n + velocity <= cap) {
+      console.log('QUALITY', id, q, alpha);
+      return;
+    }
   }
-  const sheet = PNG.sync.read(execFileSync('dwebp', [base + '.webp', '-quiet', '-o', '-'], { maxBuffer: 8000000 }));
-  if (sheet.width !== 1024 || sheet.height !== 128 * Math.ceil(order.length / 8)) throw Error('Wrong grid ' + id);
+  throw Error('Cannot fit ' + id + ' within the motion budget');
+}
+function dimensions(img, side, l) {
+  const png = execFileSync('dwebp', [img, '-quiet', '-o', '-'], { maxBuffer: 12500000 });
+  assert.equal(png.readUInt32BE(16), 8 * side);
+  assert.equal(png.readUInt32BE(20), (l.count * side) / 8);
+}
+for (const id of ids) {
+  if (selected && !selected.includes(id)) continue;
+  const l = layoutFor(id === 901 || id === 902 ? 1 : UNITS[id % 1000].rarity);
+  const source = folder + '/' + id + '.png',
+    base = dest + '/' + id;
+  const cap = id === 901 || id === 902 ? 148000 : l.count === 64 ? 228000 : 190000;
+  if (!verify && !indexOnly) bake(source, base, l, id, cap);
+  const master = readFileSync(source),
+    art = readFileSync(base + '.webp'),
+    study = readFileSync(base + '.study.webp');
+  const v = readFileSync(base + '.bin'),
+    hi = readFileSync(base + '.study.bin');
+  assert.equal(master.readUInt32BE(16), 1536);
+  assert.equal(master.readUInt32BE(20), l.count * 24);
+  dimensions(base + '.webp', 128, l);
+  dimensions(base + '.study.webp', 192, l);
+  const raw = gunzipSync(v);
+  assert.equal(raw.length, speed * l.count);
+  assert(raw.equals(gunzipSync(hi)));
+  for (const [i, n] of l.next.entries()) {
+    const moving = raw.subarray(i * speed, (i + 1) * speed).some((x) => x !== 128);
+    if (n === i || n < i) assert.equal(moving, n < i, 'cut / loop at ' + id + '#' + i);
+  }
   const record = {
-    frames,
-    keys: order.length,
-    grid: hash(JSON.stringify(order)),
-    master: hash(input),
+    frames: l.count,
+    rows: l.count / 8,
+    layers: l.count / 16,
+    grid: hash(JSON.stringify(l.next)),
+    master: hash(master),
     art: hash(art),
     vectors: hash(v),
-    study: hash(study),
+    study: hash(hi),
+    studyArt: hash(study),
     battleBytes: art.length + v.length,
   };
-  if ((verify || !selected) && JSON.stringify(previous[id]) !== JSON.stringify(record)) throw Error('Stale atlas ' + id);
+  assert(record.battleBytes <= cap, String(id));
+  if (verify) assert.deepEqual(record, expected[id], 'stale atlas ' + id);
   manifest[id] = record;
-  bytes += record.battleBytes;
-  if ((idx + 1) % 5 === 0) console.log(idx + 1, '/ 100, average battle bytes', Math.round(bytes / (idx + 1)));
+  console.log('PASS', id, l.count, art.length, v.length, record.battleBytes, study.length);
 }
-if (!verify) writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
-else if (Object.keys(previous).length !== 100) throw Error('Unexpected manifest keys');
+if (!selected) {
+  const total = Object.values(manifest).reduce((n, x) => n + x.frames, 0);
+  assert.equal(total, 5216);
+  if (verify) {
+    assert.deepEqual(expected, manifest);
+    assert.deepEqual(
+      readdirSync(dest)
+        .filter((p) => !p.startsWith('.'))
+        .sort(),
+      [
+        'atlas.json',
+        ...ids.flatMap((id) => ['.bin', '.webp', '.study.bin', '.study.webp'].map((ext) => id + ext)),
+      ].sort(),
+    );
+  } else writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
+  console.log(ids.length, 'sheets', total, 'cells');
+}

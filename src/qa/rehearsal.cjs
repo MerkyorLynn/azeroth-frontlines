@@ -42,11 +42,11 @@ async function run() {
     await ready(244);
     if ((await page.locator('[data-study=play]').textContent()) === '暂停') await click('play');
     await click('2');
-    for (let j = 0; j < 6; j++) await click('forward');
+    for (let j = 0; j < 4; j++) await click('forward');
     const pose = () => page.locator('.rehearsal').getAttribute('data-pose');
-    assert.equal(await pose(), '22');
+    assert.equal(await pose(), '20');
     await click('back');
-    assert.equal(await pose(), '21');
+    assert.equal(await pose(), '19');
     await click('forward');
     await click('speed');
     assert.equal(await page.locator('[data-study=speed]').textContent(), '0.5×');
@@ -54,14 +54,14 @@ async function run() {
     assert.equal(await page.locator('[data-study=speed]').textContent(), '0.25×');
     await click('play');
     await page.waitForFunction(() => document.querySelector('.rehearsal canvas[aria-hidden]')?.hidden === false);
-    await page.waitForFunction(() => document.querySelector('.rehearsal').dataset.pose !== '22');
+    await page.waitForFunction(() => document.querySelector('.rehearsal').dataset.pose !== '20');
     report.gpuPlayback = true;
     await click('play');
     await click('speed');
     assert.equal(await page.locator('[data-study=speed]').textContent(), '1×');
     await click('2');
-    for (let j = 0; j < 6; j++) await click('forward');
-    assert.equal(await pose(), '22');
+    for (let j = 0; j < 4; j++) await click('forward');
+    assert.equal(await pose(), '20');
     const shot = (name) => page.screenshot({ path: path.join(dir, name + '.png') });
     for (const [width, height] of [
       [1280, 810],
@@ -98,7 +98,7 @@ async function run() {
     await click('prev');
     await ready(244);
     await click('play');
-    await page.waitForFunction(() => document.querySelector('.rehearsal').dataset.pose !== '22');
+    await page.waitForFunction(() => document.querySelector('.rehearsal').dataset.pose !== '20');
     await click('play');
     await click('0');
     const ids = await page.locator('.study-cast select').evaluate((el) => Array.from(el.options, (o) => +o.value));
@@ -135,13 +135,13 @@ async function run() {
         }
         return Math.min(seen.size, hashes.size);
       });
-      assert.equal(count, rarities[id] === 5 ? 100 : rarities[id] === 4 ? 84 : 72, 'Unit ' + id);
+      assert.equal(count, rarities[id] === 5 ? 64 : 48, 'Unit ' + id);
       report.cells += count;
       report.actors.push(id);
       if (report.actors.length % 20 === 0)
         console.log('Verified', report.actors.length, 'actors', report.cells, 'cells');
     }
-    assert.equal(report.cells, 7432);
+    assert.equal(report.cells, 4864);
     await page.locator('.study-cast select').evaluate((el) => {
       for (const id of [101, 201, 144, 207, 136]) {
         el.value = String(id);
@@ -166,6 +166,23 @@ async function run() {
     await shot('detail');
     await page.locator('.study-portrait').click();
     await ready(id);
+    for (const key of [1136, 1144, 1145, 1244]) {
+      await page.goto(base + '?motion=' + key);
+      await ready(key - 1000);
+      await page.waitForFunction(
+        (key) =>
+          ['.study.webp', '.study.bin'].every((ext) =>
+            performance.getEntriesByType('resource').some((entry) => entry.name.endsWith('/v17/' + key + ext)),
+          ),
+        key,
+      );
+      if ((await page.locator('[data-study=play]').textContent()) === '暂停') await click('play');
+      await click('7');
+      assert.equal(await pose(), '28');
+      for (let i = 0; i < 6; i++) await click('forward');
+      assert.equal(await pose(), '34');
+      await shot('origin-' + key);
+    }
     await page.addInitScript(() => {
       Object.defineProperty(window, 'WebGL2RenderingContext', { value: undefined });
       const get = HTMLCanvasElement.prototype.getContext;
@@ -175,7 +192,7 @@ async function run() {
     });
     await page.goto(base + '?motion=101');
     await ready(101);
-    await page.waitForFunction(() => document.querySelector('.rehearsal').dataset.pose !== '44');
+    await page.waitForFunction(() => document.querySelector('.rehearsal').dataset.pose !== '38');
     report.fallback = await page.locator('.rehearsal canvas').evaluate(
       (el) =>
         !el.hidden &&

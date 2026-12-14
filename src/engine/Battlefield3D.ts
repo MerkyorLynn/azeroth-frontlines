@@ -1,5 +1,5 @@
 import { CombatReadouts } from './CombatReadouts';
-import { artId, airbornePose, wingPhase, recovery } from './motion';
+import { artId, airbornePose, wingPhase, recovery, riderOffset, motionSample } from './motion';
 import * as T from 'three';
 import { CombatEffects } from './CombatEffects';
 import { Troops } from './Troops';
@@ -99,9 +99,10 @@ export class Battlefield3D {
     private sim: CombatSim,
     audio: SymphonicAudioEngine,
     announce: (text: string, color: string) => void,
+    preload = sim.queues.flat(),
   ) {
     this.renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
-    this.troops = new Troops(this.scene, sim.queues.flat(), sim.motionLayers,sim.store.data.origins);
+    this.troops = new Troops(this.scene, preload, sim.motionRoster, sim.store.data.origins);
     this.camera.position.set(0, 40 * C, 40 * S);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
@@ -198,7 +199,7 @@ export class Battlefield3D {
       offX = 0,
       offZ = 0,
       flip = 1;
-    const animated = u && this.troops.has(artId(a));
+    const animated = u && this.troops.has(artId(a), a);
     if (u) {
       const { sheet, row } = this.atlas.cell(u.kit, a.right);
       const walkCols = sheet.walkCols ?? 0;
@@ -253,6 +254,7 @@ export class Battlefield3D {
       if (fly) {
         const wing = wingPhase(a);
         alt = (a.isFlying ? 1.22 : 0.31) + 0.1 * Math.sin(wing - 0.47) + dropAlt;
+        if (animated) alt -= (w * sy * riderOffset(u.id, motionSample(a))) / 192;
         rollZ = clamp(-a.vx * 0.05, -0.13, 0.13) + 0.025 * Math.sin(wing * 0.5);
       } else {
         // Two planted beats per stride. Ease out the lean on stopping, without

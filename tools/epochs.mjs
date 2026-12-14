@@ -1,13 +1,10 @@
 // Normalize the original transparent 4x4 sheets. No per-frame rescaling.
-// Regenerate the shipping webp and 16x16 interval flow fields from the archived masters.
+// Source sheets only. motion.mjs and motion-flow.mjs own all runtime assets.
 import { PNG } from 'pngjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
-import { gzipSync, gunzipSync } from 'node:zlib';
-import { measureFlow } from './pose-tracking.mjs';
 import assert from 'node:assert/strict';
 const master = 'tools/art/epochs',
-  out = 'public/assets/motion/era',
   S = 192;
 const read = (path) => PNG.sync.read(readFileSync(path));
 const webp = (path) => PNG.sync.read(execFileSync('dwebp', [path, '-quiet', '-o', '-'], { maxBuffer: 12000000 }));
@@ -120,7 +117,6 @@ if (verify) {
   const faces = [136, 144, 145, 244];
   const images = 'public/assets/epochs/';
   assert.deepEqual(names(master), required.map((k) => k + '.png').sort());
-  assert.deepEqual(names(out), required.flatMap((k) => [k + '.webp', k + '.bin']).sort());
   assert.deepEqual(
     names(images),
     ['day.webp', 'night.webp', ...faces.flatMap((id) => [id + '.webp', id + '-card.webp'])].sort(),
@@ -137,13 +133,12 @@ if (verify) {
   }
 }
 
-if (!verify) mkdirSync(out, { recursive: true });
+const atlas = verify ? JSON.parse(readFileSync('public/assets/motion/v17/atlas.json', 'utf8')) : null;
 for (const file of readdirSync(master).filter((s) => /^\d+\.png$/.test(s))) {
   const id = parseInt(file),
     path = master + '/' + file,
-    sheet = read(path),
-    base = out + '/' + id;
-  const cells = Array.from({ length: 16 }, (_, i) => {
+    sheet = read(path);
+  Array.from({ length: 16 }, (_, i) => {
     const c = new PNG({ width: S, height: S });
     PNG.bitblt(sheet, c, (i % 8) * S, Math.floor(i / 8) * S, S, S, 0, 0);
     const alpha = c.data.filter((_, i) => i % 4 === 3);
@@ -160,33 +155,6 @@ for (const file of readdirSync(master).filter((s) => /^\d+\.png$/.test(s))) {
     assert(foot >= 173, 'baseline ' + id);
     return c.data;
   });
-  if (!verify) {
-    const flow = Buffer.concat(
-      cells.map((c, i) => Buffer.from(measureFlow(c, cells[i === 7 || i === 15 ? 0 : i + 1]))),
-    );
-    writeFileSync(base + '.bin', gzipSync(flow, { level: 9 }));
-    execFileSync('cwebp', [
-      '-quiet',
-      '-m',
-      '5',
-      '-q',
-      '85',
-      '-alpha_q',
-      '93',
-      '-sharp_yuv',
-      '-resize',
-      '1024',
-      '256',
-      path,
-      '-o',
-      base + '.webp',
-    ]);
-  }
-  const packed = webp(base + '.webp');
-  assert.equal(packed.width, 1024);
-  assert.equal(packed.height, 256);
-  const raw = gunzipSync(readFileSync(base + '.bin'));
-  assert.equal(raw.length, 17 * 17 * 4 * 16);
-  assert(raw.some((x) => x !== 128));
-  console.log(id, '16 keys', readFileSync(base + '.webp').length, raw.length);
+  if (atlas) assert.equal(atlas[id]?.frames, id > 1000 ? 64 : 48, 'V17 full track ' + id);
+  console.log(id, '16 source keys', atlas?.[id]?.frames ?? 'source only');
 }

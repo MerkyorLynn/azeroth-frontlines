@@ -171,7 +171,10 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
         if(!id)for(const unit of c.sim.units)unit.age=dur;
         c.field.render(1+dur,dur);
         const el=document.querySelector('.myth-cue');
-        if(!el)return {calls:c.field.snapshot().drawCalls};
+        if(!el){
+          const {drawCalls,motion}=c.field.snapshot();
+          return {calls:drawCalls, batched:motion.batched, staging:motion.staging};
+        }
         const anim=el.getAnimations({subtree:true});
         for(const a of anim){a.pause();a.currentTime=dur*1000;}
         const rect=s=>document.querySelector(s).getBoundingClientRect();
@@ -187,6 +190,10 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
       console.log('cast',JSON.stringify(metrics));
       await shot(p,'cast-'+width+'-'+id);
       assert(metrics.calls<=16);
+      if(!id){
+        assert.equal(metrics.batched,4,'All four reinforcements must be batched while streaming');
+        assert(metrics.calls<=12,'Cold reinforcements exceeded the draw budget');
+      }
       if(!id)continue;
       assert(metrics.art>40&&metrics.ignores&&metrics.composited);
       assert(reduce?metrics.animations===0:metrics.animations>0);

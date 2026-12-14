@@ -101,10 +101,10 @@ function setup(id) {
     assert.equal(pet.side, a.side);
     assert(!inRiver(pet));
     pet.windup = 0.9;
-    assert.equal(motionSample(pet), 5);
+    assert.equal(motionSample(pet), 18);
     pet.windup = 0;
     pet.swing = pet.recoverTime;
-    assert.equal(motionSample(pet), 6);
+    assert.equal(motionSample(pet), 19);
     pet.swing = 0;
     pet.cd = 20;
     pet.speed = 0;

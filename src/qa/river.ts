@@ -10,7 +10,8 @@ import { battleImage, velocityFor } from '../engine/motion';
 loadArt();
 const sim = new CombatSim(new PlayerStore(() => '2026-12-12', memoryStore(), true), { mode: 'practice', ai: false });
 const host = document.querySelector<HTMLElement>('#field')!;
-const field = new Battlefield3D(host, sim, new SymphonicAudioEngine(true, 0), () => {});
+const ids = [136, 244, 144, 145, 104, 210];
+const field = new Battlefield3D(host, sim, new SymphonicAudioEngine(true, 0), () => {}, ids);
 const canvas = host.querySelector('canvas')!;
 const buffer = document.createElement('canvas');
 buffer.width = 480;
@@ -67,10 +68,9 @@ function flow(i: number) {
 async function cast(reverse = false, steps = 46) {
   sim.arena = ARENAS[0];
   field.sync();
-  const ids = [136, 244, 144, 145, 104, 210];
   await Promise.all(ids.flatMap((id) => [battleImage(id), velocityFor(id)]));
   sim.units.length = 0;
-  for (let i = 0; i < 14; i++) frame(0.1);
+  for (let i = 0; i < 32; i++) frame(0.1);
   for (const tower of sim.towers) {
     tower.hp = tower.maxHp;
     tower.cd = 0;

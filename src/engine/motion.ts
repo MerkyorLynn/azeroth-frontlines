@@ -1,15 +1,19 @@
 import type { Actor } from './CombatSim';
 import { UNITS } from '../data/units';
-import { poseCount, packedRows, packedCount, TURN, CAST, FLOURISH, ARRIVAL } from '../data/motionLayout';
+import { layoutFor, poseRows, textureSample } from '../data/motionLayout';
+import { hasSignature } from '../data/skills';
 import { clamp } from './geometry';
 
-// Width stays fixed. The high tiers have four unused cells in the last row.
 export const MOTION_W = 1536,
-  MOTION_H = 13 * 192;
+  MOTION_H = 8 * 192;
 export const spiritId = (id: number) => (id === 244 ? 901 : id === 136 || id === 144 ? 902 : 0);
 export const artId = (a: Actor) =>
   a.summonName === '水元素' ? 901 : a.summonName === '亡灵军团' || a.summonName === '冰霜死灵' ? 902 : a.unit!.id;
-export const sheetRows = (id: number) => (id > 900 ? 1 : packedRows(UNITS[id].rarity));
+export const rarityFor = (id: number) => (id === 901 || id === 902 ? 1 : UNITS[id % 1000].rarity);
+export const sheetRows = (id: number) => poseRows(rarityFor(id));
+export const paintingKey = (id: number, origins: readonly number[]) =>
+  id < 900 && rarityFor(id) === 5 && origins.includes(id) ? 1000 + id : id;
+export const motionPath = (key: number) => './assets/motion/v17/' + key;
 const TAU = Math.PI * 2;
 const wings: Record<number, number> = {
   119: 0.96,
@@ -25,63 +29,62 @@ const wings: Record<number, number> = {
   248: 0.96,
 };
 export const isMounted = (id: number) => [110, 112, 148, 213, 218, 239, 249].includes(id);
-export const hasWingBeat = (id: number) => [122, 149, 220, 247].includes(id);
+export const hasWingBeat = (id: number) => [122, 129, 149, 220, 224, 247].includes(id);
+// These four flight strips are registered by the lowest visible tip at y=174.
+// Keep the saddle steady as the downstroke moves that tip below the rider.
+const saddle: Record<number, readonly number[]> = {
+  129: [-10, -16, 21, -15],
+  149: [-10, -18, 21, -17],
+  220: [-13, -17, 21, -17],
+  224: [-13, -17, 21, -16],
+};
+export function riderOffset(id: number, sample: number) {
+  const offsets = saddle[id];
+  if (!offsets || sample >= 16) return 0;
+  const k = Math.floor(sample / 4),
+    t = sample / 4 - k;
+  return offsets[k] + (offsets[(k + 1) % 4] - offsets[k]) * t;
+}
 export const airbornePose = (a: Actor) => a.isFlying || a.unit?.id === 248;
 export const wingPhase = (a: Actor) => (a.age * (wings[a.unit!.id] ?? 1.38) + a.gaitSeed * 0.25) * TAU;
 export const recovery = (a: Actor) => clamp(1 - a.swing / a.recoverTime, 0, 1);
-export const motionSample = (a: Actor) => {
-  if (a.summonName && artId(a) > 900) {
-    if (a.swing > 0) return recovery(a) < 0.46 ? 6 : 7;
-    if (a.windup > 0) return a.windup < 0.53 ? 4 : 5;
-    if (a.stun > 0) return 4;
-    const phase = a.moving ? a.stride : a.age * 1.6 + a.gaitSeed;
-    return Math.floor(phase * 2) % 4;
-  }
-  if (a.swing > 0) return (a.casting ? CAST + 6 : 22) + Math.min(9, recovery(a) * 10);
-  if (a.stun > 0) return 41;
+const phase = (start: number, end: number, t: number) =>
+  start + Math.min(end - start - 1, Math.max(0, t) * (end - start));
+const timeline = (a: Actor) => {
+  const id = artId(a),
+    rarity = rarityFor(id),
+    l = layoutFor(rarity);
+  if (a.swing > 0)
+    return a.casting && !a.summonName ? phase(l.release, l.land, recovery(a)) : phase(l.strike, l.skill, recovery(a));
+  if (a.stun > 0) return l.count - 1;
   if (a.windup > 0) {
-    const active = !a.summonName && (a.unit!.rarity >= 2 || a.has(3)) && a.skillCD <= a.cd && a.silence <= a.cd;
-    return (active ? CAST : 16) + Math.min(5, a.windup * 6);
+    const active = !a.summonName && hasSignature(rarity, a.has(3)) && a.skillCD <= a.cd && a.silence <= a.cd;
+    return active ? phase(l.skill, l.release, a.windup) : phase(l.attack, l.strike, a.windup);
   }
-  if (a.flash > 0) return 40 + Math.min(3, Math.floor(clamp(1 - a.flash / 0.14, 0, 1) * 4));
-  if (a.age < 0.26 && a.unit?.rarity === 5) return ARRIVAL + Math.min(15, (a.age / 0.26) * 16);
-  if (a.age < 0.26) return a.age < 0.14 ? 44 : a.age < 0.184 ? 45 : a.age < 0.22 ? 46 : 47;
-  if (a.pivot > 0 && a.moving && !airbornePose(a)) return TURN + Math.min(7, 8 * (1 - a.pivot / 0.14));
-  if (a.followThrough > 0 && !a.moving) return FLOURISH + Math.min(11, 12 * clamp(1 - a.followThrough / 0.22, 0, 1));
+  if (a.flash > 0) return Math.floor(phase(l.hit, l.count, 1 - a.flash / 0.14));
+  if (a.age < 0.26) return phase(l.land, l.turn, a.age / 0.26);
+  if (a.pivot > 0 && a.moving && !airbornePose(a)) return phase(l.turn, l.idle, 1 - a.pivot / 0.14);
   if (airbornePose(a)) return ((wingPhase(a) * 16) / TAU) % 16;
   if (a.moving || a.gait > 0.22) return (a.stride * 4) % 16;
   const breath = a.unit?.roleClass === 'tank' ? 0.62 : 0.81;
-  return 32 + (((a.age * breath + a.gaitSeed * 0.25) * 8) % 8);
+  return l.idle + ((a.age * breath + a.gaitSeed * 0.25) % 1) * (l.hit - l.idle);
 };
+export const motionSample = (a: Actor) => textureSample(timeline(a), layoutFor(rarityFor(artId(a))));
 export const motionCell = (a: Actor) => Math.floor(motionSample(a));
 export const FLOW_SIDE = 17;
 export const VECTOR_SIZE = FLOW_SIDE * FLOW_SIDE * 4;
-const painted=new Set([101,103,104,114,118,119,120,122,124,147,149,150,201,203,204,206,217,218,219,220,221,222,246,247]);
-export const paintingKey=(id:number,origins:readonly number[])=>painted.has(id)?id:
-  ([136,144,145,244].includes(id)&&origins.includes(id)?1000+id:0);
-export const strokeTime=(a:Actor)=>{
-  if(a.swing>0)return 11+Math.min(4.99,5*recovery(a));
-  if(a.windup>0)return 8+Math.min(2.99,a.windup*3);
-  if(a.stun>0 || a.flash>0)return 14;
-  if(airbornePose(a))return ((wingPhase(a)*8)/TAU)%8;
-  if(a.moving||a.gait>.22)return (a.stride*2)%8;
-  // A subtle weight shift between recovery and the planted idle.
-  return 15.69+.3*Math.sin(a.age*2.45+a.gaitSeed);
-};
 const vectors = new Map<number, Promise<Uint8Array | null>>();
-export function velocityFor(id: number, study = false, paint=0) {
-  if (id > 900) return Promise.resolve(null);
-  const key = study ? -id : paint ? paint+2000 : id;
+export function velocityFor(id: number, study = false, sheet = id) {
+  const key = study ? -sheet : sheet;
   const cached = vectors.get(key);
   if (cached) return cached;
-  const work = fetch(paint?'./assets/motion/era/'+paint+'.bin':'./assets/motion/' + id + (study ? '.study.bin' : '.bin?v=2'))
+  const work = fetch(motionPath(sheet) + (study ? '.study.bin' : '.bin'))
     .then(async (response) => {
       if (!response.ok) return null;
       if (!response.body) return null;
       const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
       const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-      const n = poseCount(UNITS[id].rarity);
-      return bytes.length === VECTOR_SIZE * (paint ? 16 : study ? n : packedCount(n)) ? bytes : null;
+      return bytes.length === VECTOR_SIZE * sheetRows(sheet) * 8 ? bytes : null;
     })
     .catch(() => null)
     .then((data) => {
@@ -92,12 +95,15 @@ export function velocityFor(id: number, study = false, paint=0) {
   vectors.set(key, work);
   return work;
 }
-export const warmMotion = (deck: number[], origins:readonly number[]=[]) => {
+export const warmMotion = (deck: number[], origins: readonly number[] = []) => {
   for (const id of deck) {
-    if (spiritId(id)) void battleImage(spiritId(id)).catch(() => {});
-    const paint=paintingKey(id,origins);
-    void battleImage(id,paint).catch(() => {});
-    void velocityFor(id,false,paint);
+    if (spiritId(id)) {
+      void battleImage(spiritId(id)).catch(() => {});
+      void velocityFor(spiritId(id));
+    }
+    const paint = paintingKey(id, origins);
+    void battleImage(id, paint).catch(() => {});
+    void velocityFor(id, false, paint);
   }
 };
 
@@ -111,27 +117,31 @@ let decoding = 0;
 function pump() {
   while (decoding < 3 && decodeQueue.length) decodeQueue.shift()!();
 }
-export function battleImage(id: number, paint=0) {
-  const key=paint?paint+2000:id;
+export function battleImage(id: number, key = id) {
   const cached = battleCache.get(key);
   if (cached) return cached;
   const job = new Promise<CanvasImageSource>((resolve, reject) => {
     decodeQueue.push(() => {
       decoding++;
-      const url=paint?'./assets/motion/era/'+paint+'.webp':
-        id>900?'./assets/ui/spirits/'+id+'.webp':'./assets/motion/'+id+'.webp';
-      const fallback=async()=>{const image=new Image();image.decoding='async';image.src=url;await image.decode();return image};
-      const decode=async()=>{
-        if(typeof createImageBitmap!=='function')return fallback();
-        const response=await fetch(url);
-        if(!response.ok)throw Error('Atlas HTTP '+response.status);
+      const url = motionPath(key) + '.webp';
+      const fallback = async () => {
+        const image = new Image();
+        image.decoding = 'async';
+        image.src = url;
+        await image.decode();
+        return image;
+      };
+      const decode = async () => {
+        if (typeof createImageBitmap !== 'function') return fallback();
+        const response = await fetch(url);
+        if (!response.ok) throw Error('Atlas HTTP ' + response.status);
         return createImageBitmap(await response.blob()).catch(fallback);
       };
-      void decode().then(image=>{
-        if(image.width!==GPU_W||image.height!==(paint?2:sheetRows(id))*TILE)
-          throw Error('Motion atlas '+id);
-        return image;
-      })
+      void decode()
+        .then((image) => {
+          if (image.width !== GPU_W || image.height !== sheetRows(id) * TILE) throw Error('Motion atlas ' + id);
+          return image;
+        })
         .then(resolve, reject)
         .finally(() => {
           decoding--;
@@ -143,7 +153,7 @@ export function battleImage(id: number, paint=0) {
     battleCache.delete(key);
     throw error;
   });
-  if (battleCache.size >= 22) battleCache.delete(battleCache.keys().next().value!);
+  if (battleCache.size >= 28) battleCache.delete(battleCache.keys().next().value!);
   battleCache.set(key, job);
   return job;
 }

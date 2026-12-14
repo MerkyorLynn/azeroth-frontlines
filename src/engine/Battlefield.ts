@@ -1,5 +1,4 @@
-import { packedSample } from '../data/motionLayout';
-import { artId, motionSample, battleImage, TILE, airbornePose, wingPhase, recovery } from './motion';
+import { artId, paintingKey, motionSample, riderOffset, battleImage, TILE, airbornePose, wingPhase, recovery } from './motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { boardKey, loaded, portraits, spriteFor } from '../data/sprites';
 import { type Actor, type CombatSim, type Effect, tint } from './CombatSim';
@@ -20,7 +19,7 @@ export class Battlefield {
   private prepare(id: number) {
     if (this.sheets.has(id)) return;
     this.sheets.set(id, null);
-    void battleImage(id)
+    void battleImage(id,paintingKey(id,this.sim.store.data.origins))
       .then((img) => this.sheets.set(id, img))
       .catch(() => {});
   }
@@ -235,7 +234,7 @@ export class Battlefield {
     if (a.shield > 0) this.oval(0, -31, size * 0.46, size * 0.46, '#87e9ff30', '#a6eeff');
     if (a.flash > 0) c.filter = 'brightness(1.75)';
     if (animation) {
-      const tile = Math.floor(artId(a) > 900 ? motionSample(a) : packedSample(motionSample(a)));
+      const tile = Math.floor(motionSample(a));
       c.drawImage(
         animation,
         (tile % 8) * TILE,
@@ -243,7 +242,7 @@ export class Battlefield {
         TILE,
         TILE,
         -size / 2,
-        -size * 0.9,
+        size * (riderOffset(u.id, tile) / 192 - 0.9),
         size,
         size,
       );

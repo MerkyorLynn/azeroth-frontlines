@@ -3,7 +3,7 @@ import { CombatSim } from '../engine/CombatSim';
 import { Battlefield3D } from '../engine/Battlefield3D';
 import { Battlefield } from '../engine/Battlefield';
 import {art} from './Epoch';
-import { artId, battleImage, paintingKey } from '../engine/motion';
+import { artId, battleImage, paintingKey, velocityFor } from '../engine/motion';
 
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { SKILLS } from '../data/skills';
@@ -223,7 +223,7 @@ export function playStage(
     if (paused) pause.click();
     begin();
   };
-  Promise.allSettled([...new Set(begin())].map(id=>battleImage(id,paintingKey(id,origins)))).then(() => {
+  Promise.allSettled([...new Set(begin())].flatMap(id=>{const key=paintingKey(id,origins);return [battleImage(id,key),velocityFor(id,false,key)]})).then(() => {
     if (done) return;
     field.render(sim.elapsed, 0);
     ready = true;

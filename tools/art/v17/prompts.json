@@ -1,0 +1,157 @@
+{
+  "red": [
+    "Edit my supplied 2D strategy game artwork to make connected in-game cast pose keyframes. Deliver a square transparent RGBA sprite sheet of exactly 16 separate full-body miniatures in a strict FOUR COLUMN × FOUR ROW even grid. One person in each of 16 equal SQUARE tiles. No ground, no shadows, no labels, no borders. No touching across cell boundaries. Leave wide transparent gaps and room for entirety of weapons and head and boots. Keep the original detailed, dark-edged, painterly fantasy strategy sprite rendering. Preserve reference facial identity, iconic outline, miniature proportions, colors, head size, costume, weapons, and consistent scale in ALL four poses across each row. All feet are visible. Always face RIGHT, same 3/4 angle. Show only magic that connects to figure, no disconnected particles. Each horizontal row is a DIFFERENT character, but the four figures within a row are the SAME character in successive keyframes of an ultimate cast, left to right: dramatic windup, peak held pose, high energy release, recover. No unrelated details. The single reference sheet sets EXACT appearance and row order. Change eight columns to FOUR, FOUR rows total.\nROW ONE: blonde ice sorceress in white gold blue with blue crystal staff gathers, raises staff skyward, levitates with both arms lifted and icy loop around staff, lowers staff. \nROW TWO: purple horned winged blindfolded dual green glaive demon crouches, crosses his two green curved blades, spreads bat wings and blades wide and leans forward firing a very short green eye beam to right, returns to crouch. \nROW THREE: heavy steel death knight with spiked crown helmet and blue cape, two hands drawing glowing ice sword back, wielding it above helmet, slamming sword diagonally down into a compact attached ice crest, then kneeling recovery.\nROW FOUR: pale grey undead archer in burgundy hooded cape leaps back, draws full bow to right leaning far back, shoots connected short purple shadow arrow fully to right, then follow through.",
+    "Edit my supplied 2D strategy game artwork to make connected in-game cast pose keyframes. Deliver a square transparent RGBA sprite sheet of exactly 16 separate full-body miniatures in a strict FOUR COLUMN × FOUR ROW even grid. One person in each of 16 equal SQUARE tiles. No ground, no shadows, no labels, no borders. No touching across cell boundaries. Leave wide transparent gaps and room for entirety of weapons and head and boots. Keep the original detailed, dark-edged, painterly fantasy strategy sprite rendering. Preserve reference facial identity, iconic outline, miniature proportions, colors, head size, costume, weapons, and consistent scale in ALL four poses across each row. All feet are visible. Always face RIGHT, same 3/4 angle. Show only magic that connects to figure, no disconnected particles. Each horizontal row is a DIFFERENT character, but the four figures within a row are the SAME character in successive keyframes of an ultimate cast, left to right: dramatic windup, peak held pose, high energy release, recover. No unrelated details. The four separate input sheets show one different hero each. Give each its own entire ROW of four poses. No mixing outfits.\nROW ONE strictly from FIRST input: blonde purple gold hooded apprentice gathers, raises purple crystal staff skyward, levitates with both arms lifted and icy loop around staff, lowers staff.\nROW TWO strictly SECOND: purple hornless wingless blindfolded night elf, no horns and no wings. Crouches, crosses his two green curved glaives, spreads arms and blades wide and leans forward firing short green eye beam to right, crouching recovery.\nROW THREE strictly THIRD: blonde bare-headed steel and gold plate blue cape paladin prince draws his massive square hammer behind him, raises hammer high over his head in BOTH hands, slams hammer down into a compact connected gold ice crest, then kneeling recovery. \nROW FOUR strictly FOURTH: fair blonde pointed ear forest ranger with green hooded cloak leaps back, draws full bow leaning far back, shoots a connected violet arrow to right, then follow through."
+  ],
+  "roster": [
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. raise axe then heavy cleave; 2. pull daggers back then purple shadow stab; 3. brace shield then bash; 4. draw bow then short purple multishot; 5. spear back then green spear thrust; 6. high totem then stomp; 7. brace rifle then recoil with tiny muzzle flash; 8. shaman raises orange staff for red battle cry",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. hammer high then smash; 2. wolf rears then lunges; 3. healer raises mask then green pulse; 4. beat drums then roar; 5. two-headed brute crushes down; 6. ignite keg then rush; 7. launch purple magic; 8. twirl golden blade then hurl bright slash",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. raise shield then slam; 2. hold potion aloft then green spray; 3. raise fireball then phoenix flame; 4. overhead pillar smash; 5. crossed axes then spinning cleave; 6. flying rider winds up then poison throw; 7. golden shield bash; 8. wind up saw then saw surge Repaint on PURE TRANSPARENT, real ALPHA ZERO negative space exactly like input, NO white matte, NO backdrop, NO ambient lighting, NO glows. Use clean cutout shapes. Hard black outlines. Absolutely no detached pieces or projectiles, emphasize body pose, connect small colorful magical strokes solidly to weapons. Provide a full 15 percent margin inside EACH tile on all sides.",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. blue axe high then icy cleave; 2. palms raise then green healing wave; 3. hoof lifts then ground slam; 4. coil then spin with blade fist; 5. raise chain then fiery sweep; 6. two handed axe swing; 7. golden cannon aims then recoil; 8. hold orb then firestorm",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. draw sword then flash slash; 2. raise hammer skyward then blue lightning; 3. high leaping axe then red slam; 4. coil up then whirling axe; 5. raise green fist then green inferno; 6. gold sword dance; 7. high hammer then blue stomp; 8. cross axes then green dual slash",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. raise staff then radiant gold halo; 2. wind up axe then throw; 3. royal purple fire; 4. flying airship tilts to launch bomb; 5. horned brute rears then roar; 6. bat rider dives casting fire; 7. catapult arm winched then fired upward; 8. shield rises then shield rush",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. coiled dual daggers then blue lunge; 2. hammer raised then smash; 3. shield held against chest then golden healing light; 4. spear windup then release; 5. aim bow then moonlit volley; 6. orb raised then purple arcane bolt; 7. rifle aimed then fiery recoil; 8. braced rifle then shooting with bear lunging",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. raise crystal then flame blast; 2. pull bow then precision shot; 3. tilt flying rotorcraft then fire; 4. doe raises staff then green blessing; 5. both hands high golden prayer; 6. wolf coils then pounces; 7. anchor lifts then tidal bash; 8. blue paladin hammer to sky then holy attack",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. bear paw raises then swipe; 2. tank aims skyward then fires; 3. gryphon rider lifts hammer then lightning strike; 4. brass mech charges fist then golden punch; 5. bow drawn then void rift; 6. rifle brace then fiery recoil; 7. gryphon lord raises hammer then throws blue spark; 8. royal shield bash",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. wolf man coils then rakes claws; 2. night bow then star arrows; 3. blue staff raised then blizzard; 4. golden sword lifted then holy cleave; 5. raise both hands then purple blessing; 6. dwarf hammer then thunder slam; 7. mech energizes then arc lightning; 8. lion guard sword from high to ground",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. staff high then blue ice cast; 2. green cape archer full draw then arrow storm; 3. crescent blades close then fan slash; 4. golden sword lifts then holy storm; 5. antler druid raises staff then green rain; 6. four-legged forest lord green blessing; 7. blond king raises both hands in bright golden prayer; 8. dwarf throws thunder hammer Repaint on PURE TRANSPARENT, real ALPHA ZERO negative space exactly like input, NO white matte, NO backdrop, NO ambient lighting, NO glows. Use clean cutout shapes. Hard black outlines. Absolutely no detached pieces or projectiles, emphasize body pose, connect small colorful magical strokes solidly to weapons. Provide a full 15 percent margin inside EACH tile on all sides.",
+    "Edit the supplied game sprite atlas directly as an exact layout and character reference. Create a square transparent RGBA game atlas, precisely four rows x four columns. The reference shows EIGHT DIFFERENT units. Each is in a horizontal PAIR of adjacent cells. Return EXACTLY THE SAME ORDER AND GRID. In every horizontal pair give TWO distinctly new full-body action poses of that unit: first cell is dramatic special ability windup, second cell is peak release, slightly crouched with convincing force and momentum. Preserve specific outfit, colors, gear, species, mounts, proportions, sprite style, size and outlines in every slot. Camera iso 3/4 facing to screen RIGHT always. Tiny magic highlights directly attached to hand or weapon only. All parts including gear and legs contained within the cell, with generous 12% transparent margin on all sides, each figure clearly isolated, nothing cropped. No shadows, floors, detached projectiles, text, numbers, frames, panels or backgrounds. Preserve uniform spacing. Pair instructions in reading order, two pairs per row, eight pairs total: 1. moon priestess draws bow upward then starfall; 2. golden hammer raised then smite; 3. dual golden sword stance then spin slash; 4. artillery angles up then fiery recoil; 5. mounted flying archer draws then fires; 6. violet golem brings fists together then barrier; 7. mounted knight rears then lance charge; 8. ballista bends then moon blade launch"
+  ],
+  "march": "EDIT my supplied game sprite sheet. EXACTLY four horizontal rows and FOUR columns as input. For each of the four different characters, same character per ROW as reference sheet, replace the repeated poses with FOUR distinctly different phases of a full walk cycle. Column 1 near foot reaching far forward and other behind, heel contact, 2 midstep, knees together, near foot planted and far leg bent behind, 3 near foot now BEHIND far leg ahead reversed, 4 opposite midstep. LOW knees, alternating weight and alternating leg overlap, opposite swinging arms, equipment and head preserved height. Profile facing RIGHT 3/4. For four legged mounts or animals show a distinct four beat quadruped walk instead, with distinct paw/hoof positions, rider in saddle. Flying troops use high, level, low, retracted wings instead. Complete full body miniatures matching reference in all details, vivid dark outlines, no clipping, 12% transparent gutters around EACH cell. RGBA alpha zero transparent background, NO white matte, NO ground, decor, sparkles, shadows or text, no attacking, exact costumes. No duplicated phases.",
+  "marchSources": {
+    "march-0": {
+      "sha256": "9b8082f506220c57e50d50a0ec57280b4db82cc8b3e79cfc0a11f90c3d0760f0",
+      "ids": [
+        102,
+        105,
+        106,
+        107
+      ],
+      "reference": "159440fdeba88cc715b4637bd76512f671d5f1fabdc8a9ef9769a52d28d0235f"
+    },
+    "march-1": {
+      "sha256": "e64ff53a77eca2a7135f8a02d4c0f96eefc4fce25037e544ab65af3945557e34",
+      "ids": [
+        108,
+        109,
+        110,
+        111
+      ],
+      "reference": "424bc70e504799d6bfafcbced7c7e5f74e37d394e14b49d9ca402ff90fad1e84"
+    },
+    "march-2": {
+      "sha256": "f4fae13e0c771081d9d17d6b4ff68f6779463b02d94773a2a1e0343668534307",
+      "ids": [
+        112,
+        113,
+        115,
+        116
+      ],
+      "reference": "b6b57cf32717c8c45790d987903679f2258774ad3ea94a0aa54801917c5db657"
+    },
+    "march-3": {
+      "sha256": "7d09315621e53e700f7c892a12c502d3bbabb1480ef5bf34e654ab439281134d",
+      "ids": [
+        117,
+        121,
+        123,
+        128
+      ],
+      "reference": "b352cfed81dd21d323d5896c44de9f47d076f0920cd5640e8d435a5a104744ef"
+    },
+    "march-4": {
+      "sha256": "d8a774502614e97c82a21626c4e3a5c990a5bf14a34ae51c6e468774cf37de6b",
+      "ids": [
+        129,
+        132,
+        139,
+        140
+      ],
+      "reference": "6a6704792415ac51394927858e0b3c2779388ea77bf5c078197895cbb6c7f970"
+    },
+    "march-5": {
+      "sha256": "8cac6ba2d5bb6bdb0bf2dabe2bd81816191fd4883be13e46ccafbba1b4f10515",
+      "ids": [
+        141,
+        146,
+        202,
+        205
+      ],
+      "reference": "7024dff4bd3cb7069ff8c3ca209e7c2117240b0db9715b61579421320e1c546a"
+    },
+    "march-6": {
+      "sha256": "ac7c5ea3ec51a49535dfb3863220784a703d1abf40070ff8d581357bea01318b",
+      "ids": [
+        207,
+        208,
+        209,
+        210
+      ],
+      "reference": "299a31e3dd23a00001184a92348ef14db1d1ea5e767dac266caaa828a3fd2840"
+    },
+    "march-7": {
+      "sha256": "42939d2d6df1ca1ece51dfc533a51bfae316c66fad65bdc89d6dc33c4ea3d61f",
+      "ids": [
+        211,
+        213,
+        214,
+        215
+      ],
+      "reference": "7615519106ab8b3c77b84b99dada1f38c8590c34770f03c5c9d0a98e09a2d9c0"
+    },
+    "march-8": {
+      "sha256": "fe3a7d57ef46645ed93bb9567849522b361fa6a45758b6d24935cd64d95f6cda",
+      "ids": [
+        216,
+        223,
+        224,
+        225
+      ],
+      "reference": "fe49ca32ad51dfd65787435009060401d080d9895e6f7d1bfca96906cc005612"
+    },
+    "march-9": {
+      "sha256": "d22df97c459d3e0251d4826ac00ffa09fbc00fae3044a37deaea3b36835afd6a",
+      "ids": [
+        226,
+        227,
+        228,
+        229
+      ],
+      "reference": "9baabc730ae89a93425316eaf8a67cce2c945c7919c17588837272d68c348a92"
+    },
+    "march-10": {
+      "sha256": "22069c218e1ba54ba145266fee7ecfd1d7d77a20d925f6a85b3b2b52ffc3e42c",
+      "ids": [
+        230,
+        231,
+        241,
+        249
+      ],
+      "reference": "4eae5689241fe782992d97db9df9c059bafdf2e6beaafeebe8d118e60754165f"
+    }
+  },
+  "flight": "Edit this supplied 4 by 4 grid of tiny hand painted RPG sprites. Replace every ground pose with FLYING IN THE AIR IN PROFILE FACING RIGHT. This is a sprite animation of WINGS FLAPPING. Strict 4 rows by 4 columns. 4 absolutely DIFFERENT wing phases across every row: COLUMN 1 both large wings beating straight UP above rider's head; COLUMN 2 wings horizontal back; COLUMN 3 both large wings swept vertically DOWN, wing tips well below the belly; COLUMN 4 half-way back up, wings curled diagonally. ALL MOUNTS flying, their paws tucked, NO walking, NO standing. Rider positions stable, riders DO NOT raise arms. Row 1 same rider, purple large bat with two purple leathery bat wings. Row 2 same blue armor white beard rider on same white eagle gryphon with two large ivory FEATHER wings. Row 3 same ginger beard blue shoulder rider on same golden gryphon with two WHITE and gold tipped feathered wings. Row 4 same green orc woman seated RIDING a compact dark copper RED juvenile drake, two large red dragon wings streaked with orange. Retain costume, large readable forms as in reference. Show distinct up beat versus downbeat. 16 uncropped separate iconic outline sprites. Equal scale. 10% margin in each of the 16 square cells so all wing tips are visible. Pure transparent background alpha 0, NO border, text, glow, shadows, ground, dust or background.",
+  "drake": "Edit the supplied game character animation sheet. Preserve the exact same green orc woman in red and brown armor on her small orange-red drake, dark hair and red cloak, right facing, visible in every cell, same proportions. Deliver transparent 4 column x 4 row sheet, 16 complete separate small sprites. All 16 show the same orc rider in the saddle on the orange drake in flight, distinct poses. Row 1 simple lunging bite sequence from left to right: mount pulling head back, then jaws open ready to bite, then rapid horizontal lunge neck stretched, then pulling back. Row 2 FIRE RAIN: neck arched upward open jaws, gathering amber glow inside open mouth, blasting a short bright jet of fire diagonally DOWN and right, then ending breath. Row 3 repeat bite sequence with wings up. Row 4 repeat fire sequence with wings up. Fire plume stays connected to snout; no free particles. Rider visible and consistent; all equipment and colors consistent with supplied game art. Vivid outlines crisp painterly game art for miniature display. Exactly 4x4 cells. Center each sprite in its cell, complete wings, 10% clear margin per cell. No clipping. No shadows, letters, dividers, frames, decorative marks or background. Transparent alpha zero.",
+  "flightOverride": {
+    "march": [
+      149,
+      220,
+      224,
+      129
+    ],
+    "attack": {
+      "129": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    "skill": {
+      "129": [
+        13,
+        14
+      ]
+    }
+  }
+}

@@ -1,24 +1,50 @@
-// Inclusive starts. Windup ends before the hard contact key of each attack.
-export const poseCount = (rarity: number) => (rarity === 5 ? 100 : rarity === 4 ? 84 : 72);
-export const poseRows = (rarity: number) => Math.ceil(poseCount(rarity) / 8);
-export const TURN = 48,
-  CAST = 56,
-  FLOURISH = 72,
-  ARRIVAL = 84;
-
-// Physical atlas order. The original playback clock never changes. Keep
-// flinches, landings and both sides of the strike discontinuities intact.
-export const keys = [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 27, 31, 32, 34, 36, 38, 40, 41, 42, 43,
-  44, 45, 46, 47, 48, 50, 53, 55, 56, 58, 60, 61, 62, 64, 67, 71, 72, 74, 76, 78, 81, 83, 84, 86, 88, 90, 92, 93, 94,
-  96, 98, 99,
-];
-export const packedCount = (frames: number) => keys.filter((k) => k < frames).length;
-const clock = Array.from({ length: 100 }, (_, n) => keys.filter((k) => k <= n).length - 1);
-export function packedSample(time: number) {
-  const k = clock[Math.min(99, Math.max(0, Math.floor(time)))];
-  const start = keys[k];
-  if ([21, 31, 55, 61, 71, 83, 99].includes(start) || (start >= 40 && start < 48)) return k;
-  return k + Math.min(0.99999, Math.max(0, (time - start) / (keys[k + 1] - start)));
+// The physical cells are the clock. The baker, battle, canvas fallback and
+// rehearsal all use the same indices, including the two companion sheets.
+function layout(mythic: boolean) {
+  const skill = mythic ? 28 : 26,
+    land = mythic ? 44 : 38,
+    turn = mythic ? 50 : 41;
+  const idle = mythic ? 54 : 43,
+    hit = mythic ? 60 : 46,
+    count = mythic ? 64 : 48;
+  const attack = 16,
+    strike = mythic ? 20 : 19,
+    release = mythic ? 34 : 30;
+  const cuts = new Set([
+    strike - 1,
+    strike,
+    strike + 1,
+    skill - 1,
+    release - 1,
+    release,
+    release + 1,
+    land - 1,
+    turn - 1,
+    idle - 1,
+  ]);
+  const next = Array.from({ length: count }, (_, k) =>
+    k === 15 ? 0 : k === hit - 1 ? idle : k >= hit || cuts.has(k) ? k : k + 1,
+  );
+  return { attack, strike, skill, release, land, turn, idle, hit, count, next };
 }
-export const packedRows = (rarity: number) => Math.ceil(packedCount(poseCount(rarity)) / 8);
+const common = layout(false),
+  red = layout(true);
+export const layoutFor = (rarity: number) => (rarity === 5 ? red : common);
+export type MotionLayout = ReturnType<typeof layoutFor>;
+export const poseCount = (rarity: number) => layoutFor(rarity).count;
+export const poseRows = (rarity: number) => poseCount(rarity) / 8;
+
+// One exact integer inside the instance attribute. The vertex shader
+// unpacks the two addressing values before rasterization.
+export function address(row: number, sample: number, layout: MotionLayout) {
+  return row + 512 * layout.next[Math.floor(sample)];
+}
+
+// A double just below 16 can become the first attack cell when written
+// to a Float32 instance attribute. Resolve the boundary before packing
+// both attributes, including authored loops and hard holds.
+export function textureSample(time: number, layout: MotionLayout) {
+  const k = Math.floor(time);
+  const packed = Math.fround(time);
+  return packed >= k + 1 ? layout.next[k] : packed;
+}

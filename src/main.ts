@@ -311,10 +311,10 @@ function showStage(id: number, fromHall = false) {
   modal(mythicStage(id, enlist, data.origins.includes(id)), 'showcase');
   stopStudy = playStage(overlay, id, sound, undefined, 0, 0, 1, data.origins);
 }
-function showStudy(id: number) {
+function showStudy(id: number, origins = data.origins) {
   if (!UNITS[id] || battle || chess) return;
   modal(rehearsal(id), 'study');
-  stopStudy = startRehearsal(overlay, id, sound);
+  stopStudy = startRehearsal(overlay, id, sound, origins);
 }
 function showDetail(id: number) {
   selected = id;
@@ -947,7 +947,11 @@ if (params.get('autostart') === '1')
     arenaId: params.has('arena') ? findArena(params.get('arena')!).id : undefined,
   });
 if (params.has('showcase')) showStage(Number(params.get('showcase')));
-else if (params.has('motion') && !battle && !chess) showStudy(Number(params.get('motion')));
+else if (params.has('motion') && !battle && !chess) {
+  const key = Number(params.get('motion'));
+  if ([1136, 1144, 1145, 1244].includes(key)) showStudy(key - 1000, [key - 1000]);
+  else showStudy(key);
+}
 setInterval(() => {
   if (store.daily() && !battle && !chess) render();
 }, 1000);

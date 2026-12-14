@@ -28,6 +28,12 @@ async function run() {
           .locator('[data-action="' + a + '"]' + (v ? '[data-value="' + v + '"]' : ''))
           .first()
           .click();
+      assert.equal(
+        await page.evaluate(
+          () => performance.getEntriesByType('resource').filter((r) => r.name.includes('/assets/motion/')).length,
+        ),
+        0,
+      );
       await click('choose-faction', side);
       await click('guide-sortie');
       await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle?.mode === 'campaign');
@@ -35,7 +41,7 @@ async function run() {
       // Require the actual first two decks (16 cards plus the distinct companion atlas IDs) to be ready on the GPU.
       await page.waitForFunction(() => {
         const m = window.__AZEROTH_DEBUG__.getState().battle?.graphics?.motion;
-        return m && m.loaded === m.requested && m.loaded >= 17 && m.interpolated >= 16;
+        return m && m.loaded === m.requested && m.loaded >= 17 && m.interpolated === m.requested;
       });
       await page.waitForLoadState('networkidle');
       const rows = await page.evaluate(() =>
@@ -51,15 +57,39 @@ async function run() {
         staticCards: sum(rows.filter(([f]) => f.startsWith('ui/retina/') || f.endsWith('-card.webp'))),
         images: used.filter((r) => r[0].endsWith('.webp')).length,
         flow: used.filter((r) => r[0].endsWith('.bin')).length,
-        summons: sum(used.filter(([n]) => n.includes('spirits'))),
+        summons: sum(used.filter(([n]) => /\/90[12]\./.test(n))),
+        gpu: await page.evaluate(() => window.__AZEROTH_DEBUG__.getState().battle.graphics.motion),
       };
       console.log(side, stat);
       report.factions[side] = { ...stat, used, rows };
-      assert.equal(stat.flow, 16);
-      const spirits=side==='alliance'?['901.webp','902.webp']:['902.webp'];
-      assert.deepEqual(used.filter(([f])=>f.startsWith('ui/spirits/')).map(([f])=>f.split('/').at(-1)).sort(),spirits);
-      assert.equal(stat.images, 16+spirits.length);
-      assert(!rows.some(([f]) => f.includes('.study.bin') || f.includes('study.worker') || f.startsWith('strides/')));
+      assert.equal(stat.flow, stat.images);
+      assert(stat.gpu.depth <= 160 && stat.gpu.depth * 2 >= stat.gpu.rows);
+      assert(used.every(([f, b]) => /^motion\/v17\/\d+\.(webp|bin)$/.test(f) && b > 0));
+      assert.deepEqual(
+        used
+          .filter(([f]) => f.endsWith('.webp'))
+          .map(([f]) => f.replace('.webp', '.bin'))
+          .sort(),
+        used
+          .filter(([f]) => f.endsWith('.bin'))
+          .map(([f]) => f)
+          .sort(),
+      );
+      const spirits = side === 'alliance' ? ['901.webp', '902.webp'] : ['902.webp'];
+      assert.deepEqual(
+        used
+          .filter(([f]) => /\/90[12]\.webp$/.test(f))
+          .map(([f]) => f.split('/').at(-1))
+          .sort(),
+        spirits,
+      );
+      assert.equal(stat.images, 16 + spirits.length);
+      assert(
+        !rows.some(
+          ([f]) =>
+            f.includes('.study.') || f.includes('/Gallery-') || f.includes('study.worker') || f.startsWith('strides/'),
+        ),
+      );
       await page.close();
     }
     assert.deepEqual(report.errors, []);
@@ -70,7 +100,7 @@ async function run() {
   }
   if (!process.env.MEASURE_ONLY)
     for (const side of Object.values(report.factions))
-      assert(side.motion <= 4000000, side.motion + ' battle animation bytes');
+      assert(side.motion < 3500000, side.motion + ' battle animation bytes');
 }
 run().catch((e) => {
   console.error(e);

@@ -1,7 +1,10 @@
-import { packedSample, keys } from '../data/motionLayout';
+import { loaded, spriteFor } from '../data/sprites';
+import { address, layoutFor } from '../data/motionLayout';
 import * as T from 'three';
 import {
-  artId, paintingKey, strokeTime,
+  artId,
+  paintingKey,
+  rarityFor,
   spiritId,
   GPU_W,
   TILE,
@@ -14,16 +17,19 @@ import {
 } from './motion';
 import type { Actor } from './CombatSim';
 
-export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTexture, compact = false) {
+export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTexture) {
   return new T.ShaderMaterial({
     uniforms: { frames: { value: atlas }, vectors: { value: vectors } },
     vertexShader: `
         attribute vec4 frame;
         varying vec2 point;
         varying vec4 pose;
+        varying float following;
         void main() {
           point=vec2(uv.x,1.-uv.y);
           pose=frame;
+          following=floor(frame.x/512.);
+          pose.x=mod(frame.x,512.);
           gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
         }`,
     fragmentShader: `
@@ -31,6 +37,7 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
         uniform highp sampler2DArray vectors;
         varying vec2 point;
         varying vec4 pose;
+        varying float following;
         vec4 paint(float tile,vec2 uv){
           float edge=float(textureSize(frames,0).x)/8.;
           float rows=float(textureSize(frames,0).y)/edge;
@@ -40,14 +47,12 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
           return texture(frames,vec3((start+local)/vec2(8.,rows),floor(row/rows)));
         }
         void main() {
-          bool brush=pose.y>=128.;
-          float cell=floor(pose.y)-(brush?128.:0.);
+          float cell=floor(pose.y);
           float k=fract(pose.y);
           vec4 px;
           if(k<.001){
             px=paint(cell,point);
           }else{
-            float following=brush?(cell==7.||cell==15.?0.:cell+1.):cell==15.?0.:(cell==${compact ? keys.indexOf(38) : 39}.?${compact ? keys.indexOf(32) : 32}.:cell+1.);
             vec2 dims=vec2(textureSize(vectors,0).xy);
             float offset=17.*(pose.x*8.+cell);
             vec2 probe=(vec2(.5,.5+mod(offset,dims.y))+16.*point)/dims;
@@ -100,24 +105,35 @@ export class Troops {
   private readonly state = new T.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
   private readonly mesh = new T.InstancedMesh(
     new T.PlaneGeometry(),
-    motionMaterial(this.atlas, this.vectors, true),
+    motionMaterial(this.atlas, this.vectors),
     CAPACITY,
   );
-  private pending: { img: CanvasImageSource; id: number; layer: number }[] = [];
+  private pending: { img: CanvasImageSource; id: number; layer: number; row: number }[] = [];
   private alive = true;
   private rowCursor = 0;
   private capacity: number;
   private ready = 0;
-  private brush=new Set<number>();
-  constructor(scene: T.Scene, ids: number[], expected: number, private origins:readonly number[]=[]) {
-    // Reserve room for the deck, potential summons, reinforcements and test fixtures.
-    this.capacity = Math.max(22, expected);
-    // Six rows per kit, one extra for each of ten gold cards and two
-    // extra for each of four red cards in the entire roster.
-    // Only discount actors known up front. Reinforcements can still use any legacy kit.
-    const ordered=[...new Set(ids)].sort((a,b)=>Number(!!paintingKey(b,origins))-Number(!!paintingKey(a,origins)));
-    const saved=ordered.slice(0,this.capacity).reduce((n,id)=>n+(paintingKey(id,origins)?4:0),0);
-    const depth = Math.ceil((this.capacity * 6 + 10 + 4 * 2 - saved) / ROWS);
+  private readonly reserves = new Map<number, number>();
+  private readonly reserveRow: number;
+  private transient = 0;
+  constructor(
+    scene: T.Scene,
+    ids: number[],
+    roster: ReadonlySet<number>,
+    private origins: readonly number[] = [],
+  ) {
+    // Reserve all plausible actors, but stream only the current decks and their companions.
+    const ordered = new Set(ids);
+    for (const id of ordered) if (spiritId(id)) ordered.add(spiritId(id));
+    const possible = new Set([...roster, ...ordered]);
+    this.capacity = possible.size;
+    // Reserve one shared staging layer only for rosters with off-deck actors.
+    // Its slots hold existing sprites while the full tracks stream in.
+    const layers = [...possible].reduce((n, id) => n + sheetRows(id) / ROWS, 0);
+    const reserves = possible.size > ordered.size;
+    this.reserveRow = reserves ? layers * ROWS : -1;
+    const depth = layers + Number(reserves);
+    if (depth > 160) throw Error('Invalid battle roster');
     this.pixels = new Uint8Array(ROW_SIZE * ROWS * depth);
     this.atlas.image = { data: this.pixels, width: GPU_W, height: GPU_H, depth };
     this.offsets = new Uint8Array(FLOW_ROW * ROWS * depth).fill(128);
@@ -125,7 +141,7 @@ export class Troops {
     this.vectors.magFilter = this.vectors.minFilter = T.LinearFilter;
     this.vectors.needsUpdate = true;
     this.scratch.width = GPU_W;
-    this.scratch.height = 8 * TILE;
+    this.scratch.height = GPU_H;
     this.atlas.colorSpace = T.SRGBColorSpace;
     this.atlas.magFilter = this.atlas.minFilter = T.LinearFilter;
     this.mesh.geometry.setAttribute('frame', this.state);
@@ -135,53 +151,77 @@ export class Troops {
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.state.setUsage(T.DynamicDrawUsage);
     scene.add(this.mesh);
-    for(const id of ordered)this.ensure(id);
-    for (const id of ordered) {
-      if (spiritId(id)) this.ensure(spiritId(id));
-    }
+    for (const id of ordered) this.ensure(id);
   }
   private ensure(id: number) {
     if (this.layers.has(id) || this.layers.size >= this.capacity) return;
     const layer = this.rowCursor;
     this.layers.set(id, -1);
-    const paint=paintingKey(id,this.origins);
-    if(paint)this.brush.add(id);
-    this.rowCursor += paint ? ROWS : sheetRows(id);
-    void velocityFor(id,false,paint).then((data) => {
+    const paint = paintingKey(id, this.origins);
+    if ((layer + sheetRows(id)) * ROW_SIZE > this.pixels.length) return;
+    this.rowCursor += sheetRows(id);
+    void velocityFor(id, false, paint).then((data) => {
       if (!data || !this.alive) return;
       this.offsets.set(data, layer * FLOW_ROW);
       this.dirty(this.vectors, layer, id);
       this.vectors.needsUpdate = true;
       this.flowing.add(layer);
     });
-    void battleImage(id,paint)
+    void battleImage(id, paint)
       .then((img) => {
         if (!this.alive) return;
-        this.pending.push({ img, id, layer });
+        this.pending.push({ img, id, layer, row: 0 });
       })
       .catch(() => {
         /* The bundled legacy pose remains visible on a failed request. */
       });
   }
   private dirty(texture: T.DataArrayTexture, row: number, id: number) {
-    for (let j = Math.floor(row / ROWS); j < Math.ceil((row + (this.brush.has(id) ? ROWS : sheetRows(id))) / ROWS); j++) texture.addLayerUpdate(j);
+    for (let j = Math.floor(row / ROWS); j < Math.ceil((row + sheetRows(id)) / ROWS); j++) texture.addLayerUpdate(j);
   }
-  has(id: number) {
-    return this.mesh.count < CAPACITY && (this.layers.get(id) ?? -1) >= 0;
+  has(id: number, actor: Actor) {
+    if (this.mesh.count >= CAPACITY) return false;
+    if ((this.layers.get(id) ?? -1) >= 0 || this.reserves.has(id)) return true;
+    if (this.reserveRow < 0 || !actor.arrowGuard || !actor.unit || this.reserves.size >= 8 * ROWS) return false;
+    const { sheet, row } = spriteFor(actor.unit.kit, true);
+    const image = loaded.get(sheet.name);
+    if (!image) return false;
+    const c = this.scratch.getContext('2d', { willReadFrequently: true })!;
+    const side = image.naturalWidth / sheet.cols;
+    c.clearRect(0, 0, TILE, TILE);
+    c.save();
+    if (!sheet.facesRight) {
+      c.translate(TILE, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(image, 0, row * side, side, side, 0, 0, TILE, TILE);
+    c.restore();
+    const tile = this.reserves.size,
+      src = c.getImageData(0, 0, TILE, TILE).data;
+    let dst = (this.reserveRow + (tile >> 3)) * ROW_SIZE + (tile % 8) * TILE * 4;
+    for (let y = 0; y < TILE; y++, dst += GPU_W * 4)
+      this.pixels.set(src.subarray(y * TILE * 4, (y + 1) * TILE * 4), dst);
+    this.atlas.addLayerUpdate(this.reserveRow / ROWS);
+    this.atlas.needsUpdate = true;
+    this.reserves.set(id, tile);
+    return true;
   }
   begin() {
+    this.transient = 0;
     this.mesh.count = 0;
     // Spread readbacks and GL layer uploads over frames, including cold starts.
-    const next = this.pending.shift();
+    const next = this.pending[0];
     if (next) {
-      const { img, id, layer } = next;
+      const { img, id, layer, row } = next;
       const c = this.scratch.getContext('2d', { willReadFrequently: true })!;
-      const h = (this.brush.has(id)?2:sheetRows(id)) * TILE;
-      c.clearRect(0, 0, GPU_W, h);
-      c.drawImage(img, 0, 0, GPU_W, h);
-      this.pixels.set(c.getImageData(0, 0, GPU_W, h).data, layer * ROW_SIZE);
-      this.dirty(this.atlas, layer, id);
+      c.clearRect(0, 0, GPU_W, GPU_H);
+      c.drawImage(img, 0, row * TILE, GPU_W, GPU_H, 0, 0, GPU_W, GPU_H);
+      this.pixels.set(c.getImageData(0, 0, GPU_W, GPU_H).data, (layer + row) * ROW_SIZE);
+      this.atlas.addLayerUpdate((layer + row) / ROWS);
       this.atlas.needsUpdate = true;
+      next.row += ROWS;
+      if (next.row < sheetRows(id)) return;
+      this.pending.shift();
       this.layers.set(id, layer);
       this.ready++;
     }
@@ -190,12 +230,25 @@ export class Troops {
     const id = artId(a);
     const layer = this.layers.get(id);
     if (layer === undefined) this.ensure(id);
-    if (layer === undefined || layer < 0 || this.mesh.count >= CAPACITY) return false;
+    if (this.mesh.count >= CAPACITY) return false;
+    if (layer === undefined || layer < 0) {
+      const tile = this.reserves.get(id);
+      if (tile === undefined) return false;
+      const slot = this.mesh.count++;
+      pose.updateMatrix();
+      this.mesh.setMatrixAt(slot, pose.matrix);
+      this.state.setXYZW(slot, this.reserveRow, tile, a.flash * 3, opacity);
+      this.transient++;
+      return true;
+    }
     const slot = this.mesh.count++;
     pose.updateMatrix();
     this.mesh.setMatrixAt(slot, pose.matrix);
-    const sample = this.brush.has(id)?128+strokeTime(a):id > 900 ? motionSample(a) : packedSample(motionSample(a));
-    this.state.setXYZW(slot, layer, this.flowing.has(layer) ? sample : Math.floor(sample), a.flash * 3, opacity);
+    const layout = layoutFor(rarityFor(id));
+    const time = motionSample(a),
+      cell = Math.floor(time);
+    const sample = this.flowing.has(layer) && layout.next[cell] !== cell ? time : cell;
+    this.state.setXYZW(slot, address(layer, sample, layout), sample, a.flash * 3, opacity);
     return true;
   }
   fade(id: number, pose: T.Object3D, progress: number) {
@@ -207,7 +260,7 @@ export class Troops {
     this.state.setXYZW(
       slot,
       layer,
-      this.brush.has(id)?14:id > 900 ? 7 : packedSample(progress < 0.12 ? 40 : 41),
+      layoutFor(rarityFor(id)).hit + (progress < 0.12 ? 0 : 1),
       -progress,
       1 - progress * progress,
     );
@@ -222,10 +275,12 @@ export class Troops {
   get info() {
     return {
       loaded: this.ready,
+      staging: this.transient,
       interpolated: this.flowing.size,
       vectorBytes: this.offsets.byteLength,
       requested: this.layers.size,
       rows: this.rowCursor,
+      depth: this.pixels.length / (ROW_SIZE * ROWS),
       batched: this.mesh.count,
       capacity: this.capacity,
       tile: GPU_W / 8,

@@ -1,6 +1,6 @@
 import { BridgeSigils, SIGILS, sealSeconds, type Sigil } from './Sigils';
 import { findArena, ladderArena, stageArena, type Arena, type ArenaId } from '../data/arenas';
-import { airbornePose, hasWingBeat, spiritId, isMounted, wingPhase } from './motion';
+import { artId, airbornePose, hasWingBeat, spiritId, isMounted, wingPhase } from './motion';
 import { matchRewards } from '../data/economy';
 import { getCounterMultiplier } from '../data/counterMatrix';
 import {
@@ -326,7 +326,7 @@ export class CombatSim {
   get openingSiege() {
     return this.mode === 'campaign' && this.stage === 1 ? (this.factions[0] === 'horde' ? 150 : 246) : 0;
   }
-  get motionLayers() {
+  get motionRoster() {
     const ids = new Set([...this.queues.flat(), ...ARROW_GUARD[this.factions[0]]]);
     if (this.openingSiege) ids.add(this.openingSiege);
     if (this.boss) for (const id of ARROW_GUARD[this.factions[1]]) ids.add(id);
@@ -336,7 +336,11 @@ export class CombatSim {
       if (spiritId(id)) ids.add(spiritId(id));
       else if (pet) ids.add(pet[0]);
     }
-    return ids.size;
+    for (const a of this.units) ids.add(artId(a));
+    return ids;
+  }
+  get motionLayers() {
+    return this.motionRoster.size;
   }
   get queue() {
     return this.queues[0];

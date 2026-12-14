@@ -1,3 +1,4 @@
+import { address, layoutFor, textureSample } from '../data/motionLayout';
 import * as T from 'three';
 import { motionMaterial } from '../engine/Troops';
 import { FLOW_SIDE, MOTION_W, MOTION_H } from '../engine/motion';
@@ -41,14 +42,16 @@ export class StudyRenderer {
     const data = ctx.getImageData(0, 0, MOTION_W, MOTION_H).data;
     this.atlas.image = { data: new Uint8Array(data.buffer), width: MOTION_W, height: MOTION_H, depth: 1 };
     // Keep GL storage dimensions fixed when changing rarity.
-    const flow = new Uint8Array(FLOW_SIDE * FLOW_SIDE * 4 * 100).fill(128);
+    const flow = new Uint8Array(FLOW_SIDE * FLOW_SIDE * 4 * 64).fill(128);
     flow.set(velocity);
-    this.vectors.image = { data: flow, width: FLOW_SIDE, height: FLOW_SIDE * 100, depth: 1 };
+    this.vectors.image = { data: flow, width: FLOW_SIDE, height: FLOW_SIDE * 64, depth: 1 };
     this.atlas.needsUpdate = true;
     this.vectors.needsUpdate = true;
   }
-  draw(frame: number, x: number, y: number) {
-    this.state.setXYZW(0, 0, frame, 0, 1);
+  draw(frame: number, x: number, y: number, rarity: number) {
+    const layout = layoutFor(rarity);
+    const sample = textureSample(frame, layout);
+    this.state.setXYZW(0, address(0, sample, layout), sample, 0, 1);
     this.state.needsUpdate = true;
     this.mesh.position.set(x / 192, -y / 192, 0);
     this.renderer.render(this.scene, this.camera);

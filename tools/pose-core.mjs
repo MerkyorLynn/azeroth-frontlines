@@ -1,4 +1,4 @@
-// 72 / 84 / 100 poses per actor. The input artwork and all project portraits stay intact.
+// 64 mythic / 48 regular and companion poses. The input artwork and all project portraits stay intact.
 // Each piece is sampled in its own bind space, then composited in depth order.
 import { skeleton, legLines, hooves, axles, propLimits, footContours } from './rigs.mjs';
 const S = 192,
@@ -445,7 +445,7 @@ function poseShift(plate, pitch, press, reach, drift = 0) {
       const flow = smooth((67 - x) / 47);
       const py = y + ankle * (press + dx * pitch * 0.46 + drift * flow);
       const px = x - ankle * (pitch * (97 - y) + reach * gear * shoulder - drift * 0.56 * flow);
-      sample(plate, px, py, out, index(x, y));
+      sample(plate, mix(x, px, smooth(Math.min(x, 191 - x) / 15)), py, out, index(x, y));
     }
   }
   return out;
@@ -486,110 +486,193 @@ function combat(u, rig) {
   }
   return curves;
 }
-function animation(u, rig, stride) {
-  // Eight separate painted contacts, down, passing and up poses alternate
-  // support legs. Only the in-between samples use bidirectional tracking.
-  const art = stride && getSource({ cols: 8, facesRight: true, name: 'stride' }, 0, stride).poses.map((p) => p.pixels);
-  const gait = art
-    ? art.flatMap((p, i) => [p, passage(p, art[(i + 1) % 8], sample)(0.5)])
-    : Array.from({ length: 16 }, (_, k) => locomotion(u, rig, k / 16, false));
-  const attack = combat(u, rig);
-  const idle = Array.from({ length: 8 }, (_, k) =>
-    rig.sheet.walkCols === 4
-      ? poseShift(
-          stage(u, rig.poses[7], false),
-          0.015 * Math.cos((k * Math.PI) / 4),
-          1.75 * Math.sin((k * Math.PI) / 4),
-          0,
-          1.8 * Math.sin(((k - 1) * Math.PI) / 4),
+// Interpolate only inside a choreographed move. At impact, change keys
+// on the same simulation tick as the projectile / spell is created.
+function sequence(count, keys, accents) {
+  const output = [];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [start, a] = keys[i],
+      [end, b] = keys[i + 1];
+    const between = end - start > 1 && a !== b ? passage(a, b, sample) : null;
+    for (let k = start; k < end; k++) {
+      const f = (k - start) / (end - start);
+      output.push(poseShift(between && f ? between(smooth(f)) : a, ...accents(k)));
+    }
+  }
+  output.push(poseShift(keys.at(-1)[1], ...accents(count - 1)));
+  if (output.length !== count) throw Error('Incomplete movement');
+  return output;
+}
+function walk(poses) {
+  return poses.flatMap((p, i) => {
+    const blend = passage(p, poses[(i + 1) % poses.length], sample);
+    const steps = 16 / poses.length;
+    return Array.from({ length: steps }, (_, j) => (j ? blend(j / steps) : p));
+  });
+}
+function animation(u, rig, stride, paint, cast, companion) {
+  const red = u.rarity === 5;
+  const readRow = (sheet, row) =>
+    getSource({ cols: sheet.width / S, name: 'source', facesRight: true }, row, sheet).poses.map((p) => p.pixels);
+  // Airborne alternates override grounded travel, leaving the original attack row intact.
+  const march = stride
+    ? readRow(stride, 0)
+    : paint
+      ? readRow(paint, 0)
+      : companion
+        ? readRow(companion, 0).slice(0, 4)
+        : rig.sheet.walkCols === 4
+          ? rig.poses.slice(0, 4).map((p) => p.pixels)
+          : null;
+  const gait = march ? walk(march) : Array.from({ length: 16 }, (_, k) => locomotion(u, rig, k / 16, false));
+  const rest = march ? march[0] : locomotion(u, rig, 0.04, true);
+  const heavy = u.roleClass === 'tank' || u.archetype === 'siege';
+  const ranged = u.attackRange > 2,
+    caster = u.archetype === 'magic';
+  const swing = (k) => {
+    const hit = red ? 4 : 3,
+      d = k - hit;
+    const torque = d < 0 ? -smooth((k + 1) / hit) : Math.cos(d * 0.63) * Math.exp(-d * 0.37);
+    return [
+      torque * (ranged ? -0.032 : 0.042),
+      (caster ? 2 : -2.7) * torque,
+      (ranged ? -3.1 : heavy ? 3.4 : 4) * torque,
+      1.25 * Math.sin(k * 0.58),
+    ];
+  };
+  let attack;
+  if (stride?.height === 2 * S) {
+    const [lift, brace, strike, settle] = readRow(stride, 1);
+    attack = sequence(
+      10,
+      [
+        [0, rest],
+        [1, lift],
+        [2, brace],
+        [3, strike],
+        [6, settle],
+        [9, rest],
+      ],
+      swing,
+    );
+  } else if (paint || companion) {
+    const [a, b, c, d, e, f, g, h] = paint ? readRow(paint, 1) : readRow(companion, 0).slice(4);
+    attack = red
+      ? sequence(
+          12,
+          [
+            [0, a],
+            [1, b],
+            [2, c],
+            [3, d],
+            [4, e],
+            [5, f],
+            [8, g],
+            [11, h],
+          ],
+          swing,
         )
-      : locomotion(u, rig, k / 8, true),
-  );
-  const hit = [
-    [-0.079, -3, -5, 1],
-    [-0.124, -5, -8, 3],
-    [-0.056, -2, -4, 4],
-    [0.021, 1, 2, 2],
-  ];
-  const landing = [
-    [0.017, 4, -1, -5],
-    [0.065, -9, 1, 4],
-    [0.035, -6, 2, 3],
-    [-0.012, 2, 0.65, -1],
-  ];
-  // The hips brake, the leading shoulder drops and the feet trade support.
-  const poses = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / (n - 1), i));
-  const turn = poses(8, (t) => {
-    const brake = Math.sin(t * Math.PI),
-      twist = Math.sin(t * TAU);
+      : sequence(
+          10,
+          companion
+            ? [
+                [0, rest],
+                [1, a],
+                [2, b],
+                [3, c],
+                [6, d],
+                [9, rest],
+              ]
+            : [
+                [0, a],
+                [1, c],
+                [2, d],
+                [3, e],
+                [4, f],
+                [7, g],
+                [9, h],
+              ],
+          swing,
+        );
+  } else {
+    const base = combat(u, rig);
+    attack = (red ? [0, 2, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15] : [0, 3, 5, 6, 7, 8, 9, 11, 13, 15]).map((k) => base[k]);
+  }
+  const skill = cast || readRow(companion, 0).slice(5, 7);
+  const [a, b, c, d] = skill;
+  const charge = red ? 6 : 4;
+  const anchors = red
+    ? [
+        [0, rest],
+        [2, a],
+        [4, b],
+        [5, b],
+        [6, c],
+        [8, c],
+        [12, d],
+        [15, rest],
+      ]
+    : [
+        [0, rest],
+        [2, a],
+        [3, a],
+        [4, b],
+        [6, b],
+        [11, rest],
+      ];
+  const special = sequence(red ? 16 : 12, anchors, (k) => {
+    const step = k - charge;
+    const brace = step < 0 ? smooth((k + 0.5) / charge) : 0;
+    const burst = step < 0 ? 0 : Math.exp(-step * 0.32) * Math.cos(step * 0.55);
+    const weight = red ? 1.08 : heavy ? 1.15 : 0.92;
+    const drive = weight * (burst - brace);
+    return [
+      (ranged ? -0.041 : 0.065) * drive,
+      (caster ? 3.9 : -3.1) * brace - (heavy ? 4 : 1.6) * burst + 0.27,
+      (ranged ? -4.5 : 5.4) * drive + 0.4,
+      Math.sin(0.69 * (k - 0.4)) * 2.9,
+    ];
+  });
+  const frames = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / n, i));
+  const land = frames(red ? 6 : 3, (t, k) => {
+    const b = red ? [3.2, 1.5, -4, -7, -2.5, 1.2] : [2, -6, 0.8];
     return poseShift(
-      art ? gait[3 + Math.round(t * 7)] : locomotion(u, rig, 0.19 + t * 0.43, false),
-      -0.072 * twist - 0.003,
-      -4.2 * brake,
-      twist * 4.4,
-      1.5 + 2 * brake,
+      rest,
+      (heavy ? 0.061 : 0.038) * Math.sin(t * TAU - 0.7),
+      b[k],
+      -1.1 + Math.sin(t * TAU) * 2.5,
+      3 * Math.cos(t * TAU),
     );
   });
-  // Wind-up and strike are taken from the original authored keys. A different
-  // recoil envelope per class lets casts read independently of normal attacks.
-  const caster = u.archetype === 'magic',
-    archer = u.archetype === 'ranged',
-    heavy = u.roleClass === 'tank' || u.archetype === 'siege',
-    airborne = u.isFlying;
-  const cast = poses(16, (t, i) => {
-    const gather = i < 6 ? Math.sin((Math.PI * i) / 11) : 0;
-    const release = i < 6 ? 0 : Math.cos((i - 6) * 0.52) * Math.exp(-(i - 6) * 0.29);
-    const lag = Math.sin((i - 1) * 0.54) * Math.sin(t * Math.PI);
-    const accent = release - gather;
-    const reach = (caster ? 4.4 : archer ? -4 : heavy ? 4.1 : 5.6) * accent;
+  const turn = frames(red ? 4 : 2, (t, k) => {
+    const twist = Math.cos(TAU * t);
     return poseShift(
-      attack[i],
-      0.006 + (caster ? 0.024 : archer ? -0.042 : 0.047) * accent,
-      (caster ? 4.4 : airborne ? 2.3 : -4.1) * gather - (heavy ? 4.6 : 2) * release + 0.27,
-      reach + 0.34,
-      2.8 * lag + 0.51,
+      gait[red ? [3, 5, 8, 10][k] : [3, 10][k]],
+      -0.047 * twist,
+      -2.2 + 1.6 * twist,
+      twist * 4.8,
+      2.3 * twist,
     );
   });
-  const finish =
-    u.rarity < 4
-      ? []
-      : poses(12, (t, i) => {
-          const swing = Math.sin(t * Math.PI),
-            trail = Math.sin(t * TAU);
-          const key = idle[Math.floor(t * 7)];
-          return poseShift(
-            key,
-            0.007 + (caster ? -0.034 : 0.043) * trail - 0.026 * swing,
-            1.5 * trail - 2.1 * swing + 0.19,
-            3.9 * swing + 0.12,
-            3.8 * trail + 0.28,
-          );
-        });
-  const appear =
-    u.rarity < 5
-      ? []
-      : poses(16, (t, i) => {
-          const weight = u.id === 144 ? 1.22 : u.id === 145 ? 1.09 : 0.84;
-          const brace = Math.exp(-Math.pow((t - 0.58) / 0.16, 2));
-          const spring = (1 - t) * Math.cos(t * TAU);
-          return poseShift(
-            idle[Math.floor(t * 7)],
-            weight * (0.096 * brace - 0.052 * spring) + 0.001,
-            weight * (4.6 * spring - 8.7 * brace) + 0.4,
-            weight * (4 * brace - 3.6 * spring) + 0.1,
-            2.8 * Math.sin(t * TAU) + 0.33,
-          );
-        });
-  return [
-    ...gait,
-    ...attack,
-    ...idle,
-    ...[...hit, ...landing].map((q) => poseShift(idle[0], ...q)),
-    ...turn,
-    ...cast,
-    ...finish,
-    ...appear,
-  ];
+  const idle = frames(red ? 6 : 3, (t) => {
+    const p = t * TAU;
+    if (!march) return locomotion(u, rig, t, true);
+    return poseShift(rest, 0.013 * Math.cos(p), 2 * Math.sin(p), 0.97 * Math.cos(p - 0.76), 2.2 * Math.sin(p - 1.21));
+  });
+  const impact = (
+    red
+      ? [
+          [-0.069, -3, -5, 1],
+          [-0.102, -5, -6, 2],
+          [-0.044, -2, -4, 3],
+          [0.024, -1, 1, 2],
+        ]
+      : [
+          [-0.097, -4, -6, 2],
+          [0.018, -1, 1, 1],
+        ]
+  ).map((coeff) => poseShift(rest, ...coeff));
+  return [...gait, ...attack, ...special, ...land, ...turn, ...idle, ...impact];
 }
 export function bounds(pixels) {
   let x0 = S,
@@ -611,31 +694,38 @@ export function bounds(pixels) {
   return { x0, y0, x1, y1 };
 }
 
-// Normalize every pose onto the same support plane without rescaling
-// individual boots. Preserve the transparent edge when space is tight.
-function pack(atlas, frame, i, id) {
-  const b = bounds(frame);
-  let dx = clamp(0, 5 - b.x0, 186 - b.x1),
-    dy = floor - b.y1;
-  if (b.y0 + dy < 14 || b.x0 + dx < 5 || b.y1 < 40) {
-    const scale = Math.min(159 / (b.y1 - b.y0), 180 / (b.x1 - b.x0));
-    if (!(scale > 0.85 && scale < 1)) throw Error('Stage ' + id + ' ' + i + ' ' + JSON.stringify(b));
-    const tight = make();
-    for (let y = 12; y <= floor; y++)
-      for (let x = 1; x < 191; x++) sample(frame, 96 + (x - 96) / scale, b.y1 + (y - 174) / scale, tight, index(x, y));
-    return pack(atlas, tight, i, id);
-  }
-  const ox = (i % 8) * S + dx,
-    oy = (i >> 3) * S + dy;
-  for (let y = b.y0; y <= b.y1; y++) {
-    atlas.data.set(frame.subarray(index(b.x0, y), index(b.x1 + 1, y)), 4 * ((oy + y) * W + ox + b.x0));
-  }
-}
+import { cleanEdges } from './contours.mjs';
+// One scale per complete animation. Translations may change as boots plant,
+// but a raised weapon never shrinks the torso of a single frame.
+export function drawAtlas(u, sheet, row, png, stride, paint, cast, companion, key = u.id) {
+  const rig = companion || paint ? undefined : buildRig(u, getSource(sheet, row, png));
+  const cells = animation(u, rig, stride, paint, cast, companion);
+  const height = (cells.length / 8) * S,
+    data = new Uint8Array(W * height * 4);
+  let cleaned = 0;
+  const boxes = cells.map((frame, k) => {
+    cleaned += cleanEdges(frame, key, k);
+    const b = bounds(frame);
+    if (!b.x0 || b.x1 === 191 || b.y0 === 0 || b.y1 === 191) throw Error('Clipped ' + k + ' ' + JSON.stringify(b));
+    return b;
+  });
 
-export function drawAtlas(u, sheet, row, png, stride) {
-  const cells = animation(u, buildRig(u, getSource(sheet, row, png)), stride);
-  const height = Math.ceil(cells.length / 8) * S;
-  const atlas = { width: W, height, data: new Uint8Array(W * height * 4), frames: cells.length };
-  cells.forEach((cell, i) => pack(atlas, cell, i, u.id));
-  return atlas;
+  const scale = Math.min(1, ...boxes.flatMap((b) => [159 / (b.y1 - b.y0), 180 / (b.x1 - b.x0)]));
+  if (scale < 0.84) throw Error('Oversize ' + u.id);
+  cells.forEach((cell, i) => {
+    const b = boxes[i],
+      tight = scale === 1 ? cell : make();
+    if (scale < 1) {
+      for (let y = 14; y <= floor; y++)
+        for (let x = 1; x < 191; x++)
+          sample(cell, 96 + (x - 96) / scale, b.y1 + (y - floor) / scale, tight, index(x, y));
+      cleaned += cleanEdges(tight, key, i);
+    }
+    const { x0, x1, y0, y1 } = bounds(tight);
+    const ox = (i % 8) * S + clamp(0, 5 - x0, 186 - x1),
+      oy = (i >> 3) * S + floor - y1;
+    for (let y = y0; y <= y1; y++)
+      data.set(tight.subarray(index(x0, y), index(x1 + 1, y)), 4 * ((oy + y) * W + ox + x0));
+  });
+  return { width: W, height, data, frames: cells.length, cleaned, scale };
 }

@@ -186,7 +186,7 @@ async function checkCastArt(page) {
     await page.waitForFunction(() => document.querySelector('.show-plate img')?.naturalWidth > 0);
     assert.equal(await page.locator('.show-plate img').getAttribute('src'), './assets/epochs/136.webp');
     await page.waitForFunction(() =>
-      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/era/1136.webp')),
+      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/v17/1136.webp')),
     );
     await click('close');
     await hallReady();
@@ -231,11 +231,11 @@ async function checkCastArt(page) {
     assert.equal(await page.locator('.epoch-canvas').count(), 0);
     await shot('field');
     await page.waitForFunction(() =>
-      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/era/1144.webp')),
+      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/v17/1144.webp')),
     );
     for (const key of [1136, 1144])
       for (const ext of ['webp', 'bin'])
-        assert(seen.has('/assets/motion/era/' + key + '.' + ext), 'missing battle asset ' + key + '.' + ext);
+        assert(seen.has('/assets/motion/v17/' + key + '.' + ext), 'missing battle asset ' + key + '.' + ext);
     await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
     await page.locator('.outcome details').first().locator('summary').click();
     await shot('drops');

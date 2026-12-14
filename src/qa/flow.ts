@@ -2,7 +2,7 @@
 // shadows, particles or changing background may conceal a frozen sprite.
 import * as T from 'three';
 import { Actor } from '../engine/CombatSim';
-import { airbornePose, paintingKey, battleImage, velocityFor, wingPhase } from '../engine/motion';
+import { motionSample, artId, spiritId, airbornePose, paintingKey, battleImage, velocityFor, wingPhase } from '../engine/motion';
 import { Troops } from '../engine/Troops';
 import { UNITS } from '../data/units';
 
@@ -17,38 +17,51 @@ const gl = renderer.getContext(),
   scene = new T.Scene(),
   pose = new T.Object3D();
 async function measure(group: number) {
-  const origins = group===10?[136,144,145,244]:[];
-  const entries = origins.length ? origins.map(id=>UNITS[id]) : Object.values(UNITS).slice(10 * group, 10 * group + 10);
-  const ids = entries.map((u) => u.id);
-  const crowd = new Troops(scene, ids, ids.length,origins);
-  const actors = entries.map((u) => {
+  const origins = group === 10 ? [136, 144, 145, 244] : [];
+  const companions = group === 11;
+  const entries = companions
+    ? [UNITS[207], UNITS[101]]
+    : origins.length
+      ? origins.map((id) => UNITS[id])
+      : Object.values(UNITS).slice(10 * group, 10 * group + 10);
+  const ids = companions ? [901, 902] : entries.map((u) => u.id);
+  const crowd = new Troops(scene, ids, new Set(ids), origins);
+  const actors = entries.map((u, i) => {
     const a = new Actor(0, 0, 0, 'unit');
     a.unit = u;
+    if (companions) a.summonName = i ? '亡灵军团' : '水元素';
     a.age = 1;
     a.moving = true;
     return { a, hz: wingPhase(a) / (2 * Math.PI), still: 0, keys: new Set<number>(), max: 0, discreteMax: 0, mean: 0 };
   });
   try {
-    await Promise.all(ids.map(async (id) => {
-      const key=paintingKey(id,origins);
-      await Promise.all([battleImage(id,key), velocityFor(id,false,key)]);
-    }));
+    await Promise.all(
+      ids.map(async (id) => {
+        const key = paintingKey(id, origins);
+        await Promise.all([battleImage(id, key), velocityFor(id, false, key)]);
+      }),
+    );
+    await Promise.all(
+      [...new Set(ids.map(spiritId).filter(Boolean))].flatMap((id) => [battleImage(id), velocityFor(id)]),
+    );
     const prev = new Uint8Array(width * side * 4),
       key = prev.slice(),
       next = prev.slice();
-    for (let n = -10; n <= 64; n++) {
+    for (let n = -48; n <= 64; n++) {
       crowd.begin();
       actors.forEach(({ a, hz }, i) => {
         const phase = Math.max(n, 0) / 64;
         a.stride = phase * 4;
         a.age = airbornePose(a) ? (1 + phase) / hz : 1;
         pose.position.set(i + 0.5, 0.5, 0);
+        if (motionSample(a) >= 16) throw Error('Gait escaped into attack ' + artId(a));
         crowd.append(a, pose, 1);
       });
       crowd.flush();
       renderer.render(scene, camera);
       if (n < 0) continue;
-      if (crowd.info.batched !== ids.length || crowd.info.interpolated !== ids.length) throw Error(JSON.stringify(crowd.info));
+      if (crowd.info.batched !== ids.length || crowd.info.interpolated !== crowd.info.requested)
+        throw Error(JSON.stringify(crowd.info));
       gl.readPixels(0, 0, width, side, gl.RGBA, gl.UNSIGNED_BYTE, next);
       for (const [i, row] of actors.entries()) {
         let diff = 0,
@@ -73,12 +86,13 @@ async function measure(group: number) {
           row.discreteMax = Math.max(aligned, row.discreteMax);
         }
         if (n < 64) row.keys.add(hash);
+        else if (hash !== row.keys.values().next().value) throw Error('Visible loop seam ' + artId(row.a));
       }
       prev.set(next);
       if (n % 4 === 0) key.set(next);
     }
     return actors.map((row) => ({
-      id: row.a.unit!.id,
+      id: artId(row.a),
       unique: row.keys.size,
       still: row.still,
       max: row.max,

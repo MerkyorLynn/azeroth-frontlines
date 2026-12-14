@@ -22,7 +22,11 @@ if (originCrowd) {
   squads[1].splice(6, 2, 245, 243);
 }
 if (myths) for (const side of [0, 1] as const) sim.queues[side].splice(0, 8, ...squads[side].slice(0, 8));
-const field = new Battlefield3D(document.querySelector('#field')!, sim, new SymphonicAudioEngine(true, 0), () => {});
+const ids = [
+  [101, 103, 107, 108, 122],
+  [201, 204, 206, 207, 220],
+];
+const field = new Battlefield3D(document.querySelector('#field')!, sim, new SymphonicAudioEngine(true, 0), () => {}, (myths ? squads : ids).flat());
 const stage = document.querySelector<HTMLElement>('.cast-title');
 const cues = stage ? new BattleCues(sim, document.querySelector('#field')!, document.body) : null;
 let warming = true;
@@ -32,10 +36,6 @@ sim.onFx = (e) => {
   if (e.signature) casts[e.signature] = (casts[e.signature] || 0) + 1;
   original?.(e);
 };
-const ids = [
-  [101, 103, 107, 108, 122],
-  [201, 204, 206, 207, 220],
-];
 // Keep both formations alive throughout all six maps. HP is extended in this
 // fixture only. Targeting, collision, tick rate, particles and damage remain live.
 for (const side of [0, 1] as const)
