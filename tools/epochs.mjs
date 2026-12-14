@@ -133,7 +133,7 @@ if (verify) {
   }
 }
 
-const atlas = verify ? JSON.parse(readFileSync('public/assets/motion/v18/atlas.json', 'utf8')) : null;
+const atlas = verify ? JSON.parse(readFileSync('public/assets/motion/v21/atlas.json', 'utf8')) : null;
 for (const file of readdirSync(master).filter((s) => /^\d+\.png$/.test(s))) {
   const id = parseInt(file),
     path = master + '/' + file,

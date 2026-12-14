@@ -1,6 +1,6 @@
 import type { Actor } from './CombatSim';
 import { UNITS } from '../data/units';
-import { layoutFor, poseRows, textureSample } from '../data/motionLayout';
+import { layoutFor, motionVersion, poseRows, textureSample } from '../data/motionLayout';
 import { clamp } from './geometry';
 
 export const MOTION_W = 1536,
@@ -12,7 +12,7 @@ export const rarityFor = (id: number) => (id === 901 || id === 902 ? 1 : UNITS[i
 export const sheetRows = (id: number) => poseRows(rarityFor(id));
 export const paintingKey = (id: number, origins: readonly number[]) =>
   id < 900 && rarityFor(id) === 5 && origins.includes(id) ? 1000 + id : id;
-export const motionPath = (key: number) => './assets/motion/v18/' + key;
+export const motionPath = (key: number) => './assets/motion/' + motionVersion(key) + '/' + key;
 const TAU = Math.PI * 2;
 const wings: Record<number, number> = {
   119: 0.96,

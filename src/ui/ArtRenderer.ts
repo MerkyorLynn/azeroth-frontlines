@@ -26,11 +26,11 @@ const frag = `uniform sampler2D paper;
 uniform vec4 eyes;
 uniform vec3 tint;
 uniform vec2 magic, pointer;
-uniform float clock, eyelid, living;
+uniform float clock, eyelid, living, eyeScale;
 varying vec2 p;
 vec3 eyeLight(vec3 rgb,vec2 c){
 if(c.x<.01)return rgb;
-vec2 d=(p-c)*vec2(43.,138.);
+vec2 d=(p-c)*vec2(43.,138.)*eyeScale;
 if(dot(d,d)>1.44)return rgb;
 float area=1.-smoothstep(.67,1.12,length(d));
 float lid=eyelid*living;
@@ -85,6 +85,7 @@ export function createStage(host: HTMLElement, fallback: () => void): ArtStage {
     magic: { value: new T.Vector2() },
     tint: { value: new T.Color() },
     pointer: { value: new T.Vector2() },
+    eyeScale: { value: 1 },
     eyelid: { value: 0 },
     living: { value: 0 },
   };
@@ -216,6 +217,8 @@ gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*o
       if (signal.aborted) return;
       const a = rig[id + (form === 'ultimate' ? 2000 : form === 'origin' ? 1000 : 0)];
       uniforms.eyes.value.fromArray(a);
+      // Fit the blink footprint to the more distant full-figure paintings.
+      uniforms.eyeScale.value = id === 136 ? (form === 'ultimate' ? 1.9 : 1.58) : 1;
       uniforms.magic.value.fromArray(a, 4);
       uniforms.tint.value.setHex(a[6]);
       uniforms.living.value = a[0] && (id !== 144 || form === 'origin') ? 1 : 0;

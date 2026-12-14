@@ -71,7 +71,7 @@ for (const faction of ['horde','alliance']){
     ['campaign',1,false,true,'对战结束',undefined],['campaign',1,false,false,'对战结束',undefined],
     ['campaign',1,false,false,'平局',undefined],['campaign',2,false,false,'认输',undefined],
     ['campaign',2,false,true,'对战结束',3],['campaign',2,false,false,'对战结束',2],
-    ['campaign',3,false,true,'对战结束',4],['campaign',2,true,false,'对战结束',undefined],
+    ['campaign',3,false,true,'对战结束',undefined],['campaign',2,true,false,'对战结束',undefined],
     ['campaign',2,false,false,'平局',2],['campaign',1,false,false,'认输',undefined],
     ['campaign',4,false,true,'对战结束',undefined],['campaign',5,false,false,'对战结束',undefined],
     ['campaign',1,true,true,'对战结束',undefined],['arena',1,false,true,'对战结束',undefined],
@@ -83,6 +83,7 @@ for (const faction of ['horde','alliance']){
     const s=new CombatSim(store,{mode,stage,rapid:fast,ai:false});
     const report=s.settle(won,reason);
     assert.equal(report.rapidOffer,expected);
+    assert.equal(!!report.bountyInvite, mode==='campaign' && stage===3 && won);
     const next=new CombatSim(new PlayerStore(clock,storage,true),{mode:'campaign',stage:2,ai:false});
     assert.equal(next.settle(true).rapidOffer,expected||fast?undefined:3);
     invitationCases++;

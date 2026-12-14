@@ -20,12 +20,16 @@ export function rivalMode(title: string, subtitle: string, badge: string, rival?
     ${rival ? `<span class="rival-intel"><b>${badge ? '敌军情报' : '天梯宿敌'}</b> ${rival.name}<small>${leader(rival)} · ${rival.warning}</small></span>` : ''}`;
 }
 
+function remainingRewards(count: number) {
+  return TIERS.slice(count).reduce((sum, tier) => ({
+    red:sum.red+tier.red, cards:sum.cards+tier.cards, talents:sum.talents+tier.talents,
+  }), {red:0,cards:0,talents:0});
+}
+
 export function bountyLauncher(s: PlayerStore) {
   const { rule, rival, stars: count, tomorrow } = dailyBounty(s);
   const next = TIERS[count];
-  const remaining = TIERS.slice(count).reduce((sum, tier) => ({
-    red:sum.red+tier.red, cards:sum.cards+tier.cards, talents:sum.talents+tier.talents,
-  }), {red:0,cards:0,talents:0});
+  const remaining = remainingRewards(count);
   return button('bounties', `
     ${seal(rival)}
     <span class="bounty-copy">
@@ -87,6 +91,18 @@ export function offerRecovery(r?: BattleSettlementReport) {
   return !!r && !r.victory && r.reason !== '平局' && r.mode !== 'chess';
 }
 
+// Use the same checks on render and click, including when the daily rule rolls over.
+export function bountyBridge(r: BattleSettlementReport, store: PlayerStore) {
+  if (r.playerFaction !== store.faction || r.mode === 'bounty') return;
+  const today = dailyBounty(store);
+  const next = TIERS[today.stars];
+  if (!next) return;
+  if (r.bountyInvite && r.victory && r.mode === 'campaign' && r.stageNumber === 3 && !today.stars)
+    return { action: 'result-bounty', today, next };
+  if (offerRecovery(r) && (r.mode !== 'campaign' || r.stageNumber >= 3))
+    return { action: 'rival-bounty', today, next };
+}
+
 function fallbackTip(r: BattleSettlementReport) {
   if (r.sigils) return '派地面部队抢占桥心。夺印后敌方同路守卫塔暂时停火，趁机跟上远程部队。';
   if (r.rallies) return '先在同一路集结前排和射手，靠近桥头时再举起冲锋旗。';
@@ -98,19 +114,33 @@ function fallbackTip(r: BattleSettlementReport) {
 
 export function rivalSettlement(r: BattleSettlementReport, store?: PlayerStore, available=0) {
   const { rival, bounty } = r;
+  const bridge = store && bountyBridge(r, store);
+  if (bridge?.action === 'result-bounty') {
+    const total = remainingRewards(0);
+    const html = `<aside class="bounty-invite">
+      <div><strong>✦ 每日宿敌悬赏 · ${bridge.today.rule.name}</strong>
+        <small>今日三阶首通共可领</small>
+        <span>红卡碎片 +${total.red} · 上阵碎片 +${total.cards} · 天赋 +${total.talents}</span>
+      </div>
+      ${button(bridge.action, '挑战先锋悬赏 ›', 'bounty-invite-start')}
+    </aside>`;
+    return { html, again: '继续第 4 关' };
+  }
   const talent=offerRecovery(r) ? store?.affordableTalent : undefined;
   const firstTalent = talent && store?.data.firstStep==='talent' &&
     r.mode==='campaign' && r.stageNumber===1 && talent.id===store.commander.id;
   const advice = offerRecovery(r) ? `<div class="rival-advice">
     <div class="rival-advice-head">${rival ? seal(rival) : ''}<strong>破局建议 ${rival ? `<span>· ${rival.name}</span>` : ''}</strong></div>
     <p>${rival?.tip ?? fallbackTip(r)}</p>
-    ${talent||available?`<div class="rival-power">
+    ${talent||available||bridge?`<div class="rival-power">
       ${talent?`<span>可点亮 · ${talent.name}　余 ${store!.data.talentPoints} 点</span>`:''}
       ${available?`<span class="forge-copy">${available} 张上阵卡可升级</span>`:''}
+      ${bridge?`<span class="bounty-supply">今日${bridge.next.name}悬赏 · 红卡碎片 +${bridge.next.red} · 天赋 +${bridge.next.talents}</span>`:''}
     </div>`:''}
     <div class="rival-links">
       ${talent?button(firstTalent?'guide-talents':'rival-talents','去点亮天赋 ›','primary'):''}
       ${available?button('forge-result','一键强化','primary rival-forge'):''}
+      ${bridge ? button(bridge.action, '⚔️ 悬赏补给 ›', !talent && !available ? 'primary' : '') : ''}
       ${button('rival-deck','调整卡组 ›')}
     </div>
   </div>` : '';

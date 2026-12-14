@@ -172,7 +172,7 @@ async function run() {
       await page.waitForFunction(
         (key) =>
           ['.study.webp', '.study.bin'].every((ext) =>
-            performance.getEntriesByType('resource').some((entry) => entry.name.endsWith('/v18/' + key + ext)),
+            performance.getEntriesByType('resource').some((entry) => entry.name.endsWith((key === 1136 ? '/v21/' : '/v18/') + key + ext)),
           ),
         key,
       );
@@ -204,7 +204,7 @@ async function run() {
     assert(report.fallback);
     report.cachedArt = await page.evaluate(async () => {
       const image = new Image();
-      image.src = './assets/ui/commanders-tall.webp';
+      image.src = './assets/ui/commanders-tall.webp?v=21';
       await image.decode();
       return [image.naturalWidth, image.naturalHeight];
     });

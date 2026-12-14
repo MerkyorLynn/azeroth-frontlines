@@ -11,7 +11,7 @@ import './styles/cards.css';
 import './styles/landing.css';
 import './styles/legacy.css';
 import './styles/progression.css';
-import { bountyPanel, offerRecovery } from './ui/Rivals';
+import { bountyBridge, bountyPanel, offerRecovery } from './ui/Rivals';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import type { GallerySelection, GalleryView } from './ui/Gallery';
@@ -551,6 +551,20 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
           : { mode: value as BattleMode, sigils: value === 'practice' },
       );
       break;
+    case 'result-bounty':
+    case 'rival-bounty': {
+      const prior = result();
+      if (modalType !== 'result' || !prior || !overlay.contains(btn)) break;
+      store.refresh();
+      if (bountyBridge(prior, store)?.action !== a) break;
+      go('battle');
+      shownDay = store.bountyDate();
+      modal(bountyPanel(store), 'bounties');
+      const fight = overlay.querySelector<HTMLButtonElement>('.bounty-fight');
+      fight?.focus({preventScroll:true});
+      fight?.scrollIntoView({block:'nearest'});
+      break;
+    }
     case 'bounties':
       if (!battle && !chess) {
         store.refresh();
@@ -716,6 +730,8 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         receipt.append(stats);
         overlay.querySelector('.promotion,.rival-forge')!.replaceWith(receipt);
         overlay.querySelector('.rival-power .forge-copy')?.remove();
+        if (!store.affordableTalent && !store.upgradableInDeck)
+          overlay.querySelector('[data-action="rival-bounty"]')?.classList.add('primary');
         overlay.querySelector('.drops-grid')!.innerHTML = rewardDrops(report, store).join('');
         overlay.querySelector<HTMLButtonElement>('[data-action=again]')?.focus({preventScroll:true});
         break;
@@ -1014,7 +1030,7 @@ const cover = new Image();
 cover.src =
   data.factionChosen && !inHall
     ? './assets/ui/' + (mapIndex ? ARENAS[mapIndex].id : 'twin-bridges') + '.webp'
-    : './assets/ui/commanders-' + (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tall' : 'wide') + '.webp';
+    : './assets/ui/commanders-' + (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tall' : 'wide') + '.webp?v=21';
 Promise.race([cover.decode().catch(() => {}), new Promise((done) => setTimeout(done, 2600))]).then(() => {
   reportBootProgress(100, '准备就绪');
   dismissBootSplash();

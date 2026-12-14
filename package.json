@@ -37,6 +37,7 @@
     "qa:kinematics": "node src/qa/kinematics.mjs",
     "qa:skill-clarity": "node src/qa/skill-clarity.cjs",
     "qa:rivals": "node src/qa/rivals.mjs",
+    "qa:bounty-bridge": "node src/qa/bounty-bridge.cjs",
     "qa:rivals-ui": "node src/qa/rivals-ui.cjs",
     "qa:balance": "node src/qa/balance.mjs",
     "qa:gallery": "node src/qa/gallery.cjs",

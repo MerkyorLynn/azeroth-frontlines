@@ -34,7 +34,8 @@ import { drawAtlas, bounds } from './pose-core.mjs';
 const make = () => Buffer.alloc(S * S * 4);
 const index = (x, y) => (y * S + x) * 4;
 function anchors(id) {
-  const img = PNG.sync.read(readFileSync('tools/art/v17/' + id + '.png'));
+  const source = 'tools/art/v21/' + id + '-cast.png';
+  const img = PNG.sync.read(readFileSync(existsSync(source) ? source : 'tools/art/v17/' + id + '.png'));
   const count = img.width / S;
   if (img.height !== S || count !== (UNITS[id % 1000].rarity === 5 ? 4 : 2)) throw Error('Missing cast keys ' + id);
   return Array.from({ length: count }, (_, k) => {
@@ -46,7 +47,9 @@ function anchors(id) {
 const load = (file) => PNG.sync.read(readFileSync(file));
 function bake(u, id) {
   const companion = id === 901 || id === 902;
-  const custom = existsSync('tools/art/epochs/' + id + '.png');
+  const updated = 'tools/art/v21/' + id + '.png';
+  const master = existsSync(updated) ? updated : 'tools/art/epochs/' + id + '.png';
+  const custom = existsSync(master);
   const { sheet, row } = spriteFor(u.kit, true);
   if (!source.has(sheet.name)) source.set(sheet.name, load('tools/source/sprites/' + sheet.name + '.png'));
   const gait = 'tools/art/v17/march/' + id + '.png';
@@ -63,7 +66,7 @@ function bake(u, id) {
     row,
     source.get(sheet.name),
     stride,
-    custom ? load('tools/art/epochs/' + id + '.png') : undefined,
+    custom ? load(master) : undefined,
     companion ? undefined : anchors(id),
     companion ? spiritAnchors(id) : undefined,
     id,

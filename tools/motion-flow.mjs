@@ -10,18 +10,18 @@ import { measureFlow, gridSide as grid } from './pose-tracking.mjs';
 import assert from 'node:assert/strict';
 const code = await build({
   stdin: {
-    contents: "export {layoutFor} from './src/data/motionLayout';export {UNITS} from './src/data/units'",
+    contents: "export {layoutFor,motionVersion} from './src/data/motionLayout';export {UNITS} from './src/data/units'",
     resolveDir: process.cwd(),
   },
   bundle: true,
   write: false,
   format: 'esm',
 });
-const { layoutFor, UNITS } = await import(
+const { layoutFor, motionVersion, UNITS } = await import(
   'data:text/javascript;base64,' + Buffer.from(code.outputFiles[0].text).toString('base64')
 );
 const folder = process.env.MOTION_OUT || '.motion-cache/v18',
-  dest = 'public/assets/motion/v18';
+  root = 'public/assets/motion/', dest = root + 'v21';
 const ids = [...Object.keys(UNITS).map(Number), 901, 902, 1136, 1144, 1145, 1244];
 const selected = process.env.MOTION_IDS?.split(',').map(Number);
 const file = dest + '/atlas.json',
@@ -29,7 +29,7 @@ const file = dest + '/atlas.json',
   indexOnly = process.argv.includes('--index');
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const speed = 4 * grid * grid;
-if (!verify) mkdirSync(dest, { recursive: true });
+if (!verify) for (const version of new Set(ids.map(motionVersion))) mkdirSync(root + version, {recursive:true});
 const expected = verify ? JSON.parse(readFileSync(file)) : null;
 const manifest = {};
 function vectors(cells, l) {
@@ -89,7 +89,7 @@ for (const id of ids) {
   if (selected && !selected.includes(id)) continue;
   const l = layoutFor(id === 901 || id === 902 ? 1 : UNITS[id % 1000].rarity);
   const source = folder + '/' + id + '.png',
-    base = dest + '/' + id;
+    base = root + motionVersion(id) + '/' + id;
   const cap = id === 901 || id === 902 ? 139000 : l.count === 64 ? 211000 : 185000;
   if (!verify && !indexOnly) bake(source, base, l, id, cap);
   const master = readFileSync(source),
@@ -109,6 +109,7 @@ for (const id of ids) {
     if (n === i || n < i) assert.equal(moving, n < i, 'cut / loop at ' + id + '#' + i);
   }
   const record = {
+    version: motionVersion(id),
     frames: l.count,
     rows: l.count / 8,
     layers: l.count / 16,
@@ -146,7 +147,7 @@ if (!selected) {
         .sort(),
       [
         'atlas.json',
-        ...ids.flatMap((id) => ['.bin', '.webp', '.study.bin', '.study.webp'].map((ext) => id + ext)),
+        ...ids.filter(id => motionVersion(id) === 'v21').flatMap((id) => ['.bin', '.webp', '.study.bin', '.study.webp'].map((ext) => id + ext)),
       ].sort(),
     );
   } else writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');

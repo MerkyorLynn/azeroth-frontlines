@@ -1,5 +1,7 @@
 // The physical cells are the clock. The baker, battle, canvas fallback and
 // rehearsal all use the same indices, including the two companion sheets.
+export const motionVersion = (key: number) => key === 136 || key === 1136 ? 'v21' : 'v18';
+
 function layout(mythic: boolean) {
   const skill = mythic ? 28 : 26,
     land = mythic ? 44 : 38,

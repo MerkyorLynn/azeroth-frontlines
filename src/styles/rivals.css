@@ -384,3 +384,82 @@
   .bounty-pay {font-size:11px;padding-top:2px;gap:0 6px}
   .bounty-pay b {font-size:12px}
 }
+
+/* One optional invitation, separate from the persistent campaign actions. */
+.bounty-invite {
+  display: flex;
+  align-items: center;
+  gap: 8px 15px;
+  margin-block: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #a57d44;
+  background: radial-gradient(ellipse at 8% 0%, #94602945, transparent 68%),
+    linear-gradient(110deg, #30221b, #15131d);
+  box-shadow: inset 0 1px #ffe0a62b;
+  color: #ffdea0;
+  text-align: left;
+}
+.bounty-invite > div { display: grid; flex: 1; gap: 3px; }
+.bounty-invite strong { font-size: 16px; line-height: 1.35; color: #ffde95; }
+.bounty-invite small { font-size: 12px; color: #d6c2a5; }
+.bounty-invite span { font-size: 13px; color: #fff2d2; text-wrap: balance; }
+.bounty-invite .bounty-invite-start {
+  min-height: 40px;
+  padding: 6px 11px;
+  color: #ffe4a5;
+  background: linear-gradient(#67451e,#402812);
+  border: 1px solid #e4b96e;
+  white-space: nowrap;
+}
+.bounty-invite-start:focus-visible, .bounty-fight:focus-visible {outline: 2px solid #fff6ce;outline-offset: 2px}
+.rival-power .bounty-supply {color:#ffdf9a}
+@media(max-width: 560px), (max-height: 500px) {
+  .bounty-invite {flex-direction: column;align-items: stretch;text-align: center;padding: 9px;gap: 6px}
+  .bounty-invite strong {font-size: 14px}
+  .bounty-invite span, .rival-power .bounty-supply {font-size: 12px}
+  .outcome-scroll:has(.bounty-invite) .outcome-summary > .relic {display:none}
+  .outcome-scroll:has(.bounty-invite) .income {margin-block: 5px;font-size:12px;gap: 3px 7px}
+}
+@media(min-width: 530px) and (max-height: 500px) {
+  .outcome .outcome-overview:has(.bounty-invite) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1.24fr);
+    align-items: center;
+    gap: 7px;
+  }
+  .outcome .bounty-invite {margin: 0}
+  .outcome .outcome-overview:has(.bounty-invite) > :is(.promotion,.promotion-done) {grid-column:1/-1}
+  .outcome .rival-advice:has(.bounty-supply) {gap: 5px; padding: 7px}
+  .outcome .rival-advice:has(.bounty-supply) p {margin: 0; line-height: 1.32}
+}
+.rival-power:has(.bounty-supply) {margin-bottom: 8px}
+.rival-links [data-action="rival-bounty"]:focus-visible {outline-offset: -4px}
+@media(max-width:480px) and (max-height:670px) {
+  .outcome-scroll:has(.bounty-invite) {padding-block: 8px}
+  .outcome-scroll:has(.bounty-invite) .outcome-summary :is(p,h2) {margin-block:4px}
+  .outcome-scroll:has(.bounty-invite) :is(.bounty-invite,.promotion,.promotion-done) {padding: 7px;margin-block: 7px}
+  .outcome-scroll:has(.bounty-invite) .green {margin-top: 6px}
+  .outcome-scroll:has(.bounty-invite) details {margin-top: 5px}
+  .outcome-scroll:has(.bounty-invite):not(:has(details[open])) details {
+    display: inline-block;
+    vertical-align: top;
+    width: 49%;
+    font-size: 13px;
+  }
+}
+@media(min-width:530px) and (max-height:500px) {
+  .outcome-overview:has(.bounty-invite) .promotion {
+    grid-template-columns: auto auto;
+    gap: 4px 12px;
+    padding: 6px;
+  }
+  .outcome-scroll:has(.bounty-supply,.bounty-invite):not(:has(details[open])) details {
+    display: inline-block;
+    width: 45%;
+    vertical-align: top;
+    margin-top: 5px;
+    font-size: 13px;
+  }
+  .outcome-scroll:has(.bounty-supply,.bounty-invite) .green {margin-top: 5px}
+}

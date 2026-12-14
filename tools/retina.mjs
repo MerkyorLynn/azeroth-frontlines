@@ -35,8 +35,8 @@ const photo = (width, height = width) => new PNG({ width, height });
 const outputs = [];
 const work = mkdtempSync(join(tmpdir(), 'af-retina-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
-function save(file, width, height, render, q = 93) {
-  if (!verify) {
+function save(file, width, height, render, q = 93, authored = false) {
+  if (!verify && (!authored || !existsSync(file))) {
     const image = render();
     assert(image.width === width && image.height === height);
     const png = join(work, 'plate.png');
@@ -269,7 +269,11 @@ for (const u of Object.values(UNITS)) {
   if (u.rarity === 5) {
     for (const source of ['epochs/', 'ui/portraits/']) {
       const file = (source === 'epochs/' ? root + source : folder) + u.id + '-card.webp';
-      save(file, 512, 768, () => plate(decode(root + source + u.id + '.webp'), 512, 768, 0, 0, 1024, 0.25), 95);
+      // The ranger has hand-framed close-ups. Reconstruct the same framing only if a plate is missing.
+      const framed = u.id === 136;
+      const x = framed ? (source === 'epochs/' ? 143 : 151) * 1.28 : 0;
+      save(file, 512, 768, () => plate(decode(root + source + u.id + '.webp'),
+        512, 768, x, 0, framed ? 522 * 1.28 : 1024, 0.25), framed ? 97 : 95, framed);
     }
     continue;
   }

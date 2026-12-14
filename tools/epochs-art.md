@@ -6,7 +6,7 @@ V18 保留原始 16 格画稿作为行军、普攻的输入。完整动作由 `n
 
 | 卡号 | 形态 | 输入母版 SHA-256 | 立绘 | 战斗图集 |
 | --- | --- | --- | --- | --- |
-| 136 | 银月城游侠将军 | `de1386f74b8194261501e4565d78ad6f83297ee7d8ba526bb14bf4357e4e9fa5` | `epochs/136.webp` | `motion/v18/1136.webp` |
+| 136 | 银月城游侠将军 | `de1386f74b8194261501e4565d78ad6f83297ee7d8ba526bb14bf4357e4e9fa5` | `epochs/136.webp` | `motion/v21/1136.webp` |
 | 144 | 洛丹伦圣骑王子 | `f8961fe45ef89ea403fe123b720b374bf50da4aafd3934e76e2ccc3e8b2e0dc5` | `epochs/144.webp` | `motion/v18/1144.webp` |
 | 145 | 上古猎魔者 | `0e91f5f2ae6607c07d1ad25198dad984f53c6453a8f6d4803c78bf0476dfb1c3` | `epochs/145.webp` | `motion/v18/1145.webp` |
 | 244 | 达拉然魔法学徒 | `9c59d21018e65e86281b23207c1e5cf8e4cfae1d0350e193f51e113a4c112c9a` | `epochs/244.webp` | `motion/v18/1244.webp` |

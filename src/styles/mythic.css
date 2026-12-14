@@ -241,6 +241,10 @@
 }
 .myth-cue.enemy .portrait.painted { left:auto; right:0; transform:scaleX(-1) }
 .myth-cue .portrait.painted::before { background-position: 50% 18% }
+.myth-cue[data-cast="136"] .portrait.painted::before {
+  background-size: 160% auto;
+  background-position: 53% 0;
+}
 .myth-cue div { position:relative; width: calc(100% - var(--face) - 7%); margin: 3% 7% 0; z-index: 2 }
 .myth-cue small { display: block; font: 600 clamp(10px,2.7vw,12px)/1.45 var(--serif); color: var(--spark) }
 .myth-cue small b { color:var(--metal); font-size:.9em; padding-right:2px; border-right:1px solid currentColor }

@@ -672,12 +672,15 @@ export class PlayerStore {
         receipt.stars = d.bounties[receipt.date] = stars + 1;
       }
     }
+    // Capture first clear before advancing the campaign. A reward redraw reuses this receipt.
+    if (r.mode === 'campaign' && r.victory && r.stageNumber === 3 && a.stage <= 3 &&
+        !d.bounties[this.bountyDate()]) r.bountyInvite = true;
     // Keep the one-time invitation on this receipt when the results are redrawn.
     if (this.unlockAll && r.mode === 'campaign' && !d.rapidSeen) {
       const next = r.stageNumber + Number(r.victory);
       if (r.rapid) d.rapidSeen = true;
       // Stage one belongs to the talent lesson. Don't consume the invite on a retry, either.
-      else if (r.stageNumber >= 2 && r.reason !== '认输' && r.stageNumber % 5 !== 0 && next % 5 !== 0) {
+      else if (!r.bountyInvite && r.stageNumber >= 2 && r.reason !== '认输' && r.stageNumber % 5 !== 0 && next % 5 !== 0) {
         r.rapidOffer = next;
         d.rapidSeen = true;
       }

@@ -69,6 +69,7 @@ export interface BattleSettlementReport {
   bounty?: import('./data/rivals').BountyResult;
   rapid?: boolean;
   rapidOffer?: number;
+  bountyInvite?: boolean;
   victory: boolean;
   mode: BattleMode;
   playerFaction: FactionId;

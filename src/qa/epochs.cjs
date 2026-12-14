@@ -106,12 +106,12 @@ async function checkCastArt(page) {
     const cover = (width, height) => '/assets/ui/commanders-' + (width <= height ? 'tall' : 'wide') + '.webp';
     const checkArt = async (selector, expected) => {
       const background = await page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage);
-      assert(background.includes(expected + '?v=20'), selector + ' ' + background);
+      assert(background.includes(expected + '?v=21'), selector + ' ' + background);
       await page.evaluate(async (src) => {
         const image = new Image();
         image.src = src;
         await image.decode();
-      }, expected + '?v=20');
+      }, expected + '?v=21');
     };
     // Hold the entry script so the boot composition is observable even with a warm cache.
     const entry = '**/assets/index-*.js';
@@ -184,9 +184,9 @@ async function checkCastArt(page) {
     await click('showcase', 136);
     await page.waitForSelector('.showcase-body canvas');
     await page.waitForFunction(() => document.querySelector('.show-plate img')?.naturalWidth > 0);
-    assert.equal(await page.locator('.show-plate img').getAttribute('src'), './assets/epochs/136.webp?v=20');
+    assert.equal(await page.locator('.show-plate img').getAttribute('src'), './assets/epochs/136.webp?v=21');
     await page.waitForFunction(() =>
-      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/v18/1136.webp')),
+      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/v21/1136.webp')),
     );
     await click('close');
     await hallReady();
@@ -235,7 +235,7 @@ async function checkCastArt(page) {
     );
     for (const key of [1136, 1144])
       for (const ext of ['webp', 'bin'])
-        assert(seen.has('/assets/motion/v18/' + key + '.' + ext), 'missing battle asset ' + key + '.' + ext);
+        assert(seen.has('/assets/motion/' + (key === 1136 ? 'v21/' : 'v18/') + key + '.' + ext), 'missing battle asset ' + key + '.' + ext);
     await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
     await page.locator('.outcome details').first().locator('summary').click();
     await shot('drops');

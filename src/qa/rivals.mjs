@@ -155,7 +155,7 @@ console.log('PASS 56 pairs, 112 daily lineups, 2x8 ladder, 60 campaign plans, 3 
 const rosterAudit=[];
 const sizes=new Map();
 function bytes(key) {
-  if(!sizes.has(key))sizes.set(key,['webp','bin'].reduce((n,e)=>n+statSync('public/assets/motion/v18/'+key+'.'+e).size,0));
+  if(!sizes.has(key))sizes.set(key,['webp','bin'].reduce((n,e)=>n+statSync('public/assets/motion/'+([136,1136].includes(key)?'v21/':'v18/')+key+'.'+e).size,0));
   return sizes.get(key);
 }
 for(const faction of ['alliance','horde']){
