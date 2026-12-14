@@ -97,7 +97,7 @@ async function run() {
         assert(await demoArt.evaluate((el, id) => {
           const painted = el.classList.contains('painted');
           const url = getComputedStyle(el, painted ? '::before' : '::after').backgroundImage;
-          return url.includes('/' + id + (painted ? '-card' : '') + (id === 136 ? '.webp?v=26' : '.webp?v=24'));
+          return url.includes('/' + id + (painted ? '-card' : '') + (id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
         },id), 'stale demo portrait ' + id);
         if ([101, 136, 142, 145, 150, 238, 244, 246, 134].includes(id)) {
           await page.waitForTimeout(110);

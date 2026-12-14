@@ -178,7 +178,7 @@ async function run() {
       );
       const thumb = await page.locator('.portraits [aria-pressed=true] i').evaluate(el =>
         getComputedStyle(el, '::before').backgroundImage);
-      assert(thumb.includes('/epochs/' + (key - 1000) + '-card.webp?v=24'), thumb);
+      assert(thumb.includes('/epochs/' + (key - 1000) + '-card.webp' + (key === 1145 ? '?v=27' : '?v=24')), thumb);
       if ((await page.locator('[data-study=play]').textContent()) === '暂停') await click('play');
       await click('7');
       assert.equal(await pose(), '28');

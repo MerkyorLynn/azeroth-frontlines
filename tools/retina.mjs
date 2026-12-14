@@ -270,7 +270,7 @@ for (const u of Object.values(UNITS)) {
   if (u.rarity === 5) {
     for (const source of ['epochs/', 'ui/portraits/']) {
       const file = (source === 'epochs/' ? root + source : folder) + u.id + '-card.webp';
-      if (u.id === 136 || (u.id === 144 && source === 'ui/portraits/')) {
+      if (u.id === 136 || u.id === 145 || (u.id === 144 && source === 'ui/portraits/')) {
         // These close-ups are authored from lossless masters, not the runtime portraits.
         assert(existsSync(file), 'Restore the lossless-master export: ' + file);
         const card = decode(file);
@@ -316,7 +316,12 @@ save(
   95,
 );
 assert.equal(slot, 96);
-assert.equal(outputs.length, 105);
+// The separately authored V26 medallion is also shipped in this directory.
+const medallion = folder + '136.webp';
+const emblem = decode(medallion);
+assert(emblem.width === 384 && emblem.height === 384, medallion);
+outputs.push(medallion);
+assert.equal(outputs.length, 106);
 assert.deepEqual(
   readdirSync(folder)
     .filter((x) => !x.startsWith('.'))
@@ -330,7 +335,7 @@ if (contact) writeFileSync(process.env.RETINA_REVIEW, PNG.sync.write(contact));
 console.log(
   'Retina',
   slot,
-  'portraits, 8 paintings, 5 frames',
+  'portraits, 1 medallion, 8 paintings, 5 frames',
   counts,
   outputs.reduce((a, k) => a + readFileSync(k).length, 0),
   'bytes',

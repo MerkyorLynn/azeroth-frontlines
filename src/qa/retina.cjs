@@ -40,7 +40,7 @@ const fs = require('node:fs'),
             await image.decode();
             return [image.naturalWidth, image.naturalHeight, new URL(image.src).pathname + new URL(image.src).search];
           }, pseudo);
-        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file + (file === '136-card.webp' ? '?v=26' : '?v=24')]);
+        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file + (file === '145-card.webp' ? '?v=27' : file === '136-card.webp' ? '?v=26' : '?v=24')]);
       };
       await page.goto(base + '?hall=1');
       await click('choose-faction', 'horde');
@@ -50,6 +50,7 @@ const fs = require('node:fs'),
       await check('.grid-cards .hs-frame', null, 3840, 1152, 'royale-card-frames.webp');
       await check('.grid-cards [data-bust="101"]', '::after', 384, 384, '101.webp');
       await check('.grid-cards .painted[data-portrait="136"]', '::before', 512, 768, '136-card.webp');
+      await check('.grid-cards .painted[data-portrait="145"]', '::before', 512, 768, '145-card.webp');
       await shot('deck');
       await click('detail', 101);
       await check('.study-portrait [data-bust="101"]', '::after', 384, 384, '101.webp');
