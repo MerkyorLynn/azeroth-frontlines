@@ -72,7 +72,7 @@ async function stress(profile) {
     }
     assert.deepEqual(report.errors, []);
     for (const row of report.maps) {
-      if(profile)assert(row.frames===540 && row.cutinFrames>0 && row.maxCalls<=12 &&
+      if(profile)assert(row.frames===540 && row.cutinFrames>0 && row.maxCalls<=11 &&
           row.fps.toFixed(1)==='60.0',JSON.stringify(row));
       assert(
         row.fps >= 59.95 &&

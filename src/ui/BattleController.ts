@@ -1,7 +1,7 @@
 import { DeploymentCoach } from './DeploymentCoach';
 import { metrics } from '../platform/analytics';
 import { BattleCues } from './BattleCues';
-import { WIDTH, DEPTH, BRIDGE_X, screenX, screenZ, type Point } from '../engine/geometry';
+import { WIDTH, DEPTH, BRIDGE_X, BANK, screenX, screenZ, type Point } from '../engine/geometry';
 import { Battlefield } from '../engine/Battlefield';
 import { skyline } from './Expedition';
 import { ARENAS, findArena, type ArenaId } from '../data/arenas';
@@ -34,6 +34,9 @@ export class BattleController {
   private explained = new Set<string>();
   private counterShown = false;
   private counterTimer?: number;
+  private horn?: { id: number; until: number; banner: HTMLElement };
+  private lastShort = -Infinity;
+  private rescued = false;
   private arrowTipAt = Infinity;
   private arrowTip?: HTMLElement;
   private deployedHand = false;
@@ -247,10 +250,18 @@ export class BattleController {
       this.explained.add(reason);
       this.toast(reason==='只攻塔' ? incoming!.unit!.name+'只攻建筑，集火拦截' : '冲锋旗生效中，敌军暂时直奔防御塔');
     }
-    this.coach.deployed(x,z);
+    const commander = this.coach.deployed(x,z);
+    if (commander) {
+      const banner = document.createElement('div');
+      banner.setAttribute('role','status');
+      banner.className = 'horn-call';
+      banner.innerHTML = '<b>✦ 统帅号角</b> · 圣水已充盈，立即召唤统帅出战！';
+      this.el('.console').append(banner);
+      this.horn = { id: commander, until: this.sim.elapsed + 4.5, banner };
+    }
     this.deployedHand = true;
     this.lastInput = this.sim.elapsed;
-    if (!this.coach.active && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
+    if (!this.rescued && !this.coach.active && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
       this.arrowTipAt = Math.min(this.arrowTipAt, this.sim.elapsed + 2.5);
     this.chosen = -1;
     this.preview();
@@ -299,6 +310,37 @@ export class BattleController {
     this.arrowTip = undefined;
     this.arrowTipAt = Infinity;
     this.el('#arrow').classList.remove('learn-arrow');
+  }
+  // Check at HUD cadence, including while the player is holding a card.
+  // The normal lesson dismisses on selection; a rescue must survive it.
+  private rescue(arrow: HTMLButtonElement, short: boolean) {
+    const s = this.sim;
+    if (arrow.disabled) {
+      if (this.arrowTip) this.clearArrowTip();
+      this.clearReminder();
+      return false;
+    }
+    if (this.rescued) return !!this.arrowTip;
+    if (s.mode !== 'campaign' || s.stage > 2 || this.settled) return false;
+    const repeated = short && s.elapsed - this.lastShort <= 15;
+    if (short) this.lastShort = s.elapsed;
+    if (!repeated && !(s.energy < 4 && s.units.some(a =>
+      a.side === 1 && a.hp > 0 && a.z > BANK && a.stealth <= 0))) return false;
+
+    this.clearArrowTip();
+    this.clearReminder();
+    this.rescued = this.reminderShown = true;
+    const tip = document.createElement('button');
+    tip.type = 'button';
+    tip.dataset.action = 'arrow';
+    tip.className = 'arrow-lesson arrow-rescue';
+    tip.textContent = '免费召唤四金援军 · 0 圣水 ›';
+    this.el('.console').append(tip);
+    this.arrowTip = tip;
+    arrow.classList.add('learn-arrow');
+    this.counterTimer = window.setTimeout(() => this.clearArrowTip(), 8000);
+    metrics.arrowReminder(repeated ? 'short' : 'bridge', s.elapsed);
+    return true;
   }
   private arrowLesson(arrow: HTMLButtonElement) {
     const s = this.sim;
@@ -373,7 +415,14 @@ export class BattleController {
     const arrow = this.el('#arrow') as HTMLButtonElement;
     arrow.disabled = s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount;
     arrow.textContent = s.usedSkyArrowThisMatch ? '本局已用' : '穿云箭 · 四金 ×' + s.store.data.skyArrowCount;
-    if (!this.coach.active) {
+    const rescue = this.rescue(arrow, short);
+    if (this.horn) {
+      if (s.elapsed >= this.horn.until || !s.queue.slice(0,4).includes(this.horn.id)) {
+        this.horn.banner.remove();
+        this.horn = undefined;
+      } else this.horn.banner.hidden = rescue || this.chosen >= 0 || this.coach.active || s.elapsed >= this.horn.until - 2;
+    }
+    if (!this.coach.active && !rescue && (!this.horn || this.horn.banner.hidden)) {
       if (this.reminderTimer === undefined) this.arrowLesson(arrow);
       this.remindArrow(arrow, short);
     }
@@ -402,7 +451,7 @@ export class BattleController {
       if (own.until > s.elapsed) guide = own.scored ? '已渡河' : '过桥支援 ' + BANNER.support;
     }
     guide = this.cues.update(guide);
-    this.coach.update(this.chosen, !!this.drag?.ghost);
+    this.coach.update(this.chosen, !!this.drag?.ghost, rescue);
     const coaching = this.coach.active;
     const suggested = this.coach.suggested;
     if (coaching) guide = this.chosen < 0 ? (this.coach.second?'② 后排掩护':'① 前排开路') : '点金圈出兵';
@@ -419,6 +468,7 @@ export class BattleController {
       btn.setAttribute('aria-pressed',String(i === this.chosen));
       btn.classList.toggle('short', s.energy < UNITS[s.queue[i]].elixirCost);
       btn.classList.toggle('selected', i === this.chosen);
+      btn.classList.toggle('horn-ready', s.queue[i] === this.horn?.id);
       btn.classList.toggle(
         'suggested',
         coaching && this.chosen < 0 && i === suggested && s.energy >= UNITS[s.queue[i]].elixirCost,
@@ -468,6 +518,7 @@ export class BattleController {
     this.input.abort();
     this.cues.destroy();
     this.coach.destroy();
+    this.horn?.banner.remove();
     this.clearReminder();
     if (this.arrowTip) this.clearArrowTip();
     const report = this.sim.settle(win, reason);

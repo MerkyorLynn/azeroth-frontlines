@@ -248,3 +248,51 @@ button.pace-toggle[aria-pressed=true] i::after {margin-left:12px}
 @media(max-height:405px) {
   .deploy-target.ready>span{font-size:10px;padding:1px 2px}
 }
+
+/* The horn and the emergency call share one HUD lane above the tray. */
+.duel .console .horn-call,
+.duel .console button.arrow-rescue {
+  position: absolute;
+  z-index: 9;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding: 8px 13px;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff2c8;
+  font: 700 clamp(12px, 1.6dvh, 15px)/1.45 var(--serif);
+  border-radius: 9px;
+  border: 1px solid #ffd778;
+  background: linear-gradient(120deg, #392314fa, #24172afb 60%, #382412fa);
+  box-shadow: inset 0 0 0 3px #e8b34e21, 0 3px 14px #16071280;
+}
+.duel .horn-call { left: 50%; transform: translateX(-50%); pointer-events: none; }
+.duel .horn-call b { color:#ffda77; white-space:nowrap; }
+.duel .console button.arrow-rescue { right:6px; pointer-events:auto; cursor:pointer; color:#ffe091; }
+.duel .arrow-rescue::after { background:#342016; }
+.duel .hand button.horn-ready:not(.ghost)::after {
+  content:'';
+  position:absolute;
+  z-index: 5;
+  inset: 0;
+  border-radius: 15%;
+  pointer-events:none;
+  border:2px solid #ffeb91;
+  box-shadow: inset 0 0 10px #ffbd297a, 0 0 4px 1px #ffd976, 0 0 13px #ef9116;
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:530px) {
+  .duel .console .horn-call, .duel .console button.arrow-rescue {
+    max-width:calc((100% - var(--field-width)) / 2 - 10px);
+    padding:6px 8px;
+  }
+  .duel .horn-call { left: 6px; transform: none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .duel .hand button.horn-ready:not(.ghost)::after {
+    animation: horn-pulse .74s ease-in-out infinite alternate;
+  }
+  @keyframes horn-pulse { from { opacity:.65;transform:scale(.98) } to { opacity:1;transform:scale(1.045) } }
+  .duel .console button.arrow-rescue { animation: rescue-cue 8s ease-in-out both; }
+  @keyframes rescue-cue { 0%,100% {opacity:0;transform:translateY(4px)} 3%,96% {opacity:1;transform:translateY(0)} }
+}

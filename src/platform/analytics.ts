@@ -212,7 +212,7 @@ export const metrics={
  reward(){
   if(match&&finished){push('reward','double',window.azerothRewardedVideo?'host':'demo');void flush()}
  },
- arrowReminder(reason:'short'|'idle',elapsed:number){
+ arrowReminder(reason:'short'|'idle'|'bridge',elapsed:number){
   if(match&&!finished)push('enter','arrow-reminder',reason,elapsed*1000);
  },
  forge(source:'result'|'deck'|'upgrade'|'max', count:number, levelSum:number){

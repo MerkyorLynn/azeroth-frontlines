@@ -305,6 +305,7 @@ export class CombatSim {
     this.average = levelMean(this.deck, store);
     this.advanced = !!this.enemy.rival;
     this.queues = [this.deck.slice(), this.enemy.deck.slice()];
+    if(this.mode==='campaign' && this.stage<=2) this.nextAI=4.5;
     if(daily || this.mode==='arena') this.nextAI=DOCTRINES[this.enemy.rival!.id].delay;
     if(this.mode==='campaign' && this.stage>=5 && this.stage<=6 && foe==='horde' && !lit(this.enemy.mask,11))
       this.nextAI=DOCTRINES[3].interval;
@@ -364,6 +365,17 @@ export class CombatSim {
   }
   get queue() {
     return this.queues[0];
+  }
+  // Called only after a successful hand placement. The persisted graduation
+  // edge is the receipt: retries, summons and reloading cannot grant it twice.
+  finishPlacementLesson() {
+    if (!this.store.recordDeployment()) return;
+    const { id, elixirCost } = this.store.commander;
+    const at = this.queue.indexOf(id);
+    if (at < 0 || at > 4) return;
+    if (at === 4) [this.queue[3], this.queue[4]] = [id, this.queue[3]];
+    this.elixir[0] = Math.min(10, Math.max(this.energy, elixirCost));
+    return id;
   }
   private incomeRate(side: Side, double: boolean) {
     const command=side?this.enemy.command:this.command;

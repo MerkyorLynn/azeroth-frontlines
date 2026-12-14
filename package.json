@@ -47,7 +47,9 @@
     "retina": "node tools/retina.mjs",
     "verify:retina": "node tools/retina.mjs --verify",
     "verify:epochs": "node tools/epochs.mjs --verify",
-    "qa:stress:origin": "node src/qa/stress.cjs --mythic --origin"
+    "qa:stress:origin": "node src/qa/stress.cjs --mythic --origin",
+    "qa:heroic": "node src/qa/heroic.mjs",
+    "qa:heroic-ui": "node src/qa/heroic-ui.cjs"
   },
   "dependencies": {
     "three": "^0.172.0"

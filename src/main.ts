@@ -11,7 +11,7 @@ import './styles/cards.css';
 import './styles/landing.css';
 import './styles/legacy.css';
 import './styles/progression.css';
-import { bountyPanel } from './ui/Rivals';
+import { bountyPanel, offerRecovery } from './ui/Rivals';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import type { GallerySelection, GalleryView } from './ui/Gallery';
@@ -233,7 +233,7 @@ const forged = new WeakSet<BattleSettlementReport>();
 function promotionCount(r: BattleSettlementReport) {
   const wins = data.horde.wins + data.alliance.wins;
   if(forged.has(r))return 0;
-  if(!r.victory)return r.rival && r.reason!=='平局' ? store.upgradableInDeck : 0;
+  if(!r.victory)return offerRecovery(r) ? store.upgradableInDeck : 0;
   if (wins < 2 ||
       (r.mode === 'campaign' && r.stageNumber === 1 && data.firstStep === 'talent')) return 0;
   const count = store.upgradableInDeck;
@@ -244,7 +244,7 @@ function finish(r: BattleSettlementReport) {
   const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
   metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
   const available = promotionCount(r);
-  modal(settlement(r, data.adsWatchedToday, lesson ? talentLesson(store) : '', store, available), 'result');
+  modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store) : '', store, available), 'result');
   if (available && !forgeOffered.has(r)) {
     forgeOffered.add(r);
     metrics.forgeOffer(available);
@@ -570,10 +570,10 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     }
     case 'rival-deck':
-      if(result()?.rival) go('deck');
+      if(modalType==='result' && offerRecovery(result())) go('deck');
       break;
     case 'rival-talents':
-      if(result()?.rival && modalType==='result') {
+      if(modalType==='result' && offerRecovery(result())) {
         const next=store.affordableTalent;
         if (!next) break;
         heroId=next.id;

@@ -1,3 +1,4 @@
+import { SKILLS } from './skills';
 import { countLit } from './talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { FactionId } from '../types';
@@ -218,12 +219,40 @@ function shuffle(values:readonly number[],rand:(length:number)=>number) {
   }
   return out;
 }
+// Neither the doctrine leader nor its emergency fallback is safe for a
+// tutorial. Deal from a closed pool, including all four reserve slots.
+function recruitPool(side:FactionId) {
+  return ROSTER[side].filter(u=>u.rarity<=3 && !u.healerFollow && SKILLS[u.id]?.action!=='heal_wave').map(u=>u.id);
+}
+const recruits={horde:recruitPool('horde'),alliance:recruitPool('alliance')};
+const patrol={horde:[106,107,109,110,113,114,115,116],alliance:[207,208,209,210,211,212,215,216]};
+function tutorialDeck(side:FactionId,rand:(n:number)=>number) {
+  const pool=recruits[side];
+  const legal=(deck:number[])=>healthy(deck) && deck.every(id=>pool.includes(id));
+  for(let i=0;i<96;i++) {
+    const deck=shuffle(pool,rand).slice(0,8);
+    if(!legal(deck))continue;
+    // A beginner can counter the first wave with a ground pair. Keep
+    // specialists available, but never stack multiple bypass threats.
+    const special=(id:number)=>UNITS[id].isFlying || UNITS[id].buildingOnly;
+    if(deck.filter(special).length>2 || deck.filter(id=>UNITS[id].rarity===3).length>2)continue;
+    const front=deck.filter(id=>!special(id) && UNITS[id].rarity<3);
+    if(front.length<4 || !front.some(id=>UNITS[id].roleClass==='tank'))continue;
+    const lead=front.find(id=>UNITS[id].roleClass==='tank')!;
+    const hand=[lead,...front.filter(id=>id!==lead).slice(0,3)];
+    return [...hand,...deck.filter(id=>!hand.includes(id))];
+  }
+  const fallback=patrol[side];
+  if(!legal(fallback))throw new Error('Invalid tutorial patrol: '+side);
+  return shuffle(fallback,rand);
+}
 type Selection={seed:number;boss?:number;f:FactionId;stage:number;mode:string;caster:boolean;armor:boolean;daily?:number;twins:boolean};
 function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   const {seed,boss,f,stage,mode,daily,twins}=opts;
   const motif=plan.deck, roles=ROLE_POOLS[f], campaign=mode==='campaign';
   const easy=campaign&&stage<=2, school=campaign&&(stage===3||stage===4);
   const rand=random(seed^Math.imul(mode==='arena'?1:stage,0x9e3779b1)^(f==='horde'?442:129));
+  if(easy)return {...plan,deck:tutorialDeck(f,rand)};
   const pinned=[...new Set([boss,daily].filter((k):k is number=>!!k))];
   const candidates=Object.values(roles);
   const required=(pool:number[],d:number[])=>d.some(k=>pool.includes(k));
@@ -260,7 +289,6 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     if(reds>2 || (twins&&reds!==2) || (master && (reds<1||(!twins&&reds<2&&d.filter(k=>UNITS[k].rarity===4).length<2))))return false;
     if(!required(roles.leader,d))return false;
     if(schoolId!=null && (!d.some(k=>signature(schoolId,k)) || (schoolId===4 && reds!==2)))return false;
-    if(easy && (reds>1 || d.some(k=>[143,134,133,232,238,233].includes(k))))return false;
     if(school && (!d.some(k=>UNITS[k].roleClass==='tank' && UNITS[k].elixirCost>=4 && UNITS[k].elixirCost<=5) ||
        !d.some(k=>UNITS[k].canTargetAir && UNITS[k].attackRange>=3 && UNITS[k].elixirCost<=3)))return false;
     if(plan.counter&&opts.caster&&!required(roles.dive,d))return false;
@@ -286,15 +314,14 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     // Rotate the second specialist and periodically draft a fresh supporting cast.
     // The actual raid boss is the only card locked at every rematch.
     if(seed%(siegeWave?13:7)!==3)for(const k of priority)add(k);
-    if(!easy && !pinned.length && !required(roles.leader,d))add(roll(roles.leader));
-    if(easy) add(roll(roles.leader.filter(k=>UNITS[k].elixirCost<=6)));
+    if(!pinned.length && !required(roles.leader,d))add(roll(roles.leader));
     for(const k of core){if(d.length>=keep)break;add(k)}
     for(let i=0;i<16&&d.length<8;i++) {
       const pool=!required(roles.tank,d)?roles.tank
         :plan.counter&&opts.caster&&!required(roles.dive,d)?roles.dive
         :plan.counter&&opts.armor&&!required(roles.caster,d)?roles.caster
         :d.filter(k=>UNITS[k].elixirCost<=3).length<2?roles.cycle
-        :easy?roles.cycle:candidates[rand(candidates.length)];
+        :candidates[rand(candidates.length)];
       add(roll(pool));
     }
     if(match(d)){
@@ -317,7 +344,6 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     const pos=start.indexOf(id);
     if(pos>=0)[start[slot],start[pos]]=[start[pos],start[slot]];
   };
-  if(easy)place(start.find(k=>UNITS[k].elixirCost<=3),0);
   if(school || (campaign&&stage>=21)) {
     place(start.find(k=>UNITS[k].roleClass==='tank' && UNITS[k].elixirCost>=4 && k!==boss),0);
     place(start.find(k=>UNITS[k].canTargetAir && UNITS[k].attackRange>=3 && UNITS[k].elixirCost<=3),3);

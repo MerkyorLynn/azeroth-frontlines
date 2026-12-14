@@ -143,14 +143,15 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
       ).join('')}</div>
       <div class="modes rival-modes">
         ${button('launch',
-          rivalMode(factionTitle(f), '第 ' + stage + ' 关 · ' + campaign.name, relic(s.theme.shield), campaignIntel(s, stage)),
+          rivalMode(factionTitle(f), '第 ' + stage + ' 关 · ' + campaign.name, relic(s.theme.shield), campaignIntel(s, stage)) +
+          `<span class="march-cta">${stage<=2?'立即出征':'继续远征'} ›</span>`,
           s.stage2Ready ? 'primary stage2-gateway' : 'primary', 'campaign')}
         ${button('launch', rivalMode('天梯竞技', army.rating + ' 杯 · ' + ranked.name, '', arenaRival(s)), 'ranked', 'arena')}
         ${bountyLauncher(s)}
-        ${button('launch', '<span class="chess-icon">♞</span><span>皇家战棋<small><span>8 × 8 · </span>人机对弈</small></span>', '', 'chess')}
       </div>
       ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
       <div class="ladder"><span>奖杯之路</span>${bar(next ? (army.rating - ranked.cups) / (next.cups - ranked.cups) : 1)}<small>${next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达冰冠王座'}</small></div>
+      ${button('launch', '<span>♞　酒馆休闲博弈</span><b>皇家战棋 ›</b>', 'tavern-game', 'chess')}
     </div>
     <aside class="supplies panel">
       ${heading('每日补给', '<small>零点刷新</small>')}

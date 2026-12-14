@@ -176,9 +176,9 @@ export class DeploymentCoach {
     this.queued=false;
     this.grid.hidden=this.prompt.hidden=true;
     if(!this.first)return;
-    this.sim.store.recordDeployment();
+    const commander = this.sim.finishPlacementLesson();
     this.arrow=false;
-    if(++this.step===2) return this.destroy();
+    if(++this.step===2) { this.destroy(); return commander; }
     this.anchor={x,z};
     this.plan();
   }
@@ -197,7 +197,7 @@ export class DeploymentCoach {
     this.host.classList.remove('drop-help');
     this.prompt.hidden=this.grid.hidden=true;
   }
-  update(chosen:number, dragging:boolean) {
+  update(chosen:number, dragging:boolean, rescueActive=false) {
     const s=this.sim, t=s.elapsed;
     if(this.first && !dragging) {
       if(t>=this.nextHint)this.nudged=true;
@@ -252,6 +252,7 @@ export class DeploymentCoach {
     }
     if(!text && s.mode==='campaign' && s.stage===2 && t<5 && chosen<0)
       text=s.factions[0]==='horde'?'城防怕攻城 · 让爆破工兵跟上前排':'城防怕攻城 · 让铁炉破城兵跟上前排';
+    if (rescueActive && this.queued) text='';
     const denied=chosen>=0 && t<this.zoneUntil;
     if(denied)text=this.zoneHint;
     this.prompt.classList.toggle('blocked-note',denied);

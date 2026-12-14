@@ -22,13 +22,23 @@ export function rivalMode(title: string, subtitle: string, badge: string, rival?
 
 export function bountyLauncher(s: PlayerStore) {
   const { rule, rival, stars: count, tomorrow } = dailyBounty(s);
+  const next = TIERS[count];
+  const remaining = TIERS.slice(count).reduce((sum, tier) => ({
+    red:sum.red+tier.red, cards:sum.cards+tier.cards, talents:sum.talents+tier.talents,
+  }), {red:0,cards:0,talents:0});
   return button('bounties', `
     ${seal(rival)}
     <span class="bounty-copy">
-      <strong>${count === TIERS.length ? '今日悬赏已制服' : '每日宿敌悬赏'} ${stars(count)}</strong>
+      <strong>每日宿敌悬赏 ${stars(count)}</strong>
       <span>${rule.name} · ${leader(rival)}</span>
-      <small>明日零点　<span>${tomorrow.rule.name} · ${leader(tomorrow.rival)}</span></small>
-    </span><span class="bounty-open" aria-hidden="true">›</span>`, 'bounty-launch');
+    </span>
+    <span class="bounty-open">${next?'挑战':'切磋'} ›</span>
+    <span class="bounty-pay">
+      ${next ? `<b>今日可领 · 红卡碎片 +${remaining.red} · 上阵碎片 +${remaining.cards} · 天赋 +${remaining.talents}</b>
+        <span>当前${next.name}阶 · 首通领红卡碎片 +${next.red} · 天赋 +${next.talents}</span>`
+        : '<b>✓ 今日三阶悬赏已全通 · 明日零点轮换</b>'}
+      <small>明日零点　${tomorrow.rule.name} · ${leader(tomorrow.rival)}</small>
+    </span>`, 'bounty-launch');
 }
 
 type Schedule = ReturnType<typeof dailyBounty>;
@@ -42,6 +52,10 @@ function forecast(today: Schedule, rolled = false) {
 export function bountyPanel(s: PlayerStore): string {
   const today = dailyBounty(s);
   const { rival, stars: count, rule } = today;
+  const current = TIERS[count];
+  const challenge = current
+    ? `⚔️ 立即迎战 · ${current.name}阶 <span>首通领红卡碎片 +${current.red} · 天赋 +${current.talents}</span> ›`
+    : '⚔️ 再次切磋 · 传说阶 ›';
   return `<article class="bounty-board">
     <div class="bounty-header"><h2>每日宿敌悬赏</h2>${stars(count)}</div>
     <section class="bounty-command">
@@ -64,22 +78,38 @@ export function bountyPanel(s: PlayerStore): string {
           `${disabled(locked)} aria-label="${name} · ${label} · ${note}，红卡碎片 ${red}、上阵卡碎片 ${cards}、天赋点 ${talents}"`);
       }).join('')}
     </section>
+    ${button('bounty', challenge, 'primary bounty-fight', Math.min(count, TIERS.length-1))}
     ${forecast(today)}
   </article>`;
 }
 
+export function offerRecovery(r?: BattleSettlementReport) {
+  return !!r && !r.victory && r.reason !== '平局' && r.mode !== 'chess';
+}
+
+function fallbackTip(r: BattleSettlementReport) {
+  if (r.sigils) return '派地面部队抢占桥心。夺印后敌方同路守卫塔暂时停火，趁机跟上远程部队。';
+  if (r.rallies) return '先在同一路集结前排和射手，靠近桥头时再举起冲锋旗。';
+  if (r.mode === 'campaign' && r.stageNumber <= 2)
+    return '先下前排吸引火力，再跟上射手和统帅。敌军压境时，点穿云箭召唤四金援军，不耗圣水。';
+  if (r.mode === 'boss_raid') return '留足圣水等首领现身，前排接敌后用远程集火，趁另一路空虚派攻城兵推塔。';
+  return '守卫塔前放下前排拦截，后排集中火力。守住后，补上攻城兵一起过桥。';
+}
+
 export function rivalSettlement(r: BattleSettlementReport, store?: PlayerStore, available=0) {
   const { rival, bounty } = r;
-  const talent=rival && !r.victory && r.reason!=='平局' ? store?.affordableTalent : undefined;
-  const advice = rival && !r.victory ? `<div class="rival-advice">
-    <div class="rival-advice-head">${seal(rival)}<strong>破局建议 <span>· ${rival.name}</span></strong></div>
-    <p>${rival.tip}</p>
+  const talent=offerRecovery(r) ? store?.affordableTalent : undefined;
+  const firstTalent = talent && store?.data.firstStep==='talent' &&
+    r.mode==='campaign' && r.stageNumber===1 && talent.id===store.commander.id;
+  const advice = offerRecovery(r) ? `<div class="rival-advice">
+    <div class="rival-advice-head">${rival ? seal(rival) : ''}<strong>破局建议 ${rival ? `<span>· ${rival.name}</span>` : ''}</strong></div>
+    <p>${rival?.tip ?? fallbackTip(r)}</p>
     ${talent||available?`<div class="rival-power">
       ${talent?`<span>可点亮 · ${talent.name}　余 ${store!.data.talentPoints} 点</span>`:''}
       ${available?`<span class="forge-copy">${available} 张上阵卡可升级</span>`:''}
     </div>`:''}
     <div class="rival-links">
-      ${talent?button('rival-talents','去点亮天赋 ›','primary'):''}
+      ${talent?button(firstTalent?'guide-talents':'rival-talents','去点亮天赋 ›','primary'):''}
       ${available?button('forge-result','一键强化','primary rival-forge'):''}
       ${button('rival-deck','调整卡组 ›')}
     </div>

@@ -61,14 +61,19 @@ console.log('QA',out);
    const card=action('card',3);
    await card.tap();
    await page.waitForSelector('.fee-clock');
+   const selectedAt=(await state()).elapsed;
    assert.equal((await state()).towers[3].hp,1155);
    assert.equal(await page.locator('.drop-grid:visible').count(),1);
    await snap('charge');
-   await card.tap();
+   // This arm measures the standard post-placement lesson. The two misses
+   // in 15s path (including the full rescue lifetime) is in heroic-ui.cjs.
    await page.waitForSelector('.charged');
+   await card.tap();
    assert.equal((await state()).hand[3],h?136:244);
    await page.waitForSelector('.drop-help');
    await page.waitForSelector('.deploy-target.nudged');
+   // A double tap can pulse immediately, but hand_only requires 3s with no field input.
+   await page.waitForFunction(t=>window.__AZEROTH_DEBUG__.getState().battle.elapsed>=t,selectedAt+3.25);
    await snap('ready');
    const box=await field.boundingBox();
    const pos=v=>({x:box.width*.28,y:box.height*v});
@@ -80,6 +85,7 @@ console.log('QA',out);
    await field.tap({position:pos(.52)});
    assert.notEqual((await state()).hand[3],h?136:244);
    assert.equal(await page.locator('#field[data-deploy-step="2"]').count(),1);
+   await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle.energy>=2);
    await action('card',1).tap();
    await page.waitForSelector('.deploy-target.ready');
    await field.tap({position:pos(.66)});
@@ -88,6 +94,7 @@ console.log('QA',out);
    const startArrows=await arrows();
    await page.waitForSelector('.arrow-lesson');
    assert.equal(await page.locator('#arrow.learn-arrow').count(),1);
+   assert.equal(await page.locator('.arrow-rescue').count(),0);
    await snap('arrow-lesson');
    for(const [width,height] of [[320,568],[568,320],[844,390],[390,844]]){
     await page.setViewportSize({width,height});

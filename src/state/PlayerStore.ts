@@ -218,9 +218,10 @@ export class PlayerStore {
     return seed;
   }
   recordDeployment() {
-    if (this.data.deployTaught) return;
+    if (this.data.deployTaught) return false;
     this.data.deployTaught = ++this.data.deployCount >= 2;
     this.save();
+    return this.data.deployTaught;
   }
   save() {
     this.syncNeutrals();

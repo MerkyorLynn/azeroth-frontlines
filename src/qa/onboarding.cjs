@@ -189,10 +189,14 @@ async function run() {
       };
       await deploy(0, 1);
       await deploy(1, 1);
-      assert((await get()).battle.energy < 3);
+      const charged = (await get()).battle;
+      assert(charged.energy >= 6 && charged.energy < 7);
+      assert.equal(charged.hand[3], leader);
+      assert(await page.locator('.horn-call').isVisible());
+      assert(await page.locator('.hand .horn-ready[data-value="3"]').isVisible());
       await shot('advance');
       if (win) {
-        await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.energy >= 6,undefined,{timeout:20000});
+        assert.equal(await page.locator('.hand .horn-ready').count(),1);
         await click('card',3);
         await page.locator('#field').click({position:{x:100,y:375}});
         assert.notEqual((await get()).battle.hand[3],preview[3]);
@@ -203,6 +207,7 @@ async function run() {
         await page.locator('#field').click({ position: { x: 100, y: 375 } });
         assert.notEqual((await get()).battle.hand[2], preview[2]);
       }
+      if (win) assert.equal(await page.locator('.horn-ready,.horn-call').count(),0);
       assert.equal(await page.locator('.suggested,.deploy-target,#guide.coaching').count(), 0);
       await page.evaluate((win) => window.__AZEROTH_DEBUG__.forceSettleBattle(win), win);
       const result = await get();
