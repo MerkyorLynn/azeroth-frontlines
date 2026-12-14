@@ -33,6 +33,8 @@
     "qa:flow": "node src/qa/flow.cjs",
     "qa:night": "node src/qa/night.mjs",
     "qa:progression": "node src/qa/progression.cjs",
+    "qa:ultimate": "node src/qa/ultimate.cjs",
+    "qa:stress:ultimate": "node src/qa/stress.cjs --ultimate",
     "qa:epochs": "node src/qa/epochs.cjs",
     "qa:retina": "node src/qa/retina.cjs",
     "retina": "node tools/retina.mjs",

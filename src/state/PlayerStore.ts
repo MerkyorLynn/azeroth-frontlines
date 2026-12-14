@@ -445,6 +445,9 @@ export class PlayerStore {
   mask(id: number) {
     return id ? this.army.cards[id].mask : this.army.command;
   }
+  get upgradableInDeck() {
+    return this.deck.filter(id => this.upgradePlan(id, true)).length;
+  }
   upgradePlan(id:number, once=false) {
     const card=this.army.cards[id];
     if (!card?.owned) return;

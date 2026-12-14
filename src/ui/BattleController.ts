@@ -28,6 +28,7 @@ export class BattleController {
   private coach: DeploymentCoach;
   private chain = false;
   private cues: BattleCues;
+  private artScheduled = false;
   private suggested = -1;
   private openingLane = 0;
   private markers: HTMLElement[] = [];
@@ -478,6 +479,10 @@ export class BattleController {
       return;
     }
     this.field.render(now * 0.001, dt);
+    if (!this.artScheduled) {
+      this.artScheduled = true;
+      this.cues.afterFirstFrame();
+    }
     if (now > this.hudAt && this.sim.phase === 'combat') {
       this.hudAt = now + 140;
       if (this.aim) this.preview(this.aim);
@@ -491,6 +496,7 @@ export class BattleController {
     cancelAnimationFrame(this.frame);
     this.cancelDrag();
     this.input.abort();
+    this.cues.destroy();
     this.coach.destroy();
     this.clearReminder();
     if (this.arrowTip) this.clearArrowTip();
@@ -504,6 +510,7 @@ export class BattleController {
     if (this.arrowTip) this.clearArrowTip();
     cancelAnimationFrame(this.frame);
     this.input.abort();
+    this.cues.destroy();
     this.coach.destroy();
     this.cancelDrag();
     this.field?.dispose();

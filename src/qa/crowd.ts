@@ -1,3 +1,4 @@
+import { BattleCues } from '../ui/BattleCues';
 import { ARENAS } from '../data/arenas';
 import { loaded, loadArt } from '../data/sprites';
 import { CombatSim } from '../engine/CombatSim';
@@ -22,6 +23,9 @@ if (originCrowd) {
 }
 if (myths) for (const side of [0, 1] as const) sim.queues[side].splice(0, 8, ...squads[side].slice(0, 8));
 const field = new Battlefield3D(document.querySelector('#field')!, sim, new SymphonicAudioEngine(true, 0), () => {});
+const stage = document.querySelector<HTMLElement>('.cast-title');
+const cues = stage ? new BattleCues(sim, document.querySelector('#field')!, document.body) : null;
+let warming = true;
 const casts: Record<number, number> = {};
 const original = sim.onFx;
 sim.onFx = (e) => {
@@ -66,6 +70,8 @@ function frame(now: number) {
   last = now;
   sim.tick(dt);
   field.render(now * 0.001, dt);
+  if (warming) { cues?.afterFirstFrame(); warming = false; }
+  cues?.update('');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -75,21 +81,24 @@ Object.assign(window, {
     sim.arena = ARENAS[n];
     field.sync();
   },
-  measure: () =>
+  measure: (frames = 180) =>
     new Promise((resolve) => {
       const times: number[] = [];
-      let prior = 0,
+      let cutinFrames = 0, prior = 0,
         maxCalls = 0,
         minUnits = Infinity,
         minBatched = Infinity;
       function read(now: number) {
-        if (prior) times.push(now - prior);
+        if (prior) {
+          times.push(now - prior);
+          if (stage?.childElementCount) cutinFrames++;
+        }
         prior = now;
         const g = stats();
         maxCalls = Math.max(maxCalls, g.drawCalls);
         minUnits = Math.min(minUnits, sim.units.length);
         minBatched = Math.min(minBatched, g.motion.batched);
-        if (times.length < 180) requestAnimationFrame(read);
+        if (times.length < frames) requestAnimationFrame(read);
         else {
           const ms = times.reduce((a, b) => a + b);
           times.sort((a, b) => a - b);
@@ -97,7 +106,9 @@ Object.assign(window, {
             id: g.id,
             frames: times.length,
             fps: +((times.length * 1000) / ms).toFixed(2),
-            p99: +times[178].toFixed(2),
+            p99: +times[Math.ceil(.99 * frames) - 1].toFixed(2),
+            maxMs: +times[frames-1].toFixed(2),
+            cutinFrames,
             over25: times.filter((v) => v > 25).length,
             maxCalls,
             minUnits,

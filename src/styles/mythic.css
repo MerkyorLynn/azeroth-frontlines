@@ -248,107 +248,143 @@
 .map-label {
   position: relative;
 }
+/* The HUD is a stable anchor even while the battlefield shakes. */
+.battle-hud { position: relative }
+.cast-title, .cast-title * { pointer-events: none }
+.cast-title {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 5px);
+  left: 50%;
+  width: min(100vw, 630px);
+  margin-left: max(-50vw, -315px);
+  height: 0;
+}
 .myth-cue {
-  --spark: #b9e5ff;
+  --spark: #86eaff;
+  --shade: #164073;
+  --metal: #ffe3a0;
+  --slide: -1;
+  --face: 45%;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(43%, 212px);
+  height: clamp(58px, 7.8dvh, 68px);
+  isolation: isolate;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: #0e1a2a;
-  color: var(--spark);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  justify-content: flex-end;
   text-align: center;
-  z-index: 5;
+  white-space: nowrap;
+  color: var(--metal);
+  font-family: var(--serif);
+  text-shadow: 0 1px 3px #030711, 0 0 9px #030711;
 }
-.myth-cue[data-cast='136'] {
-  --spark: #ffaddd;
+.myth-cue.enemy { --slide: 1; --metal: #ff8170; left: auto; right: 0; justify-content: flex-start }
+.myth-cue[data-cast="136"] { --spark: #efb3ff; --shade: #631982 }
+.myth-cue[data-cast="144"] { --spark: #81ccff; --shade: #102c74 }
+.myth-cue[data-cast="145"] { --spark: #baff5e; --shade: #216411 }
+.myth-cue::before,.myth-cue::after,.cast-glint {
+  content: '';
+  position: absolute;
+  inset: 12% 0 3%;
+  clip-path: polygon(0 0,100% 0,94% 85%,88% 85%,85% 100%,0 100%);
+  background: linear-gradient(117deg, var(--shade),var(--spark) 34%,#fff6e1 48%,var(--metal) 68%,#975725 87%,var(--metal));
 }
-.myth-cue[data-cast='145'] {
-  --spark: #bcff6a;
+.myth-cue.enemy::before, .myth-cue.enemy::after, .enemy .cast-glint { transform: scaleX(-1) }
+.myth-cue::after {
+  inset: calc(12% + 1.5px) 2px calc(3% + 2px);
+  background: linear-gradient(118deg,var(--shade) 0 26%,#0c0f20 54%,#0a101d 82%,var(--shade));
+  z-index: -1;
 }
-.myth-cue .painted,
-.myth-cue small {
-  display: none;
+.myth-cue::before { z-index: -2 }
+.myth-cue .portrait.painted {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  height: 100%;
+  width: calc(var(--face) + 9%);
+  border-radius: 0;
+  aspect-ratio: auto;
+  box-shadow: none;
+  clip-path: polygon(0 0,100% 0,76% 100%,0 100%);
+  mask-image: linear-gradient(103deg,#000 58%,transparent 89%);
 }
-.myth-cue strong {
-  font: 700 12px/1.2 var(--serif);
+.myth-cue.enemy .portrait.painted { left:auto; right:0; transform:scaleX(-1) }
+.myth-cue .portrait.painted::before { background-position: 50% 18% }
+.myth-cue div { position:relative; width: calc(100% - var(--face) - 7%); margin: 3% 7% 0; z-index: 2 }
+.myth-cue small { display: block; font: 600 clamp(10px,2.7vw,12px)/1.45 var(--serif); color: var(--spark) }
+.myth-cue small b { color:var(--metal); font-size:.9em; padding-right:2px; border-right:1px solid currentColor }
+.myth-cue strong { display:block; font: 800 clamp(13px,3.8vw,18px)/1.36 var(--serif); color:#ffe5a0; letter-spacing:.055em }
+.myth-cue strong span { display: none }
+.cast-glint { background: none; overflow:hidden; z-index:1 }
+.cast-glint::before {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(116deg,transparent 34%,var(--spark) 49%,#fff 52%,transparent 58%);
+  opacity:0;
 }
-@media (min-aspect-ratio: 1/1) and (min-width: 790px) {
+@media (min-width:790px) and (min-aspect-ratio:1/1) {
   .myth-cue {
-    position: fixed;
-    inset: 26% auto auto 1.5vw;
-    width: min(24vw, 340px);
-    aspect-ratio: 0.83;
-    overflow: hidden;
-    mask-image: linear-gradient(174deg, transparent 0%, #000 12% 83%, transparent);
-    background: transparent;
-    display: grid;
-    justify-content: stretch;
-    align-items: end;
+    position:fixed; inset: 24% auto auto 1.5vw;
+    width: min(24vw, 340px, 44dvh);
+    height:auto; aspect-ratio:.83;
+    display:grid; justify-content:stretch; align-items:end;
   }
-  .myth-cue.enemy {
-    left: auto;
-    right: 1.5vw;
+  .myth-cue.enemy { right:1.5vw; left:auto; justify-content:stretch }
+  .myth-cue::before, .myth-cue::after, .cast-glint {
+    inset: 0; clip-path: polygon(0 8%,95% 0,100% 74%,88% 96%,10% 100%,0 88%);
   }
+  .myth-cue::after { inset: 2px }
   .myth-cue .portrait.painted {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto;
-    position: absolute;
-    display: block;
-    border-radius: 0;
-    mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent);
+    width:100%; inset:0;
+    clip-path:polygon(0 0,97% 0,100% 68%,87% 95%,12% 99%,0 88%);
+    mask-image:linear-gradient(174deg,transparent 0%,#000 9% 65%,transparent 95%);
   }
-  .myth-cue .portrait.painted::before {
-    background-position: 50% 8%;
-  }
+  .myth-cue .portrait.painted::before { background-position:50% 8% }
   .myth-cue div {
-    position: relative;
-    padding: 28% 0 17%;
-    background: linear-gradient(transparent, #080e1cf5 62%);
-    text-shadow: 0 1px 6px #000;
+    width:100%; margin:0;
+    padding:17% 0 11%;
+    background:linear-gradient(transparent,#070913ed 46%,#070913fa 82%,transparent);
+    clip-path:polygon(0 0,100% 0,100% 87%,51% 100%,0 90%);
   }
-  .myth-cue strong {
-    font-size: clamp(20px, 2.3vw, 35px);
-    letter-spacing: 0.09em;
+  .myth-cue div::after {
+    content:'';display:block;margin:4% auto 0;width:80%;height:2px;
+    background:linear-gradient(90deg,transparent,var(--metal),white,var(--metal),transparent);
   }
-  .myth-cue small {
-    display: block;
-    color: white;
-    font-size: 14px;
-    letter-spacing: 0.08em;
-    margin-bottom: 0.35em;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .river-sigil::before {
-    animation: sigil-orbit 7s linear infinite;
-  }
-  .myth-cue {
-    animation: cast-light 1.9s ease-out both;
+  .myth-cue strong { font-size:clamp(16px,2.16vw,31px);letter-spacing:.03em }
+  .myth-cue strong span { display:inline }
+  .myth-cue small { font-size:clamp(12px,1.25vw,17px);letter-spacing:.17em;margin-bottom:2% }
+  .cast-glint::after {
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(ellipse at 45% 80%,transparent 48%,#05061257),
+      radial-gradient(circle at 10% 71%,#fffa 0 1px,transparent 2px) 0 0/46px 61px,
+      radial-gradient(circle,var(--spark) 0 1px,transparent 3px) 0 0/63px 91px;
+    mask-image:linear-gradient(90deg,black,transparent 35% 65%,black);
   }
 }
-@keyframes sigil-orbit {
-  to {
-    transform: rotate(405deg);
-  }
+@media (prefers-reduced-motion:no-preference) {
+  .river-sigil::before { animation:sigil-orbit 7s linear infinite }
+  .myth-cue { animation:cast-in 1.42s both; will-change:transform,opacity }
+  .cast-glint::before { animation:cast-sheen .87s .16s both }
+  .cast-glint::after { animation:cast-dust 1.42s ease-out both }
 }
-@keyframes cast-light {
-  0% {
-    opacity: 0;
-    transform: translateY(6%);
-  }
-  12%,
-  68% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-2%);
-  }
+@keyframes sigil-orbit { to { transform:rotate(405deg) } }
+@keyframes cast-in {
+  0% {opacity:0;transform:translate3d(calc(100% * var(--slide)),0,0);animation-timing-function:cubic-bezier(.1,.7,.2,1)}
+  10.56% {opacity:1;transform:translate3d(0,0,0)}
+  84.51% {opacity:1;transform:translate3d(calc(-1.7% * var(--slide)),0,0);animation-timing-function:ease-in}
+  100% {opacity:0;transform:translate3d(calc(22% * var(--slide)),0,0)}
+}
+@keyframes cast-sheen {
+  0% {opacity:0;transform:translate3d(-83%,0,0)}
+  30% {opacity:.43}
+  100% {opacity:0;transform:translate3d(96%,0,0)}
+}
+@keyframes cast-dust {
+  from { opacity:0; transform:translate3d(-2%,8%,0) }
+  55% { opacity:.86 }
+  to { opacity:0; transform:translate3d(4%,-9%,0) }
 }
 @media (max-width: 360px) {
   .director .study-controls button[data-study] {

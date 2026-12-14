@@ -2,7 +2,7 @@ import { Actor, type CombatSim, type Effect } from '../engine/CombatSim';
 import { SIGILS } from '../engine/Sigils';
 import { UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
-import { art } from './Epoch';
+import { art, myths } from './Epoch';
 
 const glyphs = {
   spring: 'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0C19 10 14 6 12 2Z M8 15Q8 18 11 19',
@@ -13,7 +13,11 @@ const glyphs = {
 export class BattleCues {
   private seals: HTMLElement[] = [];
   private stage: HTMLElement;
-  private lastCast = -10;
+  private readonly shown = [-10, -10];
+  private readonly panels: (HTMLElement | null)[] = [null, null];
+  private readonly images = new Map<number, HTMLImageElement>();
+  private preheat = 0;
+  private disposed = false;
   private previous = '';
   constructor(
     private sim: CombatSim,
@@ -35,21 +39,61 @@ export class BattleCues {
       if (e.signature) this.cast(e);
     };
   }
+  private painting(id: number) {
+    return this.sim.store.data.origins.includes(id) ? art(id, true) : './assets/ui/ultimates/' + id + '.webp';
+  }
+  // Called after the first render submission. Let the compositor present it
+  // before requesting any art. Keep only the active roster decoded.
+  afterFirstFrame() {
+    this.preheat = requestAnimationFrame(() => {
+      if (this.disposed) return;
+      for (const id of myths) {
+        if (!this.sim.queues[0].includes(id) && !this.sim.queues[1].includes(id)) continue;
+        const image = new Image();
+        image.decoding = 'async';
+        image.fetchPriority = 'low';
+        image.src = this.painting(id);
+        this.images.set(id, image);
+        void image.decode().catch(() => {
+          if (!this.disposed && !image.naturalWidth) {
+            image.src = art(id, false);
+            void image.decode().catch(() => {});
+          }
+        });
+      }
+    });
+  }
+  destroy() {
+    this.disposed = true;
+    cancelAnimationFrame(this.preheat);
+    this.images.clear();
+    this.stage.replaceChildren();
+  }
   private cast(e: Effect) {
     const id = e.signature!;
-    if (UNITS[id].rarity !== 5 || this.sim.elapsed - this.lastCast < 2.4) return;
-    this.lastCast = this.sim.elapsed;
-    const enemy = e.from instanceof Actor && e.from.side === 1;
-    const painting = new URL(art(id, this.sim.store.data.origins.includes(id)), document.baseURI);
-    this.stage.innerHTML = `<aside class="myth-cue ${enemy ? 'enemy' : 'ally'}" data-cast="${id}">
-      <i aria-hidden="true" class="portrait painted q5" data-portrait="${id}" style="--painting:url('${painting.href}')"></i>
-      <div><small>${enemy ? '敌方' : '我方'} · ${UNITS[id].name}</small>
-      <strong>${SKILLS[id].name}</strong></div></aside>`;
+    if (this.disposed || UNITS[id].rarity !== 5) return;
+    const side = e.from instanceof Actor && e.from.side === 1 ? 1 : 0;
+    if (this.sim.elapsed - this.shown[side] < 1.42) return;
+    this.shown[side] = this.sim.elapsed;
+    const painting = this.images.get(id)?.src ?? new URL(this.painting(id), document.baseURI).href;
+    const name = UNITS[id].name.split('·').pop();
+    const skill = SKILLS[id].name;
+    this.panels[side]?.remove();
+    this.stage.insertAdjacentHTML('beforeend', `<aside class="myth-cue ${side ? 'enemy' : 'ally'}" data-cast="${id}">
+      <i aria-hidden="true" class="portrait painted q5" data-portrait="${id}" style="--painting:url('${painting}')"></i>
+      <i aria-hidden="true" class="cast-glint"></i>
+      <div><small><b>${side ? '敌' : '我'}</b> ${name}</small><strong>${skill.replace(/.*·/, part => '<span>'+part+'</span>')}</strong></div></aside>`);
+    this.panels[side] = this.stage.lastElementChild as HTMLElement;
   }
   update(hint: string) {
     const s = this.sim,
       event = s.sigils;
-    if (this.stage.childElementCount && s.elapsed - this.lastCast > 1.95) this.stage.replaceChildren();
+    for (let i=0; i<2; i++) {
+      if (this.panels[i] && s.elapsed - this.shown[i] >= 1.42) {
+        this.panels[i]?.remove();
+        this.panels[i] = null;
+      }
+    }
     if (!event) return hint;
     const active = event.active(s.elapsed),
       next = event.next;

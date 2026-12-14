@@ -13,6 +13,7 @@ const H = WIDTH * 1.5,
   tilt = Math.acos(H / DEPTH),
   C = Math.cos(tilt),
   S = Math.sin(tilt);
+const gait3 = [0, 1, 2, 1], gait9 = [0, 3, 0, 8], gait6 = [0, 1, 0, 5];
 const pool = <A>(n: number, fn: () => A) => Array.from({ length: n }, fn);
 function gradient() {
   const c = document.createElement('canvas');
@@ -64,11 +65,26 @@ export class Battlefield3D {
     this.scene.add(m);
     return m;
   }
+  // One batch per facing plus an independent row for friendly ruins, which
+  // use the south-facing sheet. Reuse Atlas's half-texel inset at every size.
+  private towerBatch(order: number) {
+    const mesh = this.batch(order);
+    const rect = new T.InstancedBufferAttribute(new Float32Array(3 * 4), 4);
+    mesh.geometry = new T.PlaneGeometry();
+    mesh.geometry.setAttribute('tile', rect);
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.vertexShader = 'attribute vec4 tile;\n' + shader.vertexShader.replace(
+        '#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = mix(tile.xy,tile.zw,uv);',
+      );
+    };
+    return { mesh, rect };
+  }
+  private readonly forts = [this.towerBatch(4.2), this.towerBatch(3.8), this.towerBatch(4.19)];
   private shadows = this.batch(1, this.soft);
   private glows = this.batch(2, this.soft);
   private tracks = this.batch(6);
   private bars = this.batch(7);
-  private batches = [this.shadows, this.glows, this.tracks, this.bars];
+  private batches = [this.shadows, this.glows, this.tracks, this.bars, ...this.forts.map(f => f.mesh)];
   private bodies = pool(48, () => this.quad(4, this.soft));
   private effects: CombatEffects;
   private pointer = this.quad(3, null, this.ring);
@@ -202,9 +218,9 @@ export class Battlefield3D {
       } else if (a.moving) {
         const stepIdx = Math.floor(a.stride);
         if (walkCols === 4) frame = stepIdx % 4;
-        else if (walkCols === 3) frame = [0, 1, 2, 1][stepIdx % 4];
-        else if (sheet.cols === 9) frame = [0, 3, 0, 8][stepIdx % 4];
-        else if (sheet.cols === 6) frame = [0, 1, 0, 5][stepIdx % 4];
+        else if (walkCols === 3) frame = gait3[stepIdx % 4];
+        else if (sheet.cols === 9) frame = gait9[stepIdx % 4];
+        else if (sheet.cols === 6) frame = gait6[stepIdx % 4];
         else frame = 0;
       }
       if (!animated) cell = this.atlas.get(sheet.name, row * sheet.cols + frame);
@@ -339,7 +355,16 @@ export class Battlefield3D {
     m.scale.set(flip * w * sx, w * sy, 1);
     m.position.set(a.x + offX, 0, a.z + offZ);
     m.translateY(alt + w * sy * (u ? (animated ? 78.5 / 192 : 0.38) : a.hp ? 0.255 : 0.18));
-    if (u && this.troops.append(a, m, m.material.opacity)) m.visible = false;
+    if (!u && cell) {
+      const { mesh, rect } = this.forts[a.side === 0 && a.hp <= 0 ? 2 : a.side];
+      const slot = mesh.count++, uv = cell.geometry.attributes.uv;
+      rect.setXYZW(slot,uv.getX(2),uv.getY(2),uv.getX(1),uv.getY(1));
+      mesh.material.map = cell.texture;
+      m.updateMatrix();
+      mesh.setMatrixAt(slot,m.matrix);
+      mesh.setColorAt(slot,m.material.color);
+      m.visible = false;
+    } else if (u && this.troops.append(a, m, m.material.opacity)) m.visible = false;
     m.renderOrder = 4 + (a.z + offZ) * 0.02 + (a.isFlying ? 0.67 : 0);
   }
   private departures(dt: number) {
@@ -375,6 +400,10 @@ export class Battlefield3D {
     for (const batch of this.batches) batch.count = 0;
     let index = 0;
     for (const a of this.sim.towers) this.body(a, index++, t);
+    for (const fort of this.forts) {
+      fort.mesh.visible = fort.mesh.count > 0;
+      if (fort.mesh.visible) fort.rect.needsUpdate = true;
+    }
     this.troops.begin();
     this.departures(dt);
     this.sorted.length = 0;
@@ -422,6 +451,7 @@ export class Battlefield3D {
     this.troops.dispose();
     this.effects.dispose();
     this.atlas.dispose();
+    for (const fort of this.forts) fort.mesh.geometry.dispose();
     for (const o of this.scene.children)
       if (o instanceof T.Mesh && o.material instanceof T.MeshBasicMaterial) {
         o.material.dispose();

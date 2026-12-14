@@ -22,7 +22,8 @@ export function battleView(s: CombatSim) {
   return `<main class="duel">
     <img class="backdrop" alt="" src="${skyline(ARENAS.indexOf(s.arena))}">
     <div class="battle-hud">
-      ${button('exit', '认输')}<div class="map-label"><span class="cast-title" aria-live="polite"></span><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : s.title}</small></div>
+      <span class="cast-title" aria-live="polite"></span>
+      ${button('exit', '认输')}<div class="map-label"><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : s.title}</small></div>
       <div class="score">${relic(1)}<b id="crowns">0 – 0</b></div><strong id="timer">02:00</strong>
     </div>
     <div id="field"></div>
@@ -75,22 +76,22 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
   const drops = rewardDrops(r, store);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome"><div class="outcome-scroll" tabindex="0" role="region" aria-label="对战结算">
-    <div class="outcome-overview"><div class="outcome-summary">
+    <div class="outcome-overview${r.rapidOffer && available ? ' double-offer' : ''}"><div class="outcome-summary">
     ${relic(r.victory ? 1 : FACTION_THEMES[r.playerFaction].shield)}
     <h2>${r.reason === '平局' ? '平局' : r.victory ? '胜利' : '落败'}　${r.crowns.join(' – ')}</h2>
     <p>${r.stageTitle} · ${r.reason} · ${formatTime(r.durationSec)}</p>
     ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
     ${income(r.rewards)}</div>
-    ${r.rapidOffer ? `<aside class="pace-invite">
-      <div><strong>试试疾速战役</strong><small>6.5 费开局 · 2 秒回 1 费</small></div>
-      ${button('try-rapid', r.victory ? '疾速打下一关 ›' : '疾速重试 ›', '', r.rapidOffer)}
-    </aside>` : ''}
     ${lesson}
     ${available ? `<aside class="promotion">
       <strong>✦ 军团可晋升 · ${available} 张上阵卡可强化</strong>
       ${button('forge-result','一键强化上阵卡','primary')}
       ${button('tab','查看卡组','review-deck','deck')}
+    </aside>` : ''}
+    ${r.rapidOffer ? `<aside class="pace-invite">
+      <div><strong>试试疾速战役</strong><small>6.5 费开局 · 2 秒回 1 费</small></div>
+      ${button('try-rapid', r.victory ? '疾速打下一关 ›' : '疾速重试 ›', '', r.rapidOffer)}
     </aside>` : ''}</div>
     <details><summary>碎片明细 (${drops.length})</summary><div class="drops-grid">${drops.join('')}</div></details>
     ${

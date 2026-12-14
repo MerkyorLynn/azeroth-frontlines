@@ -43,6 +43,8 @@ export const factionButtons = (s: PlayerStore) => {
   );
 };
 export function shell(s: PlayerStore, tab: Tab, body: string) {
+  const count = s.upgradableInDeck;
+  const mark = count >= 2 ? '<span class="deck-ready">可升 ' + count + '</span>' : '';
   const d = s.data,
     labels = ['对战', '卡组', '天赋树', '荣誉商店', '战绩'];
   return `<div class="home">
@@ -51,5 +53,5 @@ export function shell(s: PlayerStore, tab: Tab, body: string) {
       <div class="wallet"><span>${relic(7)}<small>竞技点</small>${d.arenaPoints}</span>
       <span>${relic(4)}<small>天赋点</small>${d.talentPoints}</span></div>${muteButton(s)}</header>
     <main class="page"><div class="content ${tab}">${body}</div></main>
-    <nav>${tabs.map((id, i) => button('tab', relic([6, s.theme.shield, 4, 7, 5][i]) + '<b>' + labels[i] + '</b>', tab === id ? 'current' : '', id, 'aria-current="' + (id === tab ? 'page' : 'false') + '"')).join('')}</nav></div>`;
+    <nav>${tabs.map((id, i) => button('tab', relic([6, s.theme.shield, 4, 7, 5][i]) + '<b>' + labels[i] + '</b>' + (id === 'deck' ? mark : ''), tab === id ? 'current' : '', id, 'aria-current="' + (id === tab ? 'page' : 'false') + '"')).join('')}</nav></div>`;
 }

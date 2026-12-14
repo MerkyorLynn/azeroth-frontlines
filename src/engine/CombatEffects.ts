@@ -88,6 +88,45 @@ export class CombatEffects {
           float edge=max(1.-smoothstep(.0,.09,d),smoothstep(.41,.5,rib));
           alpha=smoothstep(-.03,.01,d)*smoothstep(.06,.35,u)*(1.-smoothstep(.95,1.,u))*(.61+.37*edge);
           col=mix(ink*.084,ink,edge);
+        } else if(vShape.x>14.5) {
+          // Column, rim and arcing motes in one billboard; xy.y runs from base to sky.
+          float y=xy.y*.5+.5;
+          float u=abs(xy.x);
+          float core=1.-smoothstep(.014,.075,u);
+          float edge=1.-smoothstep(.006,.025,abs(u-.14-y*y*.45));
+          float rays=pow(max(0.,cos(xy.x*55.+y*2.+vShape.z)),12.);
+          float beam=core+edge*.61+(.68+.19*rays)*(1.-smoothstep(0.,.53,u));
+          alpha=beam*smoothstep(0.,.04,y)*(1.-smoothstep(.24,1.,y));
+          col=mix(ink,vec3(1.,1.,.93),core);
+        } else if(vShape.x>13.5) {
+          // Dark feathered contrail edged with violet fire. Tip at +X.
+          float k=xy.x*.5+.5;
+          float v=abs(xy.y-.12*sin(10.*k+vShape.z)*(1.-k));
+          float barb=fract(k*7.+v*.82-vShape.z*.2);
+          float band=.28+.35*barb*(1.-k);
+          float silhouette=max(band,.92*smoothstep(.67,.69,k))*(1.-smoothstep(.66,1.,k));
+          float edge=1.-smoothstep(.015,.12,abs(v-silhouette));
+          alpha=((1.-smoothstep(silhouette,silhouette+.07,v))+.55*edge)*smoothstep(.0,.47,k);
+          col=mix(vec3(.012,.002,.035),ink,edge);
+          col+=vec3(.64,.18,.74)*(1.-smoothstep(.005,.055,v))*k;
+        } else if(vShape.x>12.5) {
+          // Two discrete hot cores, with a shared translucent plasma corona.
+          float u=xy.x*.5+.5;
+          float d=abs(abs(xy.y)-(.13+.23*u));
+          float core=1.-smoothstep(.027,.102,d);
+          float halo=1.-smoothstep(.015,.48,d);
+          float ripple=.86+.14*cos(41.*u-vShape.z);
+          alpha=(core+.87*halo*ripple)*smoothstep(.0,.05,u)*(1.-smoothstep(.91,1.,u));
+          col=mix(ink,vec3(.94,1.,.87),core);
+        } else if(vShape.x>11.5) {
+          // Broken radial fissures on the floor, with tapered, offset forks.
+          float a=atan(xy.y,xy.x);
+          float u=fract(a*1.7507044+.5+.045*sin(a*9.)+.054*sin(27.*r+vShape.z))-.5;
+          float fissure=min(abs(u),abs(abs(u)-.31*abs(r-.57))+.009);
+          float cut=(1.-smoothstep(.003,.052-.036*min(1.,r),fissure))*smoothstep(.12,.36,r);
+          float runes=(1.-smoothstep(.0,.025,abs(r-.735-.043*sin(a*11.))))*step(.27,cos(33.*a));
+          alpha=(cut+.81*runes+.34*max(0.,1.-r))*(1.-smoothstep(.62,1.,r));
+          col=mix(ink,vec3(1.),.63*cut);
         } else if(vShape.x>=10.5) {
           float a=atan(xy.y,xy.x)+vShape.z;
           float theta=abs(mod(a+.392699, .785398)-.392699);
@@ -134,7 +173,7 @@ export class CombatEffects {
     ice: false,
     zap: false,
   }));
-  private bursts = pool(24, () => ({ id: 0, age: 2, x: 0, z: 0, dx: 0, dz: 0, h: 0, dh: 0 }));
+  private bursts = pool(24, () => ({ id: 0, age: 2, x: 0, z: 0, dx: 0, dz: 0, h: 0, dh: 0, caster: null as Actor | null }));
   private cursor = 0;
   private shake = 0;
   private footprints = new WeakMap<Actor, number>();
@@ -205,6 +244,7 @@ export class CombatEffects {
       if (this.motion.matches) {
         const q = this.bursts[this.cursor++ % this.bursts.length];
         q.id = e.signature ?? 0;
+        q.caster = q.id === 144 && a instanceof Actor ? a : null;
         q.age = 0;
         q.x = a.x;
         q.z = a.z;
@@ -256,7 +296,7 @@ export class CombatEffects {
     phase = 0,
     alt = 0,
   ) {
-    const behind = shape === 9 || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
+    const behind = shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
     const target = behind ? this.floor : this.mesh;
     if (target.count >= target.instanceMatrix.count || opacity <= 0) return;
     const slot = target.count++,
@@ -282,6 +322,11 @@ export class CombatEffects {
       const arc = p.zap ? 0 : p.size > 0.6 ? 2.15 : p.flare ? 0.4 : 0.59;
       const h = p.h + p.dh * t + 4 * arc * t * (1 - t);
       const heading = Math.atan2(p.dh - p.dz * this.C + 4 * arc * (1 - 2 * t), p.dx);
+      if (p.flare && this.motion.matches && t < 1) {
+        const strength = Math.min(1, t * 13, (1 - t) * 2);
+        this.draw(p.x, p.z, 3.1, 7.6, 0xffbc36, strength, 15, 0, t * 9, 3.78);
+        this.draw(p.x, p.z, 3.8, 1.7, 0xffde67, strength, 8, 0, 0, 2.26);
+      }
       if (t < 1) {
         if (p.zap) {
           let x0 = p.x,
@@ -380,7 +425,10 @@ export class CombatEffects {
   private spells(dt: number) {
     this.shake = Math.max(0, this.shake - dt * 0.52);
     for (const q of this.bursts) {
-      if (q.age > (q.id === 244 ? 1.47 : 1.12)) continue;
+      if (q.age > (q.id === 244 ? 1.47 : 1.12)) {
+        q.caster = null;
+        continue;
+      }
       q.age += dt;
       const t = q.age,
         x = q.x + q.dx,
@@ -448,7 +496,24 @@ export class CombatEffects {
         continue;
       }
       const tint=this.accent(q.id);
-      if(tint){this.originCast(q.id,t,x,z,q.x,q.z,q.h,tint);continue}
+      if (q.id === 144 && q.caster && q.caster.hp > 0) {
+        const strength = Math.min(1, t * 12, (1.1 - t) * 2.8);
+        const u = q.caster.x, v = q.caster.z;
+        this.draw(u,v,5.4,5.4*this.C,tint || 0x45bfff,.92*strength,12,0,.4);
+        this.draw(u,v,4.76,4.76*this.C,tint || 0x70dfff,.83*strength,11,0,-t*.85);
+        if (t < .7) {
+          const wind = Math.atan2(-q.dz*this.C,q.dx) - 1.71 + t * 3.85;
+          const flash = Math.sin(t * Math.PI/.7);
+          this.draw(u,v,5.75,2.46,tint || 0x238aff,.78*flash,7,wind-.21,0,q.h);
+          this.draw(u,v,5.48,2.21,tint || 0xb5faff,flash,7,wind,0,q.h);
+        }
+      }
+      if (q.id === 244) {
+        const e = Math.min(1, t*8, (1.46-t)*2.5);
+        this.draw(x,z,6.82,6.82*this.C,tint || 0x48acff,.8*e,11,0,-t*.93);
+      }
+      if (tint) this.originCast(q.id,t,x,z,q.x,q.z,q.h,tint);
+      if (tint && q.id !== 145 && q.id !== 136) continue;
       if(!q.id && t<.74){
         const r=1+t*9;
         this.draw(x,z,r,r*this.C,0xffc17a,(1-t/.74)*.95,1,0,t*7);
@@ -459,7 +524,7 @@ export class CombatEffects {
           radius = rain ? 3 : 1.48;
         const opacity = Math.min(1, t * 8, Math.max(0, ((rain ? 1.46 : 1.08) - t) * 2.2));
         if (rain) this.draw(x, z, 6.25, 6.25 * this.C, 0x96eaff, opacity * 0.8, 6, 0, t * 0.66);
-        else this.draw(q.x, q.z, 3.98, 1.8, 0x79eaff, opacity, 7, -0.52 + t * 3, 0, q.h);
+
         this.draw(x, z, radius * 2, radius * 1.66, 0x65e6ff, opacity * 0.3, 4);
         this.draw(x, z, radius * 2, radius * 1.64, 0x7dfaff, opacity * 0.63, 1, 0, t * 3);
         for (let i = 0; i < 18; i++) {
@@ -473,6 +538,11 @@ export class CombatEffects {
           const top = rain ? 4.7 * (1 - k * k) : Math.sin(Math.PI * k) * 1.35;
           const px = x + r * Math.cos(a) + (rain ? 0.92 * (1 - k * k) : 0);
           const pz = z + r * Math.sin(a);
+          if (rain && k < 1) {
+            this.draw(px+.24,pz,.19,2.32,0x65cdff,fade*.62,2,-.21,0,top+1.49);
+          } else if (h > 1 && i%2 === 0) {
+            this.draw(px,pz,.84,.76,0xc4fbff,fade,8,a,0,.19);
+          }
           this.draw(px, pz, 0.36, 1.24, 0x47acff, fade, 2, rain ? -0.21 : -0.36 * Math.cos(a), 0, top + 0.42);
           this.draw(px, pz, 0.13, 0.93, 0xe5fcff, fade, 2, rain ? -0.21 : -0.36 * Math.cos(a), 0, top + 0.42);
         }
@@ -481,47 +551,42 @@ export class CombatEffects {
           h = q.dh - q.dz * this.C,
           angle = Math.atan2(h, q.dx);
         const length = Math.hypot(h, q.dx);
-        if (volley && t > 0.24) {
-          const k = clamp((t - 0.24) / 0.79, 0, 1);
-          this.draw(x, z, 4.7, 4.7 * this.C, 0xb75eff, (1 - k) * 0.68, 1, 0, t * 12);
-          this.draw(x, z, 2.26, 2.26, 0xf996ff, Math.sin(Math.PI * k), 10, 0, 0, q.h + q.dh + 0.26);
-        }
-        if (!volley)
-          for (let sign = -1; sign <= 1; sign += 2)
-            this.draw(q.x, q.z, 4.5, 2.3, 0x86ff56, 1 - t, 7, angle + sign * t * 5, 0, q.h);
-        if (t > 0.6) continue;
-        for (let i = -2; i <= 2; i++) {
-          const k = clamp((t - 0.08 - Math.abs(i) * 0.034) * 3.2, 0, 1);
-          const f = volley ? k : 0.5,
-            offset = volley ? i * 0.48 * Math.sin(k * 2.08) : i * 0.07;
-          const px = q.x + q.dx * f - Math.sin(angle) * offset,
-            pz = q.z + q.dz * f;
-          const alt = q.h + q.dh * f + Math.cos(angle) * offset;
-          const intensity = volley ? Math.sin(Math.PI * k) : Math.sin((Math.PI * t) / 0.6);
-          this.draw(
-            px,
-            pz,
-            volley ? 2.4 : length * 1.68,
-            0.39,
-            volley ? 0xad43ff : 0x56ff42,
-            intensity,
-            0,
-            angle,
-            0,
-            alt,
-          );
-          this.draw(
-            px,
-            pz,
-            volley ? 1.12 : length * 1.13,
-            0.105,
-            volley ? 0xffd1ff : 0xe2ff95,
-            intensity,
-            2,
-            angle,
-            0,
-            alt,
-          );
+        const hue = tint || (volley ? 0xbe48ff : 0x83ff1c);
+        if (volley) {
+          if (t > .21) {
+            const k = clamp((t-.21)/.87,0,1);
+            const d = 1.32 + 4.39 * Math.sqrt(k);
+            this.draw(x,z,d,d*this.C,hue,1-k,1,0,t*12);
+            this.draw(x,z,d*.74,d*.74*this.C,hue,.8*(1-k),11,0,-t*2);
+            if (!tint) this.draw(x,z,1.95,1.95,0xf996ff,Math.sin(Math.PI*k),10,0,0,q.h+q.dh+.26);
+          }
+          const k = clamp(t/.56,0,1);
+          const tip = Math.min(1.18,t*4.35);
+          const tail = Math.max(0,(k-.46)*2.1);
+          const f = (tip+tail)*.5;
+          const strength = Math.min(1,t*19,(1-k)*2.5);
+          this.draw(q.x+q.dx*f,q.z+q.dz*f,(tip-tail)*length+.45,.94,hue,strength,14,angle,t*14,q.h+q.dh*f);
+          for (let j=-1;j<=1;j+=2) {
+            const offset = j*.6*Math.sin(k*Math.PI);
+            this.draw(q.x+q.dx*f-Math.sin(angle)*offset,q.z+q.dz*f,2.22,.27,hue,strength*.83,2,angle,0,
+              q.h+q.dh*f+Math.cos(angle)*offset);
+          }
+        } else {
+          const fade = Math.min(1,t*10,(1.1-t)*2.4);
+          this.draw(x,z,4.26,4.26*this.C,hue,.86*fade,12,0,.16);
+          if (t >= .82) continue;
+          const power = Math.min(1,t*15,(.82-t)*4);
+          const reach = Math.max(length+.6,2.84)*Math.min(1,t*8);
+          const ax = Math.cos(angle), ay = Math.sin(angle);
+          const mid = reach*.5;
+          this.draw(q.x+ax*mid,q.z,reach,.82,hue,power,13,angle,t*20,q.h+.14+ay*mid);
+          this.draw(q.x+ax*reach,q.z,1.5,1.12,hue,power,8,angle,0,q.h+.14+ay*reach);
+          for (let j=0;j<3;j++) {
+            const step = (t*1.75-j*.094);
+            if (step < 0 || step >= 1) continue;
+            this.draw(q.x+q.dx*step,q.z+q.dz*step,2.9-j*.48,1.24,hue,power*(.88-.24*j),
+              7,angle-1.57,0,q.h+q.dh*step);
+          }
         }
       } else {
         for (let i = 0; i < 25; i++) {
@@ -622,7 +687,7 @@ export class CombatEffects {
             beat = Math.sin(t * 6);
           this.draw(a.x, a.z, 4.9, 2.16 + beat * 0.3, 0x8bff49, k * 0.88, 9, 0, 0, 1.95 + 0.18 * beat);
           this.draw(a.x, a.z, 3.72, 1.94, 0x97ff47, k * 0.88, 1, 0, t * 7);
-          for (const dir of [-1, 1])
+          for (let dir = -1; dir <= 1; dir += 2)
             this.draw(a.x + dir * 1.25, a.z, 1.86, 0.78, 0xc4ff60, k * 0.88, 7, dir * (1.02 + beat * 0.4), 0, 1.21);
         }
         if (a.summonName && a.age < 0.95) {
@@ -646,6 +711,13 @@ export class CombatEffects {
               );
             }
           }
+        }
+        if (a.arrowGuard && !a.summonName && a.age >= .26 && a.age < 1.04) {
+          const k = (a.age - .26) / .78, fade = 1 - k;
+          const d = 1 + 3.72 * (1 - fade * fade);
+          this.draw(a.x, a.z, d, d*this.C, 0xffb72d, fade, 1, 0, k*9);
+          this.draw(a.x, a.z, d*.83, d*this.C*.83, 0xffefaf, fade, 11, 0, -k);
+          this.draw(a.x, a.z, 1.34, 3.8, 0xffc444, fade*fade, 15, 0, k*13, 1.88);
         }
         if (a.age < 0.8) {
           const major = a.unit!.rarity >= 4,

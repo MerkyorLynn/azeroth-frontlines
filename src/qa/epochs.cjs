@@ -57,7 +57,7 @@ async function checkCastArt(page) {
   assert.equal(result.samples.length, 16);
   for (const s of result.samples) {
     assert(s.width === 340 && Math.abs(s.height - 410) < 1, JSON.stringify(s));
-    assert(s.pixels >= 680 && s.path.endsWith((s.origin ? '/epochs/' : '/ui/portraits/') + s.id + '.webp'), JSON.stringify(s));
+    assert(s.pixels >= 680 && s.path.endsWith((s.origin ? '/epochs/' : '/ui/ultimates/') + s.id + '.webp'), JSON.stringify(s));
   }
   console.log('PASS cast art, 16 hero/era/side combinations, partner badge and cleanup');
 }

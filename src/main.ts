@@ -199,9 +199,9 @@ const forgeOffered = new WeakSet<BattleSettlementReport>();
 const forged = new WeakSet<BattleSettlementReport>();
 function promotionCount(r: BattleSettlementReport) {
   const wins = data.horde.wins + data.alliance.wins;
-  if (!r.victory || forged.has(r) || wins < 2 || (r.rapidOffer && wins < 3) ||
+  if (!r.victory || forged.has(r) || wins < 2 ||
       (r.mode === 'campaign' && r.stageNumber === 1 && data.firstStep === 'talent')) return 0;
-  const count = store.deck.filter(id => store.upgradePlan(id)).length;
+  const count = store.upgradableInDeck;
   return count >= 2 ? count : 0;
 }
 function finish(r: BattleSettlementReport) {
