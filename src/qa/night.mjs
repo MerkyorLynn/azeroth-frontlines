@@ -132,9 +132,9 @@ for (const faction of ['horde', 'alliance'])
               s.army.cards[id].level = MAX_LEVEL;
             }
           }
-          const g = new CombatSim(s, { mode, stage, ...(mode === 'boss_raid' ? { bossId } : {}) });
+          const g = new CombatSim(s, { mode, stage, seed, ...(mode === 'boss_raid' ? { bossId } : {}) });
           assert.equal(g.bossId, bossId);
-          assert.equal(g.advanced, stage >= 21);
+          assert(g.advanced && g.enemy.counter);
           const deploy = g.deploy.bind(g);
           let receipts = 0,
             first = false,
@@ -197,6 +197,29 @@ for (const faction of ['horde', 'alliance'])
         }
 console.log('PASS real debits', { tested, paid, latest: max, rescues, full: stats });
 
+// Exercise one genuine emergency purchase, then disallow a second one.
+// At exactly 18 s a 2-cost rescue still leaves 15 s to earn the 6-cost commander.
+for (const f of ['alliance','horde']) {
+  const s=create();s.switchFaction(f);
+  const g=new CombatSim(s,{mode:'campaign',stage:5,seed:19});
+  g.queues[1]=f==='alliance'?[101,103,136,104,110,108,114,122]:[201,204,244,206,215,207,203,247];
+  const tower=g.towers[3];
+  tower.hp=tower.maxHp*.24;
+  const invader=g.spawn(0,s.deck[0],tower.x,tower.z+1);
+  g.elapsed=18;g.elixir[1]=2;
+  assert(g.reserveBoss([invader]));
+  assert(g.bossRescueUsed);
+  assert.equal(g.spent[1],2);
+  g.elixir[1]=2;
+  assert(g.reserveBoss([invader]));
+  assert.equal(g.spent[1],2);
+  g.elixir[1]=UNITS[g.bossId].elixirCost;
+  g.nextAI=19;
+  g.think();
+  assert.equal(g.bossSpawnAt,18);
+  assert.equal(g.elixir[1],0);
+}
+console.log('PASS emergency purchase cap, immediate funded deployment');
 for (const kind of ['talent','shards']) {
   const cost = kind === 'talent' ? 60 : 75;
   for (const balance of [0, cost-1, cost, cost*5-1, cost*5, cost*23+1]) {

@@ -65,7 +65,7 @@ function flow(i: number) {
   }
   return { id: sim.arena.id, offsets, river: river / 16, bridge: bridge / 16, bank: bank / 16 };
 }
-async function cast(reverse = false, steps = 46) {
+async function cast(reverse = false, steps?: number) {
   sim.arena = ARENAS[0];
   field.sync();
   await Promise.all(ids.flatMap((id) => [battleImage(id), velocityFor(id)]));
@@ -84,7 +84,10 @@ async function cast(reverse = false, steps = 46) {
   }
   sim.spawn(0, 144, 4.2, 2.1);
   sim.spawn(1, 145, 4.2, -2.1);
-  for (const a of sim.units) a.cd = 0.45;
+  // Stagger the two openers. Both heroes must use the real basic attack
+  // and charge sequence before this fixture can observe a signature.
+  const lead = reverse ? 244 : 136;
+  for (const a of sim.units) a.cd = a.unit!.id === (reverse ? 136 : 244) ? 1.25 : 0.45;
   frame(0);
   const effects = sim.onFx!;
   const signatures: number[] = [];
@@ -95,9 +98,15 @@ async function cast(reverse = false, steps = 46) {
 
   await new Promise((resolve) => requestAnimationFrame(resolve));
   for (let i = 0; i < 32; i++) frame(0);
-  for (let i = 0; i < steps; i++) {
+  // The video exporter explicitly requests zero ticks for its opening frame.
+  let firstCast = -1;
+  for (let i = 0; i < (steps ?? 300); i++) {
     sim.tick(1 / 60);
     frame(1 / 60);
+    if (steps === undefined && signatures.includes(lead)) {
+      if (firstCast < 0) firstCast = i;
+      if (i - firstCast >= 8 && (reverse || sim.units.some(a => a.unit!.id === 244 && a.silence > 0))) break;
+    }
   }
   sim.onFx = effects;
   return {

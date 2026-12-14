@@ -107,7 +107,7 @@ export class Battlefield3D {
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
     this.architecture = new Architecture(this.scene, sim);
-    this.effects = new CombatEffects(this.scene, tilt, C, this.architecture,sim.store.data.origins);
+    this.effects = new CombatEffects(this.scene, tilt, C, this.architecture,sim.store.data.origins,audio);
     this.host.append(this.renderer.domElement, ...this.towerHp, ...this.labels.elements);
     this.towerHp.forEach((el, i) => {
       const tower = sim.towers[i];

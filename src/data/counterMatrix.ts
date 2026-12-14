@@ -4,7 +4,7 @@ import { WarcraftArmorType, WarcraftAttackType } from '../types';
  * Authentic Warcraft III Attack × Armor Damage Multiplier Matrix:
  * - 普通 (normal): 140% vs 中甲, 100% vs 轻甲, 75% vs 重甲, 45% vs 城防
  * - 穿刺 (pierce): 150% vs 轻甲 (+减速压制), 100% vs 中甲, 70% vs 重甲, 30% vs 城防
- * - 魔法 (magic):  160% vs 重甲, 85% vs 中甲, 75% vs 轻甲 (+奥术扰乱), 30% vs 城防
+ * - 魔法 (magic):  135% vs 重甲, 85% vs 中甲, 75% vs 轻甲 (+奥术扰乱), 30% vs 城防
  * - 攻城 (siege):  185% vs 城防, 115% vs 中甲, 85% vs 重甲, 65% vs 轻甲
  */
 export const WARCRAFT_COUNTER_MATRIX: Record<WarcraftAttackType, Record<WarcraftArmorType, number>> = {
@@ -21,7 +21,7 @@ export const WARCRAFT_COUNTER_MATRIX: Record<WarcraftAttackType, Record<Warcraft
     fort: 0.30,
   },
   magic: {
-    heavy: 1.60,
+    heavy: 1.35,
     medium: 0.85,
     light: 0.75,
     fort: 0.30,
@@ -57,7 +57,7 @@ export const ATTACK_TYPE_META: Record<
     short: '魔法',
     icon: '🔮',
     color: '#60a5fa',
-    bestAgainst: '克制重甲 (160%)',
+    bestAgainst: '克制重甲 (135%)',
   },
   siege: {
     label: '攻城重炮',
@@ -91,7 +91,7 @@ export const ARMOR_TYPE_META: Record<
     short: '重甲',
     icon: '🛡',
     color: '#fbbf24',
-    desc: '大幅减免普攻与箭矢，惧怕魔法轰击(160%)',
+    desc: '大幅减免普攻与箭矢，惧怕魔法轰击(135%)',
   },
   fort: {
     label: '要塞城防甲',

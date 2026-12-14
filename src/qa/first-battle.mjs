@@ -24,8 +24,14 @@ for(const unlock of [true,false]) for(const faction of ['horde','alliance']){
   store.switchFaction(faction);
   for(const mode of ['campaign','practice','arena','boss_raid'])for(const stage of [1,2,3,4,5,21]){
     const sim=new CombatSim(store,{mode,stage,ai:false});
-    const hp=(mode==='campaign' && [0,1155,1470,1785][stage])||2100;
-    assert.deepEqual(sim.towers.map(t=>t.hp),[2100,2100,3600,hp,hp,3600]);
+    const hp=(mode==='campaign' && [0,1155,1470][stage])||2100;
+    const castle=!!(sim.enemy.command & 1), keep=!!(sim.enemy.command & 16);
+    assert.deepEqual(sim.towers.map(t=>t.hp),[2100,2100,3600,castle?2184:hp,castle?2184:hp,keep?3780:3600]);
+    if(mode==='campaign') {
+      assert.equal(sim.advanced,stage>=3);
+      assert.equal(sim.enemy.counter,stage>=5);
+      if(stage===3)assert.equal(sim.towers[3].hp,2100);
+    }
     assert(sim.towers.every(t=>t.hp===t.maxHp));
     assert.equal(sim.energy,5);
     assert.equal(sim.secondsToAfford(6),2.4);

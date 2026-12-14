@@ -61,6 +61,7 @@ for (const unit of Object.values(UNITS)) {
   const a = sim.spawn(0, id, 0, 4);
   a.mask |= 8;
   const foes = Array.from({ length: 5 }, (_, i) => dummy(sim, 1, 4 + i * 0.5, faction === 'horde' ? 204 : 103));
+  a.strikes=a.opener;a.skillCD=0;
   sim.strike(a, foes[0]);
   const guide = fieldGuide(id, a.mask, faction);
   assert(a.casting && a.skillCD > 0, 'cast ' + id);
@@ -116,6 +117,7 @@ function setup(id) {
   const late = dummy(s, 4.4, 4, 103),
     immune = dummy(s, 1, 4, 248),
     ally = dummy(s, 1, 5, 204, 0);
+  a.strikes=a.opener;a.skillCD=0;
   s.strike(a, b);
   assert.deepEqual(events, [244]);
   assert(b.stun > 0);
@@ -155,6 +157,7 @@ function setup(id) {
   const both = dummy(s, 1.5, 4),
     flank = dummy(s, 0, 5.85),
     far = dummy(s, 1, 7.53);
+  a.strikes=a.opener;a.skillCD=0;
   s.strike(a, b);
   assert.deepEqual(events, [136]);
   near(b.silence, 2.7);
@@ -170,6 +173,7 @@ function setup(id) {
 {
   const { s, a, b, events } = setup(144);
   a.hp *= 0.5;
+  a.strikes=a.opener;a.skillCD=0;
   s.strike(a, b);
   assert.deepEqual(events, [144]);
   near(a.hp, a.maxHp * 0.68);
@@ -194,6 +198,7 @@ function setup(id) {
   const { s, a, b, events } = setup(145);
   const air = dummy(s, 1.75, 4, 247);
   a.hp *= 0.5;
+  a.strikes=a.opener;a.skillCD=0;
   s.strike(a, b);
   assert.deepEqual(events, [145]);
   assert(!a.isFlying && air.hp < 4000 && a.demonTime > 0);
@@ -292,6 +297,10 @@ function setup(id) {
 // The tactical tier changes the opponent hand, timing and placement only.
 for (const faction of ['horde', 'alliance']) {
  const s = game(faction, { mode:'campaign',stage:21,ai:true });
+ // Isolate the tactical decision from the randomized draw. Separate roster
+ // tests exercise legal generation, opening permutations and actual escort rates.
+ const hand=faction==='alliance'?[127,101,108,103,104,110,136,144]:[225,201,207,204,206,215,244,144];
+ s.queues[1]=hand.slice();
  const initial=s.queues[1].slice();
  assert(s.advanced);
  s.elixir[1]=8;
@@ -308,6 +317,7 @@ for (const faction of ['horde', 'alliance']) {
  near(s.spent[1],tank.unit.elixirCost+follow.unit.elixirCost);
  assert.deepEqual(s.queues[1].slice().sort(),initial.sort());
  const bait=game(faction,{mode:'campaign',stage:31});
+ bait.queues[1]=hand.slice();
  const runner=bait.spawn(0,faction==='horde'?110:215,4.2,0.38);
  runner.run=2;runner.age=3;
  bait.elapsed=2; bait.think();
@@ -315,12 +325,15 @@ for (const faction of ['horde', 'alliance']) {
  assert.equal(two.length,2);
  assert(two.every(u=>u.z< -1.6&&u.x<2.5&&u.x>1),'center pull');
  assert.equal(bait.spent[1],2);
- for (const stage of [1,9,20]) assert(!game(faction,{ mode:'campaign',stage }).advanced);
+ for (const stage of [1,2,3,4,5,6,7,9,20]) {
+  const g=game(faction,{ mode:'campaign',stage });
+  assert.equal(g.advanced,stage>=3);assert.equal(g.enemy.counter,stage>=5);
+ }
  assert(!game(faction,{mode:'practice',stage:35}).advanced);
  const profile = new PlayerStore(undefined,memoryStore(),true);
  profile.switchFaction(faction);
  profile.army.rating=749;
- assert(!new CombatSim(profile,{mode:'arena'}).advanced);
+ assert(new CombatSim(profile,{mode:'arena'}).advanced);
  profile.army.rating=750;
  assert(new CombatSim(profile,{mode:'arena'}).advanced);
 }

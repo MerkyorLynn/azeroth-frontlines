@@ -1,0 +1,107 @@
+import { dailyBounty, TIERS, type Rival } from '../data/rivals';
+import { UNITS } from '../data/units';
+import type { PlayerStore } from '../state/PlayerStore';
+import type { BattleSettlementReport } from '../types';
+import { button, disabled, portrait } from './common';
+import '../styles/rivals.css';
+
+const leader = (r: Rival) => UNITS[r.leader].name;
+const stars = (n: number) =>
+  `<span class="bounty-stars" role="img" aria-label="已获得 ${n} 颗星">${'★'.repeat(n)}<span>${'☆'.repeat(TIERS.length - n)}</span></span>`;
+
+function seal(r: Rival) {
+  return `<span class="rival-seal" role="img" aria-label="${leader(r)}">${portrait(r.leader)}</span>`;
+}
+
+/** Keep the intelligence inside the launch target, including the readable warning. */
+export function rivalMode(title: string, subtitle: string, badge: string, rival?: Rival) {
+  return `<span class="rival-mode-head">${badge || (rival ? seal(rival) : '')}
+      <span>${title}<small>${subtitle}</small></span></span>
+    ${rival ? `<span class="rival-intel"><b>${badge ? '敌军情报' : '天梯宿敌'}</b> ${rival.name}<small>${leader(rival)} · ${rival.warning}</small></span>` : ''}`;
+}
+
+export function bountyLauncher(s: PlayerStore) {
+  const { rule, rival, stars: count, tomorrow } = dailyBounty(s);
+  return button('bounties', `
+    ${seal(rival)}
+    <span class="bounty-copy">
+      <strong>${count === TIERS.length ? '今日悬赏已制服' : '每日宿敌悬赏'} ${stars(count)}</strong>
+      <span>${rule.name} · ${leader(rival)}</span>
+      <small>明日零点　<span>${tomorrow.rule.name} · ${leader(tomorrow.rival)}</span></small>
+    </span><span class="bounty-open" aria-hidden="true">›</span>`, 'bounty-launch');
+}
+
+type Schedule = ReturnType<typeof dailyBounty>;
+function forecast(today: Schedule, rolled = false) {
+  const next = rolled ? today : today.tomorrow;
+  return `<div class="bounty-forecast">${seal(next.rival)}
+    <span><b>${rolled ? '悬赏已轮换' : '明日零点轮换'}</b> <span>${next.rule.name} · ${leader(next.rival)}</span>
+    <small>首通领红卡碎片与天赋补给</small></span></div>`;
+}
+
+export function bountyPanel(s: PlayerStore): string {
+  const today = dailyBounty(s);
+  const { rival, stars: count, rule } = today;
+  return `<article class="bounty-board">
+    <div class="bounty-header"><h2>每日宿敌悬赏</h2>${stars(count)}</div>
+    <section class="bounty-command">
+      ${seal(rival)}
+      <div><strong>${rule.name}</strong><p>${rule.description}</p>
+        <span>${leader(rival)} · ${rival.name}</span><small>${rival.warning}</small>
+      </div>
+    </section>
+    <section class="bounty-tiers" aria-label="选择悬赏难度">
+      <p>${count === TIERS.length ? '今日悬赏已制服 · 重战不重复发放首通奖励' : '逐阶挑战 · 每阶每日可领一次首通奖励'}</p>
+      <div class="bounty-row bounty-legend" aria-hidden="true"><span>难度</span><span>红卡碎片</span><span>上阵卡碎片</span><span>天赋点</span><span>状态</span></div>
+      ${TIERS.map(({ name, red, cards, talents }, tier) => {
+        const cleared = tier < count, locked = tier > count;
+        const label = cleared ? '重战' : locked ? '未解锁' : '挑战';
+        const note = cleared ? '已领取首通奖励' : locked ? '先通关' + TIERS[tier - 1].name : '可领取首通奖励';
+        return button('bounty', `
+          <strong>${name}</strong><span>${red}</span><span>${cards}</span><span>${talents}</span>
+          <b>${label}${locked ? '' : ' ›'}</b>`,
+          'bounty-row ' + (cleared ? 'bounty-cleared' : locked ? 'bounty-locked' : 'bounty-next'), tier,
+          `${disabled(locked)} aria-label="${name} · ${label} · ${note}，红卡碎片 ${red}、上阵卡碎片 ${cards}、天赋点 ${talents}"`);
+      }).join('')}
+    </section>
+    ${forecast(today)}
+  </article>`;
+}
+
+export function rivalSettlement(r: BattleSettlementReport, store?: PlayerStore, available=0) {
+  const { rival, bounty } = r;
+  const talent=rival && !r.victory && r.reason!=='平局' ? store?.affordableTalent : undefined;
+  const advice = rival && !r.victory ? `<div class="rival-advice">
+    <div class="rival-advice-head">${seal(rival)}<strong>破局建议 <span>· ${rival.name}</span></strong></div>
+    <p>${rival.tip}</p>
+    ${talent||available?`<div class="rival-power">
+      ${talent?`<span>可点亮 · ${talent.name}　余 ${store!.data.talentPoints} 点</span>`:''}
+      ${available?`<span class="forge-copy">${available} 张上阵卡可升级</span>`:''}
+    </div>`:''}
+    <div class="rival-links">
+      ${talent?button('rival-talents','去点亮天赋 ›','primary'):''}
+      ${available?button('forge-result','一键强化','primary rival-forge'):''}
+      ${button('rival-deck','调整卡组 ›')}
+    </div>
+  </div>` : '';
+  if (!bounty) return { html: advice, again: '' };
+
+  const { tier, reward, stars: count, rule } = bounty;
+  const today = store && dailyBounty(store);
+  const rolled = !!today && today.date !== bounty.date;
+  const next = r.victory && reward && TIERS[tier + 1];
+  const again = rolled ? '查看今日悬赏' : next ? '挑战' + next.name : '再战' + TIERS[tier].name;
+  const status = count === TIERS.length ? '今日悬赏已制服' : '悬赏进度';
+  const html = `<div class="bounty-result">
+    <div class="bounty-earned"><strong>${rolled ? '本轮悬赏' : status}</strong> ${stars(count)}
+      <small>${rule.name} · ${TIERS[tier].name}</small></div>
+    ${reward ? `<p class="bounty-prize"><b>首通奖励已到账</b>
+       <span>${UNITS[reward.redId].name}碎片 +${reward.red}</span>
+       <span>${UNITS[reward.cardId].name}碎片 +${reward.cards}</span>
+       <span>天赋点 +${reward.talents}</span></p>`
+      : r.victory ? `<p>${rolled ? '本轮悬赏已结束' : '本阶首通奖励已领，重战不重复发放'}</p>` : ''}
+    ${advice}
+    ${today ? forecast(today, rolled) : ''}
+  </div>`;
+  return { html, again };
+}

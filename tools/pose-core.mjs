@@ -302,7 +302,12 @@ function locomotion(u, rig, phase, idle) {
         const air = r.kind;
         if (air === 'rotor') {
           const tilt = smooth((y - 58) / 40);
+          // The rotor is on its own spin clock. Counter-sway the hanging
+          // cockpit below the mast; the hub remains on the blade axis.
+          const suspension = smooth((y - 49) / 43);
           px += (idle ? 0.016 : 0.048) * (y - 107) * Math.sin(t + 0.3) * tilt;
+          px -= 4.75 * work * Math.cos(t - 0.22) * suspension;
+          py += 1.6 * work * Math.sin(2 * t - 0.62) * outer * suspension;
           py += ((idle ? 1.7 : 2.6) * outer * Math.sin(t - 0.4 * side) + (idle ? 0.85 : 3.33) * side * breath) * tilt;
         } else if (['wings', 'bat', 'gryphon', 'glide', 'hippogryph', 'jets'].includes(air)) {
           const up = smooth((148 - y) / 52);
@@ -311,6 +316,13 @@ function locomotion(u, rig, phase, idle) {
           py += up * beat * wing * feather + 1.5 * passing * (1 - up);
           px += up * (x - 96) * 0.09 * feather * Math.cos(2 * t + 0.2);
         } else {
+          if (air === 'crystal' && !idle) {
+            // The floating golem banks along an ellipse. Its heavy fists
+            // continue travelling as the shoulder changes direction.
+            const hand = smooth((y - 78) / 49) * outer;
+            px -= 4.65 * Math.cos(t - 0.16) + hand * 4.1 * Math.sin(t - 1.2);
+            py += hand * side * 5.2 * Math.cos(t - 0.74);
+          }
           px += (idle ? 0.016 : 0.048) * (y - 107) * Math.sin(t + 0.3);
           py +=
             (idle ? 1.7 : air === 'crystal' ? 5 : 2.6) * outer * Math.sin(t - 0.4 * side) +
@@ -367,71 +379,7 @@ function buildRig(u, rig) {
 
 import { passage } from './pose-tracking.mjs';
 
-// Each pair is [frame on our contact clock, authored key position].
-// Contact always starts on sample 6, independently of the number of source keys.
-function choreography(u, s) {
-  if (s.walkCols === 4)
-    return [
-      [0, 7],
-      [4, 4],
-      [5, 5],
-      [6, 6],
-      [9, 6],
-      [13, 7],
-      [15, 7],
-    ];
-  if (s.walkCols === 3) {
-    if (u.id === 104 || u.id === 206)
-      return [
-        [0, -1],
-        [2, 3],
-        [4, 4],
-        [5, 4],
-        [6, 5],
-        [9, 5],
-        [15, -1],
-      ];
-    return [
-      [0, -1],
-      [3, 3],
-      [5, 3],
-      [6, 4],
-      [8, 4],
-      [11, 5],
-      [15, -1],
-    ];
-  }
-  if (s.cols === 9)
-    return [
-      [0, 1],
-      [2, 3],
-      [5, 4],
-      [6, 5],
-      [8, 6],
-      [11, 7],
-      [14, 8],
-      [15, 1],
-    ];
-  if (s.cols === 6)
-    return [
-      [0, -1],
-      [2, 1],
-      [4, 2],
-      [5, 2],
-      [6, 3],
-      [7, 4],
-      [11, 5],
-      [15, -1],
-    ];
-  return [
-    [0, -1],
-    [4, 1],
-    [5, 1],
-    [6, 2],
-    [9, 2],
-    [15, -1],
-  ];
-}
+import { walkPhase, actionPhase } from './pose-phase.mjs';
 
 function poseShift(plate, pitch, press, reach, drift = 0) {
   const out = make();
@@ -450,67 +398,39 @@ function poseShift(plate, pitch, press, reach, drift = 0) {
   }
   return out;
 }
-function combat(u, rig) {
-  const keys = choreography(u, rig.sheet),
-    poses = rig.poses.map((p, i) => stage(u, p, i === 0));
-  const rest = locomotion(u, rig, 0.04, true);
-  const get = (i) => (i < 0 ? rest : poses[i]);
-  const heavy = u.roleClass === 'tank',
-    isSpell = u.archetype === 'magic',
-    ranged = u.attackRange > 2;
-  const curves = [];
-  for (let j = 0; j < keys.length - 1; j++) {
-    const [i, a] = keys[j],
-      [end, b] = keys[j + 1];
-    const shift = end - i > 1 && a !== b ? passage(get(a), get(b), sample) : null;
-    for (let k = i; k < end; k++) {
-      const f = (k - i) / (end - i);
-      const v = end - i === 2 ? 0.65 : mix(f, smooth(f), 0.2);
-      const frame = shift ? shift(v) : get(a);
-      const anticipation = clamp(k / 5, 0, 1);
-      const settle = k < 6 ? 0 : Math.cos(((k - 6) * Math.PI) / 7) * Math.exp((6 - k) * 0.28);
-      const action = k < 6 ? -smooth(anticipation) : settle;
-      const reach = (ranged ? -4.2 : heavy ? 6.2 : 7.8) * action;
-      const rise = k < 6 ? (isSpell ? 4.3 : -3.7) * anticipation : -(heavy ? 5.8 : isSpell ? 1.9 : 3.5) * settle;
-      curves.push(poseShift(frame, action * (ranged ? -0.053 : 0.074), rise, reach, 1.9 * Math.sin((k - 1) * 0.58)));
-    }
-  }
-  curves.push(poseShift(get(keys.at(-1)[1]), 0.002, 0.26, 0.15, 0.48));
-  // Match the anticipation into the release without ever moving the
-  // contact frame away from the simulation tick. Recoil dissipates into the
-  // next pose, rather than holding a still frame for the whole recovery.
-  const snap = passage(curves[4], curves[6], sample);
-  if (rig.sheet.walkCols !== 4 && u.id !== 104 && u.id !== 206) curves[5] = snap(0.45);
-  if (rig.sheet.cols === 9) {
-    curves[4] = passage(curves[3], curves[5], sample)(0.56);
-  }
-  return curves;
-}
-// Interpolate only inside a choreographed move. At impact, change keys
-// on the same simulation tick as the projectile / spell is created.
-function sequence(count, keys, accents) {
+// Every interval uses bidirectional registration of distinct painted
+// poses. On the final approach prefer the wind-up before the simulation
+// commits a hit; the next key is exactly the release, never a frame early.
+function sequence(u, id, keys, special = false) {
+  const hit = special ? (u.rarity === 5 ? 6 : 4) : (u.rarity === 5 ? 4 : 3);
   const output = [];
   for (let i = 0; i < keys.length - 1; i++) {
-    const [start, a] = keys[i],
-      [end, b] = keys[i + 1];
-    const between = end - start > 1 && a !== b ? passage(a, b, sample) : null;
+    const [start, a] = keys[i], [end, b] = keys[i + 1];
+    if (!a || !b || a === b || start !== output.length || end <= start) throw Error('Invalid pose ' + id);
+    const between = end - start > 1 ? passage(a, b, sample) : null;
     for (let k = start; k < end; k++) {
       const f = (k - start) / (end - start);
-      output.push(poseShift(between && f ? between(smooth(f)) : a, ...accents(k)));
+      const t = end === hit ? 0.84 * f : mix(f, smooth(f), 0.26);
+      const plate = f ? between(t) : a;
+      output.push(actionPhase(u, id, plate, k, sample, special));
     }
   }
-  output.push(poseShift(keys.at(-1)[1], ...accents(count - 1)));
-  if (output.length !== count) throw Error('Incomplete movement');
+  output.push(actionPhase(u, id, keys.at(-1)[1], output.length, sample, special));
   return output;
 }
-function walk(poses) {
+function walk(poses, longStep) {
   return poses.flatMap((p, i) => {
     const blend = passage(p, poses[(i + 1) % poses.length], sample);
     const steps = 16 / poses.length;
-    return Array.from({ length: steps }, (_, j) => (j ? blend(j / steps) : p));
+    return Array.from({ length: steps }, (_, j) => {
+      // At the exact half-pose, prefer the open silhouette on the swing
+      // side. The supporting shin crosses in front on the following key.
+      if (longStep && j === 2) return blend(i % 2 ? 0.55 : 0.45);
+      return j ? blend(j / steps) : p;
+    });
   });
 }
-function animation(u, rig, stride, paint, cast, companion) {
+function animation(u, rig, stride, paint, cast, companion, key) {
   const red = u.rarity === 5;
   const readRow = (sheet, row) =>
     getSource({ cols: sheet.width / S, name: 'source', facesRight: true }, row, sheet).poses.map((p) => p.pixels);
@@ -524,115 +444,44 @@ function animation(u, rig, stride, paint, cast, companion) {
         : rig.sheet.walkCols === 4
           ? rig.poses.slice(0, 4).map((p) => p.pixels)
           : null;
-  const gait = march ? walk(march) : Array.from({ length: 16 }, (_, k) => locomotion(u, rig, k / 16, false));
+  const gait = march
+    ? walk(march, red && march.length === 4).map((cell, k) => walkPhase(u, cell, k, sample, key))
+    : Array.from({ length: 16 }, (_, k) => locomotion(u, rig, k / 16, false));
   const rest = march ? march[0] : locomotion(u, rig, 0.04, true);
   const heavy = u.roleClass === 'tank' || u.archetype === 'siege';
-  const ranged = u.attackRange > 2,
-    caster = u.archetype === 'magic';
-  const swing = (k) => {
-    const hit = red ? 4 : 3,
-      d = k - hit;
-    const torque = d < 0 ? -smooth((k + 1) / hit) : Math.cos(d * 0.63) * Math.exp(-d * 0.37);
-    return [
-      torque * (ranged ? -0.032 : 0.042),
-      (caster ? 2 : -2.7) * torque,
-      (ranged ? -3.1 : heavy ? 3.4 : 4) * torque,
-      1.25 * Math.sin(k * 0.58),
-    ];
-  };
   let attack;
   if (stride?.height === 2 * S) {
     const [lift, brace, strike, settle] = readRow(stride, 1);
-    attack = sequence(
-      10,
-      [
-        [0, rest],
-        [1, lift],
-        [2, brace],
-        [3, strike],
-        [6, settle],
-        [9, rest],
-      ],
-      swing,
-    );
+    attack = sequence(u, key, [[0, rest], [1, lift], [2, brace], [3, strike], [6, settle], [9, rest]]);
   } else if (paint || companion) {
     const [a, b, c, d, e, f, g, h] = paint ? readRow(paint, 1) : readRow(companion, 0).slice(4);
-    attack = red
-      ? sequence(
-          12,
-          [
-            [0, a],
-            [1, b],
-            [2, c],
-            [3, d],
-            [4, e],
-            [5, f],
-            [8, g],
-            [11, h],
-          ],
-          swing,
-        )
-      : sequence(
-          10,
-          companion
-            ? [
-                [0, rest],
-                [1, a],
-                [2, b],
-                [3, c],
-                [6, d],
-                [9, rest],
-              ]
-            : [
-                [0, a],
-                [1, c],
-                [2, d],
-                [3, e],
-                [4, f],
-                [7, g],
-                [9, h],
-              ],
-          swing,
-        );
+    attack = sequence(u, key, red
+      ? [[0, a], [1, b], [2, c], [3, d], [4, e], [5, f], [8, g], [11, h]]
+      : companion
+        ? [[0, rest], [1, a], [2, b], [3, c], [6, d], [9, rest]]
+        : [[0, a], [1, c], [2, d], [3, e], [4, f], [7, g], [9, h]]);
   } else {
-    const base = combat(u, rig);
-    attack = (red ? [0, 2, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15] : [0, 3, 5, 6, 7, 8, 9, 11, 13, 15]).map((k) => base[k]);
+    // Keep authored lift/contact/settle rather than decimating a legacy
+    // sixteen-frame hit with repeated exposure on the contact painting.
+    const p = rig.poses.map((art, i) => stage(u, art, i === 0));
+    const s = rig.sheet;
+    const beats = s.walkCols === 4
+      ? [[0, p[7]], [2, p[4]], [3, p[5]], [4, p[6]], [9, p[7]], [11, rest]]
+      : s.walkCols === 3
+        ? (u.id === 104 || u.id === 206)
+          ? [[0, rest], [1, p[3]], [2, p[4]], [3, p[5]], [9, rest]]
+          : [[0, rest], [1, p[3]], [3, p[4]], [6, p[5]], [9, rest]]
+        : s.cols === 9
+          ? [[0, p[1]], [1, p[3]], [2, p[4]], [3, p[5]], [4, p[6]], [6, p[7]], [8, p[8]], [9, p[1]]]
+          : s.cols === 6
+            ? [[0, rest], [1, p[1]], [2, p[2]], [3, p[3]], [4, p[4]], [6, p[5]], [9, rest]]
+            : [[0, rest], [1, p[1]], [3, p[2]], [9, rest]];
+    attack = sequence(u, key, beats);
   }
-  const skill = cast || readRow(companion, 0).slice(5, 7);
-  const [a, b, c, d] = skill;
-  const charge = red ? 6 : 4;
-  const anchors = red
-    ? [
-        [0, rest],
-        [2, a],
-        [4, b],
-        [5, b],
-        [6, c],
-        [8, c],
-        [12, d],
-        [15, rest],
-      ]
-    : [
-        [0, rest],
-        [2, a],
-        [3, a],
-        [4, b],
-        [6, b],
-        [11, rest],
-      ];
-  const special = sequence(red ? 16 : 12, anchors, (k) => {
-    const step = k - charge;
-    const brace = step < 0 ? smooth((k + 0.5) / charge) : 0;
-    const burst = step < 0 ? 0 : Math.exp(-step * 0.32) * Math.cos(step * 0.55);
-    const weight = red ? 1.08 : heavy ? 1.15 : 0.92;
-    const drive = weight * (burst - brace);
-    return [
-      (ranged ? -0.041 : 0.065) * drive,
-      (caster ? 3.9 : -3.1) * brace - (heavy ? 4 : 1.6) * burst + 0.27,
-      (ranged ? -4.5 : 5.4) * drive + 0.4,
-      Math.sin(0.69 * (k - 0.4)) * 2.9,
-    ];
-  });
+  const [a, b, c, d] = cast || readRow(companion, 0).slice(5, 7);
+  const special = sequence(u, key, red
+    ? [[0, rest], [2, a], [4, b], [6, c], [10, d], [15, rest]]
+    : [[0, rest], [2, a], [4, b], [11, rest]], true);
   const frames = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / n, i));
   const land = frames(red ? 6 : 3, (t, k) => {
     const b = red ? [3.2, 1.5, -4, -7, -2.5, 1.2] : [2, -6, 0.8];
@@ -699,7 +548,7 @@ import { cleanEdges } from './contours.mjs';
 // but a raised weapon never shrinks the torso of a single frame.
 export function drawAtlas(u, sheet, row, png, stride, paint, cast, companion, key = u.id) {
   const rig = companion || paint ? undefined : buildRig(u, getSource(sheet, row, png));
-  const cells = animation(u, rig, stride, paint, cast, companion);
+  const cells = animation(u, rig, stride, paint, cast, companion, key);
   const height = (cells.length / 8) * S,
     data = new Uint8Array(W * height * 4);
   let cleaned = 0;

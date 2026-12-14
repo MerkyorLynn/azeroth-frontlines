@@ -1,3 +1,4 @@
+import { TIERS } from '../data/rivals';
 import { FACTION_THEMES } from '../config/brand';
 import {
   STARTERS,
@@ -87,6 +88,7 @@ function army(f: FactionId, old: any, legacy: boolean, unlockAll: boolean, scale
     command: num(old?.command, 0x3ffff),
     stage: Math.max(1, num(old?.stage, Number.MAX_SAFE_INTEGER - 1, 1)),
     rating: num(old?.rating, 1e7),
+    ladderRuns: num(old?.ladderRuns),
     wins: num(old?.wins),
     matches: num(old?.matches),
   };
@@ -105,8 +107,18 @@ function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
   } catch {}
   if (!s || typeof s !== 'object') s = {};
   if (s.levelScale !== MAX_LEVEL && (s.horde || s.alliance)) migrated?.();
+  const veteran = s.deployCount == null && s.deployTaught == null &&
+    (num(s.horde?.wins) > 0 || num(s.alliance?.wins) > 0 || (Array.isArray(s.days) && s.days.some((d:Day)=>num(d?.wins)>0)));
+  const deployCount = s.deployTaught === true || veteran ? 2 : num(s.deployCount, 2);
   return {
+    matchVariant: num(s.matchVariant,0xffffffff),
+    lastOpponents: (Array.isArray(s.lastOpponents)?s.lastOpponents:[])
+      .filter((key:unknown)=>typeof key==='string' && /^\d{3}(,\d{3}){7}$/.test(key)).slice(-8) as string[],
+    deployCount, deployTaught: deployCount === 2,
     levelScale: MAX_LEVEL,
+    bounties: Object.fromEntries(Object.entries(s.bounties ?? {})
+      .filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+      .sort().slice(-30).map(([k,v]) => [k,num(v,3)])) as Record<string,number>,
     origins: [136,144,145,244].filter(id => Array.isArray(s.origins) && s.origins.includes(id)),
     faction: (s.faction === 'alliance' ? 'alliance' : 'horde') as FactionId,
     factionChosen: !!s.factionChosen,
@@ -152,6 +164,11 @@ export class PlayerStore {
     this.daily();
     if (migrated && alreadyToday) this.save();
   }
+  // Bounties rotate together at midnight in Shanghai, even on devices abroad.
+  // Keep the pre-existing local daily rewards and their migration untouched.
+  bountyDate() {
+    return this.today === localDate ? new Date(Date.now()+28800000).toISOString().slice(0,10) : this.today();
+  }
   get faction() {
     return this.data.faction;
   }
@@ -192,6 +209,18 @@ export class PlayerStore {
       if (floor > merged.level) merged.legacyFloor = floor;
       this.data[source].cards[id] = this.data[other].cards[id] = merged;
     }
+  }
+  takeVariant(deck:number[]) {
+    this.data.lastOpponents=[...this.data.lastOpponents.slice(-7),deck.slice().sort().join()];
+    const seed=this.data.matchVariant;
+    this.data.matchVariant=(seed+1)>>>0;
+    this.save();
+    return seed;
+  }
+  recordDeployment() {
+    if (this.data.deployTaught) return;
+    this.data.deployTaught = ++this.data.deployCount >= 2;
+    this.save();
   }
   save() {
     this.syncNeutrals();
@@ -445,6 +474,17 @@ export class PlayerStore {
   mask(id: number) {
     return id ? this.army.cards[id].mask : this.army.command;
   }
+  get affordableTalent() {
+    if(!this.data.talentPoints)return;
+    const roster=new Set([this.commander.id,0,...this.deck]);
+    for(const id of roster) {
+      if(id && !this.army.cards[id]?.owned)continue;
+      const mask=this.mask(id);
+      const node=tree(id).find(n=>!lit(mask,n.index) && n.cost<=this.data.talentPoints &&
+        (n.tier===1 || lit(mask,n.index-1)));
+      if(node)return {id,index:node.index,name:node.name};
+    }
+  }
   get upgradableInDeck() {
     return this.deck.filter(id => this.upgradePlan(id, true)).length;
   }
@@ -609,6 +649,28 @@ export class PlayerStore {
     if (d.history.some((p) => p.matchId === r.matchId)) return;
     const a = d[r.playerFaction];
     this.grant(r.rewards);
+    if (r.mode === 'arena') a.ladderRuns++;
+    if (r.mode === 'bounty' && r.bounty) {
+      // Pin to the date of entry. The bonus is never part of the ad multiplier.
+      const receipt = r.bounty;
+      const stars = d.bounties[receipt.date] ?? 0;
+      const tier = TIERS[receipt.tier];
+      receipt.stars = stars;
+      delete receipt.reward;
+      if (r.victory && tier && receipt.tier === stars && r.reason !== '认输') {
+        const {red,cards,talents} = tier;
+        const redId = FACTION_STARTER_RED[r.playerFaction];
+        const candidates = r.deck.filter(id=>id!==redId);
+        const cardId = candidates[stars % candidates.length];
+        a.cards[redId].shards += red;
+        a.cards[cardId].shards += cards;
+        d.talentPoints += talents;
+        this.day.talentPoints += talents;
+        this.day.heroShards += red + cards;
+        receipt.reward = {red,cards,talents,redId,cardId};
+        receipt.stars = d.bounties[receipt.date] = stars + 1;
+      }
+    }
     // Keep the one-time invitation on this receipt when the results are redrawn.
     if (this.unlockAll && r.mode === 'campaign' && !d.rapidSeen) {
       const next = r.stageNumber + Number(r.victory);

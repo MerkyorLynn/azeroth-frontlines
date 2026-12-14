@@ -1,3 +1,4 @@
+import { dailyBounty, TIERS } from './data/rivals';
 import {metrics,privacyEntry,privacyPanel,feedback,isMetricsKey} from './platform/analytics';
 import './styles/insights.css';
 import { rehearsal, startRehearsal } from './ui/Rehearsal';
@@ -10,6 +11,7 @@ import './styles/cards.css';
 import './styles/landing.css';
 import './styles/legacy.css';
 import './styles/progression.css';
+import { bountyPanel } from './ui/Rivals';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import type { GallerySelection, GalleryView } from './ui/Gallery';
@@ -230,7 +232,9 @@ const forgeOffered = new WeakSet<BattleSettlementReport>();
 const forged = new WeakSet<BattleSettlementReport>();
 function promotionCount(r: BattleSettlementReport) {
   const wins = data.horde.wins + data.alliance.wins;
-  if (!r.victory || forged.has(r) || wins < 2 ||
+  if(forged.has(r))return 0;
+  if(!r.victory)return r.rival && r.reason!=='平局' ? store.upgradableInDeck : 0;
+  if (wins < 2 ||
       (r.mode === 'campaign' && r.stageNumber === 1 && data.firstStep === 'talent')) return 0;
   const count = store.upgradableInDeck;
   return count >= 2 ? count : 0;
@@ -288,6 +292,10 @@ function startBattle(opts: BattleOptions = {}, guided = false, invited = false, 
   }
   battle = new BattleController(root, store, pending, sound, finish, toast, guided);
   const sim=battle.sim;
+  if(sim.enemy.rival){
+    const rival=sim.enemy.rival;
+    toast('敌军情报 · '+UNITS[rival.leader].name+' · '+rival.warning);
+  }
   metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim,invited);
   if (mode === 'campaign' && stage === 2 && store.endStage2Coach())
     metrics.talent('joined', fromTalent ? 'direct' : 'other');
@@ -543,6 +551,38 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
           : { mode: value as BattleMode, sigils: value === 'practice' },
       );
       break;
+    case 'bounties':
+      if (!battle && !chess) {
+        store.refresh();
+        modal(bountyPanel(store),'bounties');
+      }
+      break;
+    case 'bounty': {
+      if(modalType!=='bounties'||battle||chess||!Number.isInteger(n)||!TIERS[n])break;
+      store.refresh();
+      const today=dailyBounty(store);
+      if (today.date!==shownDay||n>today.stars) {
+        shownDay=today.date;
+        modal(bountyPanel(store),'bounties');
+        break;
+      }
+      startBattle({mode:'bounty',stage:1,tier:n});
+      break;
+    }
+    case 'rival-deck':
+      if(result()?.rival) go('deck');
+      break;
+    case 'rival-talents':
+      if(result()?.rival && modalType==='result') {
+        const next=store.affordableTalent;
+        if (!next) break;
+        heroId=next.id;
+        go('talents');
+        const node=root.querySelector<HTMLButtonElement>('.branches [data-action=learn][data-value="'+next.index+'"]:enabled');
+        node?.focus({preventScroll:true});
+        node?.scrollIntoView({block:'center'});
+      }
+      break;
     case 'home':
       go('battle');
       break;
@@ -554,7 +594,12 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     }
     case 'again':
-      if (pending.mode === 'arena') startBattle({ mode: 'arena' });
+      if (pending.mode === 'bounty' && result()?.bounty) {
+        const b=result()!.bounty!;
+        if(b.date!==store.bountyDate()){
+          go('battle');shownDay=store.bountyDate();modal(bountyPanel(store),'bounties');
+        } else startBattle({...pending,tier:b.reward&&TIERS[b.tier+1]?b.tier+1:b.tier});
+      } else if (pending.mode === 'arena') startBattle({ mode: 'arena' });
       else if (result()?.victory && pending.mode === 'campaign')
         startBattle({ mode: 'campaign', stage: result()!.stageNumber + 1 });
       else startBattle(pending);
@@ -669,7 +714,8 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         const atk = changes.reduce((n,c) => n + c.atk, 0);
         stats.textContent = '全队合计　生命 +' + hp + '　攻击 +' + atk;
         receipt.append(stats);
-        overlay.querySelector('.promotion')!.replaceWith(receipt);
+        overlay.querySelector('.promotion,.rival-forge')!.replaceWith(receipt);
+        overlay.querySelector('.rival-power .forge-copy')?.remove();
         overlay.querySelector('.drops-grid')!.innerHTML = rewardDrops(report, store).join('');
         overlay.querySelector<HTMLButtonElement>('[data-action=again]')?.focus({preventScroll:true});
         break;
@@ -826,6 +872,9 @@ function getState() {
           : undefined,
         banners: s.hasBanners ? s.banners : undefined,
         hand: s.queue.slice(0, 4),
+        variant:s.matchVariant,
+        opening:[s.deck,s.enemy.deck],
+        commander:s.enemy.rival?.leader,
         next: s.queue[4],
         crowns: s.crowns,
         usedSkyArrowThisMatch: s.usedSkyArrowThisMatch,
@@ -952,8 +1001,14 @@ else if (params.has('motion') && !battle && !chess) {
   if ([1136, 1144, 1145, 1244].includes(key)) showStudy(key - 1000, [key - 1000]);
   else showStudy(key);
 }
+let shownDay=store.bountyDate();
 setInterval(() => {
-  if (store.daily() && !battle && !chess) render();
+  const next=store.bountyDate(), changed=next!==shownDay;
+  shownDay=next;
+  if ((store.daily()||changed) && !battle && !chess){
+    render();
+    if(modalType==='bounties')modal(bountyPanel(store),'bounties');
+  }
 }, 1000);
 const cover = new Image();
 cover.src =

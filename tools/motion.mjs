@@ -25,7 +25,7 @@ const S = 192,
   H = (rarity) => S * poseRows(rarity),
   floor = 174,
   TAU = 2 * Math.PI;
-const directory = process.env.MOTION_OUT || '.motion-cache/v17';
+const directory = process.env.MOTION_OUT || '.motion-cache/v18';
 const source = new Map();
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 

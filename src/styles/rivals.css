@@ -1,0 +1,297 @@
+/* A single briefing above each launch action. Do not load any combat sheets here. */
+.home .rival-modes {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(6px, 1vw, 11px);
+}
+.home .rival-modes button[data-action] {
+  min-width: 0;
+  padding: 10px;
+  line-height: 1.3;
+}
+.home .rival-modes button:is(.primary,.ranked) {
+  grid-column: span 4;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  background: linear-gradient(120deg, #38291c, #1d1820);
+  border-color: #cca36393;
+}
+.home .rival-modes button.ranked[data-action] {
+  background: linear-gradient(116deg, #213450, #121e2e);
+  border-color: #87aede6b;
+}
+.rival-mode-head {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  text-align: left;
+  font: 800 clamp(15px,1.5vw,20px)/1.2 var(--serif);
+}
+.rival-mode-head small {
+  font: 500 12px/1.25 system-ui, sans-serif;
+}
+.rival-seal {
+  display: block;
+  flex: none;
+  width: var(--seal, 40px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 2px;
+  background: linear-gradient(140deg, #fff7c5, #9d6c30 42%, #573615 55%, #f5d799);
+  box-shadow: 0 0 0 2px #130f15, 0 0 0 3px #e1b86f50, 0 4px 16px #07081277;
+}
+.rival-seal .portrait {
+  background: radial-gradient(ellipse at 55% 35%, #714830, #130f17 69%);
+}
+.rival-seal .portrait.bust::after { background-size: 120%; background-position: center 0; }
+.rival-seal .portrait.painted::before { background-size: 155% auto; background-position: center 7%; }
+.rival-intel {
+  padding-top: 7px;
+  border-top: 1px solid #dbbf852b;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffeac9;
+  text-wrap: balance;
+}
+.rival-intel b { color: #d8b47a; font-size: 11px; font-weight: 500; margin-right: .4em; }
+.ranked .rival-intel b { color: #a3c8ef; }
+.rival-intel small { color: #e3d4bf; }
+.ranked .rival-intel small { color: #cbdef5; }
+.home .rival-modes button.bounty-launch {
+  grid-column: span 6;
+  flex-direction: row;
+  gap: clamp(8px,1.4vw,20px);
+  padding-inline: clamp(10px,1.55vw,25px);
+  text-align: left;
+  justify-content: flex-start;
+  background:
+    radial-gradient(ellipse at 8% 65%, #923e244a, transparent 65%),
+    linear-gradient(105deg, #2b1720, #281d24 42%, #14131b);
+  border: 1px solid #dcb675ab;
+  box-shadow: inset 0 0 0 3px #170e0f, inset 0 0 0 4px #c9994f33, inset 0 1px #fff1d883;
+  border-radius: 11px;
+  --seal: clamp(32px,4.9vw,56px);
+}
+.bounty-copy { display: grid; gap: 3px; font-size: 13px; color: #f2e4d8; }
+.bounty-copy strong { font-size: clamp(15px,1.45vw,20px); color: #ffe6ad; }
+.bounty-copy small { margin-top: 0; color: #d6b994; font-size: 12px; }
+.bounty-copy small span, .bounty-forecast span span { display: inline-block; }
+.bounty-open { margin-left: auto; color: #e8c886; font: 32px/1 Georgia, serif; }
+.bounty-stars { white-space: nowrap; color: #ffd063; letter-spacing: .09em; font: 700 .92em/1 system-ui; }
+.bounty-stars > span { color: #d7b880; }
+.home .rival-modes button[data-value='chess'] {
+  grid-column: span 2;
+  gap: 4px;
+  background: linear-gradient(112deg, #24273d, #171c2a);
+}
+@media (min-width: 801px) {
+  .hub .arena-column .feature { min-height: clamp(248px,31dvh,490px); padding-block: clamp(18px,2vw,38px); }
+  .hub .arena-column { gap: 10px; }
+}
+@media (max-width: 1060px) {
+  .home .rival-modes button[data-value='chess'] { flex-direction: column; }
+  .rival-modes .chess-icon { font-size: 26px; }
+}
+@media (max-width: 620px) {
+  .rival-mode-head { gap: 6px; --seal: 28px; }
+  .home .rival-modes button[data-action] { padding: 8px 4px; gap: 6px; }
+  .home .rival-modes button.bounty-launch { padding: 8px 10px; gap: 9px; }
+  .rival-intel { font-size: 12px; padding-top: 5px; }
+  .rival-mode-head small, .rival-intel small, .bounty-copy small { font-size: 11px; margin-top: 2px; }
+  .rival-intel b { font-size: 10px; margin-right: .15em; }
+  .bounty-copy { font-size: 12px; gap: 1px; }
+  .bounty-copy .bounty-stars { font-size: 12px; }
+  .bounty-open { font-size: 22px; }
+}
+@media (max-width: 414px) {
+  .home .rival-modes button[data-value='chess'] { font-size: 13px; }
+  .rival-modes [data-value='chess'] small span { display: none; }
+  .rival-mode-head small { font-size: 10px; }
+  .rival-intel b { display: block; margin-bottom: 2px; }
+  .home .rival-modes button.bounty-launch { padding-inline: 8px; }
+  .bounty-copy strong { font-size: 14px; }
+  .bounty-copy small { font-size: 10px; }
+}
+@media (max-width: 365px) {
+  .bounty-open { display: none; }
+  .home .rival-modes button.bounty-launch { --seal: 26px; gap: 7px; }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .home .hub .feature { min-height: 180px; padding-block: 14px; order: -2; }
+  .rival-modes { order: -1; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .home .rival-modes { order: -1; gap: 6px; }
+  .home .rival-modes button[data-action] { padding: 5px 7px; gap: 4px; }
+  .rival-mode-head { font-size: 15px; --seal: 27px; }
+  .rival-mode-head small, .rival-intel small { margin-top: 1px; font-size: 11px; }
+  .rival-mode-head .relic { width: 30px; }
+  .rival-intel { padding-top: 4px; font-size: 12px; }
+  .home .rival-modes button.bounty-launch { padding-inline: 15px; gap: 14px; }
+  .bounty-copy { font-size: 12px; gap: 1px; }
+  .bounty-copy small { font-size: 11px; }
+  .rival-modes .chess-icon { display: none; }
+}
+
+/* Bounty placard. Keep every tier in the same visual column as its reward. */
+.modal.bounties:not(.gallery):not(.study) {
+  width: min(650px, 100%);
+  padding: clamp(13px, 3vw, 26px);
+  max-height: calc(100dvh - 24px);
+  background: radial-gradient(ellipse at 8% 5%, #512d214f, transparent 62%), linear-gradient(142deg, #181922, #0a101d);
+  border-color: #bd9154;
+  box-shadow: inset 0 0 0 3px #0b0a10, inset 0 0 0 4px #dbb47640, 0 18px 52px #0008;
+}
+.bounty-board { display: grid; gap: clamp(12px,2.5dvh,21px); }
+.bounty-header { display: flex; align-items: center; gap: 13px; padding-right: 34px; min-height: 30px; }
+.bounty-header h2 { font-size: clamp(20px,3vw,27px); letter-spacing: .08em; }
+.bounty-header .bounty-stars { font-size: 17px; }
+.bounty-command {
+  display: flex;
+  gap: clamp(14px,2vw,22px);
+  align-items: center;
+  padding: 18px;
+  border-block: 1px solid #c79c643d;
+  background: radial-gradient(ellipse at 9% 54%, #b0642042, transparent 70%), linear-gradient(104deg,#4f342c36,transparent);
+  --seal: clamp(65px,10vw,94px);
+}
+.bounty-command strong { font-size: clamp(19px,2.4vw,25px); color: #ffedc5; }
+.bounty-command p { color: #eee9df; font-size: 14px; margin: 2px 0 8px; }
+.bounty-command div > span { color: #f2c98e; font-size: 13px; font-weight: 600; }
+.bounty-board small, .bounty-forecast small { display: block; color: #c2cbd8; margin-top: 2px; }
+.bounty-tiers { display: grid; gap: 7px; }
+.bounty-tiers p { font-size: 13px; margin: 0; color: #e4d4bb; }
+.bounty-row {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 1.25fr 1fr 1.05fr;
+  align-items: center;
+  text-align: center;
+  padding-inline: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.bounty-legend { color: #b5bfce; font-size: 12px; }
+.modal .bounty-tiers button.bounty-row {
+  min-height: 53px;
+  font-size: 16px;
+  background: #ffffff05;
+  border-color: #ffffff20;
+}
+.bounty-row strong { font-size: 1.1em; letter-spacing: .06em; color: #fff1d8; }
+.modal .bounty-tiers .bounty-row.bounty-next {
+  border-color: #eac682bf;
+  background: linear-gradient(104deg,#503321ab,#2e251ec7 52%,#644627a1);
+  box-shadow: inset 0 1px #fff3, inset 0 0 17px #fabf451c;
+}
+.bounty-row b { font-size: 13px; color: #c9cfdf; }
+.bounty-next b { color: #ffe5a1; }
+.bounty-cleared b { color: #a2e5ce; }
+.bounty-cleared strong::before { content: '✓ '; font-family: system-ui; color: #a2e5ce; font-size: .77em; }
+.bounty-row span:nth-child(2) { color: #ffb3a6; }
+.bounty-row span:nth-child(3) { color: #ffd599; }
+.bounty-row span:nth-child(4) { color: #a6d5ff; }
+.modal .bounty-tiers button.bounty-row:disabled { filter: saturate(.5); opacity: .78; }
+.bounty-forecast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  border-top: 1px solid #b78c5545;
+  padding: 14px 4px 1px;
+  font-size: 14px;
+  color: #fff0d1;
+  --seal: 35px;
+}
+.bounty-forecast b { color: #e5bd76; white-space: nowrap; margin-right: .4em; }
+@media (max-width: 480px) {
+  .bounty-board { gap: 12px; }
+  .bounty-header h2 { font-size: 18px; }
+  .bounty-header .bounty-stars { font-size: 14px; }
+  .bounty-header { gap: 8px; }
+  .bounty-command { gap: 12px; padding: 11px 4px; --seal: 50px; }
+  .bounty-command p, .bounty-command div > span, .bounty-tiers p,
+  .bounty-board small, .bounty-forecast, .bounty-forecast small { font-size: 12px; }
+  .bounty-command strong { font-size: 18px; }
+  .bounty-legend { font-size: 10px; }
+  .modal .bounty-tiers button.bounty-row { font-size: 14px; min-height: 45px; }
+  .bounty-row b { font-size: 12px; }
+  .bounty-row strong { letter-spacing: 0; }
+  .bounty-forecast b { display: block; }
+  .bounty-forecast { gap: 8px; padding-top: 10px; --seal: 28px; }
+}
+@media (min-width: 520px) and (max-height: 500px) {
+  .modal.bounties:not(.gallery):not(.study) { width: min(804px, 100%); padding: 12px 15px; }
+  .bounty-board {
+    grid-template-columns: minmax(0,.95fr) minmax(0,1.35fr);
+    gap: 7px 14px;
+    align-items: center;
+  }
+  .bounty-header, .bounty-forecast { grid-column: 1 / -1; }
+  .bounty-command { display: block; text-align: center; border: none; padding: 3px; }
+  .bounty-command .rival-seal { width: 37px; margin: 0 auto 3px; }
+  .bounty-command strong { font-size: 16px; }
+  .bounty-command p { font-size: 12px; margin-block: 2px; }
+  .bounty-forecast, .bounty-command div > span,
+  .bounty-board small, .bounty-tiers p { font-size: 11px; }
+  .bounty-tiers { gap: 4px; }
+  .bounty-legend { font-size: 10px; }
+  .bounty-forecast { padding-top: 7px; --seal: 26px; }
+  .modal .bounty-tiers button.bounty-row { min-height: 39px; padding-block: 5px; font-size: 13px; }
+  .bounty-row b { font-size: 12px; }
+}
+
+/* The report scrolls independently of the original two-button footer. */
+.rival-advice, .bounty-result {
+  padding: 13px 15px;
+  margin-block: 10px;
+  border: 1px solid #ba93575e;
+  border-radius: 11px;
+  background: linear-gradient(118deg,#37271f99,#101824dc);
+  text-align: left;
+}
+.bounty-result > .rival-advice { border: none; padding: 0; background: none; }
+.rival-advice-head, .bounty-earned, .rival-links, .bounty-prize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+}
+.rival-advice-head { --seal: 33px; flex-wrap: nowrap; }
+.rival-advice-head strong, .bounty-earned strong { font-size: 17px; color: #ffe0a9; }
+.rival-advice-head strong span { font-size: 14px; }
+.rival-advice p { color: #ece7dc; line-height: 1.5; }
+.rival-links button { flex: 1; font-size: 13px; min-height: 37px; }
+.bounty-earned small { margin-left: auto; }
+.bounty-prize { font-size: 13px; color: #f9e9d4; }
+.bounty-prize b { color: #a8ebcc; }
+.outcome-scroll:has(.bounty-result, .rival-advice) .outcome-summary > .relic { width: 44px; }
+@media (max-width: 480px), (max-height: 500px) {
+  .outcome-scroll:has(.bounty-result, .rival-advice) details { margin-top: 8px; }
+  .outcome-scroll:has(.bounty-result, .rival-advice) .green { margin-top: 10px; }
+  .rival-advice, .bounty-result { padding: 9px; }
+  .rival-advice-head { --seal: 25px; }
+  .rival-advice-head strong, .bounty-earned strong { font-size: 14px; }
+  .rival-advice-head strong span, .bounty-earned small, .bounty-prize, .rival-advice p { font-size: 12px; }
+  .rival-links button { padding: 6px 2px; font-size: 12px; }
+  .outcome-scroll:has(.bounty-result, .rival-advice) .outcome-summary > .relic { display: none; }
+  .outcome-scroll:has(.bounty-result, .rival-advice) .income { margin-block: 5px; font-size: 12px; gap: 3px 7px; }
+}
+@media (min-width: 530px) and (max-height: 500px) {
+  .outcome-overview:has(.rival-advice,.bounty-result) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1.24fr);
+    gap: 6px 10px;
+    align-items: center;
+  }
+  .outcome-overview > :is(.bounty-result,.rival-advice) { margin: 0; }
+  .outcome-overview:has(.rival-advice,.bounty-result) :is(.promotion,.promotion-done,.pace-invite) { grid-column: 1 / -1; }
+  .bounty-result .rival-advice { margin-block: 6px; }
+  .bounty-result p { margin-block: 4px; }
+  .outcome .bounty-forecast, .outcome .bounty-forecast small { font-size: 11px; }
+  .outcome .bounty-forecast { padding: 5px 0 0; gap: 7px; --seal: 24px; }
+}
+.rival-power {display:flex;flex-wrap:wrap;gap:3px 12px;color:#ffdd87;font-size:13px;font-weight:650}
+.rival-links {flex-wrap:wrap}
+.rival-links button {white-space:nowrap;min-width:max-content;padding-inline:5px}
+.rival-links .promotion-done {order:3;flex:1 0 100%;margin:0}

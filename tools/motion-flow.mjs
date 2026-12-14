@@ -20,8 +20,8 @@ const code = await build({
 const { layoutFor, UNITS } = await import(
   'data:text/javascript;base64,' + Buffer.from(code.outputFiles[0].text).toString('base64')
 );
-const folder = process.env.MOTION_OUT || '.motion-cache/v17',
-  dest = 'public/assets/motion/v17';
+const folder = process.env.MOTION_OUT || '.motion-cache/v18',
+  dest = 'public/assets/motion/v18';
 const ids = [...Object.keys(UNITS).map(Number), 901, 902, 1136, 1144, 1145, 1244];
 const selected = process.env.MOTION_IDS?.split(',').map(Number);
 const file = dest + '/atlas.json',
@@ -60,27 +60,23 @@ function bake(source, base, l, id, cap) {
   const out = base + '.webp';
   // Target sizes from cwebp do not include its entire alpha stream.
   // Budget the *measured* bytes, trying the highest detail first.
-  for (const [q, alpha] of [
-    [84, 68],
-    [81, 65],
-    [78, 63],
-    [75, 61],
-    [72, 60],
-    [69, 57],
-    [66, 56],
-    [63, 54],
-    [60, 53],
-    [57, 50],
-    [53, 46],
-    [49, 42],
-    [45, 39],
-    [40, 35],
-  ]) {
+  // Search measured sizes instead of trusting encoder estimates. Keep a
+  // copy of the best valid candidate because size is not strictly monotonic.
+  let lo = 34, hi = 84, best;
+  while (lo <= hi) {
+    const q = Math.floor((hi + lo) / 2);
+    const alpha = Math.round(7 + 0.725 * q);
     const n = encode(source, out, ['-alpha_q', alpha, '-resize', 1024, l.count * 16, '-q', q]);
-    if (n + velocity <= cap) {
-      console.log('QUALITY', id, q, alpha);
-      return;
+    if (n + velocity > cap) hi = q - 1;
+    else {
+      best = { bytes: readFileSync(out), q, alpha };
+      lo = q + 1;
     }
+  }
+  if (best) {
+    writeFileSync(out, best.bytes);
+    console.log('QUALITY', id, best.q, best.alpha);
+    return;
   }
   throw Error('Cannot fit ' + id + ' within the motion budget');
 }
@@ -94,7 +90,7 @@ for (const id of ids) {
   const l = layoutFor(id === 901 || id === 902 ? 1 : UNITS[id % 1000].rarity);
   const source = folder + '/' + id + '.png',
     base = dest + '/' + id;
-  const cap = id === 901 || id === 902 ? 148000 : l.count === 64 ? 228000 : 190000;
+  const cap = id === 901 || id === 902 ? 139000 : l.count === 64 ? 211000 : 185000;
   if (!verify && !indexOnly) bake(source, base, l, id, cap);
   const master = readFileSync(source),
     art = readFileSync(base + '.webp'),
@@ -132,6 +128,16 @@ for (const id of ids) {
 if (!selected) {
   const total = Object.values(manifest).reduce((n, x) => n + x.frames, 0);
   assert.equal(total, 5216);
+  // Even an adversarial set containing BOTH skins of every mythic and
+  // the two summons must fit, independent of which decks are fashionable.
+  const worst = Object.keys(manifest)
+    .filter((id) => !['901', '902'].includes(id))
+    .map((id) => manifest[id].battleBytes)
+    .sort((a, b) => b - a)
+    .slice(0, 16)
+    .reduce((n, v) => n + v, manifest[901].battleBytes + manifest[902].battleBytes);
+  assert(worst < 3450000, 'Worst-case 16 + summons exceeds budget: ' + worst);
+  console.log('WORST 16+2', worst);
   if (verify) {
     assert.deepEqual(expected, manifest);
     assert.deepEqual(

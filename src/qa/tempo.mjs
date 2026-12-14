@@ -149,19 +149,24 @@ for(const faction of ['horde','alliance']) {
     const sim=match(faction,{mode,stage,rapid:true},unlocked);
     const fast=mode==='campaign' && stage!==5 && unlocked;
     assert.equal(sim.rapid,fast);const open=fast?6.5:5;
-    assert.deepEqual(sim.elixir,[open,open]);
+    assert.deepEqual(sim.elixir,[open,open+Number(Boolean(sim.enemy.command & 64))]);
     assert.equal(sim.secondsToAfford(6),fast?0:2.4);
     sim.elapsed=59;sim.elixir.fill(4);
     const waiting=sim.secondsToAfford(6);
     assert(Math.abs(waiting-(fast?2.5:2.9))<1e-9);
     for(let i=0;i<Math.round(waiting*60);i++)sim.tick(1/60);
-    assert(Math.abs(sim.energy-6)<.018 && sim.elixir[0]===sim.elixir[1]);
+    assert(Math.abs(sim.energy-6)<.018);
+    const bonus=(sim.enemy.command&128)?.02:0;
+    const extra=(sim.enemy.command&512)?.02:0;
+    const expected=4+(1+bonus+2*(waiting-1)*(1+bonus+extra))/(fast?2:2.4);
+    assert(Math.abs(sim.elixir[1]-expected)<.018);
     sim.tick(12);assert.deepEqual(sim.elixir,[10,10]);opportunities++;
   }
   for (const mode of ['campaign','boss_raid','practice']) {
     const sim=match(faction,{mode,sigils:true});
     for(const side of [0,1]){
       if(side&&!sim.boss)continue;
+      const beforeArrow=sim.elixir[side];
       assert(sim.fireSkyArrow(side));assert(!sim.fireSkyArrow(side));
       const units=sim.units.filter(a=>a.side===side);
       const leaders=units.filter(a=>!a.summonName);
@@ -170,7 +175,7 @@ for(const faction of ['horde','alliance']) {
       assert(units.every(a=>a.reinforcement && a.unit.rarity===4 && a.unit.faction===sim.factions[side]));
       assert.equal(leaders.filter(a=>a.x<0).length,2);
       if(!side)assert(units.every(a=>a.ledger.key.startsWith('arrow')));
-      assert.equal(sim.elixir[side],5);
+      assert.equal(sim.elixir[side],beforeArrow);
     }
   }
   const {store}=match(faction);

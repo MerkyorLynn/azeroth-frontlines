@@ -3,6 +3,8 @@ import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '
 import { ARROW_GUARD, BANNER, factionTitle } from '../engine/CombatSim';
 import type { FactionId } from '../types';
 import type { PlayerStore } from '../state/PlayerStore';
+import { arenaRival, campaignIntel } from '../data/rivals';
+import { bountyLauncher, rivalMode } from './Rivals';
 import { talentLesson, paceControl } from './FirstBattle';
 import { bar, button, disabled, heading, muteButton, galleryLink, relic } from './common';
 
@@ -139,10 +141,13 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
           `aria-pressed="${i === j}"`,
         ),
       ).join('')}</div>
-      <div class="modes">
-        ${button('launch', relic(s.theme.shield) + '<span>' + factionTitle(f) + '<small>第 ' + stage + ' 关 · ' + campaign.name + '</small></span>', s.stage2Ready ? 'primary stage2-gateway' : 'primary', 'campaign')}
-        ${button('launch', relic(1) + '<span>天梯竞技<small>' + army.rating + ' 杯 · ' + ranked.name + '</small></span>', 'ranked', 'arena')}
-        ${button('launch', '<span class="chess-icon">♞</span><span>皇家战棋<small>8 × 8 · 人机对弈</small></span>', '', 'chess')}
+      <div class="modes rival-modes">
+        ${button('launch',
+          rivalMode(factionTitle(f), '第 ' + stage + ' 关 · ' + campaign.name, relic(s.theme.shield), campaignIntel(s, stage)),
+          s.stage2Ready ? 'primary stage2-gateway' : 'primary', 'campaign')}
+        ${button('launch', rivalMode('天梯竞技', army.rating + ' 杯 · ' + ranked.name, '', arenaRival(s)), 'ranked', 'arena')}
+        ${bountyLauncher(s)}
+        ${button('launch', '<span class="chess-icon">♞</span><span>皇家战棋<small><span>8 × 8 · </span>人机对弈</small></span>', '', 'chess')}
       </div>
       ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
       <div class="ladder"><span>奖杯之路</span>${bar(next ? (army.rating - ranked.cups) / (next.cups - ranked.cups) : 1)}<small>${next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达冰冠王座'}</small></div>

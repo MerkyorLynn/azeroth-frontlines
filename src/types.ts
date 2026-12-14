@@ -3,7 +3,7 @@ export type RarityTier = 1 | 2 | 3 | 4 | 5;
 export type Archetype = 'melee' | 'ranged' | 'magic' | 'siege' | 'flying';
 export type WarcraftAttackType = 'normal' | 'pierce' | 'magic' | 'siege';
 export type WarcraftArmorType = 'light' | 'medium' | 'heavy' | 'fort';
-export type BattleMode = 'campaign' | 'chess' | 'arena' | 'practice' | 'boss_raid';
+export type BattleMode = 'campaign' | 'chess' | 'arena' | 'practice' | 'boss_raid' | 'bounty';
 
 export interface Signature {
   name: string;
@@ -65,6 +65,8 @@ export interface BattleDamageEntry {
 }
 
 export interface BattleSettlementReport {
+  rival?: import('./data/rivals').Rival;
+  bounty?: import('./data/rivals').BountyResult;
   rapid?: boolean;
   rapidOffer?: number;
   victory: boolean;

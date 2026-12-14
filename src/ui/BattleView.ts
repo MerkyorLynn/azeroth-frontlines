@@ -5,6 +5,7 @@ import { BANNER, type CombatSim } from '../engine/CombatSim';
 import { pieces, type Chess } from '../engine/Chess';
 import { bar, button, disabled, formatTime, heading, portrait, relic } from './common';
 import { ARENAS } from '../data/arenas';
+import { rivalSettlement } from './Rivals';
 import { skyline } from './Expedition';
 import { income } from './Altar';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -29,7 +30,7 @@ export function battleView(s: CombatSim) {
     <div id="field"></div>
     <div class="console"><div class="battle-tools">
       ${s.hasBanners ? `<div class="signals">${flag(-1)}${flag(1)}</div>` : ''}
-      <span id="guide">拖动卡牌至我方半场</span>
+      <button type="button" data-action="teach-deploy" title="重播新手出兵教学" aria-label="重播新手出兵教学" id="guide">拖动卡牌至我方半场</button>
       ${button('arrow', '一支穿云箭', '', '', 'id="arrow"')}</div>
       <div id="controls">${controls(s)}</div><div class="elixir">${relic(0)}<b id="energy"></b>${bar(s.energy/10, 'energy-meter')}</div>
     </div></main>`;
@@ -74,6 +75,7 @@ export function rewardDrops(r: BattleSettlementReport, store?: PlayerStore) {
 }
 export function settlement(r: BattleSettlementReport, ads: number, lesson = '', store?:PlayerStore, available = 0) {
   const drops = rewardDrops(r, store);
+  const intel = rivalSettlement(r, store, r.victory ? 0 : available);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome"><div class="outcome-scroll" tabindex="0" role="region" aria-label="对战结算">
     <div class="outcome-overview${r.rapidOffer && available ? ' double-offer' : ''}"><div class="outcome-summary">
@@ -83,8 +85,9 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
     ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
     ${income(r.rewards)}</div>
+    ${intel.html}
     ${lesson}
-    ${available ? `<aside class="promotion">
+    ${available && r.victory ? `<aside class="promotion">
       <strong>✦ 军团可晋升 · ${available} 张上阵卡可强化</strong>
       ${button('forge-result','一键强化上阵卡','primary')}
       ${button('tab','查看卡组','review-deck','deck')}
@@ -96,7 +99,7 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
     <details><summary>碎片明细 (${drops.length})</summary><div class="drops-grid">${drops.join('')}</div></details>
     ${
       r.damageStats.length
-        ? `<details ${lesson || r.rapidOffer || available ? '' : 'open'} class="war-ledger"><summary>本局伤害统计</summary><table><thead><tr><th>单位</th><th>总伤害</th><th>攻城</th><th>承伤</th><th>击杀</th></tr></thead>
+        ? `<details ${intel.html || lesson || r.rapidOffer || available ? '' : 'open'} class="war-ledger"><summary>本局伤害统计</summary><table><thead><tr><th>单位</th><th>总伤害</th><th>攻城</th><th>承伤</th><th>击杀</th></tr></thead>
     <tbody>${r.damageStats
       .slice(0, 6)
       .map(
@@ -106,7 +109,7 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
       .join('')}</tbody></table></details>`
         : ''
     }
-    ${button('double', r.rewards.doubled ? '本局奖励已翻倍' : '▷ 看广告双倍本局奖励 · ' + ads + '/10', 'green', '', disabled(r.rewards.doubled || ads >= 10))}
+    ${button('double', r.rewards.doubled ? '本局奖励已翻倍' : (r.bounty ? '▷ 看广告双倍常规奖励 · ' : '▷ 看广告双倍本局奖励 · ') + ads + '/10', 'green', '', disabled(r.rewards.doubled || ads >= 10))}
     </div>
-    <div class="actions">${button('home', '返回大厅')}${button('again', r.rapidOffer ? (r.victory?'标准下一关':'标准重试') : r.victory && r.mode === 'campaign' ? '下一关' : '再来一局', 'primary')}</div></div>`;
+    <div class="actions">${button('home', '返回大厅')}${button('again', intel.again || (r.rapidOffer ? (r.victory?'标准下一关':'标准重试') : r.victory && r.mode === 'campaign' ? '下一关' : '再来一局'), 'primary')}</div></div>`;
 }

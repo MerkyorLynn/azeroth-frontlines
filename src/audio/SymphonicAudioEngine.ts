@@ -54,7 +54,10 @@ const cues = [
   'ascend',
 ] as const;
 type Cue = (typeof cues)[number];
-const gaps: Partial<Record<Cue, number>> = {
+type Sound = Cue | 'charge' | 'resonance';
+const gaps: Partial<Record<Sound, number>> = {
+  charge: .105,
+  resonance: .125,
   splash: 0.35,
   cinder: 0.42,
   icechip: 0.32,
@@ -84,7 +87,7 @@ const gaps: Partial<Record<Cue, number>> = {
   heavy: 0.13,
   breach: 0.31,
 };
-const important = new Set<Cue>(['victory', 'loss', 'rally', 'breach', 'open', 'flare', 'reward']);
+const important = new Set<Sound>(['victory', 'loss', 'rally', 'breach', 'open', 'flare', 'reward']);
 let activeBgmElement: HTMLAudioElement | undefined;
 
 export class SymphonicAudioEngine {
@@ -96,7 +99,8 @@ export class SymphonicAudioEngine {
   private pending = new Map<Cue, Promise<void>>();
   private voices: { gain: GainNode; pan: StereoPannerNode; source?: AudioBufferSourceNode }[] = [];
   private lastFoot = -1;
-  private last = new Map<Cue, number>();
+  private last = new Map<Sound, number>();
+  private layers?: { charge: AudioBuffer; resonance: AudioBuffer };
   private selected = -1;
   private playSeq = 0;
   onPlayback?: (index: number) => void;
@@ -151,6 +155,9 @@ export class SymphonicAudioEngine {
         gain.connect(pan).connect(this.master);
         this.voices.push({ gain, pan });
       }
+      // Two mono timbres, generated once while the sampled library warms up.
+      // They share the existing panners, limiter and voice limit. No network loads.
+      this.layers = { charge: this.tone(c,true), resonance: this.tone(c,false) };
       for (const cue of cues) void this.load(cue);
     }
     if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
@@ -223,6 +230,37 @@ export class SymphonicAudioEngine {
       });
       return;
     }
+    this.sample(c, cue, buffer, volume, x, variation, delay);
+  }
+  private tone(c: BaseAudioContext, rising: boolean) {
+    const rate = 24000;
+    const buffer = c.createBuffer(1, rate * (rising ? .24 : .38), rate);
+    const wave = buffer.getChannelData(0);
+    let phase = 0;
+    for (let i=0; i<wave.length; i++) {
+      const t = i/rate, k = i/(wave.length-1);
+      const frequency = rising ? 174 + 356*k*k : 56 + 97*Math.exp(-38*t);
+      phase += (2*Math.PI/rate)*frequency;
+      // Shimmer above the rising fundamental. On release retain enough 2nd/3rd
+      // harmonic energy for a phone speaker even if the sub-bass rolls off.
+      const timbre = rising
+        ? .47*Math.sin(phase)+.22*Math.sin(phase*1.5)+.18*Math.sin(phase*3.02)+.09*Math.sin(phase*5)
+        : .56*Math.sin(phase)+.26*Math.sin(phase*2)+.17*Math.sin(phase*3.01);
+      const attack = Math.min(1,t/(rising ? .019 : .005));
+      const tail = Math.min(1,(1-k)*(rising ? 6.5 : 5));
+      const shape = rising ? .24+.76*k : Math.exp(-8.9*t);
+      wave[i] = timbre*attack*tail*shape;
+    }
+    return buffer;
+  }
+  charge(u: UnitDefinition, x: number, seconds = .24) {
+    const c = this.ctx;
+    if (!c || !this.layers || this.muted || document.hidden || seconds < .075) return;
+    this.sample(c,'charge',this.layers.charge,u.rarity >= 4 ? .24 : .19,x,0,0,
+      Math.max(.8,Math.min(1.65,.24/seconds)));
+  }
+  private sample(c: AudioContext, cue: Sound, buffer: AudioBuffer, volume: number, x: number,
+                 variation: number, delay: number, rate = 1) {
     const start = c.currentTime + delay;
     if (start - (this.last.get(cue) ?? -1) < (gaps[cue] ?? 0.044)) return;
     // Reserve four voices for objectives, reward chimes and the result.
@@ -235,7 +273,7 @@ export class SymphonicAudioEngine {
     const mix = important.has(cue) ? 1 : 1 / Math.sqrt(1 + Math.max(0, active - 3) * 0.26);
     voice.source = src;
     src.buffer = buffer;
-    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * variation;
+    src.playbackRate.value = rate + (Math.random() * 2 - 1) * variation;
     voice.gain.gain.value = volume * mix;
     voice.pan.pan.value = pan;
     src.connect(voice.gain);
@@ -283,6 +321,9 @@ export class SymphonicAudioEngine {
     this.play(win ? 'victory' : 'loss', 0.48, 0, 0);
   }
   weapon(u: UnitDefinition | undefined, x: number, signature = false) {
+    if (signature && u && this.ctx && this.layers && !this.muted && !document.hidden) {
+      this.sample(this.ctx,'resonance',this.layers.resonance,u.rarity >= 4 ? .42 : .34,x,.035,0);
+    }
     if (signature && u?.rarity === 5) {
       const spell = ({ 136: 'hush', 244: 'blizzard', 144: 'harvest', 145: 'ascend' } as const)[
         u.id as 136 | 244 | 144 | 145

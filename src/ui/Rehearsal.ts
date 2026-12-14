@@ -21,7 +21,7 @@ function tracks(id: number) {
   const idle = frames(l.idle, l.hit - l.idle),
     hit = frames(l.hit, l.count - l.hit);
   return [
-    [...land, ...idle, ...walk, ...turn, ...attack, ...skill, ...hit],
+    [...land, ...idle, ...walk, ...turn, ...attack, ...attack, ...skill, ...hit],
     walk,
     attack,
     idle,
@@ -113,6 +113,7 @@ export function startRehearsal(
       k = sequence[cursor];
     const l = layoutFor(u.rarity);
     if (sounds && image) {
+      if (k === l.skill) audio.charge(u, 0, u.rarity===5?.30:.24);
       if (k === l.strike || k === l.release) audio.weapon(u, 0, k === l.release);
       if (k === l.land + 1) audio.play('land', 0.2);
       if (k === 0 && hasWingBeat(u.id)) audio.play('wing', 0.108);
@@ -166,7 +167,7 @@ export function startRehearsal(
           : k < l.skill
             ? 41
             : k < l.land
-              ? 48
+              ? k<l.release ? (l.count===64?300:240)/(l.release-l.skill) : (l.count===64?620:480)/(l.land-l.release)
               : k < l.turn
                 ? 260 / (l.turn - l.land)
                 : k < l.idle

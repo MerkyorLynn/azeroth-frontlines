@@ -43,6 +43,8 @@ console.log('QA',out);
    await page.goto(base+'?hall=1');
    await tap('choose-faction','alliance');
    await tap('guide-sortie');
+   await page.waitForSelector('#field canvas');
+   assert(await page.evaluate(()=>[0,1].every(i=>window.__AZEROTH_DEBUG__.deploy(i,4.2,3+i))));
    await page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
    await tap('double');
    await page.locator('dialog.ad button').tap();

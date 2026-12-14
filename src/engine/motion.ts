@@ -1,7 +1,6 @@
 import type { Actor } from './CombatSim';
 import { UNITS } from '../data/units';
 import { layoutFor, poseRows, textureSample } from '../data/motionLayout';
-import { hasSignature } from '../data/skills';
 import { clamp } from './geometry';
 
 export const MOTION_W = 1536,
@@ -13,7 +12,7 @@ export const rarityFor = (id: number) => (id === 901 || id === 902 ? 1 : UNITS[i
 export const sheetRows = (id: number) => poseRows(rarityFor(id));
 export const paintingKey = (id: number, origins: readonly number[]) =>
   id < 900 && rarityFor(id) === 5 && origins.includes(id) ? 1000 + id : id;
-export const motionPath = (key: number) => './assets/motion/v17/' + key;
+export const motionPath = (key: number) => './assets/motion/v18/' + key;
 const TAU = Math.PI * 2;
 const wings: Record<number, number> = {
   119: 0.96,
@@ -47,18 +46,26 @@ export function riderOffset(id: number, sample: number) {
 }
 export const airbornePose = (a: Actor) => a.isFlying || a.unit?.id === 248;
 export const wingPhase = (a: Actor) => (a.age * (wings[a.unit!.id] ?? 1.38) + a.gaitSeed * 0.25) * TAU;
-export const recovery = (a: Actor) => clamp(1 - a.swing / a.recoverTime, 0, 1);
+export const recovery = (a: Actor) => clamp(1 - a.swing / (a.swingTime || a.recoverTime), 0, 1);
 const phase = (start: number, end: number, t: number) =>
   start + Math.min(end - start - 1, Math.max(0, t) * (end - start));
 const timeline = (a: Actor) => {
   const id = artId(a),
     rarity = rarityFor(id),
     l = layoutFor(rarity);
-  if (a.swing > 0)
-    return a.casting && !a.summonName ? phase(l.release, l.land, recovery(a)) : phase(l.strike, l.skill, recovery(a));
   if (a.stun > 0) return l.count - 1;
+  if (a.swing > 0 || (a.followThrough > 0 && a.windup <= 0)) {
+    const cast = a.casting && !a.summonName;
+    const start = cast ? l.release : l.strike, end = cast ? l.land : l.skill;
+    const tail = a.tailTime ? (cast && rarity === 5 ? 4 : cast ? 3 : 2) : 0;
+    if (a.swing > 0) {
+      // At the end of the impact phase interpolate into the tail, never into another move.
+      return Math.min(end - 1, start + (end - tail - start) * recovery(a));
+    }
+    if (tail) return phase(end - tail, end, 1 - a.followThrough / a.tailTime);
+  }
   if (a.windup > 0) {
-    const active = !a.summonName && hasSignature(rarity, a.has(3)) && a.skillCD <= a.cd && a.silence <= a.cd;
+    const active = a.charging;
     return active ? phase(l.skill, l.release, a.windup) : phase(l.attack, l.strike, a.windup);
   }
   if (a.flash > 0) return Math.floor(phase(l.hit, l.count, 1 - a.flash / 0.14));

@@ -88,6 +88,80 @@ export class CombatEffects {
           float edge=max(1.-smoothstep(.0,.09,d),smoothstep(.41,.5,rib));
           alpha=smoothstep(-.03,.01,d)*smoothstep(.06,.35,u)*(1.-smoothstep(.95,1.,u))*(.61+.37*edge);
           col=mix(ink*.084,ink,edge);
+        } else if(vShape.x>21.5) {
+          // The small fingers and the main arc share their two exact endpoints.
+          float u=xy.x*.5+.5;
+          float t=u*8.;
+          float j=floor(t);
+          float bend=mix(sin(j*19.7+vShape.z),sin((j+1.)*19.7+vShape.z),fract(t));
+          float center=bend*.56*min(1.,min(u,1.-u)*8.);
+          float fine=abs(xy.y-center-.32*sin(12.56637*u)*sin(18.*u));
+          float d=min(abs(xy.y-center),fine+.078);
+          float core=1.-smoothstep(.021,.114,d);
+          alpha=core+.92*(1.-smoothstep(.012,.38,d));
+          col=mix(ink,vec3(.97,1.,1.),core);
+        } else if(vShape.x>20.5) {
+          // Fan blade in the local +X direction with an asymmetric cutting edge.
+          float a=atan(xy.y,xy.x);
+          float taper=smoothstep(-1.27,-.26,a)*(1.-smoothstep(.36,1.17,a));
+          float d=.91-r-.043*a;
+          float width=.036+.21*taper;
+          float edge=1.-smoothstep(.008,.069,abs(d));
+          float steel=smoothstep(-.07,.015,d)*(1.-smoothstep(.0,width,d));
+          float echo=1.-smoothstep(.007,.036,abs(d-.315+.056*a));
+          alpha=(steel+.88*edge+.58*echo+.17*max(0.,1.-abs(d)*2.))*taper;
+          col=mix(ink,vec3(1.,.99,.88),edge);
+        } else if(vShape.x>19.5) {
+          // A travelling front of light. The cross and both thin wings are one sprite.
+          float u=xy.x+.67*xy.y*xy.y;
+          float wave=abs(u-.44);
+          float rim=min(wave,abs(u-.095)+.035);
+          float crossD=min(abs(xy.y)+.24*abs(xy.x-.24),abs(xy.x-.24)+.14*abs(xy.y));
+          float d=min(rim,crossD);
+          float core=1.-smoothstep(.017,.102,d);
+          alpha=(core+.83*(1.-smoothstep(.023,.32,d)))*(1.-smoothstep(.59,1.,abs(xy.y)));
+          col=mix(ink,vec3(1.,1.,.95),core);
+        } else if(vShape.x>18.5) {
+          // Forged crescent, hollow on the inboard edge.
+          float edge=max(r-.88,.83-length(xy+vec2(.39,0.)));
+          float core=1.-smoothstep(.02,.105,abs(edge));
+          alpha=1.-smoothstep(-.045,.085,edge)+.46*(1.-smoothstep(.0,.25,abs(edge)));
+          col=mix(.54*ink,vec3(.95,1.,1.),core);
+        } else if(vShape.x>17.5) {
+          // Capped round with two copper bands and a tapering exhaust.
+          float u=xy.x-.37;
+          float shell=length(vec2(max(abs(u)-.19,0.)*1.95,xy.y));
+          float belt=min(abs(u+.18),abs(u-.08));
+          float edge=1.-smoothstep(.03,.15,abs(shell-.52));
+          float tail=abs(xy.y+.07*sin(15.*xy.x+vShape.z));
+          float fire=(1.-smoothstep(.01,.61,tail))*smoothstep(-.99,-.12,xy.x)*(1.-smoothstep(-.13,.21,xy.x));
+          float metal=1.-smoothstep(.50,.582,shell);
+          vec3 hull=mix(.064*ink,ink,1.-smoothstep(.02,.092,belt));
+          alpha=metal+.76*edge+fire;
+          col=mix(mix(ink,vec3(1.,.92,.53),fire),hull,metal);
+          col+=edge*vec3(1.,.78,.39);
+        } else if(vShape.x>16.5) {
+          // A faceted lance, unequal split planes catch light on the raised ridge.
+          float v=abs(xy.y);
+          float k=xy.x*.5+.5;
+          float w=min(1.7*k,2.32*(1.-k));
+          float d=v-w*.72;
+          float ridge=min(abs(d),abs(xy.y+.17*w));
+          float light=1.-smoothstep(.01,.092,ridge);
+          alpha=1.-smoothstep(-.044,.08,d)+.29*(1.-smoothstep(.0,.31,abs(d)));
+          col=mix(ink*(.34+.58*step(-.17*w,xy.y)),vec3(1.),light);
+        } else if(vShape.x>15.5) {
+          // Inward-pointing kites sit between a bright lip and a broken inner wheel.
+          float a=atan(xy.y,xy.x)+vShape.z;
+          float x=abs(fract(a*1.2732395+.5)-.5);
+          float outer=abs(r-.868);
+          float wheel=abs(r-.665)+.15*step(.3,x);
+          float kite=abs(r-.681)+.69*x;
+          float edge=min(outer,min(wheel,abs(kite-.184)));
+          float hot=1.-smoothstep(.004,.054,edge);
+          float body=1.-smoothstep(.037,.249,kite);
+          alpha=hot+.54*body+.52*(1.-smoothstep(.02,.154,outer));
+          col=mix(ink,vec3(1.,1.,.94),hot*.80);
         } else if(vShape.x>14.5) {
           // Column, rim and arcing motes in one billboard; xy.y runs from base to sky.
           float y=xy.y*.5+.5;
@@ -172,10 +246,14 @@ export class CombatEffects {
     flare: false,
     ice: false,
     zap: false,
+    style: 0,
   }));
   private bursts = pool(24, () => ({ id: 0, age: 2, x: 0, z: 0, dx: 0, dz: 0, h: 0, dh: 0, caster: null as Actor | null }));
   private cursor = 0;
   private shake = 0;
+  // The simulation decides if a strike is awake. Sampling only its rising edge
+  // keeps a delayed frame, pause or repeatedly rendered snapshot from replaying the cue.
+  private charging = new WeakSet<Actor>();
   private footprints = new WeakMap<Actor, number>();
   private sparks = pool(48, () => ({ x: 0, z: 0, h: 0, age: 1, color: 0 }));
   private si = 0;
@@ -191,6 +269,7 @@ export class CombatEffects {
     private C: number,
     private light: Architecture,
     private origins:readonly number[]=[],
+    private audio?: Pick<import('../audio/SymphonicAudioEngine').SymphonicAudioEngine, 'charge'>,
   ) {
     this.mesh.geometry.setAttribute('shape', this.props);
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -211,19 +290,52 @@ export class CombatEffects {
     if(!this.origins.includes(id))return 0;
     return id===244?0xc58aff:id===136?0x74f0a2:id===144?0xffcd58:0x80ff32;
   }
+  private element(id: number) {
+    const tint = this.accent(id);
+    if (tint) return tint;
+    switch (id) {
+      case 136: return 0xc070ff;
+      case 244: case 144: return 0x54e3ff;
+      case 145: return 0x85ff35;
+      case 240: return 0xffc236;
+      case 206: return 0x81aaff;
+      case 107: case 208: return 0xff8332;
+    }
+    const skill = SKILLS[id];
+    return skill?.color ? this.color.set(skill.color).getHex()
+      : skill?.action === 'heal_wave' ? 0x65ffbb
+      : skill?.action === 'chain' ? 0xb58aff
+      : skill?.action === 'bombard' ? 0xff8638 : 0xffbe55;
+  }
+  private gathering(a: Actor) {
+    const u = a.unit!;
+    const great = u.rarity >= 4;
+    const k = this.motion.matches ? a.windup : .68;
+    if (!this.charging.has(a)) {
+      this.charging.add(a);
+      this.audio?.charge(u, a.x, (u.isApex ? .30 : .24) * (1 - a.windup));
+    }
+    const ink = this.element(u.id);
+    const d = (great ? 4.36 : 3.54) * (1 - .43 * k);
+    const h = height(a) + (great ? .48 : .31);
+    const x = a.x + (a.right ? 1 : -1) * (great ? .71 : .53);
+    const hot = .73 + .27 * k;
+    this.draw(a.x,a.z,d,d*this.C,ink,hot,16,0,-.65*k);
+    this.draw(x,a.z,1.16+k,1.16+k,ink,.78,0,0,0,h);
+    this.draw(x,a.z,.78+k,.96+k,0xffffec,hot,8,k*.62,0,h);
+    if (!great) return;
+    this.draw(a.x,a.z,d*1.13,d*1.13*this.C,ink,.77,11,0,k*.81);
+    for (let i=0;i<4;i++) {
+      const angle=i*Math.PI*.5+k*1.38, radius=(1-k)*1.45+.09;
+      this.draw(x+radius*Math.cos(angle),a.z,.13,.46,ink,hot,2,angle-1.57,0,h+radius*Math.sin(angle));
+    }
+  }
   emit(e: Effect) {
     const a = e.from,
       b = e.to ?? a;
     if (e.kind === 'hit') {
       if (e.signature) {
-        const color =
-          this.accent(e.signature)|| (e.signature === 244 || e.signature === 144
-            ? 0x70dfff
-            : e.signature === 136
-              ? 0xc06eff
-              : e.signature === 145
-                ? 0x7fff42
-                : 0xffcc77);
+        const color = this.element(e.signature);
         this.light.ripple(b.x, b.z, color, 1.32);
         this.light.flash(b, '#' + color.toString(16).padStart(6, '0'), 4, 0.78);
       } else {
@@ -281,8 +393,18 @@ export class CombatEffects {
     p.dh = p.flare ? 0 : height(b) - p.h;
     p.life = p.flare ? 0.88 : p.zap ? 0.12 : p.size > 0.6 ? 0.32 : 0.21;
     p.ink = p.flare ? 0xffcf59 : p.ice ? 0x6adeff : p.zap ? 0xbc9aff : this.color.set(e.color).getHex();
+    p.style = 0;
+    if (e.kind === 'shot' && (e.chain || (a instanceof Actor && a.casting && u))) {
+      const id = e.chain ? e.sourceId : u!.id;
+      if (id) p.ink = this.element(id);
+      p.style = id === 206 ? 19 : id === 136 ? 14 : id === 240 ? 20
+        : p.zap ? 22 : p.ice ? 17
+        : u?.artillery || u?.projectileKind === 'siege' || id === 107 || id === 208 ? 18 : 17;
+      p.zap = p.style === 22;
+      p.life = p.zap ? .18 : e.chain ? .16 : p.style === 18 ? .32 : .24;
+    }
     p.age = 0;
-    this.light.flash(b, e.color, p.flare ? 6 : 2.7, p.flare ? 1.6 : 0.7);
+    this.light.flash(b, e.color, p.flare ? 6 : p.style ? 2.7 : 1.68, p.flare ? 1.6 : p.style ? .7 : .39);
   }
   private draw(
     x: number,
@@ -296,7 +418,7 @@ export class CombatEffects {
     phase = 0,
     alt = 0,
   ) {
-    const behind = shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
+    const behind = shape === 16 || shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
     const target = behind ? this.floor : this.mesh;
     if (target.count >= target.instanceMatrix.count || opacity <= 0) return;
     const slot = target.count++,
@@ -309,6 +431,48 @@ export class CombatEffects {
     target.setColorAt(slot, this.color.setHex(color));
     (behind ? this.floorShapes : this.props).setXYZ(slot, shape, opacity, phase);
   }
+  // All tails sample the original arc rather than extrapolating beyond the caster.
+  // Body scale and hit radius are independent of travel time and the simulation.
+  private missile(p: (typeof this.bolts)[number], t: number, x: number, z: number,
+                  h: number, arc: number, heading: number) {
+    const {style, ink} = p;
+    const moving = this.motion.matches;
+    if (style === 22) {
+      const rise = p.dh - p.dz*this.C;
+      const reach = Math.max(.15, Math.hypot(rise,p.dx));
+      const power = Math.min(1,(1-t)*4);
+      this.draw(p.x+p.dx*.5,p.z+p.dz*.5,reach,1.52,ink,power,22,Math.atan2(rise,p.dx),
+        moving ? Math.floor(t*4)*2.1 : 0,p.h+p.dh*.5);
+      this.draw(p.x+p.dx,p.z+p.dz,1.8,1.8,ink,power,8,0,0,p.h+p.dh);
+      return;
+    }
+    const scale = style === 14 ? 2.6 : style === 18 ? 1.84 : style === 19 ? 2 : 2.26;
+    const breadth = Math.max(.34,p.size)*scale;
+    if (moving) for (let i=1;i<=4;i++) {
+      const k=t-.062*i;
+      if (k<=0) break;
+      const lift=p.h+p.dh*k+4*arc*k*(1-k);
+      const color=style===18 ? 0xffab38 : ink;
+      this.draw(p.x+p.dx*k,p.z+p.dz*k,1.63,breadth*(1-.13*i),color,.81-.145*i,0,heading,0,lift);
+      this.draw(p.x+p.dx*k-.24*Math.sin(heading+i*2.7),p.z+p.dz*k,.38,.125,
+        i%2?ink:0xfff9cf,.94-.12*i,2,heading,0,lift+.3*Math.cos(heading+i*2.7));
+    }
+    // Moon blades fan out, then reunite on the marked target. Branches use the same silhouette.
+    if (style === 19) {
+      const spread = moving ? .73*Math.sin(Math.PI*t) : 0;
+      for (let i=moving?-1:0;i<=(moving?1:0);i++) {
+        const offset=i*spread;
+        this.draw(x-Math.sin(heading)*offset,z,1.08,1.08,ink,i ? .86 : 1,19,
+          heading+offset*.64+(moving?t*tau:0),0,h+Math.cos(heading)*offset);
+      }
+    } else if (style === 20) {
+      this.draw(x,z,2.1,2.68,ink,1,20,heading,0,h);
+      this.draw(x,z,1.43,1.43,0xfffae2,.86,8,heading,0,h);
+    } else {
+      this.draw(x,z,1.05*scale,breadth,ink,1,style,heading,moving?t*13:0,h);
+      if (style===17) this.draw(x,z,1.22,.106,0xf3fdff,.96,2,heading,0,h);
+    }
+  }
   private projectiles(dt: number) {
     for (const p of this.bolts) {
       if (p.age >= p.life + 0.24) continue;
@@ -319,7 +483,7 @@ export class CombatEffects {
       const t = clamp(p.age / p.life, 0, 1),
         x = p.x + p.dx * t,
         z = p.z + p.dz * t;
-      const arc = p.zap ? 0 : p.size > 0.6 ? 2.15 : p.flare ? 0.4 : 0.59;
+      const arc = p.zap || p.style===14 || p.style===20 ? 0 : p.size > 0.6 ? 2.15 : p.flare ? 0.4 : 0.59;
       const h = p.h + p.dh * t + 4 * arc * t * (1 - t);
       const heading = Math.atan2(p.dh - p.dz * this.C + 4 * arc * (1 - 2 * t), p.dx);
       if (p.flare && this.motion.matches && t < 1) {
@@ -328,25 +492,8 @@ export class CombatEffects {
         this.draw(p.x, p.z, 3.8, 1.7, 0xffde67, strength, 8, 0, 0, 2.26);
       }
       if (t < 1) {
-        if (p.zap) {
-          let x0 = p.x,
-            z0 = p.z - p.h / this.C;
-          for (let n = 1; n <= 7; n++) {
-            const x1 = p.x + (n / 7) * p.dx + (n === 7 ? 0 : 0.24 * Math.sin(n * 21 + t * 9));
-            const z1 = p.z + (n / 7) * p.dz - (p.h + (n / 7) * p.dh) / this.C;
-            this.draw(
-              (x0 + x1) * 0.5,
-              (z0 + z1) * 0.5,
-              Math.hypot(x1 - x0, z1 - z0) * 1.6,
-              0.19,
-              p.ink,
-              1,
-              0,
-              Math.atan2((z0 - z1) * this.C, x1 - x0),
-            );
-            x0 = x1;
-            z0 = z1;
-          }
+        if (p.style) {
+          this.missile(p,t,x,z,h,arc,heading);
         } else {
           for (let i = 1; i <= 5; i++) {
             const k = Math.max(0, t - 0.032 * i);
@@ -367,15 +514,20 @@ export class CombatEffects {
         }
       } else {
         const q = (p.age - p.life) / 0.24;
-        const radius = p.flare ? 4.2 : p.size * 1.66;
+        const radius = p.flare ? 4.2 : p.style ? Math.max(.95, p.size * 2.61) : p.size * 1.36;
+        if (p.style) {
+          const d = radius * (1.3 + 1.2 * Math.sqrt(q));
+          this.draw(x,z,d,d,p.ink,.92*(1-q),1,0,q*4,h);
+          this.draw(x,z,d*.63,d,0xffffe1,1-q,8,heading,0,h);
+        }
         this.draw(x, z, radius * 2, radius * 2, p.ink, 1 - q, 0, 0, 0, h);
-        for (let i = 0; i < (p.ice ? 12 : 7); i++) {
+        for (let i = 0; i < (p.style && p.ice ? 12 : p.style || p.flare ? 7 : 4); i++) {
           const angle = i * 2.4;
           this.draw(
             x + Math.cos(angle) * q * radius,
             z,
             0.11,
-            p.ice ? 0.58 : 0.26,
+            p.ice && p.style ? 0.58 : 0.26,
             p.ink,
             1 - q,
             2,
@@ -439,13 +591,7 @@ export class CombatEffects {
           kind = spec.action,
           k = t / 0.58,
           intensity = Math.sin(k * Math.PI);
-        const hue = spec.color
-          ? this.color.set(spec.color).getHex()
-          : kind === 'heal_wave'
-            ? 0x65ffbb
-            : kind === 'chain'
-              ? 0xb58aff
-              : 0xffc87b;
+        const hue = this.element(q.id);
         if (q.id === 240) {
           // A low halo marks the caster, a short gold star rises above his blade.
           const width = 2.45 + 1.55 * k;
@@ -472,10 +618,25 @@ export class CombatEffects {
               k * 1.8,
             );
         } else if (kind === 'whirlwind' || kind === 'cleave_wave') {
-          const a = kind === 'whirlwind' ? k * tau : Math.atan2(q.dh - q.dz * this.C, q.dx) + Math.PI * (k - 0.5);
-          this.draw(q.x, q.z, 3.6, 1.89, hue, intensity, 7, a, 0, q.h);
+          const spin = kind === 'whirlwind';
+          const progress = 1-(1-k)*(1-k);
+          const aim = Math.atan2(q.dh-q.dz*this.C, q.dx);
+          const a = aim + (spin ? k*tau*1.25 : (progress-.59)*1.68);
+          const d = (spin ? 5.36 : 4.66)*(.74+.26*progress);
+          const power = Math.min(1,(1-k)*2.3);
+          this.draw(q.x,q.z,d,d,hue,power,21,a,0,q.h);
+          this.draw(q.x,q.z,d*.88,d*.88,hue,power*(spin ? .9 : .43),21,a+(spin?Math.PI:-.56),0,q.h+.17);
+          if (spin) this.draw(q.x,q.z,d,d*this.C,hue,.8*power,1,0,k*tau);
         } else if (kind === 'stomp') {
-          this.draw(q.x, q.z, 4 * k, 2.1 * k, hue, 1 - k, 5, 0.13, 1);
+          const d = 1.27 + 4.45*Math.sqrt(k);
+          const power = Math.min(1,(1-k)*2);
+          this.draw(q.x,q.z,d,d*this.C,hue,power,12,0,.61);
+          this.draw(q.x,q.z,d*.9,d*.9*this.C,0xffdf89,power,1,0,k*9);
+          for(let j=0;j<6;j++) {
+            const angle=j*tau/6+.29;
+            this.draw(q.x+Math.cos(angle)*d*.32,q.z+Math.sin(angle)*d*.32,.19,.42,hue,
+              power,2,angle+4*k,0,Math.sin(k*Math.PI)*(.45+.38*(j%2)));
+          }
         } else if (kind === 'chain') {
           this.draw(x, z, 1.33, 1.52, hue, intensity, 8, k * 3.15, 0, q.h + q.dh);
         } else {
@@ -565,7 +726,6 @@ export class CombatEffects {
           const tail = Math.max(0,(k-.46)*2.1);
           const f = (tip+tail)*.5;
           const strength = Math.min(1,t*19,(1-k)*2.5);
-          this.draw(q.x+q.dx*f,q.z+q.dz*f,(tip-tail)*length+.45,.94,hue,strength,14,angle,t*14,q.h+q.dh*f);
           for (let j=-1;j<=1;j+=2) {
             const offset = j*.6*Math.sin(k*Math.PI);
             this.draw(q.x+q.dx*f-Math.sin(angle)*offset,q.z+q.dz*f,2.22,.27,hue,strength*.83,2,angle,0,
@@ -636,6 +796,10 @@ export class CombatEffects {
           d = r.r * 2 * (1 - (1 - k) ** 3);
         this.draw(r.x, r.z, d, d * 0.66, r.ink, 0.94 * (1 - k), 1, 0, k * 7);
       }
+    for (const a of s.units) {
+      if (a.charging && a.hp > 0 && a.unit && a.windup > 0) this.gathering(a);
+      else this.charging.delete(a);
+    }
     this.projectiles(dt);
     this.spells(dt);
     if (this.motion.matches) {

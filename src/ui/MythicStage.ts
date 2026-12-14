@@ -105,9 +105,27 @@ export function playStage(
   sim.onSound = (cue, x) => {
     if (cue === 'legion' || cue === 'surge') audio.play(cue, 0.32, x);
   };
-  sim.onWeapon = (u, x, signature) => audio.weapon(u, x, signature);
+  let basics=0;
+  sim.onWeapon = (u,x,signature) => {
+    if(u?.id===id && !signature && basics<2){
+      note.textContent='普攻 · '+(++basics)+' / 2';
+      stage.dataset.phase='basic';
+    }
+    audio.weapon(u,x,signature);
+  };
+  // On the isolated demonstration stage, approach the mark before taking aim.
+  // Restore the real range before the first strike, including after replay.
+  const approaches = new Map<(typeof sim.units)[number], number>();
+  function sequence() {
+    approaches.clear();
+    for (const a of sim.units) if (!a.side && a.unit?.id===id && !a.summonName) {
+      a.opener=2;
+      if (a.range>=3) {approaches.set(a,a.range);a.range=1.1;}
+    }
+    return sim.units.map(artId);
+  }
   function begin() {
-    time = 0;
+    time = basics = 0;
     last = 0;
     sim.units.length = 0;
     // Let ongoing ground effects finish before a manual replay.
@@ -154,7 +172,7 @@ export function playStage(
           enemy.cd = 30;
         }
       }
-      return sim.units.map(artId);
+      return sequence();
     }
     const actor = sim.spawn(0, id, -2.62, 3.38)!;
     for (const pet of sim.units)
@@ -186,7 +204,7 @@ export function playStage(
       enemy.cd = 30;
       enemy.hp = enemy.maxHp = 2400;
     }
-    return sim.units.map(artId);
+    return sequence();
   }
   let repaint = true;
   const resize = new ResizeObserver(() => {
@@ -199,8 +217,12 @@ export function playStage(
     last = now;
     if (delta > 0) {
       time += delta;
+      if (time>=.64 && approaches.size) {
+        for (const [actor,range] of approaches) actor.range=range;
+        approaches.clear();
+      }
       sim.tick(delta);
-      if (time > 5.9) begin();
+      if (time > 6.6) begin();
     }
     if (!paused || repaint) {
       field.render(sim.elapsed, delta);

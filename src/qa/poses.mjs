@@ -114,10 +114,13 @@ for (const u of Object.values(UNITS)) {
   reactive.flash = 0;
   assert(motionCell(reactive) < l.hit);
   reactive.windup = 0.97;
+  reactive.charging = reactive.canCast();
   assert.equal(motionCell(reactive), u.rarity === 1 ? l.strike - 1 : l.release - 1);
   reactive.mask = 8;
+  reactive.charging = reactive.canCast();
   assert.equal(motionCell(reactive), l.release - 1);
   reactive.silence = 3;
+  reactive.charging = reactive.canCast();
   assert.equal(motionCell(reactive), l.strike - 1);
   reactive.windup = 0;
   reactive.stun = 1;
@@ -125,7 +128,7 @@ for (const u of Object.values(UNITS)) {
   for (const skill of [false, true]) {
     reactive.stun = 0;
     reactive.silence = 0;
-    reactive.casting = skill;
+    reactive.charging = reactive.casting = skill;
     const start = skill ? l.skill : l.attack,
       contact = skill ? l.release : l.strike,
       end = skill ? l.land : l.skill;

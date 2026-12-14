@@ -37,7 +37,8 @@ export class CombatReadouts {
     const size = plain ? clamp(this.width * 0.031, 10, 14) : clamp(this.width * 0.035, 11, 14);
     const w = this.width,
       h = this.height;
-    const pad = plain ? 4 : 11;
+    const signature = !!e.signature;
+    const pad = plain ? 4 : signature ? 13 : 11;
     let sum = plain ? Number(e.text) * (healing ? -1 : 1) : 0;
     let dest: ReturnType<typeof slot> | undefined,
       weakest = this.slots[0];
@@ -133,7 +134,14 @@ export class CombatReadouts {
     el.classList.toggle('number', plain);
     el.classList.toggle('signature', !!e.signature || impact);
     el.textContent = label;
-    el.style.color = e.color;
+    // Keep the plaque in the existing label pool. Clear overrides on slot reuse.
+    if (signature || el.style.background) {
+      el.style.background = signature
+        ? 'linear-gradient(96deg,#956128,#301c19 12%,#221828 50%,#301c19 88%,#956128)' : '';
+      el.style.boxShadow = signature
+        ? 'inset 0 1px #fff0ae,inset 0 -1px #e4a640,0 1px 4px #140d14aa' : '';
+    }
+    el.style.color = signature ? '#ffdf76' : e.color;
     el.style.fontSize = size + 'px';
     el.style.left = px * 100 + '%';
     el.style.top = (py + (trail * 0.5) / h) * 100 + '%';

@@ -151,6 +151,7 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
           s.spawn(1,101,-lane,-4.2);
           for(const unit of s.units){unit.age=2;unit.hp=unit.maxHp=3000;}
           s.elapsed=16;
+          a.strikes=a.opener;a.skillCD=0;
           s.strike(a,b);
         }
         c.hud();
@@ -206,6 +207,7 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
         const both=await p.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(c=>{
           const s=c.sim;
           const a=s.spawn(1,136,4.2,-2.5);
+          a.strikes=a.opener;a.skillCD=0;
           s.strike(a,s.units[0]);
           const left=document.querySelector('.myth-cue.ally'),right=document.querySelector('.myth-cue.enemy');
           for(const n of [left,right])for(const a of n.getAnimations({subtree:true})){a.pause();a.currentTime=310;}

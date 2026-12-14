@@ -26,12 +26,8 @@ export class BattleController {
   private accumulator = 0;
   private chosen = -1;
   private coach: DeploymentCoach;
-  private chain = false;
   private cues: BattleCues;
   private artScheduled = false;
-  private suggested = -1;
-  private openingLane = 0;
-  private markers: HTMLElement[] = [];
   private drag?: { x: number; y: number; id: number; ghost?: HTMLElement };
   private aim?: Point;
   private settled = false;
@@ -71,22 +67,7 @@ export class BattleController {
       'beforeend',
       `<svg class="aim" viewBox="0 0 ${WIDTH} ${DEPTH}" preserveAspectRatio="none" aria-hidden="true"></svg>`,
     );
-    if (this.sim.mode === 'campaign' && this.sim.stage === 1) {
-      const hand = this.sim.queue.slice(0,4).map(id => UNITS[id]);
-      const cheap = hand.findIndex(u => u.rarity === 1 && u.elixirCost >= 2 && u.elixirCost <= 3);
-      this.suggested = cheap >= 0 ? cheap : Math.max(0,hand.findIndex(u => u.elixirCost <= this.sim.energy));
-      this.chain = guided && this.suggested === 0;
-      this.markers = [-BRIDGE_X, BRIDGE_X].map((x) => {
-        const mark = document.createElement('i');
-        mark.className = 'opening-mark';
-        mark.setAttribute('aria-hidden', 'true');
-        mark.hidden = true;
-        mark.style.left = screenX(x) * 100 + '%';
-        this.host.append(mark);
-        return mark;
-      });
-    }
-    this.coach = new DeploymentCoach(this.sim, this.host, root, this.suggested);
+    this.coach = new DeploymentCoach(this.sim, this.host, root);
     if (this.sim.hasBanners)
       this.host.insertAdjacentHTML(
         'beforeend',
@@ -240,7 +221,7 @@ export class BattleController {
     this.hud(this.sim.energy < UNITS[this.sim.queue[slot]].elixirCost);
   }
   private place(x: number, y: number) {
-    const raw = this.field.ground(x, y);
+    const raw = this.field.ground(...(this.coach.tapLabel(x,y)??[x,y] as const));
     if (!raw) return;
     const p = this.sim.deploymentPoint(raw);
     const valid = this.sim.canDeploy(0, p.x, p.z);
@@ -266,21 +247,11 @@ export class BattleController {
       this.explained.add(reason);
       this.toast(reason==='只攻塔' ? incoming!.unit!.name+'只攻建筑，集火拦截' : '冲锋旗生效中，敌军暂时直奔防御塔');
     }
-    this.coach.deployed();
+    this.coach.deployed(x,z);
     this.deployedHand = true;
     this.lastInput = this.sim.elapsed;
-    if (this.sim.mode === 'campaign' && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
-      this.arrowTipAt = Math.min(this.arrowTipAt, this.sim.elapsed + 2.8);
-    if (this.suggested >= 0) {
-      this.suggested = this.chain && slot === this.suggested
-        ? slot===0 ? 1 : slot===1 ? this.sim.queue.slice(0,4).indexOf(this.sim.store.commander.id) : -1
-        : -1;
-      this.openingLane = x < 0 ? -1 : 1;
-      if (this.suggested < 0) {
-        this.markers.forEach((mark) => mark.remove());
-        this.markers = [];
-      }
-    }
+    if (!this.coach.active && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
+      this.arrowTipAt = Math.min(this.arrowTipAt, this.sim.elapsed + 2.5);
     this.chosen = -1;
     this.preview();
     this.refresh();
@@ -298,6 +269,13 @@ export class BattleController {
   }
   action(a: string, i: number) {
     if (this.settled) return;
+    if (a === 'teach-deploy' && !this.coach.active && !this.settled) {
+      this.clearArrowTip();
+      this.clearReminder();
+      this.coach.begin(0);
+      if(this.chosen>=0)this.coach.select(this.chosen);
+      this.hud();
+    }
     if (a === 'exit') this.settle(false, '认输');
     if (a === 'banner') {
       if (!this.sim.useBanner(0, i)) this.toast('先把地面部队部署到' + (i < 0 ? '左' : '右') + '桥前');
@@ -395,8 +373,10 @@ export class BattleController {
     const arrow = this.el('#arrow') as HTMLButtonElement;
     arrow.disabled = s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount;
     arrow.textContent = s.usedSkyArrowThisMatch ? '本局已用' : '穿云箭 · 四金 ×' + s.store.data.skyArrowCount;
-    if (this.reminderTimer === undefined) this.arrowLesson(arrow);
-    this.remindArrow(arrow, short);
+    if (!this.coach.active) {
+      if (this.reminderTimer === undefined) this.arrowLesson(arrow);
+      this.remindArrow(arrow, short);
+    }
     let guide = '点选或拖动卡牌';
     if (s.hasBanners) {
       const own = s.banners[0];
@@ -422,27 +402,17 @@ export class BattleController {
       if (own.until > s.elapsed) guide = own.scored ? '已渡河' : '过桥支援 ' + BANNER.support;
     }
     guide = this.cues.update(guide);
-    const highlight = this.coach.update(this.chosen, !!this.drag?.ghost);
-    const coaching = this.suggested >= 0 && (this.chosen < 0 || this.chosen === this.suggested);
-    if (coaching) {
-      const next = UNITS[s.queue[this.suggested]];
-      if (!this.chain) guide = this.chosen >= 0 ? '点光圈部署' : '建议先出 · ' + next.name;
-      else if (this.chosen >= 0) guide = this.openingLane ? '点光圈，跟上前排' : '点任一光圈，部署前排';
-      else if (s.energy < next.elixirCost) guide = '攒到 ' + next.elixirCost + ' 费出统帅，也可先防守';
-      else guide = (this.suggested===0?'先选前排':this.suggested===1?'再选援护':'派出统帅') + ' · ' + next.name;
-    } else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
+    this.coach.update(this.chosen, !!this.drag?.ghost);
+    const coaching = this.coach.active;
+    const suggested = this.coach.suggested;
+    if (coaching) guide = this.chosen < 0 ? (this.coach.second?'② 后排掩护':'① 前排开路') : '点金圈出兵';
+    else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
     const label = this.el('#guide');
     if (this.reminderTimer !== undefined) guide = '无需圣水 · 四位金将即刻驰援';
     label.classList.toggle('coaching', coaching && this.reminderTimer === undefined);
     if (label.textContent !== guide) label.textContent = guide;
-    this.markers.forEach((mark, i) => {
-      const show = highlight || coaching && this.chosen >= 0 && (!this.openingLane || this.openingLane === (i ? 1 : -1));
-      if (mark.hidden === show) {
-        mark.hidden = !show;
-        if (show) mark.style.top = screenZ([3.12, 4.6, 4, 4][this.suggested]) * 100 + '%';
-      }
-    });
-    this.el('.duel').classList.toggle('double', s.elapsed >= 60);
+
+    this.el('.duel').classList.toggle('double', s.elapsed >= s.doubleAt);
     this.el('.duel').classList.toggle('overtime', s.overtime);
     this.el('.duel').classList.toggle('full', s.energy >= 10);
     this.root.querySelectorAll<HTMLButtonElement>('.hand button:not(.ghost)').forEach((btn, i) => {
@@ -451,7 +421,7 @@ export class BattleController {
       btn.classList.toggle('selected', i === this.chosen);
       btn.classList.toggle(
         'suggested',
-        coaching && this.chosen < 0 && i === this.suggested && s.energy >= UNITS[s.queue[i]].elixirCost,
+        coaching && this.chosen < 0 && i === suggested && s.energy >= UNITS[s.queue[i]].elixirCost,
       );
     });
   }

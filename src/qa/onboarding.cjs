@@ -177,7 +177,7 @@ async function run() {
       assert.deepEqual(started.battle.hand, preview.slice(0, 4));
       assert.equal(started.canSwitch, true);
       await shot('field');
-      const markers = page.locator('.opening-mark:visible');
+      const markers = page.locator('.deploy-target.ready:visible');
       const deploy = async (slot, n, pos = 0) => {
         await page.locator(`.suggested[data-value="${slot}"]`).waitFor({ timeout: 20000 });
         await click('card', slot);
@@ -187,18 +187,23 @@ async function run() {
         await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
         assert.notEqual((await get()).battle.hand[slot], preview[slot]);
       };
-      await deploy(0, 2, win ? 0 : 1);
+      await deploy(0, 1);
       await deploy(1, 1);
       assert((await get()).battle.energy < 3);
       await shot('advance');
-      if (win) await deploy(3, 1);
+      if (win) {
+        await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.energy >= 6,undefined,{timeout:20000});
+        await click('card',3);
+        await page.locator('#field').click({position:{x:100,y:375}});
+        assert.notEqual((await get()).battle.hand[3],preview[3]);
+      }
       else {
         await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.energy >= 2);
         await click('card', 2);
         await page.locator('#field').click({ position: { x: 100, y: 375 } });
         assert.notEqual((await get()).battle.hand[2], preview[2]);
       }
-      assert.equal(await page.locator('.suggested,.opening-mark,#guide.coaching').count(), 0);
+      assert.equal(await page.locator('.suggested,.deploy-target,#guide.coaching').count(), 0);
       await page.evaluate((win) => window.__AZEROTH_DEBUG__.forceSettleBattle(win), win);
       const result = await get();
       assert.equal(result.canSwitch, true);

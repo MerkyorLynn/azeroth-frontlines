@@ -17,8 +17,8 @@ import {
   demonDuration,
   leech,
 } from '../data/skills';
-import { GOLDEN_DECK, RAID_BOSSES, UNITS, opposite } from '../data/units';
-import { fromLegacy } from '../data/economy';
+import { RAID_BOSSES, UNITS, opposite } from '../data/units';
+import { opponent, DOCTRINES, dailyBounty, TIERS, type ArmyPlan, type BountyResult } from '../data/rivals';
 import { combatStats, lit } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import type {
@@ -50,7 +50,9 @@ import {
 
 export type Side = 0 | 1;
 export interface BattleOptions {
+  seed?: number;
   mode?: BattleMode;
+  tier?: number;
   stage?: number;
   stageNumber?: number;
   faction?: FactionId;
@@ -71,12 +73,14 @@ export type Effect = {
   size?: number;
   signature?: number;
   chain?: boolean;
+  sourceId?: number;
 };
 export const other = (i: Side): Side => (i ? 0 : 1);
 export const tint = (f: FactionId) => (f === 'horde' ? '#ff5735' : '#48caff');
 export const factionTitle = (f: FactionId) => (f === 'horde' ? '部落远征' : '联盟北伐');
 export const names = {
   campaign: '远征',
+  bounty: '每日宿敌',
   arena: '天梯竞技',
   practice: '练习对决',
   boss_raid: '首领竞技场',
@@ -153,6 +157,15 @@ export class Actor {
   flash = 0;
   swing = 0;
   casting = false;
+  charging = false;
+  // Count actual strikes, not time spent approaching a bridge.
+  opener = 0;
+  tailTime = 0;
+  swingTime = 0;
+  canCast(eta = 0) {
+    return !!this.unit && !this.summonName && this.strikes >= this.opener &&
+      hasSignature(this.unit.rarity, this.has(3)) && this.skillCD <= eta && this.silence <= eta;
+  }
   pivot = 0;
   followThrough = 0;
   // Visual-only anticipation and recovery. Never consulted by target, range or damage rules.
@@ -210,12 +223,17 @@ export class CombatSim {
   readonly deck: number[];
   readonly queues: [number[], number[]];
   readonly rapid: boolean;
+  readonly enemy: ArmyPlan;
+  readonly bounty?: BountyResult;
+  readonly doubleAt: number;
+  readonly tactics = { flank:0, dive:0, breaker:0, screen:0, escort:0, rush:0 };
   readonly elixir = [5, 5];
   readonly spent = [0, 0];
   readonly crowns: [number, number] = [0, 0];
   readonly banners = [banner(), banner()];
   readonly sigils?: BridgeSigils;
   readonly usedArrow = [false, false];
+  readonly matchVariant: number;
   readonly bossId: number;
   readonly boss: boolean;
   readonly title: string;
@@ -259,45 +277,47 @@ export class CombatSim {
       1,
       Number.MAX_SAFE_INTEGER - 1,
     );
-    const f = store.faction,
-      foe = opposite(f);
+    const daily=this.mode==='bounty'?dailyBounty(store):undefined;
+    const f = store.faction, foe = daily?.faction ?? opposite(f);
+    const tier=Number.isInteger(opts.tier) && daily && opts.tier!>=0 && opts.tier!<=Math.min(2,daily.stars) ? opts.tier! : 0;
+    if (daily) this.bounty={date:daily.date, tier, rule:daily.rule, stars:daily.stars};
+    this.doubleAt=daily?.rule.id==='arcane'?30:60;
+
     this.factions = [f, foe];
-    if (this.hasBanners && opts.sigils) this.sigils = new BridgeSigils();
+    if ((this.hasBanners && opts.sigils) || daily?.rule.id === "bridges") this.sigils = new BridgeSigils();
     this.arena = opts.arenaId
       ? findArena(opts.arenaId)
       : this.mode === 'arena'
         ? ladderArena(store.army.rating)
         : stageArena(this.stage);
-    this.boss = this.stage % 5 === 0 || this.mode === 'boss_raid';
+    this.boss = (this.mode === "campaign" && this.stage % 5 === 0) || this.mode === 'boss_raid';
     this.rapid = !!opts.rapid && store.unlockAll && this.mode === 'campaign' && !this.boss;
     if (this.rapid) this.elixir.fill(6.5);
     this.bossId =
-      opts.bossId && UNITS[opts.bossId]?.faction === foe
+      opts.bossId && (UNITS[opts.bossId]?.faction === foe || UNITS[opts.bossId]?.isNeutral)
         ? opts.bossId
         : RAID_BOSSES[f][Math.max(0, Math.floor(this.stage / 5) - 1) % 6];
+    const plan=opponent(store,this.mode,this.stage,foe,tier,daily,opts.seed,this.bossId);
+    this.enemy=plan;
+    this.matchVariant=plan.variant;
+    if(opts.seed==null && opts.ai!==false)store.takeVariant(this.enemy.deck);
     this.deck = store.deck.slice();
     this.average = levelMean(this.deck, store);
-    this.advanced = (this.mode === 'campaign' && this.stage >= 21) ||
-      (this.mode === 'arena' && store.army.rating >= 750) || (this.mode === 'boss_raid' && this.stage >= 21);
-    const formation = foe === 'horde' ? [127, 104, 101, 115, 122, 128, 118, 109] : [225, 206, 201, 207, 220, 215, 214, 203];
-    this.queues = [this.deck.slice(), this.advanced ? formation : [...GOLDEN_DECK[foe]]];
-    if (this.boss) {
-      const q = this.queues[1],
-        i = q.indexOf(this.bossId);
-      if (i >= 0) [q[i], q[2]] = [q[2], q[i]];
-      else {
-        q[7] = q[2];
-        q[2] = this.bossId;
-      }
-    }
+    this.advanced = !!this.enemy.rival;
+    this.queues = [this.deck.slice(), this.enemy.deck.slice()];
+    if(daily || this.mode==='arena') this.nextAI=DOCTRINES[this.enemy.rival!.id].delay;
+    if(this.mode==='campaign' && this.stage>=5 && this.stage<=6 && foe==='horde' && !lit(this.enemy.mask,11))
+      this.nextAI=DOCTRINES[3].interval;
     this.command = store.army.command;
-    this.title =
+    this.title = this.bounty ? TIERS[tier].name+' · '+this.bounty.rule.name :
+      this.mode==='arena' ? '天梯 · '+this.enemy.rival!.name :
       this.mode === 'campaign'
         ? factionTitle(f) + ' · 第 ' + this.stage + ' 关'
         : this.mode === 'boss_raid'
           ? '首领 · ' + UNITS[this.bossId].name
           : (opts.location ?? (this.sigils ? '双桥夺印' : this.hasBanners ? '冲锋旗试炼' : names[this.mode]));
     if (lit(this.command, 6)) this.elixir[0]++;
+    if (lit(this.enemy.command,6)) this.elixir[1]++;
     for (const side of [0, 1] as const) {
       for (let i = 0; i < 3; i++) {
         const king = i === 2;
@@ -307,11 +327,11 @@ export class CombatSim {
           (side ? -1 : 1) * (king ? KING_Z : PRINCESS_Z),
           king ? 'king' : 'guard',
         );
-        a.command = side ? 0 : this.command;
+        a.command = side ? this.enemy.command : this.command;
         a.maxHp = a.hp = king ? (a.cmd(4) ? 3780 : 3600) : a.cmd(0) ? 2184 : 2100;
-        // Only the enemy flank towers in the first three campaign missions are weakened.
-        if (side && !king && this.mode === 'campaign' && this.stage <= 3)
-          a.maxHp = a.hp = [1155, 1470, 1785][this.stage - 1];
+        // Only the enemy flank towers in the first two campaign missions are weakened.
+        if (side && !king && this.mode === 'campaign' && this.stage <= 2)
+          a.maxHp = a.hp = [1155, 1470][this.stage - 1];
         a.active = !king;
         a.atk = king ? 104 : 74;
         a.interval = king ? 1.1 : 0.96 / (a.cmd(1) ? 1.05 : 1);
@@ -346,12 +366,13 @@ export class CombatSim {
     return this.queues[0];
   }
   private incomeRate(side: Side, double: boolean) {
-    const bonus = side ? 0 : (lit(this.command, 7) ? 0.02 : 0) + (double && lit(this.command, 9) ? 0.02 : 0);
+    const command=side?this.enemy.command:this.command;
+    const bonus = (lit(command, 7) ? 0.02 : 0) + (double && lit(command, 9) ? 0.02 : 0);
     return (double ? 2 : 1) * (1 + bonus) / (this.rapid ? 2 : 2.4);
   }
   secondsToAfford(cost: number) {
     const missing = Math.max(0, cost - this.energy);
-    const untilDouble = Math.max(0, 60 - this.elapsed);
+    const untilDouble = Math.max(0, this.doubleAt - this.elapsed);
     const normal = this.incomeRate(0, false);
     return missing <= untilDouble * normal ? missing / normal :
       untilDouble + (missing - untilDouble * normal) / this.incomeRate(0, true);
@@ -389,16 +410,18 @@ export class CombatSim {
     a.reinforcement = reinforcement;
     a.summonName = summonName;
     a.boss = !!(this.boss && side && id === this.bossId && !reinforcement);
-    a.command = side || reinforcement ? 0 : this.command;
-    a.mask = side || reinforcement ? 0 : this.store.data[u.faction].cards[id].mask;
-    const enemyLevel = fromLegacy(1 + Math.floor((this.stage - 1) / 2));
-    a.level = side ? enemyLevel : reinforcement ? this.average : this.store.powerLevel(id);
+    a.command = reinforcement ? 0 : side ? this.enemy.command : this.command;
+    a.mask = reinforcement ? 0 : side ? this.enemy.mask : this.store.data[this.factions[0]].cards[id].mask;
+    a.level = side ? this.enemy.level : reinforcement ? this.average : this.store.powerLevel(id);
     const stats = combatStats(u, a.level, a.mask, a.command);
     a.hp = a.maxHp = stats.finalHp;
     a.shield = stats.shield;
     a.armor = u.armorType;
     a.atk = stats.finalAtk;
     a.interval = stats.interval;
+    a.opener = u.rarity === 5 || u.roleClass === 'tank' || u.artillery || u.atkInterval >= 1.2 ? 1 : 2;
+    // Usually expires in transit. At contact a true attack is still required.
+    a.skillCD = Math.min(u.rarity === 5 ? 1.32 : a.opener === 2 ? 2.12 : 1.8, a.interval * a.opener + .26);
     a.recoverTime = Math.min(
       stats.interval * 0.55,
       u.artillery
@@ -424,6 +447,10 @@ export class CombatSim {
     a.speed =
       u.moveSpeed *
       (1 + (a.has(6) ? 0.05 : 0) + ((u.isFlying && a.cmd(16)) || (u.archetype === 'melee' && a.cmd(12)) ? 0.06 : 0));
+    const law=this.bounty?.rule.id;
+    if (law==='shadow' && (u.assassinDash || u.archetype==='ranged')) a.speed*=1.15;
+    if (law==='wings' && u.isFlying) a.speed*=1.2;
+    if (law==='aegis' && u.archetype==='melee' && !u.isFlying) a.shield+=.1*a.maxHp;
     if (reinforcement || (u.isFlying && a.has(1))) a.haste = 3;
     if (!side && !summonName) a.ledger = this.record('card' + id, id, u.name);
     a.right = x < 0;
@@ -525,6 +552,15 @@ export class CombatSim {
       !this.canDeploy(side, x, z)
     )
       return false;
+    // Buy early escorts only out of guaranteed income. A two-lane rush
+    // can finish before a completely empty reserve refills. Never borrow
+    // prospective Echo refunds, even when the commander is still in hand.
+    if (side && this.boss && this.bossSpawnAt===undefined && id!==this.bossId &&
+        this.elapsed<18) {
+      const deadline=lit(this.enemy.mask,11)?18:26;
+      const guaranteed=this.elixir[1]+(deadline-this.elapsed)*this.incomeRate(1,false);
+      if (guaranteed-cost < UNITS[this.bossId].elixirCost) return false;
+    }
     const [first, second] = this.landingFiles(id, x, z, side);
     const left = this.spawn(side, id, first, z);
     if (!left) return false;
@@ -648,6 +684,107 @@ export class CombatSim {
   // Count only visible plays. Hold a reserve at high ranks and never give the AI free energy.
   private advanced = false;
   private committed?: { lead: Actor; lane: number; until: number };
+  private nextFlank = 0;
+  private counterPlay(threats: Actor[]) {
+    const rival = this.enemy.rival;
+    if (!rival) return false;
+    const style=DOCTRINES[rival.id], own=this.elixir[1], q=this.queues[1];
+    const play=(slot:number,x:number,z:number,kind:keyof CombatSim['tactics'])=>{
+      if(slot<0 || !this.deploy(slot,clamp(x,-7,7),clamp(z,-11.4,-1.85),1))return false;
+      this.tactics[kind]++;
+      this.nextAI=this.elapsed+style.interval;
+      return true;
+    };
+    const hand=q.slice(0,4).map(id=>UNITS[id]);
+    const pick=(test:(u:UnitDefinition)=>boolean)=>hand.findIndex(u=>u.elixirCost<=own && test(u));
+    const duel = this.mode==='bounty'||this.mode==='arena';
+    if(duel && !this.spent[1] && !threats.some(t=>t.z<0)){
+      const slot=style.open, u=hand[slot];
+      if(own<u.elixirCost)return true;
+      const fast=[3,5,6].includes(rival.id);
+      const lane=fast&&threats.length?-laneAt(threats[0].x):this.pushLane;
+      this.pushLane=-lane;
+      const n=this.units.length;
+      if(play(slot,lane,fast?-2.1:u.roleClass==='tank'?-10.65:-6.5,'rush')){
+        if(u.roleClass==='tank')this.committed={lead:this.units[n],lane,until:this.elapsed+14};
+        return true;
+      }
+    }
+    if(!this.enemy.counter)return false;
+    // Punish a massed push on the open bridge, but never sacrifice a threatened tower.
+    const chapter=this.mode==='campaign' && this.stage>=5 && this.stage<=12;
+    const siege=chapter && this.stage>=7 && this.stage<=9;
+    const echo=lit(this.enemy.mask,11), horde=this.factions[1]==='horde';
+    // A siege crew without attack-speed training cannot race four guards.
+    // Bank only against visible reinforcements, draw the vanguard towards
+    // the middle with a screen, and keep the caster behind that screen.
+    if(siege && !echo && !lit(this.enemy.mask,2) && threats.some(t=>t.arrowGuard)){
+      const column=threats.find(t=>t.z<4 && !t.isFlying);
+      if(!column && own<9.9)return true;
+      if(column){
+        const lane=laneAt(column.x);
+        if(play(pick(u=>u.attackType==='magic' && !u.buildingOnly),lane*.57,Math.min(-5,column.z-4.5),'breaker'))return true;
+        if(play(pick(u=>u.roleClass==='tank' && !u.buildingOnly),lane*.4,Math.min(-2.15,column.z-.7),'screen'))return true;
+        if(play(pick(u=>u.buildingOnly),-lane,-1.9,'flank'))return true;
+      }
+    }
+    if(chapter && horde && this.stage<=6 && !echo && this.elapsed>=this.nextFlank && !threats.some(t=>t.z<-2.4)){
+      const lane=threats.length?-laneAt(threats[0].x):this.pushLane;
+      const front=pick(u=>u.buildingOnly && !u.artillery);
+      const slot=front>=0?front:pick(u=>u.buildingOnly||u.chargeTrait||u.isFlying);
+      if(play(slot,lane,-1.96,'flank')){
+        this.pushLane=-lane;
+        this.nextFlank=this.elapsed+4;
+        return true;
+      }
+    }
+    // An exposed back line is vulnerable after casting. Do not read the next card.
+    const back=threats.find(t=>!t.isFlying && !t.summonName && t.range>=3 && t.z<-.7 &&
+      (t.unit!.rarity>=4 || t.skillCD>1.8 && t.strikes>0));
+    if(back && !this.units.some(t=>t.side && t.hp>0 && t.unit!.assassinDash && distance(t,back)<4)) {
+      const slot=pick(u=>u.assassinDash) ;
+      const response=slot>=0?slot:pick(u=>u.chargeTrait || u.id===136);
+      if(play(response,back.x+Math.sign(back.x||1)*1.8,back.z-1.4,'dive'))return true;
+    }
+    const front=threats.filter(t=>!t.summonName && t.z<6.5);
+    const pincer=siege && !echo;
+    const stacked=front.find(t=>(pincer||t.unit!.rarity===5) && front.some(v=>v!==t && (pincer||v.unit!.rarity===5) && t.x*v.x>0));
+    if(this.elapsed>=this.nextFlank && stacked && !threats.some(t=>t.x*stacked.x<0&&t.z<0)) {
+      const lane=laneAt(stacked.x);
+      const screen=this.units.some(t=>t.side && t.hp>0 && t.x*lane>0 && t.z > -7);
+      if(!screen && own>=4 && play(pick(u=>u.elixirCost<=2 && !u.buildingOnly),lane,-3.1,'screen'))return true;
+      if((screen||stacked.z>1) && play(pick(u=>u.buildingOnly||u.chargeTrait||u.assassinDash||u.isFlying),-lane,-2,'flank')){
+        this.nextFlank=this.elapsed+(pincer?6:9);
+        return true;
+      }
+    }
+    const heavy=threats.find(t=>t.armor==='heavy' && t.z<2 && !t.summonName && t.unit!.id!==248);
+    if(heavy){
+      const slot=pick(u=>u.attackType==='magic' && !u.buildingOnly && (!heavy.isFlying || u.canTargetAir));
+      if(slot>=0 && play(slot,heavy.x-1.25*Math.sign(heavy.x),heavy.z-hand[slot].attackRange+.35,'breaker'))return true;
+    }
+    // With Echo available, cycle a low-cost screen and protect the siege line.
+    if(siege && echo){
+      const danger=threats.find(t=>t.z<-3.2);
+      const lane=danger?laneAt(danger.x):this.towers[0].hp>this.towers[1].hp?BRIDGE_X:-BRIDGE_X;
+      const cover=this.units.some(t=>t.side===1 && t.hp>0 && t.z>-4.5 && lane*t.x>0);
+      const rate=(u:UnitDefinition)=>(u.spawnCount>1?3:0)+(cover && u.buildingOnly?6:0)+
+        (cover&&u.attackRange>3?2:0)+(danger?.isFlying&&u.canTargetAir?5:0)+(!cover&&u.roleClass==='tank'?1:0);
+      const choice=hand.map((u,slot)=>({u,slot})).filter(k=>k.u.elixirCost<=own).sort((a,b)=>rate(b.u)-rate(a.u))[0];
+      if(!choice)return true;
+      const ranged=choice.u.attackRange>3 && !choice.u.artillery;
+      const z=danger?danger.z-(ranged?3:1):ranged?-4.25:-2.05;
+      if(play(choice.slot,lane+(ranged?.45:0),z,'rush'))return true;
+    }
+    const punish=duel? [3,5,6].includes(rival.id):this.stage>=13;
+    // The siege column reacts only to a visible, one-sided push and its own budget.
+    const canRush=pincer ? own>=2 : punish && own>=4 && this.elixir[0]<1.5;
+    if(canRush && front.length && !threats.some(t=>t.z< -3.2)){
+      const lane=-laneAt(front[0].x);
+      if(!front.some(t=>lane*t.x>0) && play(pick(u=>u.chargeTrait||u.buildingOnly),lane,-2.15,'rush'))return true;
+    }
+    return false;
+  }
   private tacticalPlay(threats: Actor[]) {
     if (!this.advanced) return false;
     const own = this.elixir[1], hand = this.queues[1].slice(0, 4).map((id, slot) => ({ slot, u: UNITS[id] }));
@@ -664,7 +801,38 @@ export class CombatSim {
         }
       }
     }
-    if (threats.some(a => a.z < -1.7 || (a.z < 2 && (a.unit!.buildingOnly || a.isFlying)))) return false;
+    if(this.counterPlay(threats))return true;
+    // Demonstrate the first tank / escort combination before falling back to reactive play.
+    if(this.mode==='campaign' && this.stage<=4 && !this.spent[1] && !threats.some(a=>a.z<0)) {
+      const heavy=hand.find(({u})=>u.roleClass==='tank' && u.elixirCost>=4);
+      if(heavy) {
+        if(own<heavy.u.elixirCost)return true;
+        const lane=this.pushLane, first=this.units.length;
+        if(this.deploy(heavy.slot,lane,-9.8,1)) {
+          this.committed={lead:this.units[first],lane,until:this.elapsed+13};
+          this.nextAI=this.elapsed+.85;
+          return true;
+        }
+      }
+    }
+    // The introductory column teaches combined arms before counter-deck play.
+    if(this.mode==='campaign' && this.stage<=4 && this.spent[1] && !this.committed) {
+      const danger=threats.find(t=>t.z<-3);
+      const [left,right]=this.towers;
+      const focus=left.hp>right.hp ? BRIDGE_X : -BRIDGE_X;
+      const lane=danger?laneAt(danger.x):focus;
+      const cover=this.units.some(t=>t.side===1 && t.hp>0 && t.z>-4.5 && lane*t.x>0);
+      const support=(u:UnitDefinition)=>
+        (u.spawnCount>1?3:0)+(cover && u.buildingOnly?6:0)+(cover && u.attackRange>3?2:0)+
+        (danger?.isFlying && u.canTargetAir ?5:0)+(!cover&&u.roleClass==='tank'?1:0);
+      const pick=usable.sort((a,b)=>support(b.u)-support(a.u))[0];
+      if(!pick)return true;
+      const ranged=pick.u.attackRange>3;
+      if(this.deploy(pick.slot,lane+(ranged?.45:0),danger?Math.max(-11,danger.z-(ranged?3:1)):ranged?-4.25:-2.05,1))
+        this.nextAI=this.elapsed+1.1;
+      return true;
+    }
+    if (!(this.mode==='campaign' && this.stage<=4 && this.committed && !threats.some(a=>a.z < -5)) && threats.some(a => a.z < -1.7 || (a.z < 2 && (a.unit!.buildingOnly || a.isFlying)))) return false;
     const plan=this.committed;
     if(plan){
       if(plan.lead.hp<=0 || plan.until<this.elapsed || plan.lead.z>1.4) this.committed=undefined;
@@ -675,6 +843,7 @@ export class CombatSim {
         if(!support)return own<6;
         const z=clamp(plan.lead.z-2.8,-8,-2.15);
         if(this.deploy(support.slot,plan.lane+Math.sign(plan.lane)*0.72,z,1)){
+          this.tactics.escort++;
           this.committed=undefined; this.follow=false; this.pushLane=-plan.lane;this.nextAI=this.elapsed+1.85;
           return true;
         }
@@ -714,7 +883,8 @@ export class CombatSim {
       if(danger){
         const help=hand.findIndex(id=>{
           const u=UNITS[id];
-          return !u.buildingOnly && (!danger.isFlying||u.canTargetAir) && u.elixirCost<=Math.min(3,own);
+          return !u.buildingOnly && (!danger.isFlying||u.canTargetAir) && u.elixirCost<=Math.min(3,own) &&
+            this.elapsed+Math.max(0,boss.elixirCost-own+u.elixirCost)/this.incomeRate(1,false)<=33;
         });
         if(help>=0 && this.deploy(help,clamp(danger.x,-7,7),clamp(danger.z-1,-10,-2.3),1)){
           this.bossRescueUsed=true;
@@ -724,8 +894,20 @@ export class CombatSim {
     }
     return true;
   }
+  // The first campaign bosses reserve their one flare for a counterpush
+  // in the final 30/15 seconds or a real threat to the keep. The third
+  // holds it for the keep. Never delay a player's use or the raid mode.
+  private bossFlareReady() {
+    if (this.mode !== 'campaign' || this.stage >= 20) return true;
+    if(this.enemy.mask & (1<<11))return this.elapsed>=18;
+    const keep = this.keeps[1];
+    if (keep.hp <= keep.maxHp * (this.stage===15 ? .45 : .6)) return true;
+    return this.stage === 5 ? this.elapsed >= 90 : this.stage === 10 && this.elapsed >= 105;
+  }
   private think() {
-    if (this.elapsed < this.nextAI) return;
+    const funded=this.boss && this.bossSpawnAt===undefined && this.elapsed>=18 &&
+      this.elixir[1]>=UNITS[this.bossId].elixirCost;
+    if (!funded && this.elapsed < this.nextAI) return;
     this.nextAI = this.elapsed + 0.5;
     if (this.hasBanners && this.elapsed >= this.banners[1].ready) {
       const lanes = [-1, 1]
@@ -736,17 +918,17 @@ export class CombatSim {
         .sort((a, b) => b.troops.length - a.troops.length);
       if (lanes[0].troops.length) this.useBanner(1, lanes[0].lane);
     }
-    const threats = this.units.filter((a) => !a.side && a.hp > 0).sort((a, b) => a.z - b.z);
+    const threats = this.units.filter((a) => !a.side && a.hp > 0 && a.stealth <= 0).sort((a, b) => a.z - b.z);
     if (
       this.boss &&
-      !this.usedArrow[1] &&
+      !this.usedArrow[1] && this.bossFlareReady() &&
       (this.crowns[0] > 0 ||
         this.towers.slice(3).some((t) => t.hp < t.maxHp * 0.6) ||
         threats.filter((a) => a.z < 0).length >= 3)
     )
       this.fireSkyArrow(1);
     if (this.reserveBoss(threats)) return;
-    if (this.advanced && this.tacticalPlay(threats.filter(a => a.stealth <= 0))) return;
+    if (this.advanced && this.tacticalPlay(threats)) return;
     const threat =
       threats.find((a) => a.z < 3 && a.unit!.buildingOnly) ??
       threats.find((a) => a.isFlying && a.z < 5) ??
@@ -767,12 +949,18 @@ export class CombatSim {
     }
     const u = UNITS[q[slot]],
       lane = threat ? laneAt(threat.x) : this.pushLane;
-    const x = threat ? clamp(threat.x + (u.attackRange > 3 ? 0.95 : 0.1), -7, 7) : lane + (this.follow ? 0.65 : 0);
-    const z = threat ? clamp(threat.z - (u.attackRange > 3 ? 3 : 1), -10, -2) : this.follow ? -6.4 : -7.5;
+    const advance=this.mode==='campaign' && this.stage>=7 && this.stage<=12 &&
+      (this.stage<=9 || this.factions[1]==="horde") && !lit(this.enemy.mask,11) && !threat &&
+      (u.buildingOnly || u.chargeTrait || u.assassinDash || u.isFlying);
+    const x = threat ? clamp(threat.x + (u.attackRange > 3 ? 0.95 : 0.1), -7, 7)
+      : advance && threats.length ? -laneAt(threats[0].x) : lane + (this.follow ? 0.65 : 0);
+    const z = threat ? clamp(threat.z - (u.attackRange > 3 ? 3 : 1), -10, -2)
+      : advance ? -2.05 : this.follow ? -6.4 : -7.5;
     if (this.deploy(slot, x, z, 1)) {
       if (!threat && this.follow) this.pushLane = -lane;
       this.follow = u.roleClass === 'tank' || u.buildingOnly;
-      this.nextAI = this.elapsed + (this.follow ? 1.1 : 2.1);
+      this.nextAI = this.elapsed + ((this.mode==='arena'||this.mode==='bounty') ?
+        DOCTRINES[this.enemy.rival!.id].interval : this.follow ? 1.1 : 2.1);
     }
   }
   private eligible(src: Actor, dst: Actor) {
@@ -788,8 +976,8 @@ export class CombatSim {
     if (!a.unit) return;
     a.run = 0;
     a.stun = Math.max(a.stun, t);
-    a.swing = 0;
-    a.windup = 0;
+    a.swing = a.followThrough = a.windup = 0;
+    a.charging = a.casting = false;
   }
   private slow(a: Actor, by: number, time: number) {
     a.slow = Math.max(a.slow, by);
@@ -797,7 +985,7 @@ export class CombatSim {
   }
   private heal(a: Actor, b: Actor, amount: number) {
     if (b.hp <= 0 || a.side !== b.side || b.maxHp <= b.hp) return;
-    const restored = Math.min(b.maxHp - b.hp, amount);
+    const restored = Math.min(b.maxHp - b.hp, amount * (this.bounty?.rule.id==='spring'?1.35:1));
     b.hp += restored;
     if (a.ledger) a.ledger.healingDone += restored;
     this.onFx?.({ kind: 'heal', from: a, to: b, color: '#62ffb8', text: '+' + Math.round(restored) });
@@ -807,6 +995,7 @@ export class CombatSim {
     if (b.invulnerable > 0) return;
     // Legendary relief is for clearing the lane. Player-deployed heroes retain full siege damage.
     if (a.arrowGuard && !b.unit) raw *= 0.35;
+    if (this.bounty?.rule.id==='breaker' && (a.unit?.attackType==='magic'||a.unit?.attackType==='siege')) raw*=1.25;
     if (a.weaken > 0) raw *= 0.64;
     if (b.armorTime > 0) raw *= 0.65;
     const counter = a.unit ? getCounterMultiplier(a.unit.attackType, b.armor) : 1;
@@ -997,7 +1186,7 @@ export class CombatSim {
     return target;
   }
   private push(a: Actor, b: Actor, length: number) {
-    if (!b.unit || b.hp <= 0 || (b.reinforcement && b.haste > 0 && b.side === 0 && lit(this.command, 11))) return;
+    if (!b.unit || b.hp <= 0 || (b.reinforcement && b.haste > 0 && lit(b.side ? this.enemy.command : this.command, 11))) return;
     const scale = (length / Math.max(0.1, distance(a, b))) * (b.unit.archetype === 'siege' && b.has(5) ? 0.5 : 1);
     displace(b, (b.x - a.x) * scale, (b.z - a.z) * scale);
   }
@@ -1005,14 +1194,16 @@ export class CombatSim {
     const u = a.unit!,
       spec = SKILLS[u.id],
       charge = a.charged;
-    const awake = !a.summonName && hasSignature(u.rarity, a.has(3)) && a.skillCD <= 0 && a.silence <= 0;
+    const awake = a.canCast();
     const id = u.id;
     const current = combatStats(u, a.level, a.mask, a.command, a.buff, b.shred > 0, a.shield / a.maxHp);
     a.stealth = 0;
     a.windup = 0;
-    a.swing = a.recoverTime;
+    a.charging = false;
     a.casting = awake;
-    a.followThrough = u.rarity >= 4 ? a.recoverTime + 0.22 : 0;
+    a.swing = a.swingTime = awake ? (u.rarity === 5 ? .40 : .30) : a.recoverTime;
+    a.tailTime = awake ? (u.rarity === 5 ? .22 : .18) : u.artillery ? .21 : .15;
+    a.followThrough = a.swing + a.tailTime;
     const aimDist = Math.max(0.01, distance(a, b));
     a.lungeX = (b.x - a.x) / aimDist;
     a.lungeZ = (b.z - a.z) / aimDist;
@@ -1036,7 +1227,7 @@ export class CombatSim {
       secondary = cleave ? 0.55 : 0.62,
       limit = Infinity;
     if (awake) {
-      a.skillCD = skillCooldown(spec, u.rarity, a.has(3));
+      a.skillCD = skillCooldown(spec, u.rarity, a.has(3)) * (this.bounty?.rule.id==='arcane'?.8:1);
       if (a.ledger?.key !== 'relief') this.onMetric?.('skill', id, a.side);
       if (id === 244) this.storms.push({ source: a, x: b.x, z: b.z, next: this.elapsed + stormDelay, left: 2 });
       if (id === 144) {
@@ -1165,7 +1356,7 @@ export class CombatSim {
           if (id === 148 && (v.x - a.x) * (b.x - a.x) + (v.z - a.z) * (b.z - a.z) < 0) continue;
           if (limit-- <= 0) break;
           if (awake && spec.action === 'chain')
-            this.onFx?.({ kind: 'shot', from: b, to: v, color, size: 5, chain: true });
+            this.onFx?.({ kind: 'shot', from: b, to: v, color, size: 5, sourceId: id, chain: true });
           this.damage(a, v, a.atk * secondary);
           effects(v);
         }
@@ -1248,6 +1439,7 @@ export class CombatSim {
       prevZ = a.z;
     a.moving = false;
     a.windup = 0;
+    a.charging = false;
     a.facingHold = Math.max(0, a.facingHold - dt);
     const previousFacing = a.right;
     const syncKinematics = () => {
@@ -1318,7 +1510,9 @@ export class CombatSim {
     // A target closing on us shortens the expected time until contact.
     const approach = Math.max(0, ((a.x - b.x) * b.vx + (a.z - b.z) * b.vz) / Math.max(0.01, d));
     const speed = a.speed * (1 - a.slow) * (a.charged ? 1.55 : 1) * (rushing ? 1.48 : a.haste > 0 ? 1.2 : 1);
-    const lead = u.artillery
+    const eta = Math.max(0, a.cd, (d - range) / Math.max(0.1, speed + approach));
+    const primed = a.canCast(eta);
+    const lead = primed ? (u.rarity === 5 ? .30 : .24) : u.artillery
       ? 0.245
       : u.archetype === 'magic'
         ? 0.21
@@ -1327,8 +1521,11 @@ export class CombatSim {
           : u.roleClass === 'tank'
             ? 0.195
             : 0.16;
-    const eta = Math.max(a.cd, (d - range) / Math.max(0.1, speed + approach));
-    if ((a.root <= 0 || d <= range) && eta < lead && a.swing <= 0) a.windup = clamp(1 - eta / lead, 0, 1);
+    if ((a.root <= 0 || d <= range) && eta < lead && a.swing <= 0) {
+      a.followThrough = 0; // hand the pose to the next anticipation, even under haste
+      a.charging = primed;
+      a.windup = clamp(1 - eta / lead, 0, 1);
+    }
     if (a.windup > 0) {
       a.lungeX = (b.x - a.x) / Math.max(0.01, d);
       a.lungeZ = (b.z - a.z) / Math.max(0.01, d);
@@ -1424,12 +1621,12 @@ export class CombatSim {
     }
   }
   private frame(dt: number) {
-    const double = this.elapsed >= 60;
+    const double = this.elapsed >= this.doubleAt;
     for (const side of [0, 1] as const) {
       this.elixir[side] = Math.min(10, this.elixir[side] + dt * this.incomeRate(side, double));
     }
     this.elapsed += dt;
-    if (!double && this.elapsed >= 60) this.banner('⚡ 双倍圣水 2×', '#f69bff');
+    if (!double && this.elapsed >= this.doubleAt) this.banner('⚡ 双倍圣水 2×', '#f69bff');
     // Blizzards persist at the original impact position, including after a kill.
     for (let i = this.storms.length - 1; i >= 0; i--) {
       const storm = this.storms[i];
@@ -1463,8 +1660,11 @@ export class CombatSim {
       this.elapsed = 120;
       this.overtime = true;
       this.banner('🔥 01:00 加时绝杀 · 下一冠直接获胜');
-      if (lit(this.command, 8)) this.elixir[0] = Math.min(10, this.elixir[0] + 1);
-      if (lit(this.command, 10)) for (const t of this.towers) if (!t.side && t.hp > 0) t.shield = t.maxHp * 0.05;
+      for(const side of [0,1] as const){
+        const command=side?this.enemy.command:this.command;
+        if(lit(command,8))this.elixir[side]=Math.min(10,this.elixir[side]+1);
+        if(lit(command,10))for(const t of this.towers)if(t.side===side && t.hp>0)t.shield=t.maxHp*.05;
+      }
       return;
     }
     const difference = this.towers.reduce((n, t) => n + (t.side ? -t.hp : t.hp), 0);
@@ -1485,6 +1685,8 @@ export class CombatSim {
     const draw = reason === '平局';
     this.result = {
       matchId: this.matchId,
+      rival: this.enemy.rival,
+      bounty: this.bounty,
       stageNumber: this.stage,
       rapid: this.rapid,
       deck: this.deck.slice(),

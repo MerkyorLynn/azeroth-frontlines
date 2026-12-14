@@ -172,7 +172,7 @@ async function run() {
       await page.waitForFunction(
         (key) =>
           ['.study.webp', '.study.bin'].every((ext) =>
-            performance.getEntriesByType('resource').some((entry) => entry.name.endsWith('/v17/' + key + ext)),
+            performance.getEntriesByType('resource').some((entry) => entry.name.endsWith('/v18/' + key + ext)),
           ),
         key,
       );

@@ -38,11 +38,16 @@ async function run() {
       await click('guide-sortie');
       await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle?.mode === 'campaign');
       // A prior idle gap at the hall can satisfy networkidle before the match downloads begin.
-      // Require the actual first two decks (16 cards plus the distinct companion atlas IDs) to be ready on the GPU.
-      await page.waitForFunction(() => {
+      // Shared neutral cards use one image. Both sides request the same companion at most once.
+      const decks=await page.evaluate(()=>window.__AZEROTH_DEBUG__.getState().battle.opening);
+      assert(decks.length===2 && decks.every(d=>d.length===8 && new Set(d).size===8));
+      const ids=new Set(decks.flat());
+      if(ids.has(244))ids.add(901);
+      if(ids.has(136)||ids.has(144))ids.add(902);
+      await page.waitForFunction(n => {
         const m = window.__AZEROTH_DEBUG__.getState().battle?.graphics?.motion;
-        return m && m.loaded === m.requested && m.loaded >= 17 && m.interpolated === m.requested;
-      });
+        return m && m.loaded===n && m.loaded===m.requested && m.interpolated===m.requested;
+      },ids.size);
       await page.waitForLoadState('networkidle');
       const rows = await page.evaluate(() =>
         performance
@@ -64,7 +69,7 @@ async function run() {
       report.factions[side] = { ...stat, used, rows };
       assert.equal(stat.flow, stat.images);
       assert(stat.gpu.depth <= 160 && stat.gpu.depth * 2 >= stat.gpu.rows);
-      assert(used.every(([f, b]) => /^motion\/v17\/\d+\.(webp|bin)$/.test(f) && b > 0));
+      assert(used.every(([f, b]) => /^motion\/v18\/\d+\.(webp|bin)$/.test(f) && b > 0));
       assert.deepEqual(
         used
           .filter(([f]) => f.endsWith('.webp'))
@@ -75,15 +80,9 @@ async function run() {
           .map(([f]) => f)
           .sort(),
       );
-      const spirits = side === 'alliance' ? ['901.webp', '902.webp'] : ['902.webp'];
-      assert.deepEqual(
-        used
-          .filter(([f]) => /\/90[12]\.webp$/.test(f))
-          .map(([f]) => f.split('/').at(-1))
-          .sort(),
-        spirits,
-      );
-      assert.equal(stat.images, 16 + spirits.length);
+      const loaded=used.filter(([k])=>k.endsWith('.webp')).map(([k])=>parseInt(k.split('/').pop()));
+      assert.deepEqual(new Set(loaded),ids);
+      assert.equal(stat.images,ids.size);
       assert(
         !rows.some(
           ([f]) =>
