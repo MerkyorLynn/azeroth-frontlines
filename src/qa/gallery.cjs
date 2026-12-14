@@ -50,7 +50,7 @@ async function run(browser) {
     const blob = Response.prototype.blob;
     Response.prototype.blob = async function () {
       const result = await blob.call(this);
-      if (/\/(portraits|ultimates|epochs)\/\d+\.webp$/.test(this.url)) pictures.add(result);
+      if (/\/(portraits|ultimates|epochs)\/\d+\.webp$/.test(new URL(this.url).pathname)) pictures.add(result);
       return result;
     };
     const makeURL = URL.createObjectURL,
@@ -117,7 +117,7 @@ async function run(browser) {
   };
   const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('azeroth.frontlines.v4'))?.origins || []);
   const ready = async (id, form = 'present', mode = 'live2d') => {
-    const source = './assets/' + forms[form] + '/' + id + '.webp';
+    const source = './assets/' + forms[form] + '/' + id + '.webp' + (Number(id) === 136 ? '?v=20' : '');
     await p.waitForFunction(
       ({ source, mode }) => {
         const f = document.querySelector('.masterwork'),

@@ -106,12 +106,12 @@ async function checkCastArt(page) {
     const cover = (width, height) => '/assets/ui/commanders-' + (width <= height ? 'tall' : 'wide') + '.webp';
     const checkArt = async (selector, expected) => {
       const background = await page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage);
-      assert(background.includes(expected), selector + ' ' + background);
+      assert(background.includes(expected + '?v=20'), selector + ' ' + background);
       await page.evaluate(async (src) => {
         const image = new Image();
         image.src = src;
         await image.decode();
-      }, expected);
+      }, expected + '?v=20');
     };
     // Hold the entry script so the boot composition is observable even with a warm cache.
     const entry = '**/assets/index-*.js';
@@ -184,7 +184,7 @@ async function checkCastArt(page) {
     await click('showcase', 136);
     await page.waitForSelector('.showcase-body canvas');
     await page.waitForFunction(() => document.querySelector('.show-plate img')?.naturalWidth > 0);
-    assert.equal(await page.locator('.show-plate img').getAttribute('src'), './assets/epochs/136.webp');
+    assert.equal(await page.locator('.show-plate img').getAttribute('src'), './assets/epochs/136.webp?v=20');
     await page.waitForFunction(() =>
       performance.getEntriesByType('resource').some((r) => r.name.endsWith('/v18/1136.webp')),
     );

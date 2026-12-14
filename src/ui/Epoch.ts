@@ -8,9 +8,10 @@ const legends: Record<number, string> = {
   144: '洛丹伦圣骑王子',
   145: '上古猎魔者',
 };
+const revision = (id: number) => (id === 136 ? '?v=20' : '');
 export function art(id: number, origin: boolean, small = false) {
-  if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp';
-  return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp';
+  if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id);
+  return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp' + revision(id);
 }
 export const skinLabel = (id: number, origin: boolean) => (origin ? legends[id] : '现世');
 export function skinButton(id: number, origin: boolean) {
@@ -29,14 +30,14 @@ export function skinButton(id: number, origin: boolean) {
 // Normalized in the original painting, independent of the viewport crop.
 // Eyes, primary light source, tint. A zero eye disables the eyelid, not the light.
 export const rig: Record<number, number[]> = {
-  136: [0.554, 0.193, 0.65, 0.195, 0.79, 0.625, 0xb769fa],
+  136: [0.552, 0.192, 0.646, 0.195, 0.765, 0.61, 0xb769fa],
   244: [0.382, 0.181, 0.482, 0.159, 0.956, 0.169, 0x74dcff],
   144: [0.513, 0.199, 0.597, 0.211, 0.656, 0.724, 0x63deff],
   145: [0, 0, 0, 0, 0.492, 0.226, 0x8cf959],
-  1136: [0.552, 0.193, 0.65, 0.194, 0.921, 0.544, 0x9de987],
+  1136: [0.552, 0.192, 0.646, 0.195, 0.917, 0.545, 0x9de987],
   1244: [0.382, 0.181, 0.482, 0.159, 0.925, 0.208, 0xd288ff],
   1144: [0.526, 0.151, 0, 0, 0.581, 0.86, 0xffd783],
-  2136: [0, 0, 0, 0, 0.894, 0.303, 0xd565ff],
+  2136: [0.421, 0.262, 0.512, 0.255, 0.916, 0.303, 0xd565ff],
   2244: [0, 0, 0, 0, 0.867, 0.174, 0x76dfff],
   2144: [0, 0, 0, 0, 0.713, 0.327, 0x6ebeff],
   2145: [0, 0, 0, 0, 0.536, 0.263, 0x98ff23],
@@ -54,7 +55,7 @@ export function epochStyle(s: PlayerStore) {
 
 export type Form = 'present' | 'origin' | 'ultimate';
 export const painting = (id: number, form: Form) =>
-  form === 'ultimate' ? './assets/ui/ultimates/' + id + '.webp' : art(id, form === 'origin');
+  form === 'ultimate' ? './assets/ui/ultimates/' + id + '.webp' + revision(id) : art(id, form === 'origin');
 
 export interface ArtStage {
   load(id: number, form: Form, image?: HTMLImageElement): void;
