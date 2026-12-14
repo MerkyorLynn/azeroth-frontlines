@@ -797,6 +797,11 @@ export class CombatEffects {
         this.draw(r.x, r.z, d, d * 0.66, r.ink, 0.94 * (1 - k), 1, 0, k * 7);
       }
     for (const a of s.units) {
+      if (a.bondActive || a.bondFull) {
+        const phase = this.motion.matches ? t : 0;
+        this.draw(a.x,a.z,1.95,1.95*this.C,0xffcd58,a.bondActive ? .74 : .34,16,0,.55*phase);
+        if (a.bondActive) this.draw(a.x,a.z,1.52,1.52*this.C,0x55efbc,.75,1,0,-2.25*phase);
+      }
       if (a.charging && a.hp > 0 && a.unit && a.windup > 0) this.gathering(a);
       else this.charging.delete(a);
     }

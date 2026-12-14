@@ -1,3 +1,4 @@
+import { bondRack } from './BondLineup';
 import { CARD_PRICE, SHARD_PRICE, TALENT_PRICE, MAX_LEVEL, shardCost } from '../data/economy';
 import {
   ATTACK_TYPE_META,
@@ -88,6 +89,7 @@ export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
   return `<section class="panel deck-panel">${heading('皇家卡组', button('autoDeck', '一键最优配卡', 'primary'))}
   <div class="forge-bar"><span>${available?available+' 张可升级':'收集同名碎片以强化'}</span>${skinButton(s.commander.id,s.data.origins.includes(s.commander.id))}${galleryLink(s.commander.id)}${button('forge-deck','▲ 一键强化上阵卡组','forge-all','',disabled(!available))}</div>
   ${cycleHint(s,undo)}
+  ${bondRack(s)}
   <div class="deck-row">${s.deck.map((id) => unitCard(s, id)).join('')}</div>
   <div class="coverage"><b>平均圣水 ${avg.toFixed(2)}</b>${archetypes
     .map((t) => {

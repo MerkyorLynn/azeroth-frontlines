@@ -1,9 +1,8 @@
 import '../styles/gallery.css';
 import { metrics } from '../platform/analytics';
 import { UNITS } from '../data/units';
-import { SKILLS } from '../data/skills';
 import type { PlayerStore } from '../state/PlayerStore';
-import { art, mountArt, myths, painting, skinLabel, stopArt, type Form } from './Epoch';
+import { art, mountArt, myths, painting, stopArt, type Form } from './Epoch';
 import { button } from './common';
 
 type Motion = 'live2d' | 'static';
@@ -14,7 +13,8 @@ export interface GallerySelection {
 }
 export type GalleryView = ReturnType<typeof open>;
 const forms = { present: '现世纪元', origin: '起源纪元', ultimate: '奥义爆发' };
-const titles = ['女妖之王', '海潮统帅', '巫妖王', '恶魔猎手'];
+const originTitles = ['银月城游侠将军', '达拉然魔法学徒', '洛丹伦圣骑王子', '上古猎魔者'];
+const titles = ['黑暗女王', '海潮统帅', '巫妖王', '恶魔猎手'];
 const names = ['希尔瓦娜斯', '吉安娜', '阿尔萨斯', '伊利丹'];
 const hues = ['#ae619c', '#60bbf0', '#5ba6f7', '#94d560'];
 
@@ -115,7 +115,7 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
     find('.art-caption small').textContent = '0' + (i + 1) + '　/　04';
     find('.art-caption strong').textContent = names[i];
     find('.art-caption span').textContent =
-      form === 'ultimate' ? SKILLS[id].name : form === 'origin' ? skinLabel(id, true) : titles[i];
+      form === 'origin' ? originTitles[i] : titles[i];
     find('.play-hero').dataset.value = String(id);
     find('.art-turn:first-child').dataset.value = String(myths[(i + 3) % 4]);
     find('.art-turn:last-child').dataset.value = String(myths[(i + 1) % 4]);

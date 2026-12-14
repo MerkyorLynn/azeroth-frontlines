@@ -11,6 +11,8 @@ import './styles/cards.css';
 import './styles/landing.css';
 import './styles/legacy.css';
 import './styles/progression.css';
+import './styles/bonds.css';
+import { applyBond, undoBond, bondGuide } from './ui/BondLineup';
 import { bountyBridge, bountyPanel, offerRecovery } from './ui/Rivals';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
@@ -660,6 +662,37 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       role = value;
       render();
       break;
+    case 'bond':
+    case 'bond-undo': {
+      const post = modalType === 'result';
+      const report = post ? result() : undefined;
+      if (post) {
+        if (!overlay.contains(btn) || !report?.victory || report.mode !== 'campaign' ||
+            report.stageNumber < 4 || report.stageNumber > 6 ||
+            (a === 'bond' && n !== report.stageNumber - 4)) break;
+      } else if (!root.contains(btn) || modalType || battle || chess ||
+          (tab !== 'deck' && (tab !== 'battle' || (a === 'bond' && n !== store.army.stage - 5)))) break;
+      if (!(a === 'bond' ? applyBond(store,n) : undoBond(store))) break;
+      cycleUndo = undefined;
+      if (report) {
+        const box = btn.closest('.bond-guide');
+        if (box) box.outerHTML = bondGuide(store,report.stageNumber+1);
+        const promotion = overlay.querySelector<HTMLElement>('.promotion');
+        if (promotion) {
+          const count = promotionCount(report);
+          promotion.hidden = !count;
+          promotion.style.display = count ? '' : 'none';
+          promotion.querySelector('strong')!.textContent = '✦ 军团可晋升 · '+count+' 张上阵卡可强化';
+        }
+        warmMotion(store.deck,store.data.origins);
+      } else {
+        const scroll = root.querySelector('.bond-options')?.scrollLeft ?? 0;
+        render();
+        root.querySelector('.bond-options')?.scrollTo(scroll,0);
+      }
+      toast(a === 'bond' ? '羁绊编队已上阵 · 核心英雄同场激活' : '已恢复原卡组');
+      break;
+    }
     case 'cycle': {
       const plan = store.cyclePlan(), before = store.deck.slice();
       if (tab === 'deck' && plan?.changes.length && store.applyDeck(plan.deck)) {

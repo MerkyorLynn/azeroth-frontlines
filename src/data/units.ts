@@ -130,6 +130,9 @@ const attacks: Record<Archetype, WarcraftAttackType> = {
 };
 export const UNITS: Record<number, UnitDefinition> = {};
 for (const [id, name, sheet, row, race, roleClass, archetype, armorType, elixirCost, rarity] of definitions) {
+  // Price changes must not reduce the original combat budget.
+  const discount = [245,238,242,243,237,134,135,143,140].includes(id);
+  const strengthen = discount || [133,127,240,142].includes(id);
   const squad = [101, 105, 201, 205].includes(id);
   const tank = roleClass === 'tank',
     mage = archetype === 'magic',
@@ -175,7 +178,7 @@ for (const [id, name, sheet, row, race, roleClass, archetype, armorType, elixirC
     roleClass,
     archetype,
     armorType,
-    elixirCost,
+    elixirCost: elixirCost - Number(discount),
     attackType,
     attackRange,
     rarity,
@@ -204,8 +207,8 @@ for (const [id, name, sheet, row, race, roleClass, archetype, armorType, elixirC
           : attackType === 'pierce'
             ? 'arrow'
             : 'magic',
-    baseHp: Math.round(hp * power),
-    baseAtk: Math.round((tank ? 65 : roleClass === 'support' ? 52 : mage ? 61 : artillery ? 90 : 84) * power),
+    baseHp: Math.round(Math.round(hp * power) * (strengthen ? 1.08 : 1)),
+    baseAtk: Math.round(Math.round((tank ? 65 : roleClass === 'support' ? 52 : mage ? 61 : artillery ? 90 : 84) * power) * (strengthen ? 1.08 : 1)),
     atkInterval: id === 247 ? 0.8 : artillery ? 1.65 : tank || mage ? 1.24 : ranged ? 1.06 : 0.98,
     moveSpeed: isFlying
       ? id === 247

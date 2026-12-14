@@ -1,0 +1,80 @@
+// Deterministic offline policy comparison. Uses the production simulator, card
+// costs and actual legal deployments. No browser, network or persistent saves.
+import { build } from 'esbuild';
+import { writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const code=(await build({stdin:{contents:`
+export { PlayerStore, memoryStore } from './src/state/PlayerStore';
+export { CombatSim } from './src/engine/CombatSim';
+export { cardMask, commandMask } from './src/data/rivals';
+export { UNITS, FIRST_BATTLE_DECK } from './src/data/units'`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'})).outputFiles[0].text;
+const {PlayerStore,memoryStore,CombatSim,cardMask,commandMask,UNITS,FIRST_BATTLE_DECK}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const n=Number(process.env.RUNS||128), offset=Number(process.env.SEED||0), hz=Number(process.env.HZ||30);
+function simulate(seed,faction,stage,trained,arrow) {
+  let v=Math.imul(seed+1,2654435761)>>>0;
+  const rand=()=>((v=(Math.imul(v,1664525)+1013904223)>>>0)/4294967296);
+  const store=new PlayerStore(()=>'2026-12-14',memoryStore(),true);
+  store.switchFaction(faction);
+  store.army.deck=[...FIRST_BATTLE_DECK[faction]];
+  const level=1+seed%2;
+  for(const k of store.deck)store.army.cards[k].level=level;
+  const first=faction==='alliance'?244:136;
+  store.army.cards[first].mask=cardMask(1+(seed>>1)%2);
+  const cost=1+(seed>>1)%2;
+  store.save();
+  const game=new CombatSim(store,{stage,seed});
+  const opponent=game.queues[1].slice();
+  const lane=rand()<.5?-4.2:4.2;
+  const release=4+rand()*17,arrowTime=arrow?release:Infinity;
+  const focus=rand();
+  let next=1+rand()*4,moves=0, spent=0;
+  game.onMetric=(event,id,side)=>{if(event==='deploy'&&side)spent+=UNITS[id].elixirCost};
+  while(!game.result && game.elapsed<181){
+    if(game.elapsed>=arrowTime && !game.usedArrow[0])game.fireSkyArrow();
+    if(game.elapsed>=next){
+      const hand=game.queue.slice(0,4).map(k=>UNITS[k]);
+      const enemies=game.units.filter(t=>t.side && t.z>0 && t.stealth<=0).sort((a,b)=>b.z-a.z);
+      const core=game.units.find(t=>!t.side && !t.summonName && t.unit?.id===(faction==='alliance'?244:136));
+      const guard=trained && core && enemies.find(t=>Math.hypot(core.x-t.x,core.z-t.z)<4.6);
+      const prefer=trained && enemies.length?enemies[0]:null;
+      const x=guard?core.x:prefer && prefer.z>3?prefer.x:rand()<.35*focus?-lane:lane;
+      const priority=hand.map((u,i)=>{
+        let score=rand()*1.6;
+        if(u.rarity===5)score+=1.45;
+        if(guard && u.archetype==='melee')score+=4;
+        if(prefer?.isFlying && u.canTargetAir)score+=3;
+        if(prefer && u.buildingOnly)score-=1;
+        return {i,u,score};
+      }).sort((a,b)=>b.score-a.score);
+      const first=priority[0];
+      const affordable=priority.find(p=>p.u.elixirCost<=game.energy);
+      const chosen=(moves && first.u.rarity===5 && !guard && (!prefer || prefer.z<2.5) && rand()<.84)?first:affordable;
+      if(chosen){
+        const ranged=chosen.u.attackRange>=3;
+        const z=guard?Math.max(1.86,core.z-.8):trained && prefer?Math.min(10,prefer.z+(ranged?3:1)):2+rand()*2.5+(ranged?1:0);
+        if(game.deploy(chosen.i,x+.9*(rand()-.5),Math.max(1.88,z)))moves++;
+      }
+      next+=.65+rand()*1.55;
+    }
+    game.tick(1/hz);
+  }
+  assert(game.result && spent===game.spent[1]);
+  const red=opponent.filter(k=>UNITS[k].rarity===5).length;
+  assert(stage<9 ? red<=1:red===2);
+  if(stage===5)assert(!game.usedArrow[1]);
+  if(stage%5===0)assert(game.bossSpawnAt!=null);
+  return {seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
+    seconds:game.result.durationSec,crowns:game.crowns,boss:game.bossSpawnAt,enemy:game.enemy.level,spent,...game.tactics};
+}
+
+const results=[], summary=[];
+for(const stage of (process.env.STAGES||'5,6,7,8,9,10').split(',').map(Number)){
+  for(const faction of ['alliance','horde'])for(const arrow of [false,true]){
+    const runs=Array.from({length:n},(_,i)=>simulate(i+offset,faction,stage,false,arrow));
+    const wins=runs.filter(r=>r.won).length;
+    results.push(...runs);
+    summary.push({stage,faction,arrow,wins,n});
+    console.log(stage,faction,arrow,wins,n);
+  }
+}
+if(process.env.OUT)writeFileSync(process.env.OUT,JSON.stringify({n,hz,offset,summary,results}));

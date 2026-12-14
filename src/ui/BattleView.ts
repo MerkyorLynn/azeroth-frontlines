@@ -1,3 +1,4 @@
+import { bondGuide } from './BondLineup';
 import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
@@ -86,6 +87,7 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
     ${income(r.rewards)}</div>
     ${intel.html}
+    ${store && r.mode === 'campaign' && r.victory ? bondGuide(store,r.stageNumber+1) : ''}
     ${lesson}
     ${available && r.victory ? `<aside class="promotion">
       <strong>✦ 军团可晋升 · ${available} 张上阵卡可强化</strong>

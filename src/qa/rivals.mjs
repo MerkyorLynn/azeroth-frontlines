@@ -8,6 +8,7 @@ export {PlayerStore,memoryStore} from './src/state/PlayerStore';
 export {UNITS,FIRST_BATTLE_DECK,RAID_BOSSES} from './src/data/units';
 export * from './src/data/rivals';`, resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'})).outputFiles[0].text;
 const {PlayerStore,memoryStore,CombatSim,UNITS,FIRST_BATTLE_DECK,RAID_BOSSES,DOCTRINES,arenaRival,dailyBounty,TIERS,playerTalents,commandMask,cardMask,healthy,ROLE_POOLS,opponent,campaignIntel}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+for(const d of DOCTRINES)for(const f of ['alliance','horde'])assert(healthy(d[f]),d.name+f);
 let day='2026-12-14';
 const storage=memoryStore(), fresh=()=>new PlayerStore(()=>day,storage,true);
 let store=fresh();
@@ -65,10 +66,10 @@ for(const f of ['horde','alliance']){
     assert.equal(new Set(g.queues[1]).size,8);
     const nodes=enemy.mask.toString(2).replaceAll('0','').length;
     if(stage<=2){assert.equal(nodes,0);assert.equal(enemy.command,0);}
-    else if(stage<5){assert.equal(g.towers[3].maxHp,2100);assert(nodes>=2&&nodes<=4);}
-    else if(stage<13){assert(nodes>=2 && nodes<=(stage<=10?3:5));assert(enemy.command>0);}
+    else if(stage<5){assert.equal(g.towers[3].maxHp,2100);assert.equal(nodes,1);}
+    else if(stage<13){assert(nodes>=1 && nodes<=(stage<=7?1:stage<=10?2:5));assert(enemy.command>0);}
     else{assert(enemy.level>=6);assert.equal(enemy.command,0x3ffff);}
-    if(stage===10)assert(enemy.level>=5);
+    if(stage===10)assert.equal(enemy.level,4);
   }
 }
 // Check all campaign bands, arena brackets and bounty tiers against real loadouts.
@@ -193,6 +194,11 @@ for(const faction of ['alliance','horde']){
       }
       if(mode==='campaign'){
         for(const k of deck)campaign.add(k);
+        const red=deck.filter(k=>UNITS[k].rarity===5).length;
+        if(stage<=8) {
+          assert(red<=(stage<=4?0:1));
+          assert(deck.filter(k=>UNITS[k].rarity===4).length<=1);
+        } else if(stage<=10) {assert.equal(red,2);assert(rival.warning.includes('双红压阵'));}
         if(stage>=5){
           assert(deck.some(k=>pool.dive.includes(k)),'no answer to backline');
           assert(deck.some(k=>pool.caster.includes(k)),'no answer to heavy');
@@ -245,7 +251,7 @@ for(const faction of ['alliance','horde']){
   assert(seen.size>300);
   assert.equal(campaign.size,51);
   assert.equal(ladder.size,51);
-  assert.equal(fixedStage.size,51);
+  assert.equal(fixedStage.size,49);assert(!fixedStage.has(144) && !fixedStage.has(145));
   rosterAudit.push({faction,worst,total:4096*5,distinct:seen.size,stage8:[...fixedStage].sort(),styles:[...styles],warnings:[...warnings],sameStage:[...sameStage].sort(),campaign:[...campaign].sort(),arena:[...ladder].sort(),costMin,costMax,examples:rows.slice(0,8)});
 }
 if(process.env.AF_ROSTER_OUT)writeFileSync(process.env.AF_ROSTER_OUT,JSON.stringify(rosterAudit,null,2));
