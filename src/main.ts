@@ -9,6 +9,7 @@ import './styles/mythic.css';
 import './styles/cards.css';
 import './styles/landing.css';
 import './styles/legacy.css';
+import './styles/progression.css';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import { gallery } from './ui/Gallery';
@@ -29,7 +30,7 @@ import { memoryStore, PlayerStore, type Placement } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
 import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
-import { chessView, settlement } from './ui/BattleView';
+import { chessView, rewardDrops, settlement } from './ui/BattleView';
 import { button, heading, shell, tabs, type Tab } from './ui/common';
 import { hall, hub, preview } from './ui/Expedition';
 import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
@@ -110,8 +111,17 @@ function modal(content: string, type = 'normal') {
   if(type==='gallery')mountArt(overlay,store);
   overlay.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
 }
+const discovered = new Set<string>();
 function mountPageArt() {
-  if (!battle && !chess && !modalType && !inHall && data.factionChosen) mountArt(root, store);
+  if (battle || chess || modalType || inHall || !data.factionChosen) return;
+  mountArt(root, store);
+  const toggle = root.querySelector<HTMLElement>('.muster-leader .epoch-switch, .forge-bar .epoch-switch');
+  if (!toggle) return;
+  const surface = toggle.closest('.forge-bar') ? 'deck' : 'muster';
+  if (!discovered.has(surface)) {
+    discovered.add(surface);
+    toggle.classList.add('discover-era');
+  }
 }
 function render(reset = false, receipt = '') {
   epochStyle(store);
@@ -149,6 +159,7 @@ function render(reset = false, receipt = '') {
   scrollPane().scrollTop = scroll;
 }
 function leaveBattle() {
+  document.querySelector('.forge-toast')?.remove();
   metrics.leave();
   inHall = false;
   message.classList.remove('show');
@@ -183,11 +194,26 @@ function switchFaction(f: FactionId) {
   if (gifted) toast(`首日${store.theme.name}王牌【${gifted.name}】已赠予入列！`);
 }
 const result = () => battle?.sim.result ?? chess?.result;
+// The same settlement can be repainted by the optional double reward.
+const forgeOffered = new WeakSet<BattleSettlementReport>();
+const forged = new WeakSet<BattleSettlementReport>();
+function promotionCount(r: BattleSettlementReport) {
+  const wins = data.horde.wins + data.alliance.wins;
+  if (!r.victory || forged.has(r) || wins < 2 || (r.rapidOffer && wins < 3) ||
+      (r.mode === 'campaign' && r.stageNumber === 1 && data.firstStep === 'talent')) return 0;
+  const count = store.deck.filter(id => store.upgradePlan(id)).length;
+  return count >= 2 ? count : 0;
+}
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
   const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
   metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
-  modal(settlement(r, data.adsWatchedToday, lesson ? talentLesson(store) : '', store), 'result');
+  const available = promotionCount(r);
+  modal(settlement(r, data.adsWatchedToday, lesson ? talentLesson(store) : '', store, available), 'result');
+  if (available && !forgeOffered.has(r)) {
+    forgeOffered.add(r);
+    metrics.forgeOffer(available);
+  }
   overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
   if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
     const other = r.playerFaction === 'horde' ? '联盟' : '部落';
@@ -312,10 +338,16 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   switch (a) {
     case 'epoch': {
       if (battle || chess) break;
+      if (btn.dataset.era && (btn.dataset.era === 'origin') === data.origins.includes(n)) break;
       store.toggleOrigin(n);
       render();
       if(modalType==='gallery')modal(gallery(n,data.origins.includes(n)),'gallery');
-      if(modalType==='details')showDetail(n);
+      if (modalType === 'details') {
+        const top = overlay.querySelector('.details')?.scrollTop ?? 0;
+        showDetail(n);
+        overlay.querySelector('.details')!.scrollTop = top;
+        overlay.querySelector<HTMLButtonElement>('.era-option[aria-pressed=true]')?.focus({preventScroll:true});
+      }
       break;
     }
     case 'pace':
@@ -576,22 +608,43 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       partnerTrail.length = 0;
       showDetail(n);
       break;
+    case 'forge-result':
     case 'forge-deck':
     case 'forge-max':
     case 'upgrade': {
-      const all=a==='forge-deck';
-      if(battle || chess || (all?tab!=='deck':modalType!=='details'||selected!==n))break;
-      const changes=store.forge(all?store.deck:[n],a==='upgrade');
-      if(!changes.length)break;
+      const post = a === 'forge-result', all = post || a === 'forge-deck';
+      const report = post ? result() : undefined;
+      if (post) {
+        if (!report || modalType !== 'result' || !forgeOffered.has(report) || !promotionCount(report)) break;
+      } else if (battle || chess || (all ? tab !== 'deck' : modalType !== 'details' || selected !== n)) break;
+      const changes = store.forge(all ? store.deck : [n], a === 'upgrade');
+      if (!changes.length) break;
+      if (report) forged.add(report);
+      const sum = store.deck.reduce((total, id) => total + store.level(id), 0);
+      metrics.forge(post ? 'result' : all ? 'deck' : a === 'upgrade' ? 'upgrade' : 'max', changes.length, sum);
       sound.play('siege',.26,0,.01);sound.play('reward',.4,0,0,.115);sound.play('open',.19,0,0,.26);
-      render();
-      if(!all)showDetail(n);
+      if (!report) {
+        render();
+        if (!all) showDetail(n);
+      }
       document.querySelector('.forge-toast')?.remove();
       const receipt=document.createElement('div');
       receipt.className='forge-toast';
       receipt.setAttribute('role','status');
       const cost=changes.reduce((sum,c)=>sum+c.cost,0);
       if(all)receipt.textContent=changes.length+' 张强化完成 · 消耗 '+cost+' 碎片';
+      if (report) {
+        receipt.className='promotion-done';
+        const stats = document.createElement('span');
+        const hp = changes.reduce((n,c) => n + c.hp, 0);
+        const atk = changes.reduce((n,c) => n + c.atk, 0);
+        stats.textContent = '全队合计　生命 +' + hp + '　攻击 +' + atk;
+        receipt.append(stats);
+        overlay.querySelector('.promotion')!.replaceWith(receipt);
+        overlay.querySelector('.drops-grid')!.innerHTML = rewardDrops(report, store).join('');
+        overlay.querySelector<HTMLButtonElement>('[data-action=again]')?.focus({preventScroll:true});
+        break;
+      }
       for (const c of changes) {
         const row=document.createElement('span');
         row.textContent=UNITS[c.id].name+'  Lv.'+c.from+' → '+c.to+'　生命 +'+c.hp+'　攻击 +'+c.atk;
@@ -641,14 +694,18 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     }
     case 'shards':
     case 'redeem':
-    case 'talent-pack':
-      if (store.redeem(a === 'shards' ? 'shards' : a === 'redeem' ? 'card' : 'talent', n)) {
+    case 'talent-pack': {
+      const quantity = Number(btn.dataset.qty ?? 1);
+      const before = data.arenaPoints;
+      if (store.redeem(a === 'shards' ? 'shards' : a === 'redeem' ? 'card' : 'talent', n, quantity)) {
         sound.coins();
         render();
         if (modalType === 'details') showDetail(n);
-        toast(a === 'redeem' ? UNITS[n].name + ' 已加入军团' : a === 'shards' ? '指定碎片 +15' : '天赋点 +6');
+        const grant = a === 'shards' ? UNITS[n].name + '碎片 +' + 15 * quantity : '天赋点 +' + 6 * quantity;
+        toast(a === 'redeem' ? UNITS[n].name + ' 已加入军团' : grant + ' · 消耗 ' + (before - data.arenaPoints) + ' 竞技点');
       } else toast('未能兑换，请检查余额和卡牌状态');
       break;
+    }
     case 'square':
       if (chess?.side === 1) {
         chess.pick(n);

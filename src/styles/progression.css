@@ -1,0 +1,83 @@
+/* Keep the reminder inside the existing guide cell. */
+.duel #guide.arrow-nudge {
+  color:#ffe098; font-weight:700; font-size:clamp(10px,2.9vw,13px);
+  white-space:normal; line-height:1.25; text-wrap:balance; pointer-events:none;
+}
+.duel .console #arrow.arrow-ready {
+  color:#fff4c6; border-color:#f7cd70;
+  box-shadow:inset 0 0 9px #ffc4494a,0 0 8px #ffc44966;
+}
+.duel .drop-note.fee-note {top:auto;bottom:1%;transform:translateX(-50%);text-wrap:balance}
+@media (orientation:landscape) and (max-height:540px) {
+  .duel #guide.arrow-nudge {font-size:10px}
+  .duel .drop-note.fee-note {padding:.2em .25em;line-height:1.2;word-break:keep-all;word-spacing:-.1em}
+}
+.promotion {
+  display:grid; grid-template-columns:auto auto; justify-content:center; align-items:center;
+  gap:7px 12px; margin:10px 0; padding:10px; border:1px solid #c7a36870; border-radius:12px;
+  background:linear-gradient(110deg,#142132,#353024 65%,#242330);
+}
+.promotion strong {grid-column:1/-1;color:#ffe6ac;font:600 15px/1.4 var(--serif)}
+.promotion button {padding:8px 14px;font-size:13px}
+.promotion .review-deck {background:none;color:#f2d79f;border:0;box-shadow:none;padding-inline:4px}
+.promotion-done {
+  margin:10px 0; padding:14px 8px; background:linear-gradient(105deg,#202b30,#47371d,#1b242e);
+  border:1px solid #d9b36b; border-radius:12px; color:#ffe1a2;
+  font-size:14px; line-height:1.6; text-align:center;
+}
+.promotion-done span {display:block;color:#cbf9b0;font-weight:600}
+@media (prefers-reduced-motion:no-preference){
+  .promotion-done span {animation:promotion-reveal .38s ease-out}
+  @keyframes promotion-reveal {from{opacity:.3;transform:translateY(7px)}}
+}
+@media(min-width:530px) and (max-height:480px){
+  .outcome-overview:has(.promotion,.promotion-done){
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);
+    gap:12px;align-items:center;
+  }
+  .outcome-overview .promotion {grid-template-columns:1fr;margin:0;gap:5px}
+  .outcome-overview .review-deck {padding-block:4px}
+  .outcome-overview:has(.pace-invite) :is(.promotion,.promotion-done) {grid-column:1/-1}
+}
+.bundles {display:grid;gap:5px;min-width:0}
+.talent-bundles {grid-template-columns:1fr .85fr 1.25fr;margin-block:10px}
+.shard-bundles {grid-template-columns:minmax(0,1fr);gap:3px}
+.bundles button.bundle {
+  min-width:0; max-width:100%; width:100%; border:1px solid #829acd4a; border-radius:9px;
+  font-size:clamp(11px,2.6vw,13px); line-height:1.25; color:#f8efdf; padding:6px 2px;
+  letter-spacing:0; font-variant-numeric:tabular-nums; background:linear-gradient(#263349,#182334);
+  white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+}
+.bundles button.single {color:#c4f8df;background:linear-gradient(#18463f,#14312d);border-color:#73c79666}
+.bundles button.maximum {color:#ffe0a0;border-color:#cfaa6066;background:linear-gradient(#403529,#251f20)}
+.bundles button:disabled {opacity:.46}
+.bundles button:not(:disabled):hover {border-color:#ffdb91}
+.bundles small {display:block;color:inherit;opacity:.84;font:11px/1.3 system-ui}
+.era-picker {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:6px; align-items:stretch;
+  margin:11px 0 12px;
+}
+.era-picker button {border-radius:9px; padding:0 6px 0 0; overflow:hidden; background:#121e2f; font:600 13px/1.3 var(--serif)}
+.era-picker .era-option {display:flex;gap:9px;align-items:center;text-align:left;min-width:0;white-space:normal}
+.era-option img {width:48px;height:57px;object-fit:cover;object-position:center 25%}
+.era-option small {display:block;color:#b6c5d9;font:11px/1.3 system-ui;margin-top:3px}
+.details .era-picker .era-option[aria-pressed=true] {background:linear-gradient(105deg,#513a20,#241f25);color:#ffdb8f;border-color:#efc574;box-shadow:inset 0 0 9px #f6b8552a}
+.details .era-option[aria-pressed=true] span:before {content:'✓ ';color:#ffda85}
+.era-picker .era-gallery {color:#edcf90;padding:7px 10px}
+@media(max-width:560px){
+  .era-picker {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .era-picker .era-gallery {grid-column:1/-1}
+  .era-picker .era-option {gap:5px;font-size:12px}
+  .era-option img {width:35px;height:55px}
+  .era-option small {font-size:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .duel #arrow.arrow-ready {animation:arrow-light 1.05s ease-in-out 4 alternate}
+  .epoch-switch.discover-era {position:relative;overflow:hidden;vertical-align:middle}
+  .discover-era:after {
+    content:'';position:absolute;pointer-events:none;inset:0;
+    background:linear-gradient(108deg,transparent 27%,#ffda7880 48%,transparent 68%);
+    transform:translateX(-110%); animation:era-glint 1.65s .4s ease-in-out 1;
+  }
+  @keyframes era-glint {to {transform:translateX(110%)}}
+}

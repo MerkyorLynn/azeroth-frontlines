@@ -40,6 +40,9 @@ function overview(){
  qualityView()+table('每日明细','日期 DAU 访问 开战人数 交互访客 交互开战人数 交互开战率 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.interactive||0,d.interactive_players||0,ratio(d.interactive_players,d.interactive),d.starts,d.games,d.wins,duration(d.active/1000)]))
 }
 function desc(r){
+ if(r.k==='enter'&&r.v==='forge-paid')return '强化完成 · '+r.x.split(':')[1]+' 张 · 上阵均级 '+r.n/8;
+ if(r.k==='enter'&&r.v==='forge-offer')return '结算可强化 · '+r.n+' 张';
+ if(r.k==='enter'&&r.v==='arrow-reminder')return '穿云箭提醒 · '+(r.x==='short'?'缺费':'停手')+' · '+(r.n/1000).toFixed(1)+' 秒';
  if(r.k==='enter' && r.v.startsWith('iaa-')){
    const phase={start:'开始播放',complete:'播放完成',paid:'奖励到账',cancel:'取消播放',blocked:'播前拦截',error:'播放异常','grant-error':'发奖失败'};
    return (phase[r.v.slice(4)]||'激励回执')+' · 关联点击 #'+r.x;
@@ -87,6 +90,25 @@ function incentiveView(){
    slots.map(([label,g])=>[label,g.blocked,g.cancel,g.error,g.grant_error,g.pending,g.legacy]))+
   '<p>同一次点击只计一次。开始按调用播放器计，播完以完成回调为准，到账以游戏发奖成功为准。未收到完整回执的尝试不推断取消。旧版点击单列，不计入转化率。演示到账不代表广告收入。</p>';
 }
+function progressionView(){
+ const p=data.progression;
+ if(!p)return '';
+ const rows=[1,0].map(used=>{
+   const r=p.arrows.find(g=>g.used===used)||{starts:0,users:0,finished:0,won:0,surrendered:0,reminded:0};
+   return [used?'已放箭':'未放箭',r.users,r.starts,r.reminded,r.finished,ratio(r.finished,r.starts),r.won,r.surrendered];
+ });
+ const f=p.forge;
+ return table('穿云箭首关完赛对照','首关 人数 开局 二次提醒 正常完赛 完赛率 胜利 认输',rows)+
+   '<p>按开局日统计普通及疾速首关，含重试。仅计我方实际放箭，正常完赛排除认输。同一人可进入两组，差异不代表因果。</p>'+
+   '<div class="cards">'+tile('结算强化提示',p.offers+' 局',p.offer_users+' 人看到入口')+
+   tile('一键强化上阵卡',f.result.paid+' 局',f.result.users+' 人完成')+
+   tile('强化成功人数',f.all.users+' 人','共强化 '+f.all.cards+' 张次')+
+   tile('操作后上阵均级',f.all.mean??'—','按成功回执平均')+'</div>'+
+   table('碎片强化触达回执','入口 点击人数 点击 成功人数 成功回执 强化张次 上阵均级 旧版点击',
+    [['结算强化',f.result],['卡组强化',f.deck],['单卡直升',f.max],['升一级',f.upgrade],['合计',f.all]]
+      .map(([k,r])=>[k,r.click_users,r.clicks,r.users,r.paid,r.cards,r.mean??'—',r.legacy]))+
+   '<p>按事件日统计。均级按每次成功后上阵的八张卡计算。旧版点击没有等级回执，单列保留。</p>';
+}
 function openingView(){
  const invite=data.invites||{offers:0,clicks:0,starts:0,finishes:0};
  const current=data.invites_since;
@@ -96,7 +118,7 @@ function openingView(){
   tile('10 秒内下牌',ratio(n('within10'),n('starts')),n('within10')+' 局成功部署手牌')+
   tile('首关完赛率',ratio(n('finished'),n('starts')),n('finished')+' 局正常结算 · 目标 75%')+
   tile('攻破守卫塔',n('towers'),'完成过破塔的局数')+'</div>'+
-  talentView()+incentiveView()+badZoneView()+
+  progressionView()+talentView()+incentiveView()+badZoneView()+
   (current?table('疾速推荐 · 按原局归组','口径 推荐局数 点击尝试 实际开战 正常完赛 开战率',
     [['51974c7 上线后 · 第 2 关起',current],['所选区间 · 含首关',invite]].map(([label,g])=>
       [label,g.offers,g.clicks,g.starts,g.finishes,ratio(g.starts,g.offers)]))+

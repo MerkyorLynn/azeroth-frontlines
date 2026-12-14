@@ -39,6 +39,10 @@ export class BattleController {
   private counterTimer?: number;
   private arrowTipAt = Infinity;
   private arrowTip?: HTMLElement;
+  private deployedHand = false;
+  private lastInput = 0;
+  private reminderShown = false;
+  private reminderTimer?: number;
   private hudAt = 0;
   fps = 0;
   constructor(
@@ -112,6 +116,10 @@ export class BattleController {
     };
     this.music();
     const options = { signal: this.input.signal };
+    const touch = () => { this.lastInput = this.sim.elapsed; };
+    root.addEventListener('pointerdown', touch, options);
+    root.addEventListener('pointerup', touch, options);
+    root.addEventListener('keydown', touch, options);
     this.host.addEventListener(
       'pointerup',
       (e) => {
@@ -227,7 +235,8 @@ export class BattleController {
     this.audio.play('card');
     this.chosen = slot;
     this.coach.select(slot);
-    this.hud();
+    this.lastInput = this.sim.elapsed;
+    this.hud(this.sim.energy < UNITS[this.sim.queue[slot]].elixirCost);
   }
   private place(x: number, y: number) {
     const raw = this.field.ground(x, y);
@@ -257,6 +266,8 @@ export class BattleController {
       this.toast(reason==='只攻塔' ? incoming!.unit!.name+'只攻建筑，集火拦截' : '冲锋旗生效中，敌军暂时直奔防御塔');
     }
     this.coach.deployed();
+    this.deployedHand = true;
+    this.lastInput = this.sim.elapsed;
     if (this.sim.mode === 'campaign' && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
       this.arrowTipAt = Math.min(this.arrowTipAt, this.sim.elapsed + 2.8);
     if (this.suggested >= 0) {
@@ -346,7 +357,33 @@ export class BattleController {
     this.el('.console').append(tip);
     this.arrowTip = tip;
   }
-  private hud() {
+  private clearReminder() {
+    if (this.reminderTimer === undefined) return;
+    window.clearTimeout(this.reminderTimer);
+    this.reminderTimer = undefined;
+    this.el('#arrow').classList.remove('arrow-ready');
+    this.el('#guide').classList.remove('arrow-nudge');
+  }
+  private remindArrow(arrow: HTMLButtonElement, short: boolean) {
+    const s = this.sim;
+    if (arrow.disabled) {
+      this.clearReminder();
+      return;
+    }
+    if (this.reminderShown || !this.deployedHand || s.mode !== 'campaign' || s.stage > 3 ||
+        s.elapsed < 12 || this.arrowTip || this.settled) return;
+    const idle = !this.drag && s.energy < 3.5 && s.elapsed - this.lastInput >= 4.5;
+    if (!short && !idle) return;
+    this.reminderShown = true;
+    arrow.classList.add('arrow-ready');
+    this.el('#guide').classList.add('arrow-nudge');
+    this.reminderTimer = window.setTimeout(() => {
+      this.clearReminder();
+      if (!this.settled) this.hud();
+    }, 4200);
+    metrics.arrowReminder(short ? 'short' : 'idle', s.elapsed);
+  }
+  private hud(short = false) {
     const s = this.sim;
     this.field.selected = this.chosen >= 0;
     this.el('#timer').textContent = (s.overtime ? '加时 ' : '') + formatTime(Math.ceil(s.remaining));
@@ -357,7 +394,8 @@ export class BattleController {
     const arrow = this.el('#arrow') as HTMLButtonElement;
     arrow.disabled = s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount;
     arrow.textContent = s.usedSkyArrowThisMatch ? '本局已用' : '穿云箭 · 四金 ×' + s.store.data.skyArrowCount;
-    this.arrowLesson(arrow);
+    if (this.reminderTimer === undefined) this.arrowLesson(arrow);
+    this.remindArrow(arrow, short);
     let guide = '点选或拖动卡牌';
     if (s.hasBanners) {
       const own = s.banners[0];
@@ -393,7 +431,8 @@ export class BattleController {
       else guide = (this.suggested===0?'先选前排':this.suggested===1?'再选援护':'派出统帅') + ' · ' + next.name;
     } else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
     const label = this.el('#guide');
-    label.classList.toggle('coaching', coaching);
+    if (this.reminderTimer !== undefined) guide = '无需圣水 · 四位金将即刻驰援';
+    label.classList.toggle('coaching', coaching && this.reminderTimer === undefined);
     if (label.textContent !== guide) label.textContent = guide;
     this.markers.forEach((mark, i) => {
       const show = highlight || coaching && this.chosen >= 0 && (!this.openingLane || this.openingLane === (i ? 1 : -1));
@@ -453,6 +492,7 @@ export class BattleController {
     this.cancelDrag();
     this.input.abort();
     this.coach.destroy();
+    this.clearReminder();
     if (this.arrowTip) this.clearArrowTip();
     const report = this.sim.settle(win, reason);
     this.field.render(performance.now() * 0.001, 0);
@@ -460,6 +500,7 @@ export class BattleController {
     this.finish(report);
   }
   destroy() {
+    this.clearReminder();
     if (this.arrowTip) this.clearArrowTip();
     cancelAnimationFrame(this.frame);
     this.input.abort();

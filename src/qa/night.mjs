@@ -196,3 +196,28 @@ for (const faction of ['horde', 'alliance'])
           }
         }
 console.log('PASS real debits', { tested, paid, latest: max, rescues, full: stats });
+
+for (const kind of ['talent','shards']) {
+  const cost = kind === 'talent' ? 60 : 75;
+  for (const balance of [0, cost-1, cost, cost*5-1, cost*5, cost*23+1]) {
+    for (const qty of [0, -1, 1.2, Infinity, NaN, 1, 5, Math.floor(balance/cost), Number.MAX_SAFE_INTEGER]) {
+      const storage = memoryStore(), s = create(storage);
+      s.data.arenaPoints = balance;
+      const prev = s.data.talentPoints, neutral = s.army.cards[144].shards;
+      const ok = Number.isSafeInteger(qty) && qty>0 && qty*cost<=balance;
+      assert.equal(s.redeem(kind,kind==='talent'?0:144,qty),ok);
+      const paid = ok ? qty : 0;
+      assert.equal(s.data.arenaPoints,balance-paid*cost);
+      assert.equal(s.data.talentPoints,prev+(kind==='talent'?paid*6:0));
+      for (const side of ['horde','alliance']) {
+        assert.equal(s.data[side].cards[144].shards,neutral+(kind==='shards'?paid*15:0));
+        if (ok) assert.equal(create(storage).data[side].cards[144].shards,s.data[side].cards[144].shards);
+      }
+    }
+  }
+}
+const lockedStore=create(memoryStore(),false);
+lockedStore.data.arenaPoints=10000;
+assert.equal(lockedStore.redeem('card',136,5),false);
+assert.equal(lockedStore.data.arenaPoints,10000);
+console.log('PASS bulk balances, invalid quantities, neutral cards and reload');

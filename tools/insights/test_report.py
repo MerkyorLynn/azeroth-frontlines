@@ -313,3 +313,33 @@ with tempfile.TemporaryDirectory() as tmp:
     assert a['double']['legacy']==1 and not a['double']['clicks']
     assert not store.report(1,clock=midnight+600)['incentives']['ad-arrow']['clicks']
     print('PASS reward attempts, click-day midnight, dedup, legacy, incomplete, blocked, grant-error and visit count')
+
+# Never connect to the deployment DB, including during schema initialization.
+with tempfile.TemporaryDirectory() as tmp:
+    store.ROOT=Path(tmp)
+    store.DB=store.ROOT/'progression.sqlite3'
+    store.init()
+    start=midnight-5
+    game=batch(6,start,[['start','campaign','elwynn',1],['item','arrow','enemy',2000],
+        ['enter','arrow-reminder','short',13000],['item','arrow','ally',13500],
+        ['button','arrow','',0],['finish','win','3-0',52],
+        ['enter','forge-offer','',3],['enter','forge-offer','',3],
+        ['button','forge-result','',13],['enter','forge-paid','result:3',83],
+        ['enter','forge-paid','result:3',83]],4)
+    for run in range(2):store.ingest(game,midnight+100)
+    store.ingest(batch(7,midnight+100,[['start','rapid','elwynn',1],
+        ['item','arrow','enemy',5000],['finish','surrender','0-0',8],
+        ['button','upgrade','144',0],['button','upgrade','144',13],
+        ['enter','forge-paid','upgrade:1',32],['enter','forge-paid','max:5',90],
+        ['enter','forge-paid','deck:9',70],['enter','forge-paid','deck:2',121]],5),midnight+400)
+    stats=store.report(2,clock=midnight+900)['progression']
+    arrow={a['used']:a for a in stats['arrows']}
+    assert arrow[1]['starts']==arrow[1]['won']==arrow[1]['reminded']==1
+    assert not arrow[0]['finished'] and arrow[0]['surrendered']==1
+    assert stats['offers']==stats['offer_users']==1
+    f=stats['forge']
+    assert f['all']['paid']==f['all']['users']==f['all']['clicks']==2
+    assert f['all']['cards']==4 and f['all']['legacy']==1 and f['all']['mean']==7.188
+    assert f['result']['mean']==10.375 and f['result']['paid']==1 and f['upgrade']['mean']==4
+    assert len(store.report(1,clock=midnight+900)['progression']['arrows'])==1
+    print('PASS first-stage arrows, cross-midnight, receipt validation, exact deck mean, deduplication')

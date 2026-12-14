@@ -18,7 +18,7 @@ let enabled=false,player='',session='',seq=0,last=0,input=0;
 let match='',finished=false,rating='',abandoned=false;
 let currentSim:CombatSim|undefined;
 let pageName=()=>'hall', faction=():FactionId|''=>'';
-let backlog:Batch[]=[], sending=false,failures=0,nextAttempt=0;
+let backlog:Batch[]=[], sending=false,flushRequested=false,failures=0,nextAttempt=0;
 const safe=(value:string|number)=>/^[a-zA-Z0-9._:-]{1,40}$/.test(String(value))?String(value):'';
 function save() {
  try {
@@ -44,8 +44,11 @@ async function flush(final=false){
   }
   return;
  }
- if(sending||Date.now()<nextAttempt)return;
- sending=true;
+ // A new receipt can join the very batch whose serialized prefix is in flight.
+ // Coalesce explicit flushes without sending every low-priority interaction.
+ if(sending){flushRequested=true;return}
+ if(Date.now()<nextAttempt)return;
+ sending=true;flushRequested=false;
  const first=backlog[0],size=first.rows.length;
  const c=new AbortController(),tid=window.setTimeout(()=>c.abort(),8000);
  try{
@@ -56,7 +59,7 @@ async function flush(final=false){
   failures=nextAttempt=0;
  }catch{ nextAttempt=Date.now()+Math.min(60000,1000*2**Math.min(++failures,6)) }
  finally{ clearTimeout(tid);sending=false;save() }
- if(backlog.length>1 && !failures)void flush();
+ if(!failures && (flushRequested || backlog.length>1))void flush();
 }
 function pulse(){
  const now=performance.now();
@@ -83,7 +86,7 @@ function start(){
 }
 function stop(){
  currentSim=undefined;
- enabled=false;backlog=[];player=session=match='';save();
+ enabled=false;flushRequested=false;backlog=[];player=session=match='';save();
  try{localStorage.removeItem(ident)}catch{}
 }
 function choice(on:boolean){
@@ -136,7 +139,8 @@ export const metrics={
    const action=d.action||(d.local?'demo-'+d.local:d.study?'study-'+d.study:b.closest('.war-ledger')?'damage-table':'drops');
    // Reward clicks are logged once at dispatch so receipts can reference their sequence.
    if(action==='double'||action==='ad-arrow'||action==='training')return;
-   push('button',action,d.value||b.closest<HTMLElement>('[data-hero],[data-guide]')?.dataset.hero||'');
+   const forge = ['upgrade','forge-max','forge-deck','forge-result'].includes(action);
+   push('button',action,d.value||b.closest<HTMLElement>('[data-hero],[data-guide]')?.dataset.hero||'',forge ? 13 : 0);
   },true);
   document.addEventListener('change',e=>{
    const el=e.target;
@@ -207,6 +211,17 @@ export const metrics={
  },
  reward(){
   if(match&&finished){push('reward','double',window.azerothRewardedVideo?'host':'demo');void flush()}
+ },
+ arrowReminder(reason:'short'|'idle',elapsed:number){
+  if(match&&!finished)push('enter','arrow-reminder',reason,elapsed*1000);
+ },
+ forge(source:'result'|'deck'|'upgrade'|'max', count:number, levelSum:number){
+  // Store the exact eight-card sum. A second rounding step would lose eighths.
+  push('enter','forge-paid',source+':'+count,levelSum);
+  void flush();
+ },
+ forgeOffer(count:number){
+  if(match&&finished)push('enter','forge-offer','',count);
  },
  select(id:number){if(match&&!finished)push('button','card',id)},
  preview(id:number){push('demo',id)},

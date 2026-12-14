@@ -474,7 +474,8 @@ export class PlayerStore {
     return changes;
   }
   upgrade(id:number) {return this.forge([id],true).length===1}
-  redeem(kind: 'card' | 'shards' | 'talent', id = 0) {
+  redeem(kind: 'card' | 'shards' | 'talent', id = 0, quantity = 1) {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || (kind === 'card' && quantity !== 1)) return false;
     if (kind === 'card' && UNITS[id]?.rarity === 5) return false;
     const card = this.army.cards[id],
       d = this.data;
@@ -487,11 +488,14 @@ export class PlayerStore {
           : kind === 'talent'
             ? TALENT_PRICE
             : 0;
-    if (!cost || d.arenaPoints < cost) return false;
-    d.arenaPoints -= cost;
+    const total = cost * quantity;
+    if (!cost || !Number.isSafeInteger(total) || d.arenaPoints < total) return false;
+    if (kind === 'shards' && !Number.isSafeInteger(card.shards + 15 * quantity)) return false;
+    if (kind === 'talent' && !Number.isSafeInteger(d.talentPoints + 6 * quantity)) return false;
+    d.arenaPoints -= total;
     if (kind === 'card') card.owned = true;
-    if (kind === 'shards') card.shards += 15;
-    if (kind === 'talent') d.talentPoints += 6;
+    if (kind === 'shards') card.shards += 15 * quantity;
+    if (kind === 'talent') d.talentPoints += 6 * quantity;
     this.save();
     return true;
   }

@@ -5,7 +5,7 @@ import {
   WARCRAFT_COUNTER_MATRIX,
   formatUnitCombatBadge,
 } from '../data/counterMatrix';
-import { skinButton } from './Epoch';
+import { art, skinButton, skinLabel } from './Epoch';
 import { fieldGuide } from '../data/fieldGuide';
 import { UNITS, rarityNames, archetypes, labels, redUnlockDay } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -104,6 +104,24 @@ export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
       .join('') || '暂无符合条件的卡牌'
   }</div></section>`;
 }
+function bundles(funds: number, id = 0) {
+  const price = id ? SHARD_PRICE : TALENT_PRICE;
+  const max = Math.floor(funds / price);
+  const pack = id ? 'shards' : 'talent-pack';
+  const label = id ? '碎片' : '天赋点';
+  const quantity = id ? 15 : 6;
+  const option = (times: number, caption: string, variant: string) => {
+    const cost = price * times;
+    return button(pack, caption + '<small>' + cost + ' 竞技点</small>', 'bundle ' + variant, id,
+      `data-qty="${times}" aria-label="${id ? UNITS[id].name : ''}${label} +${quantity * times}，消耗 ${cost} 竞技点" ` +
+      disabled(!times || cost > funds));
+  };
+  return `<div class="bundles ${id ? 'shard-bundles' : 'talent-bundles'}">
+    ${option(1, label+' +'+quantity, 'single')}
+    ${option(5, '×5', 'five')}
+    ${option(max, '最大可兑 ×'+max, 'maximum')}
+  </div>`;
+}
 export function honorShop(s: PlayerStore, r: number, type: string) {
   const funds = s.data.arenaPoints;
   const allOpen = s.owned.length === s.roster.length;
@@ -114,7 +132,7 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
         : '绿卡 60　蓝卡 110　紫卡 170　金卡 220 竞技点（4 张神话红卡按首日选阵营 / 次日巫妖王 / 三日伊利丹免费解锁）。已拥有的英雄可兑换指定碎片。'
     }</p>
     ${s.data.introMatches < 2 ? '<p>新兵补给 · 完成前两场对局后，基础竞技点不足 220 的差额由军需处补足。已完成 ' + s.data.introMatches + ' / 2 场。</p>' : ''}
-    ${button('talent-pack', '天赋点 +6　·　🏆 ' + TALENT_PRICE, 'green', 0, disabled(funds < TALENT_PRICE))}
+    ${bundles(funds)}
     ${filters(s, r, type)}
     <div class="grid-cards">${
       filtered(s, r, type)
@@ -123,21 +141,23 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
           const owned = s.army.cards[u.id].owned,
             isLockedRed = !owned && u.rarity === 5,
             day = redUnlockDay(u.id),
-            price = owned ? SHARD_PRICE : CARD_PRICE[u.rarity];
+            price = CARD_PRICE[u.rarity];
           return `<article>${unitCard(s, u.id, 'shop')}${
             isLockedRed
               ? button('redeem', day === 1 ? '选阵营即送' : `第 ${day} 天免费解锁`, 'buy', u.id, disabled(true))
-              : button(
-                  owned ? 'shards' : 'redeem',
-                  (owned ? '碎片 +15' : '兑换') + ' · ' + price,
-                  'buy',
-                  u.id,
-                  disabled(funds < price),
-                )
+              : owned ? bundles(funds, u.id) : button('redeem','兑换 · ' + price,'buy',u.id,disabled(funds < price))
           }</article>`;
         })
         .join('') || '暂无符合条件的卡牌'
     }</div></section>`;
+}
+function eraPicker(id: number, origin: boolean) {
+  return `<div class="era-picker" role="group" aria-label="选择英雄纪元">
+    ${[false,true].map(on => button('epoch',
+      `<img alt="" src="${art(id,on,true)}"><span>${on?'起源纪元':'现世纪元'}<small>${on?skinLabel(id,true):UNITS[id].name}</small></span>`,
+      'era-option', id, `data-era="${on ? 'origin' : 'classic'}" aria-pressed="${on===origin}"`)).join('')}
+    ${button('art-open','动态原画 ›','era-gallery',id)}
+  </div>`;
 }
 export function detail(s: PlayerStore, id: number) {
   const c = s.army.cards[id],
@@ -160,6 +180,7 @@ export function detail(s: PlayerStore, id: number) {
        <p class="identity">${u.race} · ${labels[u.archetype].split(' ')[1]} · ${badge(id)}</p>
      </div>
      </div>
+     ${u.rarity === 5 ? eraPicker(id,s.data.origins.includes(id)) : ''}
      <section class="signature">
        <h3>${guide.name}<small>冷却 ${guide.cooldown} 秒</small></h3>
        ${button('card-demo', '<i aria-hidden="true"></i> 实战演示', 'demo-launch', id)}
@@ -173,7 +194,7 @@ export function detail(s: PlayerStore, id: number) {
      </section>
      <footer>${c.owned ? 'Lv.' + c.level + ' / ' + MAX_LEVEL : '尚未拥有'}　专属碎片 ${c.shards}${cost ? ' / ' + cost : ''}</footer>
    </div>
-    <div class="actions">${u.rarity === 5 ? skinButton(id,s.data.origins.includes(id))+button('art-open', '查看原画', '', id) : ''}${
+    <div class="actions">${
       c.owned
         ? button(
             'upgrade',

@@ -233,6 +233,66 @@ def talent_return(c,limits):
             ('learned','shown','clicked','direct','study','returned','second')})
     return {key:counts(side) for key,side in [('total',''),('horde','horde'),('alliance','alliance')]}
 
+def progression(c, limits):
+    """Credit first-stage matches to the start day, forge actions to their event day."""
+    rows=c.execute("""WITH cohort AS (
+        SELECT u,m,min(t) AS opened FROM net_events
+        WHERE d BETWEEN ? AND ? AND k='start' AND v IN ('campaign','rapid') AND n=1
+        GROUP BY u,m
+    ), games AS (
+        SELECT a.u,a.m,
+          max(e.k='item' AND e.v='arrow' AND e.x='ally') AS used,
+          max(e.k='enter' AND e.v='arrow-reminder') AS reminded,
+          max(e.k='finish' AND e.v<>'surrender') AS finished,
+          max(e.k='finish' AND e.v='win') AS won,
+          max(e.k='finish' AND e.v='surrender') AS surrendered
+        FROM cohort a JOIN net_events e ON e.u=a.u AND e.m=a.m
+        GROUP BY a.u,a.m
+    ) SELECT used,count(*) AS starts,count(distinct u) AS users,sum(reminded) AS reminded,
+        sum(finished) AS finished,sum(won) AS won,sum(surrendered) AS surrendered
+        FROM games GROUP BY used""",limits)
+    arrows=[dict(r) for r in rows]
+    buttons={'forge-result':'result','forge-deck':'deck','forge-max':'max','upgrade':'upgrade'}
+    def empty():
+        return dict(clicks=0,legacy=0,attempts=set(),paid=0,players=set(),cards=0,levels=0)
+    forge={k:empty() for k in [*buttons.values(),'all']}
+    offers=set()
+    paid=set()
+    rows=c.execute("""SELECT u,s,i,m,k,v,x,n FROM net_events WHERE d BETWEEN ? AND ? AND
+        ((k='button' AND v IN ('forge-result','forge-deck','forge-max','upgrade')) OR
+         (k='enter' AND v IN ('forge-paid','forge-offer'))) ORDER BY t,i""",limits)
+    for u,s,i,m,k,v,x,n in rows:
+        if v=='forge-offer':
+            if m and 2<=n<=8:offers.add((u,m))
+            continue
+        if k=='button':
+            for key in (buttons[v],'all'):
+                if n==13:
+                    forge[key]['clicks']+=1
+                    forge[key]['attempts'].add(u)
+                else:forge[key]['legacy']+=1
+            continue
+        hit=re.fullmatch(r'(result|deck|max|upgrade):([1-8])',x)
+        if not hit or not 8<=n<=120:continue
+        source,qty=hit[1],int(hit[2])
+        if source in ('upgrade','max') and qty!=1:continue
+        # The DB key (u,s,i) rejects transport retries. Settlement has one grant per match.
+        if source=='result':
+            if not m or (u,m) in paid or qty<2:continue
+            paid.add((u,m))
+        for key in (source,'all'):
+            a=forge[key]
+            a['paid']+=1
+            a['players'].add(u)
+            a['cards']+=qty
+            a['levels']+=n
+    for a in forge.values():
+        a['users']=len(a.pop('players'))
+        a['click_users']=len(a.pop('attempts'))
+        total=a.pop('levels')
+        a['mean']=round(total/(8*a['paid']),3) if a['paid'] else None
+    return dict(arrows=arrows,forge=forge,offers=len(offers),offer_users=len({u for u,m in offers}))
+
 def report(span=7, uid='', offset=0, clock=None):
     ms=clock or now()
     today=day(ms)
@@ -366,7 +426,7 @@ def report(span=7, uid='', offset=0, clock=None):
         invites={k:sum(g[k] for g in groups) for k in keys}
         current={k:sum(g[k] for g in groups if g['current']) for k in keys}
         return dict(bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
-          incentives=incentive_funnel(c,limits),
+          incentives=incentive_funnel(c,limits),progression=progression(c,limits),
           invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=totals,quality=quality_counts(c,limits),
           players=get("""SELECT u,min(t) a,max(t) b,count(distinct s) visits,sum(k='start') starts,sum(k='finish') games,

@@ -32,6 +32,7 @@
     "qa:poses": "node src/qa/poses.mjs",
     "qa:flow": "node src/qa/flow.cjs",
     "qa:night": "node src/qa/night.mjs",
+    "qa:progression": "node src/qa/progression.cjs",
     "qa:epochs": "node src/qa/epochs.cjs",
     "qa:retina": "node src/qa/retina.cjs",
     "retina": "node tools/retina.mjs",
