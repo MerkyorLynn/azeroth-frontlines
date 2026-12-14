@@ -97,7 +97,12 @@ async function checkCastArt(page) {
       await page.waitForTimeout(320);
       await page.screenshot({ path: path.join(output, tag + '.png') });
     };
-    const ready = async () => page.waitForSelector('.painted-ready>.epoch-canvas');
+    const ready = async () => page.waitForFunction(() => {
+      const host = document.querySelector('.masterwork') || document.querySelector('.muster-portrait');
+      const c = host?.querySelector('.epoch-canvas');
+      if (!host?.classList.contains('painted-ready') || !c || host.hasAttribute('aria-busy')) return false;
+      return !host.dataset.form || c.dataset.source === host.querySelector('img')?.dataset.source;
+    });
     const cover = (width, height) => '/assets/ui/commanders-' + (width <= height ? 'tall' : 'wide') + '.webp';
     const checkArt = async (selector, expected) => {
       const background = await page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage);
@@ -203,14 +208,18 @@ async function checkCastArt(page) {
       const current = await page.locator('.masterwork').getAttribute('data-portrait');
       visited.add(Number(current));
       await shot('origin-' + current);
-      const flip = async () => {
+      const flip = async (form) => {
+        const prior = (await save()).origins;
+        await page.locator('.masterwork [data-action="art-form"][data-value="'+form+'"]').click();
+        await ready();
+        assert.deepEqual((await save()).origins, prior);
         await page.locator('.masterwork [data-action="epoch"]').click();
         await ready();
       };
-      await flip();
+      await flip('present');
       assert(!(await save()).origins.includes(Number(current)));
       await shot('classic-' + current);
-      await flip();
+      await flip('origin');
       assert((await save()).origins.includes(Number(current)));
       await page.locator('.masterwork [data-action="art-page"]').last().click();
       await ready();

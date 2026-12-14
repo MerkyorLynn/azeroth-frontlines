@@ -33,6 +33,7 @@
     "qa:flow": "node src/qa/flow.cjs",
     "qa:night": "node src/qa/night.mjs",
     "qa:progression": "node src/qa/progression.cjs",
+    "qa:gallery": "node src/qa/gallery.cjs",
     "qa:ultimate": "node src/qa/ultimate.cjs",
     "qa:stress:ultimate": "node src/qa/stress.cjs --ultimate",
     "qa:epochs": "node src/qa/epochs.cjs",

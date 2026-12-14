@@ -17,6 +17,10 @@ export const portrait = (id: number, cls = '', fullBody = false) => {
   }
   return `<i aria-hidden="true" data-placeholder="${u.name.slice(0, 2)}" class="portrait kit-${sheet.name} q${u.rarity} ${cls}" style="--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
 };
+export const galleryLink = (id: number, avatar = false) =>
+  button('art-open', avatar ? portrait(id) + '<span>原画 ›</span>' : '✦ 四神原画',
+    avatar ? 'art-avatar' : 'art-link', id,
+    'aria-label="' + (avatar ? '鉴赏' + UNITS[id].name + '原画' : '鉴赏四神十二幅动态原画') + '"');
 export const energy = (cost: number) => `<b class="cost">${cost}</b>`;
 export const heading = (name: string, aside = '') => `<div class="heading"><h2>${name}</h2>${aside}</div>`;
 export const bar = (n: number, cls = '') =>

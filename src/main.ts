@@ -12,7 +12,7 @@ import './styles/legacy.css';
 import './styles/progression.css';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
-import { gallery } from './ui/Gallery';
+import type { GallerySelection, GalleryView } from './ui/Gallery';
 import { briefing, talentLesson } from './ui/FirstBattle';
 import { warmMotion } from './engine/motion';
 import { SymphonicAudioEngine } from './audio/SymphonicAudioEngine';
@@ -80,7 +80,33 @@ function endStudy() {
   stopStudy?.();
   stopStudy = undefined;
 }
+let gallery: GalleryView | undefined;
+let viewed: GallerySelection | undefined;
 let fromDetail = 0;
+async function openGallery(id: number, resume = false) {
+  if (battle || chess || UNITS[id]?.rarity !== 5) return;
+  if (!resume) {
+    fromDetail = modalType === 'details' ? id : 0;
+    viewed = undefined;
+  }
+  modal('<span role="status">正在展开原画…</span>', 'gallery');
+  const host = overlay.querySelector<HTMLElement>('.modal.gallery')!;
+  try {
+    const { open } = await import('./ui/Gallery');
+    if (!host.isConnected) return;
+    gallery = open(host, id, store, resume ? viewed : undefined);
+    viewed = gallery.selection;
+  } catch {
+    if (!host.isConnected) return;
+    dismissModal();
+    toast('原画载入失败，请稍后重试');
+  }
+}
+function releaseGallery() {
+  stopArt();
+  gallery?.dispose();
+  gallery = undefined;
+}
 let previewFromHall = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
@@ -89,12 +115,14 @@ function dismissModal() {
   else if (modalType === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
   else if (modalType === 'showcase')
     { const hero=Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero);
-      modal(gallery(hero,data.origins.includes(hero)), 'gallery'); }
+      void openGallery(hero, true); }
   else if (modalType === 'gallery' && fromDetail) showDetail(fromDetail);
   else closeModal();
 }
 function closeModal() {
   endStudy();
+  releaseGallery();
+  viewed = undefined;
   partnerTrail.length = 0;
   overlay.replaceChildren();
   root.inert = false;
@@ -104,17 +132,20 @@ function closeModal() {
 function modal(content: string, type = 'normal') {
   endStudy();
   modalType = type;
-  stopArt();
+  releaseGallery();
   root.inert = true;
   overlay.innerHTML = `<div class="scrim"><section class="modal ${type}" role="dialog" aria-modal="true">
     ${type !== 'result' ? button('close', '×', 'close round', '', 'aria-label="关闭"') : ''}${content}</section></div>`;
-  if(type==='gallery')mountArt(overlay,store);
   overlay.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
 }
 const discovered = new Set<string>();
 function mountPageArt() {
   if (battle || chess || modalType || inHall || !data.factionChosen) return;
-  mountArt(root, store);
+  const stage = root.querySelector<HTMLElement>('[data-epoch-stage]');
+  const id = Number(stage?.dataset.epochStage);
+  if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    void mountArt(stage, id, data.origins.includes(id) ? 'origin' : 'present');
+  else stopArt();
   const toggle = root.querySelector<HTMLElement>('.muster-leader .epoch-switch, .forge-bar .epoch-switch');
   if (!toggle) return;
   const surface = toggle.closest('.forge-bar') ? 'deck' : 'muster';
@@ -266,6 +297,7 @@ function showStage(id: number, fromHall = false) {
   if (battle || chess || !UNITS[id]) return;
   // Changing heroes keeps the original return path, even on a fresh deep link.
   if (modalType !== 'showcase') previewFromHall = fromHall;
+  if (modalType !== 'gallery' && modalType !== 'showcase') viewed = undefined;
   metrics.preview(id);
   if (!heroes.includes(id)) {
     const preview = new PlayerStore(undefined, memoryStore(), true);
@@ -334,14 +366,16 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     value = btn.dataset.value ?? '',
     n = Number(value);
   if (store.watching) return;
+  if (gallery && a.startsWith('art-')) return gallery.select(a, value);
   store.daily();
   switch (a) {
     case 'epoch': {
       if (battle || chess) break;
       if (btn.dataset.era && (btn.dataset.era === 'origin') === data.origins.includes(n)) break;
       store.toggleOrigin(n);
-      render();
-      if(modalType==='gallery')modal(gallery(n,data.origins.includes(n)),'gallery');
+      if (inHall) epochStyle(store);
+      else render();
+      gallery?.refreshEquip();
       if (modalType === 'details') {
         const top = overlay.querySelector('.details')?.scrollTop ?? 0;
         showDetail(n);
@@ -381,13 +415,8 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       showStage(n, !!btn.closest('.hall'));
       break;
     case 'art-open':
-    case 'art-page': {
-      const content = gallery(n,data.origins.includes(n));
-      if (!content) break;
-      if (a === 'art-open') fromDetail = modalType === 'details' ? n : 0;
-      modal(content, 'gallery');
+      void openGallery(n);
       break;
-    }
     case 'close':
       dismissModal();
       break;
@@ -748,6 +777,7 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (gallery?.keydown(e)) return;
   if (e.key === 'Escape' && modalType !== 'result') dismissModal();
   if (
     modalType === 'showcase' &&
@@ -760,10 +790,7 @@ document.addEventListener('keydown', (e) => {
     showStage(heroes[(i + (e.key === 'ArrowRight' ? 1 : 3)) % 4]);
     return;
   }
-  if (modalType === 'gallery' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-    e.preventDefault();
-    overlay.querySelectorAll<HTMLButtonElement>('.art-turn')[e.key === 'ArrowRight' ? 1 : 0]?.click();
-  }
+
 });
 window.addEventListener('storage', e => {
   if(isMetricsKey(e.key)) return;

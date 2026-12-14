@@ -4,7 +4,7 @@ import { ARROW_GUARD, BANNER, factionTitle } from '../engine/CombatSim';
 import type { FactionId } from '../types';
 import type { PlayerStore } from '../state/PlayerStore';
 import { talentLesson, paceControl } from './FirstBattle';
-import { bar, button, disabled, heading, muteButton, portrait, relic } from './common';
+import { bar, button, disabled, heading, muteButton, galleryLink, relic } from './common';
 
 export const skyline = (i: number) => './assets/ui/' + (i ? ARENAS[i].id : 'twin-bridges') + '.webp';
 
@@ -38,7 +38,7 @@ export function hall(s: PlayerStore) {
       (_, i) =>
         `<i style="left:${(i * 37 + 3) % 100}%;bottom:${(i * 19) % 55}%;animation-delay:-${i * 0.57}s;--wind:${i % 2 ? 34 : -31}px"></i>`,
     ).join('')}</div>
-    ${muteButton(s)}
+    ${muteButton(s)}${galleryLink(s.commander.id)}
     <header class="wordmark">
       <div class="hall-star" aria-hidden="true"><i></i></div>
       <h1>艾泽拉斯战线</h1>
@@ -74,32 +74,32 @@ function redGiftBox(s: PlayerStore) {
     otherRed = UNITS[FACTION_STARTER_RED[other]],
     otherOwned = d[other].cards[otherRed.id].owned;
   if (s.reds.every((u) => s.army.cards[u.id].owned)) {
-    return `<section class="gift-box">${portrait(s.reds[0].id)}<div><small>每日赠礼</small>
+    return `<section class="gift-box">${galleryLink(s.reds[0].id, true)}<div><small>每日赠礼</small>
       <h3>${s.day.gift ? '今日补给已领取' : '红卡强化'}</h3>
       ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
   }
   if (d.loginDays <= 1) {
     return otherOwned
-      ? `<section class="gift-box">${portrait(DAY2_RED_ID)}<div><small>三日王牌馈赠 · 首日双红卡已齐</small>
+      ? `<section class="gift-box">${galleryLink(DAY2_RED_ID, true)}<div><small>三日王牌馈赠 · 首日双红卡已齐</small>
         <h3>明日解锁 · 巫妖王</h3><small>希尔瓦娜斯 & 吉安娜已入列 · 第3天解锁伊利丹</small></div></section>`
-      : `<section class="gift-box">${portrait(starter.id)}<div><small>三日王牌馈赠 · 第 1 / 3 天</small>
+      : `<section class="gift-box">${galleryLink(starter.id, true)}<div><small>三日王牌馈赠 · 第 1 / 3 天</small>
         <h3>${starter.name} 已入列</h3>${!s.canSwitch ? '<small>第 1 关结束后可领另一阵营红卡</small>' : button('other-red', '兼领' + (h ? '联盟【吉安娜】' : '部落【希尔瓦娜斯】'), 'primary')}</div></section>`;
   }
   if (d.loginDays === 2) {
     return !s.army.cards[DAY2_RED_ID].owned
-      ? `<section class="gift-box">${portrait(DAY2_RED_ID)}<div><small>三日王牌馈赠 · 第 2 / 3 天</small>
+      ? `<section class="gift-box">${galleryLink(DAY2_RED_ID, true)}<div><small>三日王牌馈赠 · 第 2 / 3 天</small>
         <h3>${UNITS[DAY2_RED_ID].name}</h3>${button('gift', '免费解锁巫妖王', 'primary', DAY2_RED_ID)}</div></section>`
-      : `<section class="gift-box">${portrait(DAY3_RED_ID)}<div><small>三日王牌馈赠 · 第 2 天已解锁</small>
+      : `<section class="gift-box">${galleryLink(DAY3_RED_ID, true)}<div><small>三日王牌馈赠 · 第 2 天已解锁</small>
         <h3>明日解锁 · 伊利丹</h3><small>巫妖王已跨阵营入列 · 第3天解锁恶魔猎手</small></div></section>`;
   }
   if (d.loginDays === 3) {
     return !s.army.cards[DAY3_RED_ID].owned
-      ? `<section class="gift-box">${portrait(DAY3_RED_ID)}<div><small>三日王牌馈赠 · 第 3 / 3 天</small>
+      ? `<section class="gift-box">${galleryLink(DAY3_RED_ID, true)}<div><small>三日王牌馈赠 · 第 3 / 3 天</small>
         <h3>${UNITS[DAY3_RED_ID].name}</h3>${button('gift', '免费解锁伊利丹', 'primary', DAY3_RED_ID)}</div></section>`
-      : `<section class="gift-box">${portrait(DAY3_RED_ID)}<div><small>三日王牌馈赠 · 四神全集结</small>
+      : `<section class="gift-box">${galleryLink(DAY3_RED_ID, true)}<div><small>三日王牌馈赠 · 四神全集结</small>
         <h3>四张红卡已全数解锁</h3><small>明日零点起每日领 45 碎片 + 12 天赋点</small></div></section>`;
   }
-  return `<section class="gift-box">${portrait(s.reds[0].id)}<div><small>每日王牌馈赠</small>
+  return `<section class="gift-box">${galleryLink(s.reds[0].id, true)}<div><small>每日王牌馈赠</small>
     <h3>${s.day.gift ? '今日补给已领取' : '红卡专属补给'}</h3>
     ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
 }
@@ -118,6 +118,7 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
     <div class="arena-column">
       <div class="feature">
         <div class="paint"><img src="${skyline(i)}" alt=""><i aria-hidden="true" class="war-banner" style="background-image:var(--skin-${s.commander.id})"></i></div>
+        ${galleryLink(s.commander.id)}
         <div class="scene-name">
           <small>竞技场　0${i + 1}　/　06</small>
           <h1>${a.name}</h1><span>${a.region}</span>

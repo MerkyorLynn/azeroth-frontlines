@@ -10,7 +10,7 @@ import { fieldGuide } from '../data/fieldGuide';
 import { UNITS, rarityNames, archetypes, labels, redUnlockDay } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { WarcraftArmorType, WarcraftAttackType } from '../types';
-import { button, disabled, energy, heading, portrait } from './common';
+import { button, disabled, energy, galleryLink, heading, portrait } from './common';
 
 const armors: WarcraftArmorType[] = ['light', 'medium', 'heavy', 'fort'];
 const attacks: WarcraftAttackType[] = ['normal', 'pierce', 'magic', 'siege'];
@@ -86,7 +86,7 @@ export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
   const deck = s.deck.map((id) => UNITS[id]),
     avg = deck.reduce((n, u) => n + u.elixirCost, 0) / 8;
   return `<section class="panel deck-panel">${heading('皇家卡组', button('autoDeck', '一键最优配卡', 'primary'))}
-  <div class="forge-bar"><span>${available?available+' 张可升级':'收集同名碎片以强化'}</span>${skinButton(s.commander.id,s.data.origins.includes(s.commander.id))}${button('forge-deck','▲ 一键强化上阵卡组','forge-all','',disabled(!available))}</div>
+  <div class="forge-bar"><span>${available?available+' 张可升级':'收集同名碎片以强化'}</span>${skinButton(s.commander.id,s.data.origins.includes(s.commander.id))}${galleryLink(s.commander.id)}${button('forge-deck','▲ 一键强化上阵卡组','forge-all','',disabled(!available))}</div>
   ${cycleHint(s,undo)}
   <div class="deck-row">${s.deck.map((id) => unitCard(s, id)).join('')}</div>
   <div class="coverage"><b>平均圣水 ${avg.toFixed(2)}</b>${archetypes

@@ -2,7 +2,7 @@ import { Actor, type CombatSim, type Effect } from '../engine/CombatSim';
 import { SIGILS } from '../engine/Sigils';
 import { UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
-import { art, myths } from './Epoch';
+import { art, myths, painting } from './Epoch';
 
 const glyphs = {
   spring: 'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0C19 10 14 6 12 2Z M8 15Q8 18 11 19',
@@ -40,7 +40,7 @@ export class BattleCues {
     };
   }
   private painting(id: number) {
-    return this.sim.store.data.origins.includes(id) ? art(id, true) : './assets/ui/ultimates/' + id + '.webp';
+    return painting(id, this.sim.store.data.origins.includes(id) ? 'origin' : 'ultimate');
   }
   // Called after the first render submission. Let the compositor present it
   // before requesting any art. Keep only the active roster decoded.

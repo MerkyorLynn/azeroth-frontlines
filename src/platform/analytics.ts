@@ -225,5 +225,6 @@ export const metrics={
  },
  select(id:number){if(match&&!finished)push('button','card',id)},
  preview(id:number){push('demo',id)},
+ artPage(id:number){push('button','art-page',id)},
  vote(v:string){if(match&&finished&&v!==rating){rating=v;push('vote',v);void flush()}},
 };

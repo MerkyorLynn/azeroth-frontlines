@@ -461,6 +461,7 @@ export class Battlefield3D {
     this.plane.dispose();
     this.ring.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
     for (const el of [...this.towerHp, ...this.labels.elements]) el.remove();
   }

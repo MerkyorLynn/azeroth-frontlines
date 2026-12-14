@@ -106,12 +106,12 @@ async function run() {
       await click('art-open');
       const seen = new Set();
       for (let k = 0; k < 4; k++) {
-        const gallery = page.locator('.masterwork');
+        const gallery = page.locator('.masterwork:not([aria-busy])');
         const id = Number(await gallery.getAttribute('data-portrait'));
         if (!k) assert.equal(id, leader);
         seen.add(id);
         assert.deepEqual(
-          await gallery.locator('img').evaluate(async (img) => {
+          await gallery.locator('.art-window > img').evaluate(async (img) => {
             await img.decode();
             return [img.naturalWidth, img.naturalHeight];
           }),
