@@ -460,12 +460,12 @@
     "rows": 8,
     "layers": 4,
     "grid": "69cc32d374b3b39783c14b369513307c028dc79954267fbe0b9a6d1bbf32c60a",
-    "master": "1b79e5be547adf6bce72adeeae90717e6a7573694501b19d112d09df060110ae",
-    "art": "cdb7ce9899eb95f171ad8ca23a8abd850e5d44c9801dce683c3e92ba128f869e",
+    "master": "a1138f8b92882297e3756529e4f7e8f9018d01cecc770f7fba306845adeec87e",
+    "art": "46524904cb49b5fc527d5224244e0dca6196e9b34e63c2af6933ba07563a857c",
     "vectors": "1c032345f12ddfea4c01109ced3eae7a2f6425fd7ba459e8453f337a524ad88e",
     "study": "1c032345f12ddfea4c01109ced3eae7a2f6425fd7ba459e8453f337a524ad88e",
-    "studyArt": "00f0d3d4d8071f74ecf49843cd8debc8b07be257b987ead2b4adb3a0e0e8777e",
-    "battleBytes": 208291
+    "studyArt": "519f821b8e7ba2c9d68c6177af1daf849cc54eb7e92308c29500478441b58837",
+    "battleBytes": 205095
   },
   "137": {
     "version": "v18",

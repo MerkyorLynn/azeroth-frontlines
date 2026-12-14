@@ -1,4 +1,4 @@
-import { motionPath, MOTION_W, sheetRows } from './motion';
+import { motionTexture, MOTION_W, sheetRows } from './motion';
 
 // Study assets are baked from the same cells as the in-match textures.
 // Avoid reconstructing poses from a different, compressed thumbnail atlas.
@@ -14,7 +14,7 @@ export async function motionImage(key: number) {
   if (hit) return hit;
   const controller = (pending = new AbortController());
   const { signal } = controller;
-  const res = await fetch(motionPath(key) + '.study.webp', { signal });
+  const res = await fetch(motionTexture(key, true), { signal });
   if (!res.ok) throw Error('Study HTTP ' + res.status);
   const url = URL.createObjectURL(await res.blob());
   try {

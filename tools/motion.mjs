@@ -1,4 +1,5 @@
 // Offline master generation and independent audit of every physical cell.
+import { apply as gradeQueen } from './skin-grade.cjs';
 import { mageHeight } from './mage-poses.mjs';
 import { checkContours } from './contours.mjs';
 import { spiritAnchors } from './summons.mjs';
@@ -55,6 +56,19 @@ function newStride(id) {
   return img;
 }
 
+// Only the present-day queen uses the moonlit grade. This operation preserves
+// the painted silhouettes and is never run on the living ranger (1136).
+function shaded(data, id) {
+  if (id !== 136) return data;
+  const mask = load('tools/art/v24/136-skin.png');
+  if (mask.width !== W || mask.height !== 8 * S) throw Error('Skin mask must match all 64 poses');
+  const weights = Buffer.alloc(data.length / 4);
+  for (let i = 0; i < weights.length; ++i) weights[i] = mask.data[i * 4];
+  const out = Buffer.from(data);
+  gradeQueen(data, weights, out, 4);
+  return out;
+}
+
 function bake(u, id) {
   const companion = id === 901 || id === 902;
   const updated = 'tools/art/v21/' + id + '.png';
@@ -90,7 +104,11 @@ function bake(u, id) {
   );
   if (result.frames !== poseCount(u.rarity)) throw Error('Frame count ' + id);
   const atlas = new PNG({ width: W, height: result.height });
-  atlas.data.set(result.data);
+  if (id === 136) {
+    atlas.data.set(result.data);
+    writeFileSync(directory + '/136-flow-source.png', PNG.sync.write(atlas, { deflateLevel: 5 }));
+  }
+  atlas.data.set(shaded(result.data, id));
   writeFileSync(directory + '/' + id + '.png', PNG.sync.write(atlas, { deflateLevel: 5 }));
 }
 function audit(id, u) {
@@ -101,7 +119,7 @@ function audit(id, u) {
   const walk = newStride(id);
   // Compare the entire two rows, including RGB in transparent pixels.
   // Registration, edge cleanup, flow and resizing must never alter a master.
-  if (walk && !img.data.subarray(0, walk.data.length).equals(walk.data))
+  if (walk && !img.data.subarray(0, walk.data.length).equals(shaded(walk.data, id)))
     throw Error('Walk cycle changed during baking ' + id);
   const frames = new Map();
   const cell = make();

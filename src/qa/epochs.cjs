@@ -106,12 +106,12 @@ async function checkCastArt(page) {
     const cover = (width, height) => '/assets/ui/commanders-' + (width <= height ? 'tall' : 'wide') + '.webp';
     const checkArt = async (selector, expected) => {
       const background = await page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage);
-      assert(background.includes(expected + '?v=24'), selector + ' ' + background);
+      assert(background.includes(expected + '?v=25'), selector + ' ' + background);
       await page.evaluate(async (src) => {
         const image = new Image();
         image.src = src;
         await image.decode();
-      }, expected + '?v=24');
+      }, expected + '?v=25');
     };
     // Hold the entry script so the boot composition is observable even with a warm cache.
     const entry = '**/assets/index-*.js';

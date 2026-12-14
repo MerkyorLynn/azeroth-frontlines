@@ -62,7 +62,9 @@ function encode(source, output, opts) {
 }
 function bake(source, base, l, id, cap) {
   if (!process.argv.includes('--battle-only')) {
-    const image = PNG.sync.read(readFileSync(source));
+    // This grade changes color only. Estimate velocity from the approved source poses.
+    const rawSource = id === 136 ? folder + '/136-flow-source.png' : source;
+    const image = PNG.sync.read(readFileSync(rawSource));
     const cells = l.next.map((_, k) => {
       const cell = new PNG({ width: 192, height: 192 });
       PNG.bitblt(image, cell, (k % 8) * 192, (k >> 3) * 192, 192, 192, 0, 0);
@@ -74,6 +76,16 @@ function bake(source, base, l, id, cap) {
   }
   const velocity = readFileSync(base + '.bin').length;
   const out = base + '.webp';
+  if (id === 136) {
+    // Preserve the alpha grade while keeping the 64-cell moonlit portrait
+    // above 43 dB at battle resolution, including the full velocity stream.
+    execFileSync('cwebp', [
+      '-m', '6', '-alpha_q', '66', '-alpha_filter', 'best', '-resize', '1024', '1024',
+      '-q', '81', '-sns', '0', '-segments', '1', source, '-o', out,
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    assert(readFileSync(out).length + velocity <= cap, 'Queen atlas exceeds its budget');
+    return;
+  }
   // Target sizes from cwebp do not include its entire alpha stream.
   // Budget the *measured* bytes, trying the highest detail first.
   // Search measured sizes instead of trusting encoder estimates. Keep a

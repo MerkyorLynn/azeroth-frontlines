@@ -213,6 +213,6 @@ export function loadArt() {
       sheet.rows.length * 192,
       sheet.name === 'royale-100-expansion',
     );
-  void readArt('hall', uiAsset('dual-faction-hall.jpg') + '?v=24');
+  void readArt('hall', uiAsset('dual-faction-hall.jpg') + '?v=25');
   void readArt('board', uiAsset('chessboard.jpg'));
 }

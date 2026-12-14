@@ -207,7 +207,7 @@ async function run() {
     assert(report.fallback);
     report.cachedArt = await page.evaluate(async () => {
       const image = new Image();
-      image.src = './assets/ui/commanders-tall.webp?v=24';
+      image.src = './assets/ui/commanders-tall.webp?v=25';
       await image.decode();
       return [image.naturalWidth, image.naturalHeight];
     });
