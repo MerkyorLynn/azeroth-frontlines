@@ -2,7 +2,7 @@ import { Actor, type CombatSim, type Effect } from '../engine/CombatSim';
 import { SIGILS } from '../engine/Sigils';
 import { UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
-import { portrait } from './common';
+import { art } from './Epoch';
 
 const glyphs = {
   spring: 'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0C19 10 14 6 12 2Z M8 15Q8 18 11 19',
@@ -40,8 +40,9 @@ export class BattleCues {
     if (UNITS[id].rarity !== 5 || this.sim.elapsed - this.lastCast < 2.4) return;
     this.lastCast = this.sim.elapsed;
     const enemy = e.from instanceof Actor && e.from.side === 1;
+    const painting = new URL(art(id, this.sim.store.data.origins.includes(id)), document.baseURI);
     this.stage.innerHTML = `<aside class="myth-cue ${enemy ? 'enemy' : 'ally'}" data-cast="${id}">
-      ${portrait(id)}
+      <i aria-hidden="true" class="portrait painted q5" data-portrait="${id}" style="--painting:url('${painting.href}')"></i>
       <div><small>${enemy ? '敌方' : '我方'} · ${UNITS[id].name}</small>
       <strong>${SKILLS[id].name}</strong></div></aside>`;
   }

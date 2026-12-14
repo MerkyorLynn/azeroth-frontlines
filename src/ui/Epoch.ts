@@ -27,70 +27,94 @@ export function skinButton(id: number, origin: boolean) {
     '</button>'
   );
 }
-// Normalized anchors in each illustration. Eye pairs and the light source are independent.
+// Normalized in the original painting, independent of the viewport crop.
+// Eyes, primary light source, tint. A zero eye disables the eyelid, not the light.
 const rig: Record<number, number[]> = {
-  136: [0.55, 0.196, 0.645, 0.201, 0.72, 0.63, 0xae69fa],
-  244: [0.396, 0.18, 0.488, 0.16, 0.957, 0.274, 0x74dcff],
-  144: [0.479, 0.204, 0.564, 0.195, 0.39, 0.69, 0x63deff],
-  145: [0, 0, 0, 0, 0.49, 0.225, 0x8cf959],
-  1136: [0.55, 0.193, 0.647, 0.194, 0.918, 0.542, 0x9de987],
-  1244: [0.384, 0.18, 0.482, 0.161, 0.925, 0.208, 0xd288ff],
-  1144: [0.527, 0.151, 0, 0, 0.633, 0.884, 0xffd783],
-  1145: [0, 0, 0, 0, 0.493, 0.225, 0x7eff29],
+  136: [0.554, 0.193, 0.65, 0.195, 0.79, 0.625, 0xb769fa],
+  244: [0.382, 0.181, 0.482, 0.159, 0.956, 0.169, 0x74dcff],
+  144: [0.513, 0.199, 0.597, 0.211, 0.656, 0.724, 0x63deff],
+  145: [0, 0, 0, 0, 0.492, 0.226, 0x8cf959],
+  1136: [0.552, 0.193, 0.65, 0.194, 0.921, 0.544, 0x9de987],
+  1244: [0.382, 0.181, 0.482, 0.159, 0.925, 0.208, 0xd288ff],
+  1144: [0.526, 0.151, 0, 0, 0.581, 0.86, 0xffd783],
+  1145: [0, 0, 0, 0, 0.49, 0.228, 0x7eff29],
 };
 const vert = `
-uniform vec2 pointer;
-uniform vec2 crop;
+uniform vec2 pointer, crop;
 uniform float clock;
-varying vec2 p;
-varying vec2 panel;
+varying vec2 p, panel;
 void main(){
- panel=vec2(uv.x,1.-uv.y); p=(panel-vec2(.5,.23))*crop+vec2(.5,.23);
+ panel=vec2(uv.x,1.-uv.y);
+ p=(panel-vec2(.5,.23))*crop+vec2(.5,.23);
+ // One plane, one projective transform. All lines stay straight at every pose.
+ float breath=.5-.5*cos(clock*1.37);
+ vec2 tilt=pointer*vec2(.034,.026);
  vec3 q=position;
- float torso=smoothstep(.27,.48,p.y)*(1.-smoothstep(.64,.92,p.y));
- float hair=smoothstep(.115,.35,abs(p.x-.5))*smoothstep(.09,.37,p.y);
- float cloth=smoothstep(.45,.92,p.y);
- float pulse=sin(clock*1.72);
- float weight=1.-smoothstep(.13,.55,length((p-vec2(.5,.42))*vec2(1.,.65)));
- q.z+=weight*.026+torso*.004*pulse;
- q.xy+=vec2(.014,.009)*pointer*(.15+.85*weight);
- q.y+=pulse*(.0017+torso*.0042);
- q.x+=(p.x-.5)*pulse*torso*.009;
- q.x+=hair*.006*sin(3.21*clock+12.*p.y)+cloth*.004*sin(clock*2.+p.x*9.);
- q.y+=hair*.002*sin(2.3*clock+17.*p.x)+cloth*.004*sin(clock*2.1+p.x*10.);
- gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
+ q.xy*=1.+.012*breath;
+ q.xz=mat2(cos(tilt.x),-sin(tilt.x),sin(tilt.x),cos(tilt.x))*q.xz;
+ q.yz=mat2(cos(tilt.y),-sin(tilt.y),sin(tilt.y),cos(tilt.y))*q.yz;
+ float depth=1.-q.z*.42;
+ // Constant overscan covers the edges, including at full pointer deflection.
+ q.xy=q.xy*1.032+pointer*vec2(.006,.004)+vec2(0.,.0025*(breath-.5));
+ vec4 clip=projectionMatrix*modelViewMatrix*vec4(q,1.);
+ vec4 pivot=projectionMatrix*modelViewMatrix*vec4(0.,0.,0.,1.);
+ clip.xy+=pivot.xy*(depth-1.);
+ clip.w=depth;
+ gl_Position=clip;
 }`;
 const frag = `
 uniform sampler2D paper;
 uniform vec4 eyes;
 uniform vec3 tint;
-uniform vec2 magic;
-uniform float clock, feather, eyelid;
-varying vec2 p;
-varying vec2 panel;
-vec3 sampleAt(vec2 q){return texture2D(paper,vec2(q.x,1.-q.y)).rgb;}
-vec3 blink(vec3 rgb,vec2 c){
+uniform vec2 magic, pointer;
+uniform float clock, feather, eyelid, living;
+varying vec2 p, panel;
+vec3 eyeLight(vec3 rgb,vec2 c){
  if(c.x<.01)return rgb;
  vec2 d=(p-c)*vec2(43.,138.);
- float area=1.-smoothstep(.77,1.1,length(d));
- float lid=eyelid*area;
- vec3 skin=sampleAt(vec2(p.x,c.y-.009));
- float line=(1.-smoothstep(.08,.27,abs(d.y-.12+.14*d.x*d.x)));
- vec3 closed=mix(skin,skin*.28,line);
- return mix(rgb,closed,lid)+.042*tint*(1.-eyelid)*area*pow(max(0.,1.-length(d)),3.);
+ if(dot(d,d)>1.44)return rgb;
+ float area=1.-smoothstep(.67,1.12,length(d));
+ float lid=eyelid*living;
+ // Lay a curved lash and eyelid over the eye only. Never displace UVs.
+ float lash=1.-smoothstep(.04,.31,abs(d.y-.18+.22*d.x*d.x));
+ vec3 closed=mix(rgb*.42+vec3(.13,.061,.045),vec3(.023,.01,.012),lash);
+ vec2 glint=d-vec2(-.10,-.12);
+ float speck=exp(-dot(glint,glint)*23.);
+ float shine=(.78+.22*sin(clock*1.8))*(1.-lid)*area;
+ return mix(rgb,closed,lid*area)+shine*(tint*.081+vec3(.37)*speck);
 }
 void main(){
- vec3 rgb=sampleAt(p);
- rgb=blink(blink(rgb,eyes.xy),eyes.zw);
- vec2 v=(p-magic)*vec2(1.,1.4);
- float flash=.57+.43*sin(clock*2.3);
- rgb+=tint*flash*(.32*exp(-length(v)*14.)+.4*exp(-length(v*vec2(5.,1.))*54.));
+ vec3 rgb=texture2D(paper,vec2(p.x,1.-p.y)).rgb;
+ float luma=dot(rgb,vec3(.2126,.7152,.0722));
+ float bright=smoothstep(.075,.64,luma);
+ vec2 v=(p-magic)*vec2(1.,1.45);
+ float pulse=.56+.44*sin(clock*1.92);
+ float core=exp(-dot(v,v)*108.);
+ float ray=exp(-dot(v*vec2(12.,65.),v*vec2(12.,65.)));
+ float face=1.-smoothstep(.08,.195,length((p-vec2(.513,.195))*vec2(.9,1.45)));
+ float axis=p.x+.42*p.y-.088*pointer.x+.037*pointer.y;
+ float band=axis+1.-3.45*fract(clock*.139);
+ float sheen=exp(-band*band*43.)*(1.-face)*bright;
+ vec3 light=tint*pulse*(core*(.046+.19*bright)+ray*.26);
+ light+=mix(tint,vec3(1.,.86,.65),.65)*sheen*.28;
+ rgb+=light*(1.-rgb);
+ rgb=eyeLight(eyeLight(rgb,eyes.xy),eyes.zw);
  float rim=smoothstep(.0,.235,min(panel.x,1.-panel.x));
  float hem=feather>1.5 ? 1.-smoothstep(.28,.69,panel.y) : 1.-smoothstep(.6,1.,panel.y);
  float alpha=mix(1.,rim*smoothstep(.0,.115,panel.y)*hem,min(1.,feather));
  gl_FragColor=vec4(rgb,alpha);
  #include <colorspace_fragment>
 }`;
+
+// A quicker close and slower open, with one soft double blink per long cycle.
+function blinkAt(t: number) {
+  const peak = (x: number) => {
+    const a = Math.max(0, 1 - Math.abs(x) / (x < 0 ? 0.078 : 0.138));
+    return a * a * (3 - 2 * a);
+  };
+  const u = t % 15.4;
+  return Math.max(peak(u - 2.25), peak(u - 7.43), 0.86 * peak(u - 7.77), peak(u - 11.97));
+}
 const still = typeof window === 'undefined' ? null : matchMedia('(prefers-reduced-motion:reduce)');
 let end: (() => void) | undefined;
 let active: HTMLElement | null = null;
@@ -144,9 +168,10 @@ export function mountArt(container: HTMLElement, s: PlayerStore) {
         crop: { value: new T.Vector2(1, 1) },
         feather: { value: ids.length > 1 ? 1 : 0 },
         eyelid: { value: 0 },
+        living: { value: id === 145 || (id === 144 && !origin) ? 0 : 1 },
       },
     });
-    const mesh = new T.Mesh(new T.PlaneGeometry(1, 1, 42, 58), material);
+    const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), material);
     mesh.visible = false;
     mesh.renderOrder = i;
     scene.add(mesh);
@@ -167,7 +192,7 @@ export function mountArt(container: HTMLElement, s: PlayerStore) {
     const w = host.clientWidth,
       h = host.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(1.65, devicePixelRatio, 1600 / Math.max(w, h)));
+    renderer.setPixelRatio(Math.min(1.65, devicePixelRatio, 1920 / Math.max(w, h)));
     renderer.setSize(w, h, false);
     for (const [i, l] of layers.entries()) {
       if (ids.length === 1) {
@@ -196,29 +221,54 @@ export function mountArt(container: HTMLElement, s: PlayerStore) {
   const ro = new ResizeObserver(resize);
   ro.observe(host);
   resize();
-  const positions = new Float32Array(84 * 3);
+  // Fine motes and defocused foreground sparks share one point buffer and draw.
+  const positions = new Float32Array(112 * 3);
   for (let i = 0; i < positions.length; i += 3) {
     positions[i] = Math.random() - 0.5;
     positions[i + 1] = Math.random() - 0.5;
-    positions[i + 2] = Math.random() * 0.1 + 0.16;
+    positions[i + 2] = i < 84 * 3 ? 0.1 + Math.random() * 0.12 : 0.3 + Math.random() * 0.12;
   }
   const dust = new T.Points(
     new T.BufferGeometry(),
     new T.ShaderMaterial({
-      uniforms: { clock: { value: 0 }, hue: { value: new T.Color(rig[ids[0] + (layers[0].origin ? 1000 : 0)][6]) } },
+      uniforms: {
+        clock: { value: 0 },
+        pointer: { value: scroll },
+        density: { value: renderer.getPixelRatio() },
+        hue: { value: layers[0].material.uniforms.tint.value },
+      },
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      vertexShader: `uniform float clock;varying float opacity;void main(){
-     vec3 pos=position;float seed=pos.z*500.;
-     pos.x+=sin(clock*.45+seed)*.045;pos.y=fract(pos.y+clock*(.012+pos.z*.07))-.5;
-     opacity=.34+.32*sin(seed+clock*1.65);
-     gl_PointSize=1.5+5.*fract(seed);gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
-   }`,
-      fragmentShader: `uniform vec3 hue;varying float opacity;void main(){
-     vec2 d=gl_PointCoord-.5;float a=1.-smoothstep(0.,.5,length(d));
-     gl_FragColor=vec4(mix(hue,vec3(1.,.86,.52),gl_PointCoord.y),a*a*opacity);
-   }`,
+      vertexShader: `
+        uniform float clock, density;
+        uniform vec2 pointer;
+        varying float opacity, nearLayer, seed;
+        void main(){
+          vec3 pos=position;
+          seed=fract(pos.z*523.);
+          nearLayer=step(.28,pos.z);
+          float phase=seed*6.283+clock*(.34+.22*seed);
+          pos.x+=sin(phase)*(.019+nearLayer*.036)+pointer.x*.09*pos.z;
+          pos.y=fract(pos.y+clock*(.009+pos.z*.079)+pointer.y*.08*pos.z)-.5;
+          float edge=1.-smoothstep(.40,.5,max(abs(pos.x),abs(pos.y)));
+          float quiet=smoothstep(.085,.25,length((pos.xy-vec2(0.,.29))*vec2(.86,1.)));
+          opacity=(.57+.37*sin(phase*3.1))*edge*(.2+.8*quiet);
+          gl_PointSize=density*mix(2.2+4.2*seed,14.+24.*seed,nearLayer);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+        }`,
+      fragmentShader: `
+        uniform vec3 hue;
+        varying float opacity, nearLayer, seed;
+        void main(){
+          vec2 d=gl_PointCoord-.5;
+          float r=length(d);
+          float disc=1.-smoothstep(.21,.5,r);
+          float fine=exp(-r*r*23.)+.16*exp(-abs(d.x*d.y)*180.)*disc;
+          float bokeh=(.085+.055*smoothstep(.24,.36,r))*disc;
+          gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*opacity);
+          #include <colorspace_fragment>
+        }`,
     }),
   );
   dust.geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
@@ -233,9 +283,9 @@ export function mountArt(container: HTMLElement, s: PlayerStore) {
       const u = material.uniforms;
       u.clock.value = t + i * 0.7;
       u.pointer.value.copy(scroll);
-      const pulse = (t + i * 1.55) % (4.6 + i * 0.33);
-      u.eyelid.value = Math.max(0, 1 - Math.abs(pulse - 0.11) / 0.11);
+      u.eyelid.value = blinkAt(t + i * 1.55);
     });
+    dust.material.uniforms.density.value = renderer.getPixelRatio();
     dust.material.uniforms.clock.value = t;
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
@@ -270,7 +320,7 @@ export function mountArt(container: HTMLElement, s: PlayerStore) {
         if (!res.ok) throw Error('portrait');
         const img = await createImageBitmap(await res.blob(), {
           imageOrientation: 'flipY',
-          resizeWidth: ids.length > 1 ? 640 : 900,
+          resizeWidth: ids.length > 1 ? 768 : 1024,
           resizeQuality: 'high',
         });
         if (abort.signal.aborted) {

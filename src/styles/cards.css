@@ -155,7 +155,7 @@
   padding: 3px 8px;
   color: #d0e4ff;
 }
-.ally .portrait {
+.details .tactic .ally .portrait {
   width: 30px;
   flex: none;
 }

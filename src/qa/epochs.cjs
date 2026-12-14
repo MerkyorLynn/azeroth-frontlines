@@ -4,6 +4,64 @@ const { chromium } = require('playwright'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
+// Exercise the real cast renderer with the production stylesheet, including the
+// partner badge whose .ally class is shared with a friendly cast.
+async function checkCastArt(page) {
+  const { outputFiles } = await require('esbuild').build({
+    stdin: {
+      contents: `
+        export { Actor } from './src/engine/CombatSim';
+        export { BattleCues } from './src/ui/BattleCues';
+        export { portrait } from './src/ui/common';
+      `,
+      resolveDir: process.cwd(),
+    },
+    bundle: true, format: 'iife', globalName: 'cueFixture', write: false,
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addScriptTag({ content: outputFiles[0].text });
+  const result = await page.evaluate(async () => {
+    const { Actor, BattleCues, portrait } = window.cueFixture;
+    const root = document.createElement('section');
+    root.innerHTML = '<div class="map-label"><span class="cast-title"></span></div>' +
+      '<div class="details"><div class="tactic"><button class="ally">' + portrait(201) + '</button></div></div>';
+    document.body.append(root);
+    const badge = getComputedStyle(root.querySelector('.details .portrait')).width;
+    const sim = { elapsed: 0, store: { data: { origins: [] } } };
+    const cues = new BattleCues(sim, root, root);
+    const samples = [];
+    for (const id of [136, 144, 145, 244]) {
+      for (const origin of [false, true]) {
+        sim.store.data.origins = origin ? [id] : [];
+        for (const side of [0, 1]) {
+          sim.elapsed += 3;
+          sim.onFx({ signature: id, from: Object.assign(Object.create(Actor.prototype), { side }) });
+          const plate = root.querySelector('.myth-cue.' + (side ? 'enemy' : 'ally') + ' .portrait');
+          const box = plate.getBoundingClientRect();
+          const src = getComputedStyle(plate, '::before').backgroundImage.slice(5, -2);
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          samples.push({ id, origin, side, width: box.width, height: box.height, path: new URL(src).pathname, pixels: img.naturalWidth });
+        }
+      }
+    }
+    sim.elapsed += 2;
+    cues.update('');
+    const cleared = !root.querySelector('.myth-cue');
+    root.remove();
+    return { samples, badge, cleared };
+  });
+  assert.equal(result.badge, '30px');
+  assert(result.cleared);
+  assert.equal(result.samples.length, 16);
+  for (const s of result.samples) {
+    assert(s.width === 340 && Math.abs(s.height - 410) < 1, JSON.stringify(s));
+    assert(s.pixels >= 680 && s.path.endsWith((s.origin ? '/epochs/' : '/ui/portraits/') + s.id + '.webp'), JSON.stringify(s));
+  }
+  console.log('PASS cast art, 16 hero/era/side combinations, partner badge and cleanup');
+}
+
 (async () => {
   const output = fs.mkdtempSync(path.join(os.tmpdir(), 'af-gallery-'));
   console.log('screens', output);
@@ -212,6 +270,7 @@ const { chromium } = require('playwright'),
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await click('open-hall');
     assert.equal(await page.locator('.epoch-canvas').count(), 0);
+    await checkCastArt(page);
     assert.deepEqual(errors, []);
     console.log('PASS epochs and forging');
   } finally {
