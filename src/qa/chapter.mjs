@@ -23,6 +23,9 @@ function simulate(seed,faction,stage,trained,arrow) {
   const cost=1+(seed>>1)%2;
   store.save();
   const game=new CombatSim(store,{stage,seed});
+  const flares=[];
+  const cast=game.fireSkyArrow.bind(game);
+  game.fireSkyArrow=(side=0)=>{const ok=cast(side);if(ok&&side===1)flares.push(game.elapsed);return ok};
   const opponent=game.queues[1].slice();
   const lane=rand()<.5?-4.2:4.2;
   const release=4+rand()*17,arrowTime=arrow?release:Infinity;
@@ -61,9 +64,9 @@ function simulate(seed,faction,stage,trained,arrow) {
   assert(game.result && spent===game.spent[1]);
   const red=opponent.filter(k=>UNITS[k].rarity===5).length;
   assert(stage<9 ? red<=1:red===2);
-  if(stage===5)assert(!game.usedArrow[1]);
+  assert.equal(flares.length,Number(game.usedArrow[1]));
   if(stage%5===0)assert(game.bossSpawnAt!=null);
-  return {seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
+  return {flares,seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
     seconds:game.result.durationSec,crowns:game.crowns,boss:game.bossSpawnAt,enemy:game.enemy.level,spent,...game.tactics};
 }
 

@@ -604,6 +604,10 @@ export class CombatSim {
       this.bossSpawnAt = this.elapsed;
       this.onMetric?.('boss_spawn', id, side);
     }
+    if (side === 1 && this.mode === 'campaign' && this.stage === 5 && this.bossSpawnAt !== undefined) {
+      // Once the first boss joins, let players answer each paid wave.
+      this.chapterRecovery = this.elapsed + 9.5;
+    }
     return true;
   }
   fireSkyArrow(side: Side = 0) {
@@ -711,6 +715,7 @@ export class CombatSim {
   private advanced = false;
   private committed?: { lead: Actor; lane: number; until: number };
   private nextFlank = 0;
+  private chapterRecovery = 0;
   private counterPlay(threats: Actor[]) {
     const rival = this.enemy.rival;
     if (!rival) return false;
@@ -925,16 +930,16 @@ export class CombatSim {
     }
     return true;
   }
-  // The first campaign boss fights alone. Separate raids retain their own flare.
+  // Both sides have one flare. The first boss reserves it for the counterpush.
   private bossFlareReady() {
-    if(this.mode==='campaign' && this.stage<10)return false;
     if (this.mode !== 'campaign' || this.stage >= 20) return true;
     if(this.enemy.mask & (1<<11))return this.elapsed>=18;
     const keep = this.keeps[1];
     if (keep.hp <= keep.maxHp * (this.stage===10 ? .25 : this.stage===15 ? .45 : .6)) return true;
-    return this.stage === 10 && this.elapsed >= 105;
+    return this.stage === 5 ? this.elapsed >= 90 : this.stage === 10 && this.elapsed >= 105;
   }
   private think() {
+    if (this.elapsed < this.chapterRecovery) return;
     const funded=this.boss && this.bossSpawnAt===undefined && this.elapsed>=18 &&
       this.elixir[1]>=UNITS[this.bossId].elixirCost;
     if (!funded && this.elapsed < this.nextAI) return;
@@ -955,8 +960,13 @@ export class CombatSim {
       (this.crowns[0] > 0 ||
         this.towers.slice(3).some((t) => t.hp < t.maxHp * 0.6) ||
         threats.filter((a) => a.z < 0).length >= 3)
-    )
+    ) {
       this.fireSkyArrow(1);
+      if (this.mode === 'campaign' && this.stage === 5) {
+        this.nextAI = this.elapsed + 12;
+        return;
+      }
+    }
     if (this.reserveBoss(threats)) return;
     if (this.advanced && this.tacticalPlay(threats)) return;
     const threat =
