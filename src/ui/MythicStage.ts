@@ -36,7 +36,7 @@ export function cardStage(s: PlayerStore, id: number, standalone = false) {
   const u = UNITS[id],
     guide = fieldGuide(id, s.army.cards[id].mask, s.faction, s.army.command);
   return `<div class="showcase-body practice-card ${u.buildingOnly ? 'tower-target' : ''} q${u.rarity}" data-hero="${id}" ${standalone ? 'data-example' : ''}>
- <header><small>${u.rarity === 1 ? '战技四阶演示' : '战技演示'} · ${guide.role}</small><h2>${u.name}</h2></header>
+ <header><span class="demo-bust" aria-hidden="true">${portrait(id)}</span><small>${u.rarity === 1 ? '战技四阶演示' : '战技演示'} · ${guide.role}</small><h2>${u.name}</h2></header>
  <div class="show-plate">${unitCard(s, id, 'display')}<div><h3>${guide.name}</h3><p>${guide.effect}</p></div></div>
  <div class="show-crop"><div class="show-field"></div><span class="show-beat" role="status">准备</span></div>
  <footer><button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button><button type="button" data-local="replay">重播</button>${button('close', standalone ? '退出演示' : '返回卡牌')}</footer></div>`;
@@ -115,12 +115,27 @@ export function playStage(
   };
   // On the isolated demonstration stage, approach the mark before taking aim.
   // Restore the real range before the first strike, including after replay.
-  const approaches = new Map<(typeof sim.units)[number], number>();
+  // Demo actors only. Finish the .26 s landing, walk for 1.22 s, then
+  // restore full range in time for the actual windup. Starting farther back
+  // leaves enough room that an archer won't dodge away from the mark.
+  const walkIn = u.rarity >= 4 && u.attackRange >= 3 && !u.buildingOnly;
+  const landed = .26, aimed = landed + 1.22;
+  const approaches = new Map<(typeof sim.units)[number], { range:number; speed:number }>();
+  stage.dataset.sheet = String(paintingKey(id, origins));
   function sequence() {
     approaches.clear();
     for (const a of sim.units) if (!a.side && a.unit?.id===id && !a.summonName) {
       a.opener=2;
-      if (a.range>=3) {approaches.set(a,a.range);a.range=1.1;}
+      if (a.range >= 3) {
+        approaches.set(a, { range:a.range, speed:a.speed });
+        a.range = 1.1;
+        if (walkIn) {
+          a.speed = 0;
+          a.cd = aimed + .22;
+          a.stepCD = 6.6;
+          stage.dataset.approach = 'land';
+        }
+      }
     }
     return sim.units.map(artId);
   }
@@ -149,7 +164,7 @@ export function playStage(
         shooter.cd = id === 246 ? 1.4 : 1;
       } else {
         const healing = SKILLS[id].action === 'heal_wave';
-        const hero = sim.spawn(0, id, -2.4, 3.4)!;
+        const hero = sim.spawn(0, id, walkIn ? -3.32 : -2.4, 3.4)!;
         hero.cd = 1.08;
         if (u.spawnCount === 2) sim.spawn(0, id, -2.6, 4.25)!.cd = 1.28;
         if (healing)
@@ -174,7 +189,7 @@ export function playStage(
       }
       return sequence();
     }
-    const actor = sim.spawn(0, id, -2.62, 3.38)!;
+    const actor = sim.spawn(0, id, walkIn ? -3.32 : -2.62, 3.38)!;
     for (const pet of sim.units)
       if (pet.summonName) {
         if (pet.summonName === '水元素') {
@@ -217,8 +232,13 @@ export function playStage(
     last = now;
     if (delta > 0) {
       time += delta;
-      if (time>=.64 && approaches.size) {
-        for (const [actor,range] of approaches) actor.range=range;
+      if (walkIn && time >= landed && time - delta < landed) {
+        for (const [actor, stats] of approaches) actor.speed = stats.speed;
+        stage.dataset.approach = 'walk';
+      }
+      if (time >= (walkIn ? aimed : .64) && approaches.size) {
+        for (const [actor, stats] of approaches) actor.range = stats.range;
+        if (walkIn) stage.dataset.approach = 'aim';
         approaches.clear();
       }
       sim.tick(delta);

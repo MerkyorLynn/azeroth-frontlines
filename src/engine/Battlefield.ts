@@ -1,3 +1,4 @@
+import { V24_MOTION } from '../data/motionLayout';
 import { artId, paintingKey, motionSample, riderOffset, battleImage, TILE, airbornePose, wingPhase, recovery } from './motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { boardKey, loaded, portraits, spriteFor } from '../data/sprites';
@@ -197,13 +198,14 @@ export class Battlefield {
     const animation = this.sheets.get(artId(a));
     const phase = wingPhase(a);
     const height = airbornePose(a) ? (a.isFlying ? 1.18 : 0.31) + 0.11 * Math.sin(phase - 0.47) : 0;
-    const z = y - height * 35 - (a.moving ? Math.abs(Math.sin((a.stride * Math.PI) / 2)) * 1.5 : 0);
+    const authored = animation && V24_MOTION.has(artId(a));
+    const z = y - height * 35 - (!authored && a.moving ? Math.abs(Math.sin((a.stride * Math.PI) / 2)) * 1.5 : 0);
     const tintColor = a.side ? '#ff7c63' : '#84eaff';
     this.oval(x, y, 24, 8, '#190f218c', a.isFlying ? undefined : tintColor);
     let { sheet, row } = spriteFor(u.kit, a.right);
     if (!loaded.has(sheet.name)) ({ sheet, row } = portraits[u.kit]);
     const img = loaded.get(sheet.name);
-    const size = a.boss ? 100 : u.roleClass === 'tank' ? 82 : 72;
+    const size = a.boss ? 100 : authored && u.isApex ? 92 : u.roleClass === 'tank' ? 82 : 72;
     const span = sheet.cols,
       walkCols = sheet.walkCols ?? 0;
     const progress = 0.48 + 0.519 * recovery(a);
@@ -230,7 +232,7 @@ export class Battlefield {
     const jolt = 3 * Math.sin((a.flash / 0.14) * Math.PI);
     c.translate(x + a.lungeX * thrust + a.hitX * jolt, z + 4 + a.lungeZ * thrust + a.hitZ * jolt);
     c.scale((animation || sheet.facesRight ? 1 : -1) * (a.turn >= 0 ? 1 : -1) * (0.43 + 0.57 * Math.abs(a.turn)), 1);
-    c.rotate(a.gait * 0.038 * Math.sin((a.stride * Math.PI) / 2));
+    if (!authored) c.rotate(a.gait * 0.038 * Math.sin((a.stride * Math.PI) / 2));
     if (a.shield > 0) this.oval(0, -31, size * 0.46, size * 0.46, '#87e9ff30', '#a6eeff');
     if (a.flash > 0) c.filter = 'brightness(1.75)';
     if (animation) {

@@ -46,10 +46,8 @@ const compression = [0.08, -0.76, -1, -0.67, 0.08, 0.77, 1, 0.73];
 // the single visible supporting foot at the two occlusions. These are
 // bind-space measurements, not screen coordinates.
 const feet = {
-  136: [[24, 153], 87, [43, 154], 85],
   144: [[46, 131], 79, [54, 123], 84],
   145: [[24, 170], 70, [58, 152], 108],
-  244: [[45, 143], 93, [48, 153], 92],
 };
 function solePath(id, frame) {
   const feetAt = feet[id];
@@ -73,6 +71,7 @@ export function walkPhase(u, pixels, frame, sample, key) {
   // The flying strips have separate saddle offsets on the wing clock.
   // Do not shift the helicopter's independent rotor or the rider saddles.
   if (u.isFlying || u.id === 248) return pixels;
+  if (u.id === 136 || u.id === 244) throw Error('Painted walk required for ' + key);
   const out = new Uint8Array(pixels.length);
   const foot = solePath(key, frame);
   const t = frame * TAU / 16;
@@ -109,7 +108,7 @@ export function walkPhase(u, pixels, frame, sample, key) {
       const k = idx(x, y);
       // A lowered blade and a drawn bow can cross the knee line.
       // Preserve those tips instead of dragging them with a moving boot.
-      const mask = key === 144 || key === 136 ? smooth((x - 114) / 63) * smooth((167 - y) / 26) : 0;
+      const mask = key === 144 ? smooth((x - 114) / 63) * smooth((167 - y) / 26) : 0;
       const offset = foot
         ? smooth((y - 109) / 55) * mix(foot.a, foot.b, smooth((x - 74) / 40)) * (1 - mask)
         : 0;
@@ -222,10 +221,12 @@ export function actionPhase(u, key, plate, k, sample, skill) {
     const radial = magic && u.id !== 134;
     const pose = d < 0 ? 0 : d + 1;
     const upstroke = overhead || (d < 0 && magic);
-    // The staff and frost swirl are below the waist on the returning key.
-    const lowStaff = key === 244 && d >= 2;
-    const x = upstroke ? 124 : lowStaff ? 151 : aimX;
-    const y = upstroke ? 53 : lowStaff ? 144 : aimY;
+    // V24 caster shoulders rotate independently. Follow the crystal or
+    // the ice crest, not the brightest highlight on the character's face.
+    const crystals = key === 1244
+      ? [[136,30],[164,43],[161,42],[152,40],[147,40]]
+      : key === 244 ? [[151,25],[155,30],[154,30],[151,144],[151,144]] : null;
+    const [x, y] = crystals?.[d + 1] ?? [upstroke ? 124 : aimX, upstroke ? 53 : aimY];
     flare(out, x, y, color, pose, radial, !radial && (bow || recoil), red || u.rarity === 4);
   }
   return out;

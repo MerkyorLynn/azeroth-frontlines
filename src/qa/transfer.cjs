@@ -1,3 +1,4 @@
+const atlas = require('../../public/assets/motion/v24/atlas.json');
 const { chromium } = require('playwright');
 const { probePage } = require('./probe.cjs');
 const assert = require('node:assert/strict'),
@@ -70,8 +71,8 @@ async function run() {
       assert.equal(stat.flow, stat.images);
       assert(stat.gpu.depth <= 160 && stat.gpu.depth * 2 >= stat.gpu.rows);
       assert(used.every(([f, b]) => {
-        const file = /^motion\/(v18|v21)\/(\d+)\.(webp|bin)$/.exec(f);
-        return file && file[1] === ([136,1136].includes(+file[2]) ? 'v21' : 'v18') && b > 0;
+        const file = /^motion\/(v18|v24)\/(\d+)\.(webp|bin)$/.exec(f);
+        return file && file[1] === atlas[file[2]]?.version && b > 0;
       }));
       assert.deepEqual(
         used

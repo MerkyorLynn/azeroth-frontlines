@@ -38,9 +38,9 @@ const fs = require('node:fs'),
             const image = new Image();
             image.src = css.slice(5, -2);
             await image.decode();
-            return [image.naturalWidth, image.naturalHeight, new URL(image.src).pathname];
+            return [image.naturalWidth, image.naturalHeight, new URL(image.src).pathname + new URL(image.src).search];
           }, pseudo);
-        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file]);
+        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file + '?v=24']);
       };
       await page.goto(base + '?hall=1');
       await click('choose-faction', 'horde');

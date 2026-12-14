@@ -28,6 +28,10 @@ const wings: Record<number, number> = {
   248: 0.96,
 };
 export const isMounted = (id: number) => [110, 112, 148, 213, 218, 239, 249].includes(id);
+// One gait cycle spans four stride units. Keep rehearsal and the actual
+// distance travelled on the battlefield on the same authored clock.
+export const strideRate = (u: (typeof UNITS)[number]) =>
+  isMounted(u.id) ? 2.62 : u.roleClass === 'tank' || u.archetype === 'siege' ? 3.05 : u.assassinDash ? 3.7 : 3.4;
 export const hasWingBeat = (id: number) => [122, 129, 149, 220, 224, 247].includes(id);
 // These four flight strips are registered by the lowest visible tip at y=174.
 // Keep the saddle steady as the downstroke moves that tip below the rider.

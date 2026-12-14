@@ -20,10 +20,12 @@ const code = await build({
 const { layoutFor, motionVersion, UNITS } = await import(
   'data:text/javascript;base64,' + Buffer.from(code.outputFiles[0].text).toString('base64')
 );
-const folder = process.env.MOTION_OUT || '.motion-cache/v18',
-  root = 'public/assets/motion/', dest = root + 'v21';
+const folder = process.env.MOTION_OUT || '.motion-cache/v24',
+  root = 'public/assets/motion/', dest = root + 'v24';
 const ids = [...Object.keys(UNITS).map(Number), 901, 902, 1136, 1144, 1145, 1244];
 const selected = process.env.MOTION_IDS?.split(',').map(Number);
+const incremental = process.argv.includes('--v24');
+assert(!selected || !incremental, 'Choose either MOTION_IDS for a partial pass or --v24 for a complete release');
 const file = dest + '/atlas.json',
   verify = process.argv.includes('--verify'),
   indexOnly = process.argv.includes('--index');
@@ -32,6 +34,20 @@ const speed = 4 * grid * grid;
 if (!verify) for (const version of new Set(ids.map(motionVersion))) mkdirSync(root + version, {recursive:true});
 const expected = verify ? JSON.parse(readFileSync(file)) : null;
 const manifest = {};
+// The v21 index records the exact four files for each untouched v18 hero.
+// Reuse only verified records. Never synthesize missing baseline hashes.
+const prior = incremental ? JSON.parse(readFileSync(root + 'v21/atlas.json')) : null;
+function reuse(id, base, layout) {
+  const entry = prior[id];
+  assert.equal(entry.version, motionVersion(id));
+  assert.equal(entry.frames, layout.count);
+  assert.equal(entry.grid, hash(JSON.stringify(layout.next)));
+  for (const [ext, key] of [
+    ['.webp','art'], ['.study.webp','studyArt'], ['.bin','vectors'], ['.study.bin','study']
+  ]) assert.equal(hash(readFileSync(base + ext)), entry[key], 'stale baseline ' + base + ext);
+  if (verify) assert.deepEqual(entry, expected[id]);
+  return entry;
+}
 function vectors(cells, l) {
   const out = Buffer.alloc(speed * l.count, 128);
   for (let k = 0; k < l.count; k++) {
@@ -91,6 +107,10 @@ for (const id of ids) {
   const source = folder + '/' + id + '.png',
     base = root + motionVersion(id) + '/' + id;
   const cap = id === 901 || id === 902 ? 139000 : l.count === 64 ? 211000 : 185000;
+  if (incremental && motionVersion(id) !== 'v24') {
+    manifest[id] = reuse(id, base, l);
+    continue;
+  }
   if (!verify && !indexOnly) bake(source, base, l, id, cap);
   const master = readFileSync(source),
     art = readFileSync(base + '.webp'),
@@ -147,7 +167,7 @@ if (!selected) {
         .sort(),
       [
         'atlas.json',
-        ...ids.filter(id => motionVersion(id) === 'v21').flatMap((id) => ['.bin', '.webp', '.study.bin', '.study.webp'].map((ext) => id + ext)),
+        ...ids.filter(id => motionVersion(id) === 'v24').flatMap((id) => ['.bin', '.webp', '.study.bin', '.study.webp'].map((ext) => id + ext)),
       ].sort(),
     );
   } else writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');

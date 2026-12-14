@@ -288,3 +288,22 @@
     line-height: 1.4;
   }
 }
+
+/* Short stages trade the large card for the same era-specific thumbnail.
+   Keep the battlefield height and playback controls unchanged. */
+.practice-card .demo-bust { display:none }
+@media (max-aspect-ratio:1/1), (max-height:480px) {
+  .modal .practice-card header {
+    position:relative;
+    --demo-size:clamp(32px,6dvh,44px);
+    padding-inline-start:calc(var(--demo-size) + 20px);
+  }
+  .practice-card .demo-bust {
+    display:block; position:absolute; left:10px; top:52%;
+    transform:translateY(-50%); width:var(--demo-size); aspect-ratio:1;
+    border-radius:50%; overflow:hidden; border:1px solid var(--aura);
+    background:radial-gradient(ellipse at 50% 90%,#7f542d,#131927 80%);
+  }
+  .demo-bust .portrait.bust::after { background-size:115%;background-position:center 0 }
+  .demo-bust .portrait.painted::before { background-size:135% auto;background-position:center 5% }
+}

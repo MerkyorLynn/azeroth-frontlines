@@ -8,9 +8,9 @@ const legends: Record<number, string> = {
   144: '洛丹伦圣骑王子',
   145: '上古猎魔者',
 };
-const revision = (id: number) => (id === 136 ? '?v=22' : '');
+const revision = (id: number) => (id === 136 || id === 144 ? '?v=24' : '');
 export function art(id: number, origin: boolean, small = false) {
-  if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id);
+  if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp?v=24';
   return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp' + revision(id);
 }
 export const skinLabel = (id: number, origin: boolean) => (origin ? legends[id] : '现世');

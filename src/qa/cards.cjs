@@ -91,6 +91,14 @@ async function run() {
         assert.equal(await page.locator('.practice-card').getAttribute('data-hero'), String(id));
         assert(info.skill.startsWith(await page.locator('.show-beat').textContent()));
         assert(await page.locator('.show-field canvas').isVisible());
+        const compact = width <= height || height <= 480;
+        const demoArt = page.locator('.practice-card ' + (compact ? '.demo-bust' : '.hs-portrait-well') + ' .portrait');
+        assert(await demoArt.isVisible(), 'missing demo portrait ' + id);
+        assert(await demoArt.evaluate((el, id) => {
+          const painted = el.classList.contains('painted');
+          const url = getComputedStyle(el, painted ? '::before' : '::after').backgroundImage;
+          return url.includes('/' + id + (painted ? '-card' : '') + '.webp?v=24');
+        },id), 'stale demo portrait ' + id);
         if ([101, 136, 142, 145, 150, 238, 244, 246, 134].includes(id)) {
           await page.waitForTimeout(110);
           await shot(id + '-cast');

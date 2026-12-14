@@ -172,10 +172,13 @@ async function run() {
       await page.waitForFunction(
         (key) =>
           ['.study.webp', '.study.bin'].every((ext) =>
-            performance.getEntriesByType('resource').some((entry) => entry.name.endsWith((key === 1136 ? '/v21/' : '/v18/') + key + ext)),
+            performance.getEntriesByType('resource').some((entry) => entry.name.endsWith((key === 1136 || key === 1244 ? '/v24/' : '/v18/') + key + ext)),
           ),
         key,
       );
+      const thumb = await page.locator('.portraits [aria-pressed=true] i').evaluate(el =>
+        getComputedStyle(el, '::before').backgroundImage);
+      assert(thumb.includes('/epochs/' + (key - 1000) + '-card.webp?v=24'), thumb);
       if ((await page.locator('[data-study=play]').textContent()) === '暂停') await click('play');
       await click('7');
       assert.equal(await pose(), '28');
@@ -204,7 +207,7 @@ async function run() {
     assert(report.fallback);
     report.cachedArt = await page.evaluate(async () => {
       const image = new Image();
-      image.src = './assets/ui/commanders-tall.webp?v=22';
+      image.src = './assets/ui/commanders-tall.webp?v=24';
       await image.decode();
       return [image.naturalWidth, image.naturalHeight];
     });

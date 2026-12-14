@@ -379,6 +379,7 @@ function buildRig(u, rig) {
 
 import { passage } from './pose-tracking.mjs';
 
+import { mageKey } from './mage-poses.mjs';
 import { walkPhase, actionPhase } from './pose-phase.mjs';
 
 function poseShift(plate, pitch, press, reach, drift = 0) {
@@ -430,7 +431,7 @@ function walk(poses, longStep) {
     });
   });
 }
-function animation(u, rig, stride, paint, cast, companion, key) {
+function animation(u, rig, stride, paint, cast, companion, key, cycle, action) {
   const red = u.rarity === 5;
   const readRow = (sheet, row) =>
     getSource({ cols: sheet.width / S, name: 'source', facesRight: true }, row, sheet).poses.map((p) => p.pixels);
@@ -444,13 +445,28 @@ function animation(u, rig, stride, paint, cast, companion, key) {
         : rig.sheet.walkCols === 4
           ? rig.poses.slice(0, 4).map((p) => p.pixels)
           : null;
-  const gait = march
+  // Twenty-five independently painted / contact-registered walks arrive
+  // in final cell space. The legacy row is still the bind pose for attacks.
+  const authored = cycle ? Array.from({length: 16}, (_, k) => {
+    const tile = make();
+    for (let y = 0; y < S; y++) {
+      const offset = 4 * (((k >> 3) * S + y) * W + (k % 8) * S);
+      tile.set(cycle.data.subarray(offset, offset + S * 4), y * S * 4);
+    }
+    return tile;
+  }) : undefined;
+  const lead = u.id === 136 || u.id === 244;
+  if (lead && !authored) throw Error('Required 16-frame walk ' + key);
+  const gait = lead ? authored : march
     ? walk(march, red && march.length === 4).map((cell, k) => walkPhase(u, cell, k, sample, key))
     : Array.from({ length: 16 }, (_, k) => locomotion(u, rig, k / 16, false));
   const rest = march ? march[0] : locomotion(u, rig, 0.04, true);
   const heavy = u.roleClass === 'tank' || u.archetype === 'siege';
   let attack;
-  if (stride?.height === 2 * S) {
+  if (action) {
+    const [a,b,c,d,e,f,g,h] = readRow(action, 0);
+    attack = sequence(u, key, [[0,a],[1,b],[2,c],[3,d],[4,e],[5,f],[8,g],[11,h]]);
+  } else if (stride?.height === 2 * S) {
     const [lift, brace, strike, settle] = readRow(stride, 1);
     attack = sequence(u, key, [[0, rest], [1, lift], [2, brace], [3, strike], [6, settle], [9, rest]]);
   } else if (paint || companion) {
@@ -463,7 +479,7 @@ function animation(u, rig, stride, paint, cast, companion, key) {
   } else {
     // Keep authored lift/contact/settle rather than decimating a legacy
     // sixteen-frame hit with repeated exposure on the contact painting.
-    const p = rig.poses.map((art, i) => stage(u, art, i === 0));
+    const p = rig.poses.map((art, i) => key === 244 ? mageKey(key, i, art.pixels, sample, false) : stage(u, art, i === 0));
     const s = rig.sheet;
     const beats = s.walkCols === 4
       ? [[0, p[7]], [2, p[4]], [3, p[5]], [4, p[6]], [9, p[7]], [11, rest]]
@@ -478,7 +494,7 @@ function animation(u, rig, stride, paint, cast, companion, key) {
             : [[0, rest], [1, p[1]], [3, p[2]], [9, rest]];
     attack = sequence(u, key, beats);
   }
-  const [a, b, c, d] = cast || readRow(companion, 0).slice(5, 7);
+  const [a, b, c, d] = (u.id === 244 ? cast.map((p, i) => mageKey(key, i, p, sample, true)) : cast) || readRow(companion, 0).slice(5, 7);
   const special = sequence(u, key, red
     ? [[0, rest], [2, a], [4, b], [6, c], [10, d], [15, rest]]
     : [[0, rest], [2, a], [4, b], [11, rest]], true);
@@ -521,7 +537,7 @@ function animation(u, rig, stride, paint, cast, companion, key) {
           [0.018, -1, 1, 1],
         ]
   ).map((coeff) => poseShift(rest, ...coeff));
-  return [...gait, ...attack, ...special, ...land, ...turn, ...idle, ...impact];
+  return [...(authored || gait), ...attack, ...special, ...land, ...turn, ...idle, ...impact];
 }
 export function bounds(pixels) {
   let x0 = S,
@@ -546,22 +562,27 @@ export function bounds(pixels) {
 import { cleanEdges } from './contours.mjs';
 // One scale per complete animation. Translations may change as boots plant,
 // but a raised weapon never shrinks the torso of a single frame.
-export function drawAtlas(u, sheet, row, png, stride, paint, cast, companion, key = u.id) {
+export function drawAtlas(u, sheet, row, png, stride, paint, cast, companion, key = u.id, cycle, action) {
   const rig = companion || paint ? undefined : buildRig(u, getSource(sheet, row, png));
-  const cells = animation(u, rig, stride, paint, cast, companion, key);
+  const cells = animation(u, rig, stride, paint, cast, companion, key, cycle, action);
   const height = (cells.length / 8) * S,
     data = new Uint8Array(W * height * 4);
   let cleaned = 0;
   const boxes = cells.map((frame, k) => {
-    cleaned += cleanEdges(frame, key, k);
+    if (!cycle || k >= 16) cleaned += cleanEdges(frame, key, k);
     const b = bounds(frame);
     if (!b.x0 || b.x1 === 191 || b.y0 === 0 || b.y1 === 191) throw Error('Clipped ' + k + ' ' + JSON.stringify(b));
     return b;
   });
 
-  const scale = Math.min(1, ...boxes.flatMap((b) => [159 / (b.y1 - b.y0), 180 / (b.x1 - b.x0)]));
+  const scale = Math.min(1, ...boxes.slice(cycle ? 16 : 0).flatMap((b) => [159 / (b.y1 - b.y0), 180 / (b.x1 - b.x0)]));
   if (scale < 0.84) throw Error('Oversize ' + u.id);
   cells.forEach((cell, i) => {
+    if (cycle && i < 16) {
+      for (let y = 0; y < S; y++)
+        data.set(cell.subarray(y * S * 4, (y + 1) * S * 4), 4 * (((i >> 3) * S + y) * W + (i % 8) * S));
+      return;
+    }
     const b = boxes[i],
       tight = scale === 1 ? cell : make();
     if (scale < 1) {

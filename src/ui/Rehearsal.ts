@@ -1,3 +1,6 @@
+import { art } from './Epoch';
+import { V24_MOTION } from '../data/motionLayout';
+import { strideRate } from '../engine/motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { layoutFor, poseCount } from '../data/motionLayout';
 import { StudyRenderer } from './StudyRenderer';
@@ -163,7 +166,7 @@ export function startRehearsal(
       const l = layoutFor(UNITS[active].rarity);
       const duration =
         k < 16
-          ? 47
+          ? V24_MOTION.has(active) ? 1000 / (4 * strideRate(UNITS[active]) * UNITS[active].moveSpeed) : 47
           : k < l.skill
             ? 41
             : k < l.land
@@ -223,6 +226,9 @@ export function startRehearsal(
     find('.study-meta span:last-child').textContent = u.race;
     find('.portraits').innerHTML = Array.from({ length: 7 }, (_, i) => {
       const n = neighbor(i - 3);
+      // A deep link such as ?motion=1136 previews an era without changing the save.
+      if (n.rarity === 5) stage.style.setProperty('--skin-' + n.id,
+        'url("' + new URL(art(n.id,origins.includes(n.id),true),document.baseURI).href + '")');
       return control('hero-' + n.id, portrait(n.id), n.name);
     }).join('');
     btn('hero-' + active).setAttribute('aria-pressed', 'true');

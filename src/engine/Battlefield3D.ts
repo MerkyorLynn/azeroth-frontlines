@@ -1,3 +1,4 @@
+import { V24_MOTION } from '../data/motionLayout';
 import { CombatReadouts } from './CombatReadouts';
 import { artId, airbornePose, wingPhase, recovery, riderOffset, motionSample } from './motion';
 import * as T from 'three';
@@ -52,11 +53,11 @@ export class Battlefield3D {
     this.scene.add(m);
     return m;
   }
-  private batch(order: number, map: T.Texture | null = null) {
+  private batch(order: number, map: T.Texture | null = null, capacity = 256) {
     const m = new T.InstancedMesh(
       this.plane,
       new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false }),
-      256,
+      capacity,
     );
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);
     m.renderOrder = order;
@@ -82,9 +83,11 @@ export class Battlefield3D {
   private readonly forts = [this.towerBatch(4.2), this.towerBatch(3.8), this.towerBatch(4.19)];
   private shadows = this.batch(1, this.soft);
   private glows = this.batch(2, this.soft);
-  private tracks = this.batch(6);
-  private bars = this.batch(7);
-  private batches = [this.shadows, this.glows, this.tracks, this.bars, ...this.forts.map(f => f.mesh)];
+  // Identical material and blend state. Reserve a prefix for all tracks,
+  // so interleaving unit updates never puts a track above another HP fill.
+  private readonly barUnits = 256;
+  private bars = this.batch(7, null, this.barUnits * 3);
+  private batches = [this.shadows, this.glows, this.bars, ...this.forts.map(f => f.mesh)];
   private bodies = pool(48, () => this.quad(4, this.soft));
   private effects: CombatEffects;
   private pointer = this.quad(3, null, this.ring);
@@ -175,15 +178,16 @@ export class Battlefield3D {
     }
     this.effects.emit(e);
   }
-  private imprint(m: T.InstancedMesh, x: number, z: number, w: number, h: number, ink: number, angle = 0) {
-    if (m.count >= m.instanceMatrix.count) return;
+  private imprint(m: T.InstancedMesh, x: number, z: number, w: number, h: number, ink: number, angle = 0, slot = m.count) {
+    if (slot >= m.instanceMatrix.count) return;
     const obj = this.stamp;
     obj.rotation.set(-Math.PI / 2 + tilt, 0, angle);
     obj.position.set(x, 0, z);
     obj.scale.set(w, h, 1);
     obj.updateMatrix();
-    m.setMatrixAt(m.count, obj.matrix);
-    m.setColorAt(m.count++, this.color.setHex(ink));
+    m.setMatrixAt(slot, obj.matrix);
+    m.setColorAt(slot, this.color.setHex(ink));
+    if (slot === m.count) m.count++;
   }
   private body(a: Actor, i: number, t: number) {
     if (!this.bodies[i]) this.bodies.push(this.quad(4, this.soft));
@@ -256,6 +260,10 @@ export class Battlefield3D {
         alt = (a.isFlying ? 1.22 : 0.31) + 0.1 * Math.sin(wing - 0.47) + dropAlt;
         if (animated) alt -= (w * sy * riderOffset(u.id, motionSample(a))) / 192;
         rollZ = clamp(-a.vx * 0.05, -0.13, 0.13) + 0.025 * Math.sin(wing * 0.5);
+      } else if (animated && V24_MOTION.has(artId(a))) {
+        // Contact, weight transfer and counter-swing are painted into these
+        // frames. Pin the feet and avoid applying a second whole-card tilt.
+        alt = 0.13 * bridge + 0.02 + dropAlt;
       } else {
         // Two planted beats per stride. Ease out the lean on stopping, without
         // resetting the travelled distance or using array indices as clocks.
@@ -303,10 +311,13 @@ export class Battlefield3D {
       const px = a.x + offX,
         pz = a.z + offZ;
       const top = a.z - ((fly ? 1.26 : 0.13 * bridge) + 0.91 * w) / C;
-      this.imprint(this.tracks, px, top, 1.52, 0.16, 0x230f16);
-      const fill = (1.42 * a.hp) / a.maxHp;
-      this.imprint(this.bars, px + (fill - 1.42) / 2, top, fill, 0.092, a.side ? 0xff624d : 0x74ff97);
-      if (a.shield > 0 || a.invulnerable > 0) this.imprint(this.bars, px, top - 0.135, 1.42, 0.065, 0x92ebff);
+      const track = i - this.sim.towers.length;
+      if (track < this.barUnits) {
+        this.imprint(this.bars, px, top, 1.52, 0.16, 0x230f16, 0, track);
+        const fill = (1.42 * a.hp) / a.maxHp;
+        this.imprint(this.bars, px + (fill - 1.42) / 2, top, fill, 0.092, a.side ? 0xff624d : 0x74ff97);
+        if (a.shield > 0 || a.invulnerable > 0) this.imprint(this.bars, px, top - 0.135, 1.42, 0.065, 0x92ebff);
+      }
       if (fly || a.invulnerable > 0) this.imprint(this.glows, px, top + 1.14, w * 1.14, w, fly ? 0x3f98be : 0xffc84d);
       if (a.rushUntil > this.sim.elapsed) {
         this.imprint(this.glows, px, pz, w, 0.64, a.side ? 0xff592c : 0x4affd4);
@@ -411,6 +422,7 @@ export class Battlefield3D {
     this.sorted.length = 0;
     for (const a of this.sim.units) if (a.hp > 0) this.sorted.push(a);
     this.sorted.sort((a, b) => Number(a.isFlying) - Number(b.isFlying) || a.z - b.z);
+    this.bars.count = Math.min(this.sorted.length, this.barUnits);
     for (const a of this.sorted) this.body(a, index++, t);
     this.troops.flush();
     for (; index < this.bodies.length; index++) this.bodies[index].visible = false;

@@ -166,7 +166,7 @@ async function readArt(name: string, url: string, width = 0, height = 0, optiona
     const img = new Image();
     img.decoding = 'async';
     try {
-      const path = attempt ? url + '?retry=' + Date.now() : url;
+      const path = attempt ? url + (url.includes('?') ? '&' : '?') + 'retry=' + Date.now() : url;
       if (optional) {
         const res = await fetch(path, { headers: { Accept: 'image/*, text/html' } });
         if (!res.ok || !res.headers.get('Content-Type')?.startsWith('image/')) throw Error('Pending');
@@ -204,7 +204,7 @@ export function loadArt() {
   void loadBoard(arenaKey('durotar_elwynn', 'alliance'), 'elwynn-durotar');
   // The card atlas ships with the UI. Load its URL directly and check the cell grid before use.
   for (const [key, [file, w, h]] of Object.entries(royaleArt))
-    void readArt(key, (key === 'frames' ? './assets/ui/retina/' : './assets/royale/') + file, w, h, key !== 'frames');
+    void readArt(key, (key === 'frames' ? './assets/ui/retina/' : './assets/royale/') + file + (key === 'frames' ? '?v=24' : ''), w, h, key !== 'frames');
   for (const sheet of ALL_SHEETS)
     void readArt(
       sheet.name,
@@ -213,6 +213,6 @@ export function loadArt() {
       sheet.rows.length * 192,
       sheet.name === 'royale-100-expansion',
     );
-  void readArt('hall', uiAsset('dual-faction-hall.jpg') + '?v=22');
+  void readArt('hall', uiAsset('dual-faction-hall.jpg') + '?v=24');
   void readArt('board', uiAsset('chessboard.jpg'));
 }

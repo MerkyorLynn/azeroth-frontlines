@@ -31,7 +31,7 @@
   inset: 0;
 }
 .brief-art {
-  background: url('/assets/ui/commanders-wide.webp?v=22') var(--edge) 30% / cover no-repeat;
+  background: url('/assets/ui/commanders-wide.webp?v=24') var(--edge) 30% / cover no-repeat;
   animation: brief-reveal 0.65s ease-out both;
 }
 .brief-art::after {

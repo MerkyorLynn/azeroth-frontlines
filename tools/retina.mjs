@@ -231,7 +231,8 @@ const adjustments = {
 };
 function bust(u) {
   const { sheet, row } = portraits[u.kit];
-  const master = 'tools/art/epochs/' + u.id + '.png',
+  const walk = 'tools/art/v24/' + u.id + '.png';
+  const master = existsSync(walk) ? walk : 'tools/art/epochs/' + u.id + '.png',
     stride = root + 'strides/' + u.id + '.webp';
   const file = existsSync(master)
     ? master
@@ -269,9 +270,9 @@ for (const u of Object.values(UNITS)) {
   if (u.rarity === 5) {
     for (const source of ['epochs/', 'ui/portraits/']) {
       const file = (source === 'epochs/' ? root + source : folder) + u.id + '-card.webp';
-      if (u.id === 136) {
+      if (u.id === 136 || (u.id === 144 && source === 'ui/portraits/')) {
         // These close-ups are authored from lossless masters, not the runtime portraits.
-        assert(existsSync(file), 'Restore the authored ranger card: ' + file);
+        assert(existsSync(file), 'Restore the lossless-master export: ' + file);
         const card = decode(file);
         assert(card.width === 512 && card.height === 768, file);
         outputs.push(file);

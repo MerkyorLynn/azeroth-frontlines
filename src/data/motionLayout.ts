@@ -1,6 +1,11 @@
 // The physical cells are the clock. The baker, battle, canvas fallback and
 // rehearsal all use the same indices, including the two companion sheets.
-export const motionVersion = (key: number) => key === 136 || key === 1136 ? 'v21' : 'v18';
+// Immutable motion URLs. Only regenerated WebP / flow pairs move together.
+export const V24_MOTION: ReadonlySet<number> = new Set([
+  125, 126, 127, 133, 134, 135, 136, 138, 139, 140, 142, 143,
+  226, 227, 229, 236, 237, 238, 240, 242, 243, 244, 245, 1136, 1244,
+]);
+export const motionVersion = (key: number) => V24_MOTION.has(key) ? 'v24' : 'v18';
 
 function layout(mythic: boolean) {
   const skill = mythic ? 28 : 26,

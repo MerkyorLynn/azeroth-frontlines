@@ -4,10 +4,11 @@ import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 const source=(await build({stdin:{contents:`
 export {CombatSim} from './src/engine/CombatSim';
+export {motionVersion} from './src/data/motionLayout';
 export {PlayerStore,memoryStore} from './src/state/PlayerStore';
 export {UNITS,FIRST_BATTLE_DECK,RAID_BOSSES} from './src/data/units';
 export * from './src/data/rivals';`, resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'})).outputFiles[0].text;
-const {PlayerStore,memoryStore,CombatSim,UNITS,FIRST_BATTLE_DECK,RAID_BOSSES,DOCTRINES,arenaRival,dailyBounty,TIERS,playerTalents,commandMask,cardMask,healthy,ROLE_POOLS,opponent,campaignIntel}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {PlayerStore,memoryStore,CombatSim,motionVersion,UNITS,FIRST_BATTLE_DECK,RAID_BOSSES,DOCTRINES,arenaRival,dailyBounty,TIERS,playerTalents,commandMask,cardMask,healthy,ROLE_POOLS,opponent,campaignIntel}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 for(const d of DOCTRINES)for(const f of ['alliance','horde'])assert(healthy(d[f]),d.name+f);
 let day='2026-12-14';
 const storage=memoryStore(), fresh=()=>new PlayerStore(()=>day,storage,true);
@@ -156,7 +157,7 @@ console.log('PASS 56 pairs, 112 daily lineups, 2x8 ladder, 60 campaign plans, 3 
 const rosterAudit=[];
 const sizes=new Map();
 function bytes(key) {
-  if(!sizes.has(key))sizes.set(key,['webp','bin'].reduce((n,e)=>n+statSync('public/assets/motion/'+([136,1136].includes(key)?'v21/':'v18/')+key+'.'+e).size,0));
+  if(!sizes.has(key))sizes.set(key,['webp','bin'].reduce((n,e)=>n+statSync('public/assets/motion/'+motionVersion(key)+'/'+key+'.'+e).size,0));
   return sizes.get(key);
 }
 for(const faction of ['alliance','horde']){
