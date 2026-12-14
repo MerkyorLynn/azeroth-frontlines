@@ -117,7 +117,7 @@ async function run(browser) {
   };
   const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('azeroth.frontlines.v4'))?.origins || []);
   const ready = async (id, form = 'present', mode = 'live2d') => {
-    const source = './assets/' + forms[form] + '/' + id + '.webp' + (Number(id) === 136 ? '?v=21' : '');
+    const source = './assets/' + forms[form] + '/' + id + '.webp' + (Number(id) === 136 ? '?v=22' : '');
     await p.waitForFunction(
       ({ source, mode }) => {
         const f = document.querySelector('.masterwork'),

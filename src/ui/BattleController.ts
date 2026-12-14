@@ -37,6 +37,9 @@ export class BattleController {
   private horn?: { id: number; until: number; banner: HTMLElement };
   private lastShort = -Infinity;
   private rescued = false;
+  private crisisRescued = false;
+  private lastArrowTipAt = -Infinity;
+  private lastAllyMythicAt = -Infinity;
   private arrowTipAt = Infinity;
   private arrowTip?: HTMLElement;
   private deployedHand = false;
@@ -244,7 +247,9 @@ export class BattleController {
     if (this.settled) return false;
     const incoming = this.sim.units.find(a => a.side===1 && a.hp>0 && a.stealth<=0 &&
       Math.hypot(a.x-x,a.z-z)<2.8 && this.sim.towerOrder(a));
+    const played = UNITS[this.sim.queue[slot]];
     if (!this.sim.deploy(slot, x, z)) return false;
+    if (played?.rarity >= 5) this.lastAllyMythicAt = this.sim.elapsed;
     const reason = incoming && this.sim.towerOrder(incoming);
     if (reason && !this.explained.has(reason)) {
       this.explained.add(reason);
@@ -311,6 +316,9 @@ export class BattleController {
     this.arrowTipAt = Infinity;
     this.el('#arrow').classList.remove('learn-arrow');
   }
+  private mythicInFocus() {
+    return this.sim.elapsed < this.lastAllyMythicAt + 3.6 || !!this.root.querySelector('.myth-cue.ally');
+  }
   // Check at HUD cadence, including while the player is holding a card.
   // The normal lesson dismisses on selection; a rescue must survive it.
   private rescue(arrow: HTMLButtonElement, short: boolean) {
@@ -320,26 +328,36 @@ export class BattleController {
       this.clearReminder();
       return false;
     }
-    if (this.rescued) return !!this.arrowTip;
     if (s.mode !== 'campaign' || s.stage > 2 || this.settled) return false;
+    if (this.arrowTip?.classList.contains('arrow-rescue')) return true;
+    if (this.crisisRescued) return false;
     const repeated = short && s.elapsed - this.lastShort <= 15;
     if (short) this.lastShort = s.elapsed;
-    if (!repeated && !(s.energy < 4 && s.units.some(a =>
-      a.side === 1 && a.hp > 0 && a.z > BANK && a.stealth <= 0))) return false;
 
+    const crisis = s.elapsed >= 35 && !this.arrowTip && s.elapsed >= this.lastArrowTipAt + 15 &&
+      (s.overtime || s.crowns[1] > 0 ||
+        s.towers.some(t => t.side === 0 && t.hp > 0 && t.hp < t.maxHp * 0.45));
+    if (!crisis && (this.rescued || (!repeated && !(s.energy < 4 && s.units.some(a =>
+      a.side === 1 && a.hp > 0 && a.z > BANK && a.stealth <= 0))))) return false;
+    // Re-evaluate pending conditions on the next HUD tick without consuming either reminder.
+    if (!repeated && this.mythicInFocus()) return false;
     this.clearArrowTip();
     this.clearReminder();
-    this.rescued = this.reminderShown = true;
+    if (crisis) this.crisisRescued = true;
+    else this.rescued = true;
+    this.reminderShown = true;
+    this.lastArrowTipAt = s.elapsed;
     const tip = document.createElement('button');
     tip.type = 'button';
     tip.dataset.action = 'arrow';
     tip.className = 'arrow-lesson arrow-rescue';
-    tip.textContent = '免费召唤四金援军 · 0 圣水 ›';
+    if (crisis) tip.classList.add('arrow-crisis');
+    tip.textContent = crisis ? '⚠️ 塔防告急 · 免费四金援军 0 圣水救场 ›' : '免费召唤四金援军 · 0 圣水 ›';
     this.el('.console').append(tip);
     this.arrowTip = tip;
     arrow.classList.add('learn-arrow');
-    this.counterTimer = window.setTimeout(() => this.clearArrowTip(), 8000);
-    metrics.arrowReminder(repeated ? 'short' : 'bridge', s.elapsed);
+    this.counterTimer = window.setTimeout(() => this.clearArrowTip(), crisis ? 9000 : 8000);
+    metrics.arrowReminder(crisis ? 'crisis' : repeated ? 'short' : 'bridge', s.elapsed);
     return true;
   }
   private arrowLesson(arrow: HTMLButtonElement) {
@@ -367,7 +385,8 @@ export class BattleController {
       this.clearArrowTip();
     if (s.elapsed < this.arrowTipAt || this.arrowTip || this.chosen >= 0 || this.drag ||
         s.store.data.arrowTaught || s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount) return;
-    this.arrowTipAt = s.elapsed;
+    if (s.mode === 'campaign' && s.stage <= 2 && this.mythicInFocus()) return;
+    this.lastArrowTipAt = this.arrowTipAt = s.elapsed;
     s.store.rememberArrowLesson();
     arrow.classList.add('learn-arrow');
     const tip = document.createElement('div');
@@ -394,7 +413,8 @@ export class BattleController {
     if (this.reminderShown || !this.deployedHand || s.mode !== 'campaign' || s.stage > 3 ||
         s.elapsed < 12 || this.arrowTip || this.settled) return;
     const idle = !this.drag && s.energy < 3.5 && s.elapsed - this.lastInput >= 4.5;
-    if (!short && !idle) return;
+    if (!short && (!idle || this.mythicInFocus())) return;
+    this.lastArrowTipAt = s.elapsed;
     this.reminderShown = true;
     arrow.classList.add('arrow-ready');
     this.el('#guide').classList.add('arrow-nudge');

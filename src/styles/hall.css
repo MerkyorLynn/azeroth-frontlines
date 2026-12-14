@@ -16,7 +16,7 @@
 }
 #boot-splash,
 .hall .panorama {
-  background: url('/assets/ui/commanders-wide.webp?v=21') 50% 42% / cover;
+  background: url('/assets/ui/commanders-wide.webp?v=22') 50% 42% / cover;
 }
 .hall .panorama {
   z-index: -3;
@@ -277,7 +277,7 @@
 @media (max-aspect-ratio: 1/1) {
   #boot-splash,
   .hall .panorama {
-    background-image: url('/assets/ui/commanders-tall.webp?v=21');
+    background-image: url('/assets/ui/commanders-tall.webp?v=22');
     background-position: center 46%;
   }
   .wordmark {

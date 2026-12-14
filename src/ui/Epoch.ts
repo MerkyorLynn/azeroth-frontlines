@@ -8,7 +8,7 @@ const legends: Record<number, string> = {
   144: '洛丹伦圣骑王子',
   145: '上古猎魔者',
 };
-const revision = (id: number) => (id === 136 ? '?v=21' : '');
+const revision = (id: number) => (id === 136 ? '?v=22' : '');
 export function art(id: number, origin: boolean, small = false) {
   if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id);
   return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp' + revision(id);

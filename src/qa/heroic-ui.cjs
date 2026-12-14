@@ -186,6 +186,7 @@ console.log('Heroic QA', out);
     });
     await load('alliance');
     assert(inspect);
+    await require('./arrow-crisis.cjs')({page,start,settle,action,shot});
     await start(2,'campaign',{ai:false});
     const boundary=await page.evaluate(()=>{
       const api=window.__AZEROTH_DEBUG__;

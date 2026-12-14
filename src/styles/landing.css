@@ -294,5 +294,6 @@ button.pace-toggle[aria-pressed=true] i::after {margin-left:12px}
   }
   @keyframes horn-pulse { from { opacity:.65;transform:scale(.98) } to { opacity:1;transform:scale(1.045) } }
   .duel .console button.arrow-rescue { animation: rescue-cue 8s ease-in-out both; }
+  .duel .console button.arrow-crisis { animation-duration: 9s; }
   @keyframes rescue-cue { 0%,100% {opacity:0;transform:translateY(4px)} 3%,96% {opacity:1;transform:translateY(0)} }
 }

@@ -252,7 +252,7 @@ export class DeploymentCoach {
     }
     if(!text && s.mode==='campaign' && s.stage===2 && t<5 && chosen<0)
       text=s.factions[0]==='horde'?'城防怕攻城 · 让爆破工兵跟上前排':'城防怕攻城 · 让铁炉破城兵跟上前排';
-    if (rescueActive && this.queued) text='';
+    if (rescueActive && (this.queued || this.first)) text='';
     const denied=chosen>=0 && t<this.zoneUntil;
     if(denied)text=this.zoneHint;
     this.prompt.classList.toggle('blocked-note',denied);
