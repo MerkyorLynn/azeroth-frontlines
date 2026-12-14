@@ -1,3 +1,4 @@
+import { BONDS } from '../data/bonds';
 import { DeploymentCoach } from './DeploymentCoach';
 import { metrics } from '../platform/analytics';
 import { BattleCues } from './BattleCues';
@@ -43,6 +44,8 @@ export class BattleController {
   private arrowTipAt = Infinity;
   private arrowTip?: HTMLElement;
   private deployedHand = false;
+  // Only hint for the two lesson partners occupying the first two slots.
+  private lessonSlot = -1;
   private lastInput = 0;
   private reminderShown = false;
   private reminderTimer?: number;
@@ -58,6 +61,10 @@ export class BattleController {
     guided = false,
   ) {
     this.sim = new CombatSim(store, opts);
+    const { mode, stage, deck } = this.sim;
+    if (mode === 'campaign' && stage >= 5 && stage <= 8 &&
+        BONDS.some(b => b.stage === stage && b.ids.includes(deck[0]) && b.ids.includes(deck[1])))
+      this.lessonSlot = 0;
     root.innerHTML = battleView(this.sim);
     this.host = this.el('#field');
     try {
@@ -264,6 +271,7 @@ export class BattleController {
       this.el('.console').append(banner);
       this.horn = { id: commander, until: this.sim.elapsed + 4.5, banner };
     }
+    this.lessonSlot = this.lessonSlot === 0 && slot === 0 ? 1 : -1;
     this.deployedHand = true;
     this.lastInput = this.sim.elapsed;
     if (!this.rescued && !this.coach.active && !this.sim.store.data.arrowTaught && !this.sim.usedSkyArrowThisMatch)
@@ -470,6 +478,8 @@ export class BattleController {
       }
       if (own.until > s.elapsed) guide = own.scored ? '已渡河' : '过桥支援 ' + BANNER.support;
     }
+    const pair = this.lessonSlot >= 0 && s.elapsed < 24 && !this.coach.active;
+    if (pair) guide = this.lessonSlot === 0 ? '首张放塔后' : '第二张跟同路';
     guide = this.cues.update(guide);
     this.coach.update(this.chosen, !!this.drag?.ghost, rescue);
     const coaching = this.coach.active;
@@ -491,7 +501,7 @@ export class BattleController {
       btn.classList.toggle('horn-ready', s.queue[i] === this.horn?.id);
       btn.classList.toggle(
         'suggested',
-        coaching && this.chosen < 0 && i === suggested && s.energy >= UNITS[s.queue[i]].elixirCost,
+        this.chosen < 0 && (coaching ? i === suggested : pair && i === this.lessonSlot) && s.energy >= UNITS[s.queue[i]].elixirCost,
       );
     });
   }

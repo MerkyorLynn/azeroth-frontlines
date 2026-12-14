@@ -63,7 +63,7 @@ for(const f of ['horde','alliance']){
     const g=new CombatSim(store,{stage});
     const enemy=g.enemy;
     assert.equal(!!enemy.rival,stage>=3);
-    assert.equal(enemy.counter,stage>=5);
+    assert.equal(enemy.counter,stage>=9);
     assert.equal(new Set(g.queues[1]).size,8);
     const nodes=enemy.mask.toString(2).replaceAll('0','').length;
     if(stage<=2){assert.equal(nodes,0);assert.equal(enemy.command,0);}
@@ -200,7 +200,7 @@ for(const faction of ['alliance','horde']){
           assert(red<=(stage<=4?0:1));
           assert(deck.filter(k=>UNITS[k].rarity===4).length<=1);
         } else if(stage<=10) {assert.equal(red,2);assert(rival.warning.includes('双红压阵'));}
-        if(stage>=5){
+        if(stage>=9){
           assert(deck.some(k=>pool.dive.includes(k)),'no answer to backline');
           assert(deck.some(k=>pool.caster.includes(k)),'no answer to heavy');
         }
@@ -232,10 +232,10 @@ for(const faction of ['alliance','horde']){
   console.log(faction,'4096 starting hands, largest bytes',worst);
   const history=[],styles=new Set(),warnings=new Set(),sameStage=new Set();
   for(let i=0;i<512;i++){
-    const preview=campaignIntel(s,8);
-    const g=new CombatSim(s,{stage:8});
+    const preview=campaignIntel(s,11);
+    const g=new CombatSim(s,{stage:11});
     assert.deepEqual(g.enemy.rival,preview);
-    const replay=new CombatSim(s,{stage:8,seed:g.matchVariant});
+    const replay=new CombatSim(s,{stage:11,seed:g.matchVariant});
     assert.deepEqual(replay.enemy,g.enemy);
     assert.deepEqual(replay.queues[1],g.queues[1]);
     const signature=g.queues[1].slice().sort().join();
@@ -247,12 +247,12 @@ for(const faction of ['alliance','horde']){
   }
   assert.equal(new PlayerStore(()=>day,freshStore,true).data.matchVariant,512);
   console.log(faction,'distinct 512 rematches',seen.size,'campaign / arena coverage',campaign.size,ladder.size,'cost',costMin,costMax);
-  console.log('stage 8',styles.size,'formations',warnings.size,'warnings',sameStage.size,'cards');
+  console.log('stage 11',styles.size,'formations',warnings.size,'warnings',sameStage.size,'cards');
   assert(styles.size>=4 && warnings.size>=8);
   assert(seen.size>300);
   assert.equal(campaign.size,51);
   assert.equal(ladder.size,51);
-  assert.equal(fixedStage.size,49);assert(!fixedStage.has(144) && !fixedStage.has(145));
+  assert(fixedStage.size>=12 && fixedStage.size<24);assert(!fixedStage.has(144) && !fixedStage.has(145));
   rosterAudit.push({faction,worst,total:4096*5,distinct:seen.size,stage8:[...fixedStage].sort(),styles:[...styles],warnings:[...warnings],sameStage:[...sameStage].sort(),campaign:[...campaign].sort(),arena:[...ladder].sort(),costMin,costMax,examples:rows.slice(0,8)});
 }
 if(process.env.AF_ROSTER_OUT)writeFileSync(process.env.AF_ROSTER_OUT,JSON.stringify(rosterAudit,null,2));

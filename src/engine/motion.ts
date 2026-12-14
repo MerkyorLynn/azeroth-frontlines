@@ -14,7 +14,7 @@ export const paintingKey = (id: number, origins: readonly number[]) =>
   id < 900 && rarityFor(id) === 5 && origins.includes(id) ? 1000 + id : id;
 export const motionPath = (key: number) => './assets/motion/' + motionVersion(key) + '/' + key;
 export const motionTexture = (key: number, study = false) =>
-  motionPath(key) + (study ? '.study.webp' : '.webp') + (key === 136 ? '?v=25' : '');
+  motionPath(key) + (study ? '.study.webp' : '.webp') + (key === 136 ? '?v=26' : '');
 const TAU = Math.PI * 2;
 const wings: Record<number, number> = {
   119: 0.96,

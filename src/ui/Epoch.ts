@@ -9,7 +9,7 @@ const legends: Record<number, string> = {
   145: '上古猎魔者',
 };
 const revision = (id: number, origin = false, small = false) =>
-  id === 136 && !origin ? '?v=25' : small || id === 136 || id === 144 ? '?v=24' : '';
+  id === 136 && !origin ? '?v=26' : small || id === 136 || id === 144 ? '?v=24' : '';
 export function art(id: number, origin: boolean, small = false) {
   if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id, origin, true);
   return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp' + revision(id, origin);

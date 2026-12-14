@@ -112,7 +112,7 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
     f = s.faction,
     army = s.army;
   const stage = s.introduced ? army.stage : 1;
-  const campaign = stageArena(stage),
+  const campaign = stageArena(stage), intel = campaignIntel(s, stage),
     ranked = ladderArena(army.rating);
   const next = ARENAS[ARENAS.indexOf(ranked) + 1];
   const ad = s.getDailyAdStatus();
@@ -144,12 +144,12 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
       ).join('')}</div>
       <div class="modes rival-modes">
         ${button('launch',
-          rivalMode(factionTitle(f), '第 ' + stage + ' 关 · ' + campaign.name, relic(s.theme.shield), campaignIntel(s, stage)) +
+          rivalMode(factionTitle(f), '第 ' + stage + ' 关 · ' + campaign.name, relic(s.theme.shield), intel) +
           `<span class="march-cta">${stage<=2?'立即出征':'继续远征'} ›</span>`,
           s.stage2Ready ? 'primary stage2-gateway' : 'primary', 'campaign')}
         ${button('launch', rivalMode('天梯竞技', army.rating + ' 杯 · ' + ranked.name, '', arenaRival(s)), 'ranked', 'arena')}
+        ${bondGuide(s, stage, intel)}
         ${bountyLauncher(s)}
-        ${bondGuide(s,stage)}
       </div>
       ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
       <div class="ladder"><span>奖杯之路</span>${bar(next ? (army.rating - ranked.cups) / (next.cups - ranked.cups) : 1)}<small>${next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达冰冠王座'}</small></div>

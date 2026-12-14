@@ -12,8 +12,8 @@ import './styles/landing.css';
 import './styles/legacy.css';
 import './styles/progression.css';
 import './styles/bonds.css';
-import { applyBond, undoBond, bondGuide } from './ui/BondLineup';
-import { bountyBridge, bountyPanel, offerRecovery } from './ui/Rivals';
+import { applyBond, undoBond, bondGuide, allowedBond, bondStage } from './ui/BondLineup';
+import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/Rivals';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import type { GallerySelection, GalleryView } from './ui/Gallery';
@@ -34,7 +34,7 @@ import { memoryStore, PlayerStore, type Placement } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
 import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
-import { chessView, rewardDrops, settlement } from './ui/BattleView';
+import { chessView, rewardDrops, settlement, victoryPromotion } from './ui/BattleView';
 import { button, heading, shell, tabs, type Tab } from './ui/common';
 import { hall, hub, preview } from './ui/Expedition';
 import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
@@ -241,16 +241,37 @@ function promotionCount(r: BattleSettlementReport) {
   const count = store.upgradableInDeck;
   return count >= 2 ? count : 0;
 }
+function recordForgeOffer(r: BattleSettlementReport, available: number) {
+  if (available && !forgeOffered.has(r)) {
+    forgeOffered.add(r);
+    metrics.forgeOffer(available);
+  }
+}
+// A lineup change is not a second settlement. Preserve the player's vote,
+// reward, expanded details and any already-completed promotion receipt.
+function refreshResultBond(panel: HTMLElement, r: BattleSettlementReport) {
+  const overview = panel.closest<HTMLElement>('.outcome-overview')!;
+  if (!forged.has(r)) {
+    const available = promotionCount(r);
+    if (r.victory) {
+      overview.classList.toggle('double-offer', !!r.rapidOffer && available > 0);
+      overview.querySelector('.promotion')?.remove();
+      if (available) panel.insertAdjacentHTML('afterend', victoryPromotion(available));
+    } else {
+      const advice = overview.querySelector('.rival-advice');
+      if (advice) advice.outerHTML = rivalSettlement(r, store, available).html;
+    }
+    recordForgeOffer(r,available);
+  }
+  panel.outerHTML = bondGuide(store,bondStage(r));
+}
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
   const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
   metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
   const available = promotionCount(r);
   modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store) : '', store, available), 'result');
-  if (available && !forgeOffered.has(r)) {
-    forgeOffered.add(r);
-    metrics.forgeOffer(available);
-  }
+  recordForgeOffer(r,available);
   overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
   if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
     const other = r.playerFaction === 'horde' ? '联盟' : '部落';
@@ -664,33 +685,31 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     case 'bond':
     case 'bond-undo': {
+      const panel = btn.closest<HTMLElement>('.bond-guide,.bond-rack');
+      if (!panel || panel.dataset.faction !== store.faction) break;
+      const rack = panel.classList.contains('bond-rack');
       const post = modalType === 'result';
       const report = post ? result() : undefined;
+      const stage = report ? bondStage(report) : store.army.stage;
+      const choose = a === 'bond';
+      if (choose && !/^[0-3]$/.test(value)) break;
       if (post) {
-        if (!overlay.contains(btn) || !report?.victory || report.mode !== 'campaign' ||
-            report.stageNumber < 4 || report.stageNumber > 6 ||
-            (a === 'bond' && n !== report.stageNumber - 4)) break;
-      } else if (!root.contains(btn) || modalType || battle || chess ||
-          (tab !== 'deck' && (tab !== 'battle' || (a === 'bond' && n !== store.army.stage - 5)))) break;
-      if (!(a === 'bond' ? applyBond(store,n) : undoBond(store))) break;
+        if (rack || !overlay.contains(panel) || !report || report.playerFaction !== store.faction ||
+            report.mode !== 'campaign' || !panel.closest('.outcome-overview')) break;
+      } else if (modalType || battle || chess || inHall || !root.contains(panel) ||
+          (rack ? tab !== 'deck' : tab !== 'battle' || !store.introduced)) break;
+      if (!rack && (Number(panel.dataset.stage) !== stage || !allowedBond(stage, choose ? n : undefined))) break;
+      if (!(choose ? applyBond(store,n) : undoBond(store))) break;
       cycleUndo = undefined;
-      if (report) {
-        const box = btn.closest('.bond-guide');
-        if (box) box.outerHTML = bondGuide(store,report.stageNumber+1);
-        const promotion = overlay.querySelector<HTMLElement>('.promotion');
-        if (promotion) {
-          const count = promotionCount(report);
-          promotion.hidden = !count;
-          promotion.style.display = count ? '' : 'none';
-          promotion.querySelector('strong')!.textContent = '✦ 军团可晋升 · '+count+' 张上阵卡可强化';
-        }
-        warmMotion(store.deck,store.data.origins);
-      } else {
-        const scroll = root.querySelector('.bond-options')?.scrollLeft ?? 0;
-        render();
-        root.querySelector('.bond-options')?.scrollTo(scroll,0);
-      }
-      toast(a === 'bond' ? '羁绊编队已上阵 · 核心英雄同场激活' : '已恢复原卡组');
+      if (report) refreshResultBond(panel,report);
+      else render();
+      // The hub already preloads its active deck in render().
+      if (report || rack) warmMotion(store.deck,store.data.origins);
+      const scope = report ? overlay : root;
+      const next = scope.querySelector<HTMLElement>(rack ? '.bond-rack' : '.bond-guide');
+      const action = choose ? '.bond-back' : '.bond-choice:not(:disabled)';
+      next?.querySelector<HTMLButtonElement>(action)?.focus({preventScroll:true});
+      toast(choose ? '羁绊编队已上阵 · 核心英雄同场激活' : '已恢复原卡组');
       break;
     }
     case 'cycle': {
@@ -1063,7 +1082,7 @@ const cover = new Image();
 cover.src =
   data.factionChosen && !inHall
     ? './assets/ui/' + (mapIndex ? ARENAS[mapIndex].id : 'twin-bridges') + '.webp'
-    : './assets/ui/commanders-' + (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tall' : 'wide') + '.webp?v=25';
+    : './assets/ui/commanders-' + (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tall' : 'wide') + '.webp?v=26';
 Promise.race([cover.decode().catch(() => {}), new Promise((done) => setTimeout(done, 2600))]).then(() => {
   reportBootProgress(100, '准备就绪');
   dismissBootSplash();

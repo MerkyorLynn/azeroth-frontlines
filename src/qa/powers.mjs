@@ -327,7 +327,7 @@ for (const faction of ['horde', 'alliance']) {
  assert.equal(bait.spent[1],2);
  for (const stage of [1,2,3,4,5,6,7,9,20]) {
   const g=game(faction,{ mode:'campaign',stage });
-  assert.equal(g.advanced,stage>=3);assert.equal(g.enemy.counter,stage>=5);
+  assert.equal(g.advanced,stage>=3);assert.equal(g.enemy.counter,stage>=9);
  }
  assert(!game(faction,{mode:'practice',stage:35}).advanced);
  const profile = new PlayerStore(undefined,memoryStore(),true);

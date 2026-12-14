@@ -134,7 +134,7 @@ for (const faction of ['horde', 'alliance'])
           }
           const g = new CombatSim(s, { mode, stage, seed, ...(mode === 'boss_raid' ? { bossId } : {}) });
           assert.equal(g.bossId, bossId);
-          assert(g.advanced && g.enemy.counter);
+          assert(g.advanced);assert.equal(g.enemy.counter,mode==='boss_raid'||stage>=9);
           const deploy = g.deploy.bind(g);
           let receipts = 0,
             first = false,

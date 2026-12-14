@@ -131,8 +131,8 @@ const attacks: Record<Archetype, WarcraftAttackType> = {
 export const UNITS: Record<number, UnitDefinition> = {};
 for (const [id, name, sheet, row, race, roleClass, archetype, armorType, elixirCost, rarity] of definitions) {
   // Price changes must not reduce the original combat budget.
-  const discount = [245,238,242,243,237,134,135,143,140].includes(id);
-  const strengthen = discount || [133,127,240,142].includes(id);
+  const discount = [245,238,242,243,237,134,135,143,140,234,233,138,148,128].includes(id);
+  const strengthen = discount || [133,127,240,142,235].includes(id);
   const squad = [101, 105, 201, 205].includes(id);
   const tank = roleClass === 'tank',
     mage = archetype === 'magic',

@@ -37,7 +37,7 @@ export const DOCTRINES = [
   {name:'洛丹伦圣光卫',warning:'护盾前锋 · 持续治疗',tip:'治疗者过桥后从侧翼切入。优先打断治疗，再处理护盾。',
     horde:[142,117,111,104,135,101,115,110],alliance:[240,217,214,206,243,201,210,215],open:1,delay:2.5,interval:1.8},
   {name:'邪能疾袭队',warning:'低费轮转 · 两路突袭',tip:'保留两费小队守空路。主力解决第一波后跟上后排反推。',
-    horde:[138,110,114,104,107,122,108,103],alliance:[245,215,203,206,222,247,207,217],open:1,delay:1,interval:.93},
+    horde:[138,110,114,104,107,122,108,113],alliance:[245,215,203,206,222,247,207,217],open:1,delay:1,interval:.93},
   {name:'冰冠双神军',warning:'双红压阵 · 冰霜控场',tip:'两路错峰推进，不要把后排挤在一起。冰霜领域出现后，从另一座桥进攻。',
     horde:[144,104,136,108,101,114,110,122],alliance:[144,206,244,207,201,203,215,247],open:0,delay:4.6,interval:2.35},
   {name:'蛮锤风暴团',warning:'空中绕阵 · 远程掩护',tip:'让重甲吸引飞兵，在副塔射程内布置两名对空单位，分开站位。',
@@ -74,10 +74,39 @@ function threats(s:PlayerStore) {
     armor: units.some(u=>u.id===144 || (u.armorType==='heavy' && u.elixirCost>=4)),
   };
 }
-function campaignTheme(s:PlayerStore,stage:number): Rival|undefined {
+// Each lesson has a fixed threat, independent of what the player equips.
+// Each slot draws only from its own support role. The exam uses the open draft.
+const lessons: readonly Omit<Rival,'leader'>[] = [
+  {id:2,name:'首领试锋团',warning:'首领压场 · 持续消耗',tip:'保留前排护住后排，让治疗或吸血撑过首领的第一轮技能。'},
+  {id:1,name:'黑石铁壁军',warning:'沉底重甲 · 攻城慢推',tip:'先用魔法破重甲，再包抄攻城器。让后排在塔下接战。'},
+  {id:3,name:'暗影疾袭队',warning:'双路冲锋 · 潜行切后',tip:'两路分开设防。等刺客现身，贴着后排补上护卫。'},
+  {id:5,name:'蛮锤风暴团',warning:'双空绕阵 · 远程攻城',tip:'后排分开对空，重甲从同路掩护推进，拔掉远程攻城器。'},
+];
+
+function lessonDeck(stage:number, f:FactionId, boss:number|undefined, rand:(n:number)=>number) {
+  const h=f==='horde', red=h?136:244;
+  // The first two cards show the advertised formation. Reserve slot 2 for the boss.
+  const slots: number[][] = stage===5
+    ? h ? [[117,123,113],[104,105],[red],[111,118],[101,103],[115,108],[110,106],[114,109]]
+        : [[217,218,216],[206,222],[red],[213,214],[201,204],[210,207],[215,211],[203]]
+    : stage===6
+    ? h ? [[127,130,137],[150],[red],[117,123,116],[103,101],[104,105],[108,115,112],[106,113,125]]
+        : [[225,231,241],[246],[red],[217,218],[204,201],[206,222],[207,210,208],[216,205,209]]
+    : stage===7
+    ? h ? [[110],[102],[red],[114],[103,117,125],[105,108,107],[128,141,133],[150]]
+        : [[215],[202],[red],[203],[201,205],[206,222,207],[249,236,226],[246]]
+    : h ? [[122],[150],[red],[149,119,129],[103,113,117],[104,105],[108,115,107],[101,112,110]]
+        : [[247],[246],[red],[220,212,224],[204,216,217],[206,222],[207,210,209],[201,205,215]];
+  if(boss)slots[2]=[boss];
+  const cards=slots.map(pool=>pool[rand(pool.length)]);
+  return [...cards.slice(0,4),...shuffle(cards.slice(4),rand)];
+}
+
+function campaignTheme(s:PlayerStore,stage:number,teaching:boolean): Rival|undefined {
   if(stage<3)return;
   const foe=opposite(s.faction);
   if(stage===3 || stage===4)return describe(1,foe);
+  if(teaching && stage>=5 && stage<=8)return {...lessons[stage-5],leader:foe==='horde'?136:244};
   const {caster,armor}=threats(s);
   const rival=describe(caster?0:armor?7:[1,3,5,6,2][stage%5],foe);
   if(caster&&armor) {
@@ -125,8 +154,6 @@ function mirror(s:PlayerStore, base:number, cmdBase:number, margin:number, lead:
 // elite reserves. Include the scheduled boss in each roster to avoid a ninth
 // card displacing a counter or giving a master a third mythic by accident.
 function mixedCounter(stage:number, horde:boolean) {
-  if(stage<=6)return horde?[136,103,102,108,112,133,104,117]:[217,236,244,206,237,207,201,204];
-  if(stage<=8)return horde?[136,103,102,108,150,114,122,129]:[219,201,244,246,202,235,203,204];
   if(stage===9)return horde?[136,144,102,108,150,114,122,129]:[219,201,244,246,202,235,203,144];
   if(stage<=12)return horde?[129,122,136,119,145,108,110,115]:[217,236,245,237,228,244,144,226];
   return horde?[116,141,144,132,136,139,128,101]:[217,236,243,237,228,244,144,226];
@@ -150,16 +177,16 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
     return {rival,deck,level:clampLevel(level),...talents,counter:!!daily || band>=3};
   }
   const campaign=mode==='campaign'||mode==='boss_raid';
-  const rival=campaign?campaignTheme(s,mode==='boss_raid'?Math.max(stage,5):stage):undefined;
+  const rival=campaign?campaignTheme(s,mode==='boss_raid'?Math.max(stage,5):stage,mode==='campaign'):undefined;
   if(!rival) return {deck:[...GOLDEN_DECK[foe]], level:campaign?1:fromLegacy(1+Math.floor((stage-1)/2)),mask:0,command:0,counter:false};
-  const counter=stage>=5||mode==='boss_raid', master=stage>=13;
-  const {caster,armor}=threats(s);
+  const counter=stage>=9||mode==='boss_raid', master=stage>=13;
+  const {caster,armor}=counter?threats(s):{caster:false,armor:false};
   const h=foe==='horde';
   const chapter=mode==='campaign' && stage<=10;
-  const curve=chapter?[1.3,1.6,1.9,2.2,2.6,3,3.5,4][stage-3]
+  const curve=chapter?[1.3,1.6,1.9,3,3,3,4,4][stage-3]
     :stage<=10?3+Math.min(2,(stage-5)*.58):stage<13?5+(stage-10)/3:6+(stage-13)*.4;
   const level=clampLevel(chapter && stage<=8
-    ? Math.round(Math.min(mean+.4,Math.max(curve,mean-.5)))
+    ? Math.round(Math.min(mean+(stage===8?2:stage>=6?1:.4),Math.max(curve,mean-.5)))
     : Math.max(curve,mean-(master?0:.5)));
   const nodes=chapter?[1,2,2,2,3,4,5,6][stage-3]:
     master?Math.min(12,8+Math.floor((stage-13)/4)):Math.min(9,5+Math.floor(Math.max(0,stage-5)*.63));
@@ -251,7 +278,7 @@ function tutorialDeck(side:FactionId,rand:(n:number)=>number) {
 }
 // Share the same tactical variant between drafting and the on-field AI.
 export function siegeColumn(stage:number, seed:number) {
-  return stage>=5 && stage<=9 && seed%5 < [2,3,1,2,2][stage-5];
+  return stage===9 && seed%5 < 4;
 }
 type Selection={seed:number;boss?:number;f:FactionId;stage:number;mode:string;caster:boolean;armor:boolean;daily?:number;twins:boolean};
 function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
@@ -265,9 +292,12 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   const required=(pool:number[],d:number[])=>d.some(k=>pool.includes(k));
   const god=f==='horde'?136:244;
   const master=campaign&&stage>=13;
-  const single=campaign && stage>=5 && stage<=8;
+  if(campaign && stage>=5 && stage<=8) {
+    const deck=lessonDeck(stage,f,boss,rand);
+    if(!healthy(deck))throw new Error('Invalid lesson '+stage+' '+deck);
+    return {...plan,deck,rival:{...plan.rival!,leader:boss??god}};
+  }
   const dual=campaign && (stage===9 || stage===10);
-  if(single && !pinned.some(k=>UNITS[k].rarity===5))pinned.push(god);
   if(dual && !pinned.includes(god))pinned.push(god);
   // Arena identity comes from the lead role, never from the original array index.
   const schoolId=mode==='arena'?plan.rival?.id:undefined;
@@ -286,17 +316,11 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   };
   // Before the skill line opens, use a siege pair to break the defensive
   // line. Echo troops can instead sustain a two-body rotation.
-  const joint=campaign && stage>=5 && stage<=12 && opts.armor && opts.caster;
-  const echo=!!(plan.mask & (1<<11)), basic=!(plan.mask & (1<<2));
-  // Teach one siege lane before introducing the pincer. Never guarantee two siege troops.
+  const joint=campaign && stage>=9 && stage<=12 && opts.armor && opts.caster;
+  const echo=!!(plan.mask & (1<<11));
   const siegeWave=joint && !echo && siegeColumn(stage,seed);
-  const pressure=stage===5?2:stage===6?4:5;
-  const priority=!joint?[]:stage<=6 && siegeWave ? (f==='horde'?[114,150]:[203,246]):stage<=6 && seed%6<pressure
-    ? (f==='horde'?[114,110]:[203,215]):echo
-    ? (f==='horde' && stage>=7?[105]:[])
-    : f==='alliance'
-      ? (siegeWave || (basic && stage<=6)?[203,246]:stage<=6?[201]:[])
-      : siegeWave?(stage>=9?[150,144]:[150,103]):basic && stage<=6?[114]:[];
+  const priority=!joint ? [] : echo ? (f==='horde'?[105]:[])
+    : siegeWave ? (f==='horde'?[150,144]:[203,246]) : [];
   const match=(d:number[])=>{
     if(!healthy(d))return false;
     const reds=d.filter(k=>UNITS[k].rarity===5).length;
@@ -388,9 +412,9 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     .filter(f=>f.slot>=0).sort((a,b)=>a.slot-b.slot);
   const head=present.find(f=>f.id===schoolId)??present.find(f=>f.id!==3)??present[0];
   const next=present.find(f=>f!==head && f.id!==3)??present.find(f=>f!==head)!;
-  const focus=campaign && stage>=5 && stage<13;
+  const focus=campaign && stage>=9 && stage<13;
   const label=DOCTRINES[head.id];
-  const name=focus?(head.id===7?'破甲法师团':label.name):rival.name;
+  const name=dual?(stage===9?'双红毕业前哨':'双红毕业终考'):focus?(head.id===7?'破甲法师团':label.name):rival.name;
   const tip=focus && [2,5,6].includes(head.id)?label.tip:rival.tip;
   return {...plan,deck:start,rival:{...rival,leader,name,tip,warning:(dual?'双红压阵':head.label)+' · '+(dual?head.label:next.label)}};
 }
@@ -398,9 +422,9 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
 export function opponent(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:number,daily?:ReturnType<typeof dailyBounty>,seed?:number,customBoss?:number): ArmyPlan & {variant:number} {
   const plan=strategy(s,mode,stage,foe,tier,daily);
   const boss=mode==='boss_raid' || (mode==='campaign' && stage%5===0)
-    ? customBoss ?? RAID_BOSSES[s.faction][Math.max(0,Math.floor(stage/5)-1)%6] : undefined;
+    ? (mode==='boss_raid'?customBoss:undefined) ?? RAID_BOSSES[s.faction][Math.max(0,Math.floor(stage/5)-1)%6] : undefined;
   const key=(seed??s.data.matchVariant)>>>0;
-  const selection={boss,f:foe,mode,stage,...threats(s),daily:daily?.rival.leader,twins:daily?.rule.id==='bridges'};
+  const selection={boss,f:foe,mode,stage,...(plan.counter?threats(s):{caster:false,armor:false}),daily:daily?.rival.leader,twins:daily?.rule.id==='bridges'};
   for(let n=0;;n++){
     const variant=(key+Math.imul(n,0x7f4a7c15))>>>0;
     const drawn=compose(plan,{...selection,seed:variant});

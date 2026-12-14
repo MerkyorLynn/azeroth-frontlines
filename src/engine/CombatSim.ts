@@ -302,7 +302,7 @@ export class CombatSim {
     this.rapid = !!opts.rapid && store.unlockAll && this.mode === 'campaign' && !this.boss;
     if (this.rapid) this.elixir.fill(6.5);
     this.bossId =
-      opts.bossId && (UNITS[opts.bossId]?.faction === foe || UNITS[opts.bossId]?.isNeutral)
+      this.mode==='boss_raid' && opts.bossId && (UNITS[opts.bossId]?.faction === foe || UNITS[opts.bossId]?.isNeutral)
         ? opts.bossId
         : RAID_BOSSES[f][Math.max(0, Math.floor(this.stage / 5) - 1) % 6];
     const plan=opponent(store,this.mode,this.stage,foe,tier,daily,opts.seed,this.bossId);
@@ -316,7 +316,8 @@ export class CombatSim {
     this.queues = [this.deck.slice(), this.enemy.deck.slice()];
     if(this.mode==='campaign' && this.stage<=2) this.nextAI=4.5;
     if(daily || this.mode==='arena') this.nextAI=DOCTRINES[this.enemy.rival!.id].delay;
-    if(this.mode==='campaign' && this.stage>=5 && this.stage<=6) this.nextAI=2.6;
+    if(this.mode==='campaign' && this.stage===5) this.nextAI=1;
+    if(this.mode==='campaign' && this.stage===6) this.nextAI=2.6;
     this.command = store.army.command;
     this.title = this.bounty ? TIERS[tier].name+' · '+this.bounty.rule.name :
       this.mode==='arena' ? '天梯 · '+this.enemy.rival!.name :
@@ -606,7 +607,7 @@ export class CombatSim {
     }
     if (side === 1 && this.mode === 'campaign' && this.stage === 5 && this.bossSpawnAt !== undefined) {
       // Once the first boss joins, let players answer each paid wave.
-      this.chapterRecovery = this.elapsed + 9.5;
+      this.chapterRecovery = this.elapsed + 4.0;
     }
     return true;
   }
@@ -720,15 +721,11 @@ export class CombatSim {
     const rival = this.enemy.rival;
     if (!rival) return false;
     const style=DOCTRINES[rival.id], own=this.elixir[1], q=this.queues[1];
-    const introductory = this.mode==='campaign' && this.stage>=5 && this.stage<=8;
+    if(this.mode==='campaign' && !this.enemy.counter)return false;
     const play=(slot:number,x:number,z:number,kind:keyof CombatSim['tactics'])=>{
-      // All weak-lane attacks, including reactions to a visible arrow, share one cooldown.
-      const flank = introductory && (kind==='flank' || (kind==='rush' && z>-2.2));
-      if (flank && this.elapsed<this.nextFlank) return false;
       if(slot<0 || !this.deploy(slot,clamp(x,-7,7),clamp(z,-11.4,-1.85),1))return false;
       this.tactics[kind]++;
-      if(flank)this.nextFlank=this.elapsed+11;
-      this.nextAI=this.elapsed+(introductory?Math.max(1.35,style.interval):style.interval);
+      this.nextAI=this.elapsed+style.interval;
       return true;
     };
     const hand=q.slice(0,4).map(id=>UNITS[id]);
@@ -748,7 +745,7 @@ export class CombatSim {
     }
     if(!this.enemy.counter)return false;
     // Punish a massed push on the open bridge, but never sacrifice a threatened tower.
-    const chapter=this.mode==='campaign' && this.stage>=5 && this.stage<=12;
+    const chapter=this.mode==='campaign' && this.stage>=9 && this.stage<=12;
     const siege=chapter && siegeColumn(this.stage,this.matchVariant);
     const echo=lit(this.enemy.mask,11), horde=this.factions[1]==='horde';
     // A siege crew without attack-speed training cannot race four guards.
@@ -790,7 +787,7 @@ export class CombatSim {
       const screen=this.units.some(t=>t.side && t.hp>0 && t.x*lane>0 && t.z > -7);
       if(!screen && own>=4 && play(pick(u=>u.elixirCost<=2 && !u.buildingOnly),lane,-3.1,'screen'))return true;
       if((screen||stacked.z>1) && play(pick(u=>u.buildingOnly||u.chargeTrait||u.assassinDash||u.isFlying),-lane,-2,'flank')){
-        if(!introductory)this.nextFlank=this.elapsed+(pincer?6:9);
+        this.nextFlank=this.elapsed+(pincer?6:9);
         return true;
       }
     }
@@ -821,7 +818,54 @@ export class CombatSim {
     }
     return false;
   }
+  // Teach the formation in the first paid wave. Never inspect the player's
+  // bench, spend on credit or reorder either hand. After this, defend normally.
+  private lessonWave() {
+    if (this.mode !== 'campaign' || this.stage < 5 || this.stage > 8) return false;
+    const order=this.lessonStep;
+    if(order>=(this.stage===7?3:2))return false;
+    const slot=order===2 ? 3 : order, id=this.queues[1][slot];
+    if(this.elixir[1]<UNITS[id].elixirCost)return true;
+    const lane=this.stage===7 && order===1 ? -this.pushLane : this.pushLane;
+    const depth=this.stage===5 ? (order ? 4.3 : 3.5)
+      : this.stage===6 ? (order ? 3 : 10.5) : this.stage===7 ? 2.2 : order ? 3.45 : 3.5;
+    if(!this.deploy(slot,lane,-depth,1))return false;
+    this.lessonStep++;
+    this.nextAI=this.elapsed+1.6;
+    return true;
+  }
+  private lessonStep=0;
   private tacticalPlay(threats: Actor[]) {
+    if (this.lessonWave())return true;
+    if (this.mode==='campaign' && this.stage===6 && !threats.some(a=>a.z<-4)) {
+      // Keep the second tank between the artillery and the advancing heroes.
+      const crew=this.units.find(a=>a.side===1 && a.hp>0 && a.unit?.artillery);
+      const guard=this.units.find(a=>a.side===1 && a.hp>0 && a.unit?.roleClass==='tank' && a.z>-5);
+      const slot=this.queues[1].slice(0,4).findIndex(id=>crew && !guard
+        ? UNITS[id].roleClass==='tank' : guard ? UNITS[id].artillery : false);
+      if(slot>=0 && this.deploy(slot,laneAt((crew ?? guard)!.x),crew?-1.95:-3.2,1)){
+        this.nextAI=this.elapsed+1.6;
+        return true;
+      }
+    }
+    if (this.mode==='campaign' && this.stage===7) {
+      const line=this.queues[1].slice(0,4).map(id=>UNITS[id]);
+      const raider=line.findIndex(u=>u.buildingOnly || u.chargeTrait || u.assassinDash || u.spawnCount>1);
+      const cover=line.findIndex(u=>u.rarity===5 || u.canTargetAir);
+      const left=this.units.find(t=>t.side===1 && t.hp>0 && t.z>=-4);
+      if(left && cover>=0 && this.deploy(cover,laneAt(left.x),-3.85,1)) {
+        this.nextAI=this.elapsed+1.5;
+        return true;
+      }
+      if(raider>=0 && !threats.some(t=>t.z< -6)) {
+        const lane=threats.length ? -laneAt(threats[0].x) : this.pushLane;
+        if(this.deploy(raider,lane,-2.1,1)){
+          this.pushLane=-lane;
+          this.nextAI=this.elapsed+1.7;
+        }
+        return true;
+      }
+    }
     if (!this.advanced) return false;
     const own = this.elixir[1], hand = this.queues[1].slice(0, 4).map((id, slot) => ({ slot, u: UNITS[id] }));
     const usable = hand.filter(({ u }) => u.elixirCost <= own);
@@ -935,7 +979,7 @@ export class CombatSim {
     if (this.mode !== 'campaign' || this.stage >= 20) return true;
     if(this.enemy.mask & (1<<11))return this.elapsed>=18;
     const keep = this.keeps[1];
-    if (keep.hp <= keep.maxHp * (this.stage===10 ? .25 : this.stage===15 ? .45 : .6)) return true;
+    if (keep.hp <= keep.maxHp * (this.stage===10 ? .34 : this.stage===15 ? .45 : .6)) return true;
     return this.stage === 5 ? this.elapsed >= 90 : this.stage === 10 && this.elapsed >= 105;
   }
   private think() {
@@ -963,7 +1007,7 @@ export class CombatSim {
     ) {
       this.fireSkyArrow(1);
       if (this.mode === 'campaign' && this.stage === 5) {
-        this.nextAI = this.elapsed + 12;
+        this.nextAI = this.elapsed + 5;
         return;
       }
     }
@@ -990,7 +1034,7 @@ export class CombatSim {
     const u = UNITS[q[slot]],
       lane = threat ? laneAt(threat.x) : this.pushLane;
     const advance=this.mode==='campaign' && this.stage>=5 && this.stage<=12 &&
-      (this.stage>=11 || this.matchVariant%5 < [2,3,3,3,2,3][this.stage-5]) &&
+      (this.stage>=11 || this.matchVariant%5 < [2,3,3,3,3,3][this.stage-5]) &&
       (this.stage<=9 || this.factions[1]==="horde") && !lit(this.enemy.mask,11) && !threat &&
       (u.buildingOnly || u.chargeTrait || u.assassinDash || u.isFlying);
     const x = threat ? clamp(threat.x + (u.attackRange > 3 ? 0.95 : 0.1), -7, 7)
@@ -1023,19 +1067,22 @@ export class CombatSim {
       if (a.bondActive === active) continue;
       a.bondActive = active;
       a.bondRegen = 0;
-      const hpScale = bond === BONDS[4] ? 1.18 : bond === BONDS[3] && a.bondFull ? 1.14 : 1;
+      const hpScale = bond === BONDS[4] ? 1.18
+        : a.bondFull && bond === BONDS[3] ? 1.14
+        : a.bondFull && bond === BONDS[7] ? 1.12 : 1;
       if (hpScale !== 1) {
         // Keep damage proportional. No free heal on repeated activation.
         const ratio = active ? hpScale : 1 / hpScale;
         a.maxHp *= ratio;
         a.hp *= ratio;
       }
-      if (a.bondFull && bond === BONDS[0]) a.speed *= active ? 1.12 : 1 / 1.12;
+      if (a.bondFull && (bond === BONDS[0] || bond === BONDS[6])) a.speed *= active ? 1.12 : 1 / 1.12;
       if (a.bondFull && bond === BONDS[1]) a.range += active ? .45 : -.45;
       if (active && !a.bondWard) {
         if (bond === BONDS[2]) a.shield += a.maxHp * .15;
         if (bond === BONDS[4]) a.shield += a.maxHp * .08;
         if (bond === BONDS[0]) a.shield *= 1.15;
+        if (bond === BONDS[6] && a.bondFull) a.shield += a.maxHp * .10;
         a.bondWard = true;
       }
     }
@@ -1076,6 +1123,10 @@ export class CombatSim {
       if (strike === 'skill') raw *= 1.15;
       if (a.bondFull && (strike === 'crit' || strike === 'skill')) raw *= 1.18;
     }
+    // Overlapping conditions (e.g. a ranged spell against a flier) count once.
+    if (a.bonded(6) && (b.isFlying || a.unit!.attackRange >= 3)) raw *= 1.16;
+    if (a.bonded(7) && (b.isFlying || strike === 'skill' ||
+        (a.unit!.attackType === 'magic' && a.unit!.attackRange >= 3))) raw *= 1.16;
     if (b.bonded(2) && b.bondFull) raw *= .9;
     if (a.weaken > 0) raw *= 0.64;
     if (b.armorTime > 0) raw *= 0.65;
@@ -1116,6 +1167,7 @@ export class CombatSim {
     }
     if (b.bond) this.refreshBond(b);
     if (a.ledger) a.ledger.kills++;
+    if (b.unit && a.bonded(7) && a.bondFull) this.heal(a, a, .10 * a.maxHp);
     if (a.unit?.id === 130) {
       a.cd = a.skillCD = 0;
       this.heal(a, a, a.maxHp * 0.22);
@@ -1291,7 +1343,7 @@ export class CombatSim {
     a.lungeX = (b.x - a.x) / aimDist;
     a.lungeZ = (b.z - a.z) / aimDist;
     if (Math.abs(b.x - a.x) > 0.08) a.right = b.x > a.x;
-    a.cd = current.interval / (a.bonded(5) ? 1.15 : a.bonded(0) && a.bondFull ? 1.12 : 1);
+    a.cd = current.interval / (a.bonded(5) ? 1.15 : a.bondFull && (a.bonded(0) || a.bonded(6)) ? 1.12 : 1);
     a.strikes++;
     a.run = 0;
     this.onWeapon?.(u, a.x, awake);

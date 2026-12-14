@@ -6,16 +6,18 @@ import assert from 'node:assert/strict';
 const code=(await build({stdin:{contents:`
 export { PlayerStore, memoryStore } from './src/state/PlayerStore';
 export { CombatSim } from './src/engine/CombatSim';
+export { bondPlan } from './src/ui/BondLineup';
 export { cardMask, commandMask } from './src/data/rivals';
 export { UNITS, FIRST_BATTLE_DECK } from './src/data/units'`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'})).outputFiles[0].text;
-const {PlayerStore,memoryStore,CombatSim,cardMask,commandMask,UNITS,FIRST_BATTLE_DECK}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {bondPlan,PlayerStore,memoryStore,CombatSim,cardMask,commandMask,UNITS,FIRST_BATTLE_DECK}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const n=Number(process.env.RUNS||128), offset=Number(process.env.SEED||0), hz=Number(process.env.HZ||30);
-function simulate(seed,faction,stage,trained,arrow) {
+function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   let v=Math.imul(seed+1,2654435761)>>>0;
   const rand=()=>((v=(Math.imul(v,1664525)+1013904223)>>>0)/4294967296);
   const store=new PlayerStore(()=>'2026-12-14',memoryStore(),true);
   store.switchFaction(faction);
   store.army.deck=[...FIRST_BATTLE_DECK[faction]];
+  if(slot>=0) store.army.deck=bondPlan(store,slot);
   const level=1+seed%2;
   for(const k of store.deck)store.army.cards[k].level=level;
   const first=faction==='alliance'?244:136;
@@ -24,10 +26,13 @@ function simulate(seed,faction,stage,trained,arrow) {
   store.save();
   const game=new CombatSim(store,{stage,seed});
   const flares=[];
+  let bonds=0;
+  game.onFx=e=>{if(e.from?.side===0 && e.text?.startsWith('✦ 羁绊'))bonds++};
   const cast=game.fireSkyArrow.bind(game);
   game.fireSkyArrow=(side=0)=>{const ok=cast(side);if(ok&&side===1)flares.push(game.elapsed);return ok};
   const opponent=game.queues[1].slice();
   const lane=rand()<.5?-4.2:4.2;
+  let advance=lane;
   const release=4+rand()*17,arrowTime=arrow?release:Infinity;
   const focus=rand();
   let next=1+rand()*4,moves=0, spent=0;
@@ -51,11 +56,18 @@ function simulate(seed,faction,stage,trained,arrow) {
       }).sort((a,b)=>b.score-a.score);
       const first=priority[0];
       const affordable=priority.find(p=>p.u.elixirCost<=game.energy);
-      const chosen=(moves && first.u.rarity===5 && !guard && (!prefer || prefer.z<2.5) && rand()<.84)?first:affordable;
+      let chosen=(moves && first.u.rarity===5 && !guard && (!prefer || prefer.z<2.5) && rand()<.84)?first:affordable;
+      // The teaching arm plays the two marked partners back-to-front on
+      // one lane. Read only already-visible opponents. From move 3 the
+      // same novice policy is used, including its occasional misplays.
+      const opening=slot>=0 && moves<2;
+      if(opening)chosen=priority.find(p=>p.i===moves);
+      const assault=game.units.find(t=>t.side && t.hp>0 && t.stealth<=0);
+      if(opening && moves===0 && assault && stage<=8)advance=assault.x<0?-4.2:4.2;
       if(chosen){
         const ranged=chosen.u.attackRange>=3;
         const z=guard?Math.max(1.86,core.z-.8):trained && prefer?Math.min(10,prefer.z+(ranged?3:1)):2+rand()*2.5+(ranged?1:0);
-        if(game.deploy(chosen.i,x+.9*(rand()-.5),Math.max(1.88,z)))moves++;
+        if(game.deploy(chosen.i,(opening?advance:x)+.9*(rand()-.5),opening?(moves===0?10.8:(ranged?5.4:2.1)):Math.max(1.88,z)))moves++;
       }
       next+=.65+rand()*1.55;
     }
@@ -66,18 +78,25 @@ function simulate(seed,faction,stage,trained,arrow) {
   assert(stage<9 ? red<=1:red===2);
   assert.equal(flares.length,Number(game.usedArrow[1]));
   if(stage%5===0)assert(game.bossSpawnAt!=null);
-  return {flares,seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
+  return {slot,bonds,flares,seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
     seconds:game.result.durationSec,crowns:game.crowns,boss:game.bossSpawnAt,enemy:game.enemy.level,spent,...game.tactics};
 }
 
+
+// LESSONS=1 adds a matched trial. Every seed, side, arrow choice and
+// progression profile is shared. Exam slots rotate across the four profiles.
 const results=[], summary=[];
+const paired=process.env.LESSONS==='1';
 for(const stage of (process.env.STAGES||'5,6,7,8,9,10').split(',').map(Number)){
-  for(const faction of ['alliance','horde'])for(const arrow of [false,true]){
-    const runs=Array.from({length:n},(_,i)=>simulate(i+offset,faction,stage,false,arrow));
+  for(const faction of ['alliance','horde'])for(const guided of paired?[false,true]:[false])for(const arrow of [false,true]){
+    const runs=Array.from({length:n},(_,i)=>{
+      const slot=!guided?-1:stage<=8?stage-5:(i+Math.floor(i/4))%4;
+      return simulate(i+offset,faction,stage,false,arrow,slot);
+    });
     const wins=runs.filter(r=>r.won).length;
     results.push(...runs);
-    summary.push({stage,faction,arrow,wins,n});
-    console.log(stage,faction,arrow,wins,n);
+    summary.push({stage,faction,arrow,wins,n,guided,activated:runs.filter(r=>r.bonds).length});
+    console.log(stage,faction,guided?'bond':'default',arrow,wins,n);
   }
 }
 if(process.env.OUT)writeFileSync(process.env.OUT,JSON.stringify({n,hz,offset,summary,results}));

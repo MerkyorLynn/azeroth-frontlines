@@ -1,4 +1,4 @@
-import { bondGuide } from './BondLineup';
+import { bondGuide, bondStage } from './BondLineup';
 import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
@@ -74,6 +74,14 @@ export function chessView(c: Chess) {
 export function rewardDrops(r: BattleSettlementReport, store?: PlayerStore) {
   return Object.entries(r.rewards.drops).map(([id, n]) => '<div>'+UNITS[+id].name + ' ×' + n + (store ? shardTrack(store,+id) : '')+'</div>');
 }
+export function victoryPromotion(available: number) {
+  return available ? `<aside class="promotion">
+      <strong>✦ 军团可晋升 · ${available} 张上阵卡可强化</strong>
+      ${button('forge-result','一键强化上阵卡','primary')}
+      ${button('tab','查看卡组','review-deck','deck')}
+    </aside>` : '';
+}
+
 export function settlement(r: BattleSettlementReport, ads: number, lesson = '', store?:PlayerStore, available = 0) {
   const drops = rewardDrops(r, store);
   const intel = rivalSettlement(r, store, r.victory ? 0 : available);
@@ -86,14 +94,10 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
     ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
     ${income(r.rewards)}</div>
+    ${store && store.faction === r.playerFaction ? bondGuide(store,bondStage(r)) : ''}
     ${intel.html}
-    ${store && r.mode === 'campaign' && r.victory ? bondGuide(store,r.stageNumber+1) : ''}
     ${lesson}
-    ${available && r.victory ? `<aside class="promotion">
-      <strong>✦ 军团可晋升 · ${available} 张上阵卡可强化</strong>
-      ${button('forge-result','一键强化上阵卡','primary')}
-      ${button('tab','查看卡组','review-deck','deck')}
-    </aside>` : ''}
+    ${r.victory ? victoryPromotion(available) : ''}
     ${r.rapidOffer ? `<aside class="pace-invite">
       <div><strong>试试疾速战役</strong><small>6.5 费开局 · 2 秒回 1 费</small></div>
       ${button('try-rapid', r.victory ? '疾速打下一关 ›' : '疾速重试 ›', '', r.rapidOffer)}

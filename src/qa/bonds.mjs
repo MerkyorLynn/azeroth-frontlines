@@ -9,7 +9,7 @@ const {CombatSim,PlayerStore,memoryStore,BONDS,skillCooldown,SKILLS,getCounterMu
 let count=0;
 const near=(x,y)=>assert(Math.abs(x-y)<1e-6,`${x} != ${y}`);
 for(const [i,bond] of BONDS.entries())for(const third of [0,...bond.bonus]){
- const f=i<3?'alliance':'horde';
+ const f=bond.faction;
  const s=new PlayerStore(()=>'2026-12-14',memoryStore(),true);
  s.switchFaction(f);
  s.army.deck=[...new Set([...bond.ids,...(third?[third]:[]),...s.deck])].slice(0,8);
@@ -25,8 +25,8 @@ for(const [i,bond] of BONDS.entries())for(const third of [0,...bond.bonus]){
  assert.equal(a.bondFull,!!third);
  assert.deepEqual(titles,['✦ 羁绊 · '+bond.name]);
  near(a.range,start.range+(third&&i===1?.45:0));
- near(a.speed,start.speed*(third&&i===0?1.12:1));
- near(a.maxHp,start.hp*(i===4?1.18:third&&i===3?1.14:1));
+ near(a.speed,start.speed*(third&&(i===0||i===6)?1.12:1));
+ near(a.maxHp,start.hp*(i===4?1.18:third&&i===3?1.14:third&&i===7?1.12:1));
  if(i===4) {game.interrupt(a,1); near(a.stun,.75);near(a.shield,.08*a.maxHp)}
  if(i===2) near(a.shield,.15*a.maxHp)
  const target=game.keeps[1];target.hp=target.maxHp=100000;
@@ -34,13 +34,13 @@ for(const [i,bond] of BONDS.entries())for(const third of [0,...bond.bonus]){
  a.hp-=60;
  game.damage(a,target,100,'','basic');
  const factor=getCounterMultiplier(a.unit.attackType,target.armor);
- near(initial-target.hp,100*factor*[1.15,1.15,1.14,1.16,1,1][i]);
+ near(initial-target.hp,100*factor*[1.15,1.15,1.14,1.16,1,1,1.16,1.16][i]);
  near(a.hp,a.maxHp-60+(i===3?11.6*factor:0));
  a.stealth=b.stealth=0;
  a.skillCD=a.silence=0; a.strikes=10; a.stun=0;
  game.strike(a,target);
  near(a.skillCD,skillCooldown(SKILLS[a.unit.id],a.unit.rarity,a.has(3))*(third?.85:1));
- near(a.cd,a.interval/(i===5?1.15:i===0&&third?1.12:1));
+ near(a.cd,a.interval/(i===5?1.15:(i===0||i===6)&&third?1.12:1));
  b.revived=true; game.damage(target,b,1e6);
  assert(!a.bondActive && !same.bondActive);
  near(a.maxHp,start.hp); near(a.range,start.range); near(a.speed,start.speed);

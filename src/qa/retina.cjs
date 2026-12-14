@@ -40,7 +40,7 @@ const fs = require('node:fs'),
             await image.decode();
             return [image.naturalWidth, image.naturalHeight, new URL(image.src).pathname + new URL(image.src).search];
           }, pseudo);
-        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file + (file === '136-card.webp' ? '?v=25' : '?v=24')]);
+        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file + (file === '136-card.webp' ? '?v=26' : '?v=24')]);
       };
       await page.goto(base + '?hall=1');
       await click('choose-faction', 'horde');
