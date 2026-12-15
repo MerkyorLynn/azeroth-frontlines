@@ -1,3 +1,5 @@
+import { BONDS } from '../data/bonds';
+import { bondPortrait } from './BondArt';
 import { bondRack } from './BondLineup';
 import { CARD_PRICE, SHARD_PRICE, TALENT_PRICE, MAX_LEVEL, shardCost } from '../data/economy';
 import {
@@ -155,6 +157,22 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
         .join('') || '暂无符合条件的卡牌'
     }</div></section>`;
 }
+function bondDetail(id: number) {
+  const bond = BONDS.find(b => b.ids.includes(id) || b.bonus.includes(id));
+  if (!bond) return '';
+  const partners = [...bond.ids, ...bond.bonus].filter(other => other !== id);
+  return `<section class="bond-detail" aria-label="羁绊与原画">
+    <div><strong>✦ 原著羁绊 · ${bond.name}</strong>
+      <div class="bond-partners">${partners.map(other => {
+        const name = UNITS[other].name;
+        return button('guide-pair', `<img src="${bondPortrait(other)}" width="36" height="36" alt="">`,
+          'bond-partner', other, `aria-label="查看搭档${name}" title="${name}"`);
+      }).join('')}</div>
+    </div>
+    ${button('art-open', '✦ 高清动态立绘 ›', 'bond-portrait-open', id)}
+  </section>`;
+}
+
 function eraPicker(id: number, origin: boolean) {
   return `<div class="era-picker" role="group" aria-label="选择英雄纪元">
     ${[false,true].map(on => button('epoch',
@@ -184,7 +202,7 @@ export function detail(s: PlayerStore, id: number) {
        <p class="identity">${u.race} · ${labels[u.archetype].split(' ')[1]} · ${badge(id)}</p>
      </div>
      </div>
-     ${u.rarity === 5 ? eraPicker(id,s.data.origins.includes(id)) : ''}
+     ${u.rarity === 5 ? eraPicker(id,s.data.origins.includes(id)) : bondDetail(id)}
      <section class="signature">
        <h3>${guide.name}<small>冷却 ${guide.cooldown} 秒</small></h3>
        ${button('card-demo', '<i aria-hidden="true"></i> 实战演示', 'demo-launch', id)}

@@ -153,7 +153,6 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
       </div>
       ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
       <div class="ladder"><span>奖杯之路</span>${bar(next ? (army.rating - ranked.cups) / (next.cups - ranked.cups) : 1)}<small>${next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达冰冠王座'}</small></div>
-      ${button('launch', '<span>♞　酒馆休闲博弈</span><b>皇家战棋 ›</b>', 'tavern-game', 'chess')}
     </div>
     <aside class="supplies panel">
       ${heading('每日补给', '<small>零点刷新</small>')}

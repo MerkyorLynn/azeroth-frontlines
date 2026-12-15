@@ -25,6 +25,8 @@ export const AD_LIMIT_MESSAGE = '今日激励已达 10/10，明日零点重置�
 export type Placement = 'arrow' | 'double' | 'training';
 const firstSteps = ['choose', 'red', 'deck', 'ready', 'paused', 'talent', 'done'] as const;
 export type FirstStep = (typeof firstSteps)[number];
+// Retired modes remain readable in old saves but cannot start new battles.
+type StoredReport = Omit<Report, 'mode'> & { mode: Report['mode'] | 'chess'; date: string };
 type Context = { id?: number; report?: Report };
 type Day = {
   date: string;
@@ -146,7 +148,7 @@ function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
     adsWatchedToday: num(s.adsWatchedToday, 10),
     totalAdsWatched: num(s.totalAdsWatched),
     days: (Array.isArray(s.days) ? s.days : []) as Day[],
-    history: (Array.isArray(s.history) ? s.history : []) as (Report & { date: string })[],
+    history: (Array.isArray(s.history) ? s.history.filter((r: unknown) => r && typeof r === 'object') : []) as StoredReport[],
   };
 }
 
@@ -740,7 +742,7 @@ export class PlayerStore {
       case 'double':
         return !ctx.report ||
           d.history[0]?.matchId !== ctx.report.matchId ||
-          !d.history[0].rewards.drops ||
+          !d.history[0].rewards?.drops ||
           d.history[0].rewards.doubled
           ? '本局奖励已结算'
           : '';

@@ -1,4 +1,5 @@
 import { Actor, type CombatSim, type Effect } from '../engine/CombatSim';
+import { bondMedals } from './BondMedals';
 import { SIGILS } from '../engine/Sigils';
 import { UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
@@ -19,6 +20,9 @@ export class BattleCues {
   private preheat = 0;
   private disposed = false;
   private previous = '';
+  private awakened = false;
+  private salute?: HTMLElement;
+  private saluteEnds = 0;
   constructor(
     private sim: CombatSim,
     host: HTMLElement,
@@ -37,6 +41,21 @@ export class BattleCues {
     sim.onFx = (e) => {
       render?.(e);
       if (e.signature) this.cast(e);
+      if (!this.awakened && e.kind === 'hit' && e.text?.startsWith('✦ 羁绊 · ') &&
+          e.from instanceof Actor && e.from.side === 0 && e.from.bond) {
+        const bond = e.from.bond;
+        // Match the pairing that actually went live, including a bonus hero if
+        // present. Reserve units, copies and enemy formations don't get credit.
+        const ids = [...bond.ids, ...bond.bonus].filter(id => sim.units.some(a =>
+          a.side === 0 && a.bond === bond && a.bondActive && a.hp > 0 && a.unit?.id === id));
+        if (ids.length < 2 || this.disposed) return;
+        this.awakened = true;
+        this.saluteEnds = sim.elapsed + 2.2;
+        this.salute = document.createElement('span');
+        this.salute.className = 'bond-salute';
+        this.salute.innerHTML = '<strong>✦ 羁绊觉醒 · ' + bond.name + '</strong>' + bondMedals(ids.slice(0, 3));
+        this.stage.append(this.salute);
+      }
     };
   }
   private painting(id: number) {
@@ -67,6 +86,7 @@ export class BattleCues {
     this.disposed = true;
     cancelAnimationFrame(this.preheat);
     this.images.clear();
+    this.salute = undefined;
     this.stage.replaceChildren();
   }
   private cast(e: Effect) {
@@ -93,6 +113,10 @@ export class BattleCues {
         this.panels[i]?.remove();
         this.panels[i] = null;
       }
+    }
+    if (this.salute && s.elapsed >= this.saluteEnds) {
+      this.salute.remove();
+      this.salute = undefined;
     }
     if (!event) return hint;
     const active = event.active(s.elapsed),

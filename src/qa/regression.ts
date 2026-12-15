@@ -1,7 +1,6 @@
 // Pure fixtures, including in the browser. Never write the live player profile or play ads.
 import { BANNER, CombatSim, other } from '../engine/CombatSim';
 import { BANK, BRIDGE_X, ground, inRiver, screenX, screenZ, displace, PRINCESS_Z, KING_Z } from '../engine/geometry';
-import { initial, perft } from '../engine/Chess';
 import { PlayerStore, memoryStore } from '../state/PlayerStore';
 import { verifyPowerCeiling, tree } from '../data/talents';
 import { ROSTER, UNITS, FIRST_BATTLE_DECK, archetypes } from '../data/units';
@@ -146,7 +145,6 @@ export async function verifyIntegration() {
       ),
     'arena progression',
   );
-  check(perft(initial(), 1, 3) === 8902, 'chess move generation');
   store.switchFaction('horde');
   const match = () => new CombatSim(store, { ai: false });
   const sim = match(),
@@ -337,7 +335,6 @@ export async function verifyIntegration() {
     adCap: reload.day.ads,
     arrows: reload.day.arrowsUsed,
     riverSamples: samples,
-    chessPerft: 8902,
   };
 }
 
@@ -349,7 +346,7 @@ function verifyBanners() {
   for (const sim of [
     new CombatSim(full, { mode: 'practice', banners: true }),
     new CombatSim(demo, { mode: 'practice', banners: false }),
-    ...(['campaign', 'arena', 'boss_raid', 'chess'] as const).map(
+    ...(['campaign', 'arena', 'boss_raid', 'bounty'] as const).map(
       (mode) => new CombatSim(demo, { mode, banners: true }),
     ),
   ]) {

@@ -88,7 +88,7 @@ export function bountyPanel(s: PlayerStore): string {
 }
 
 export function offerRecovery(r?: BattleSettlementReport) {
-  return !!r && !r.victory && r.reason !== '平局' && r.mode !== 'chess';
+  return !!r && !r.victory && r.reason !== '平局';
 }
 
 // Use the same checks on render and click, including when the daily rule rolls over.

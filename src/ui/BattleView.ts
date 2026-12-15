@@ -3,8 +3,7 @@ import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
 import { BANNER, type CombatSim } from '../engine/CombatSim';
-import { pieces, type Chess } from '../engine/Chess';
-import { bar, button, disabled, formatTime, heading, portrait, relic } from './common';
+import { bar, button, disabled, formatTime, portrait, relic } from './common';
 import { ARENAS } from '../data/arenas';
 import { rivalSettlement } from './Rivals';
 import { skyline } from './Expedition';
@@ -44,32 +43,6 @@ export function controls(s: CombatSim) {
     .join(
       '',
     )}<div class="upcoming"><small>下张</small>${portrait(next)}<small>${UNITS[next].elixirCost} 费</small></div></div>`;
-}
-export function chessView(c: Chess) {
-  const state = c.promotion ? '选择升变棋子' : c.side > 0 ? (c.check ? '被将军 · 请应将' : '我方回合') : '对方思考中';
-  return `<main class="chess"><div class="split">${heading('皇家战棋')}${button('exit', '认输')}</div>
-    <div class="board">${c.pos.board
-      .map((v, i) => {
-        const type = Math.abs(v),
-          id = c.decks[v < 0 ? 1 : 0][type - 1];
-        const cls = [
-          (i + Math.floor(i / 8)) % 2 ? 'dark' : 'light',
-          v < 0 ? 'enemy' : 'friendly',
-          i === c.selected ? 'picked' : '',
-          c.moves.some((m) => m.from === c.selected && m.to === i) ? 'legal' : '',
-          i === c.last?.to || i === c.last?.from ? 'last' : '',
-        ].join(' ');
-        return button(
-          'square',
-          v ? portrait(id, '', true) + '<b>' + pieces[type] + '</b>' : '',
-          cls,
-          i,
-          'aria-label="' + String.fromCharCode(97 + (i % 8)) + (8 - Math.floor(i / 8)) + pieces[type] + '"',
-        );
-      })
-      .join('')}</div>
-    <div class="split"><b>${state}</b><small>第 ${c.ply + 1} 手 · 我方在下</small></div>
-    ${c.promotion ? [5, 4, 3, 2].map((type) => button('promote', pieces[type], '', type)).join('') : ''}</main>`;
 }
 export function rewardDrops(r: BattleSettlementReport, store?: PlayerStore) {
   return Object.entries(r.rewards.drops).map(([id, n]) => '<div>'+UNITS[+id].name + ' ×' + n + (store ? shardTrack(store,+id) : '')+'</div>');

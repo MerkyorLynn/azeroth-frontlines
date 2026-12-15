@@ -1,4 +1,4 @@
-const { probePage } = require('./probe.cjs');
+const { probePage, mountCandidate, fixtureURL } = require('./probe.cjs');
 // Run after build with Playwright on NODE_PATH. No user profile or server required.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -6,9 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 async function trial() {
-  const { preview } = await import('vite');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-trial-'));
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
   console.log('Trial QA', dir);
   let browser, page;
   const state = () => page.evaluate(() => window.__AZEROTH_DEBUG__.getState());
@@ -22,7 +20,7 @@ async function trial() {
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       args: ['--use-gl=angle', '--autoplay-policy=no-user-gesture-required'],
     });
-    page = await probePage(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    page = await probePage(browser, { offline: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     page.setDefaultTimeout(12000);
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {
@@ -77,7 +75,8 @@ async function trial() {
       report.tracks.push(info);
       console.log(info);
     };
-    await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
+    const verifyIsolation = await mountCandidate(page);
+    await page.goto(fixtureURL);
     await page.waitForSelector('.hall');
     await page.keyboard.press('Shift');
     await verify('mm_title');
@@ -204,7 +203,7 @@ async function trial() {
     await verify('mm_noah');
     assert.equal(await page.locator('.tracks .selected').getAttribute('data-value'), '9');
     await shot('jukebox');
-    await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'chess' }));
+    await click('track', 3);
     await verify('mm_march');
     await page.evaluate(() => window.__AZEROTH_DEBUG__.go('battle'));
     await verify('bg_normal');
@@ -219,7 +218,7 @@ async function trial() {
     assert(report.audio.stereo.every((n) => n > 0));
     assert(report.audio.peakVoices <= 24);
     assert.deepEqual(errors, []);
-    const hallUrl = 'http://127.0.0.1:' + server.httpServer.address().port + '/?hall=1';
+    const hallUrl = fixtureURL + '?hall=1';
     await page.goto(hallUrl);
     await page.waitForSelector('.hall');
     assert.equal((await state()).canSwitch, true);
@@ -238,6 +237,8 @@ async function trial() {
     await page.goto(hallUrl);
     await page.waitForSelector('.hall');
     assert.equal((await state()).faction, 'horde');
+    await verifyIsolation();
+    assert.deepEqual(errors, []);
     report.pass = true;
     console.log(report.audio, report.rally, report.graphics.motion);
   } catch (e) {
@@ -253,7 +254,6 @@ async function trial() {
   } finally {
     await fs.writeFile(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
     await browser?.close();
-    await server.close();
   }
 }
 trial().catch((e) => {

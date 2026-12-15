@@ -1,3 +1,4 @@
+import { bondPortrait, isBondHero } from './BondArt';
 import type { PlayerStore } from '../state/PlayerStore';
 
 export const myths = [136, 244, 144, 145];
@@ -13,6 +14,7 @@ const revision = (id: number, origin = false, small = false) =>
   id === 136 && !origin ? '?v=26' :
   small || id === 136 || id === 144 ? '?v=24' : '';
 export function art(id: number, origin: boolean, small = false) {
+  if (isBondHero(id)) return small ? bondPortrait(id) : './assets/ui/portraits/' + id + '.webp?v=29';
   if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id, origin, true);
   return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp' + revision(id, origin);
 }
@@ -32,7 +34,37 @@ export function skinButton(id: number, origin: boolean) {
 }
 // Normalized in the original painting, independent of the viewport crop.
 // Eyes, primary light source, tint. A zero eye disables the eyelid, not the light.
+// Place the shimmer on the plate's light source, leaving facial features unwarped.
+const glow = (x: number, y: number, color: number) => [0, 0, 0, 0, x, y, color];
 export const rig: Record<number, number[]> = {
+  // Stormwind, sentinels, Silver Hand, Sons of Lothar
+  245: glow(.71, .70, 0xffa554),
+  240: glow(.63, .56, 0xffd780),
+  226: glow(.81, .16, 0x8ab8f0),
+  238: glow(.85, .21, 0x72e9b0),
+  242: glow(.87, .23, 0x9cdaff),
+  227: glow(.58, .55, 0xaba5ff),
+  236: glow(.60, .74, 0x54dfbf),
+  243: glow(.62, .39, 0xffcf75),
+  237: glow(.34, .30, 0xffbd53),
+  229: glow(.52, .39, 0xffe29c),
+  235: glow(.77, .46, 0x957aff),
+  234: glow(.14, .21, 0x9b9dff),
+  233: glow(.80, .53, 0xf5c46c),
+  // Blood oath, Silvermoon, Bloodhoof, fel blood
+  134: glow(.80, .46, 0x6acfff),
+  135: glow(.86, .60, 0xff7a3c),
+  143: glow(.81, .24, 0xffb470),
+  125: glow(.83, .36, 0x91d9ff),
+  133: glow(.74, .68, 0xff683f),
+  142: glow(.46, .59, 0xffce63),
+  139: glow(.74, .46, 0xff9358),
+  127: glow(.86, .36, 0x58e4cd),
+  140: glow(.79, .36, 0xffb05a),
+  126: glow(.22, .17, 0xc689ff),
+  138: glow(.85, .51, 0x78fb47),
+  148: glow(.64, .41, 0xa5fb57),
+  128: glow(.82, .62, 0xf39073),
   136: [0.5175, 0.12167, 0.58, 0.12417, 0.793, 0.22, 0xb769fa],
   244: [0.382, 0.181, 0.482, 0.159, 0.956, 0.169, 0x74dcff],
   144: [0.513, 0.199, 0.597, 0.211, 0.656, 0.724, 0x63deff],

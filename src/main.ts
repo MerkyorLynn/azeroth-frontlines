@@ -12,6 +12,8 @@ import './styles/landing.css';
 import './styles/legacy.css';
 import './styles/progression.css';
 import './styles/bonds.css';
+import './styles/bond-art.css';
+import { isBondHero } from './ui/BondArt';
 import { applyBond, undoBond, bondGuide, allowedBond, bondStage } from './ui/BondLineup';
 import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/Rivals';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
@@ -25,16 +27,15 @@ import { ARENAS, arenaKey, findArena, ladderArena, type ArenaId } from './data/a
 import { verifyPowerCeiling, tree } from './data/talents';
 import { UNITS, ROSTER, archetypes, opposite } from './data/units';
 import { CARD_PRICE } from './data/economy';
-import { Chess } from './engine/Chess';
 import { screenX, screenZ, inRiver, clampGroundPositionOutOfRiver } from './engine/geometry';
-import type { BattleOptions } from './engine/CombatSim';
+import { names as battleModes, type BattleOptions } from './engine/CombatSim';
 import { dismissBootSplash, reportBootProgress, triggerTactilePulse } from './platform/minigameAdapter';
 import { playRewarded } from './platform/rewarded';
 import { memoryStore, PlayerStore, type Placement } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
 import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
-import { chessView, rewardDrops, settlement, victoryPromotion } from './ui/BattleView';
+import { rewardDrops, settlement, victoryPromotion } from './ui/BattleView';
 import { button, heading, shell, tabs, type Tab } from './ui/common';
 import { hall, hub, preview } from './ui/Expedition';
 import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
@@ -46,7 +47,10 @@ const store = new PlayerStore(),
   data = store.data;
 const params = new URLSearchParams(location.search);
 let rapid = store.unlockAll && params.get('pace') === 'quick';
-const direct = params.get('autostart') === '1' || params.has('faction') || params.has('motion');
+const playable = (mode: string): mode is BattleMode => Object.prototype.hasOwnProperty.call(battleModes, mode);
+const requestedMode = params.get('mode') ?? 'campaign';
+const autostart = params.get('autostart') === '1' && playable(requestedMode);
+const direct = autostart || params.has('faction') || params.has('motion');
 let inHall = !direct && (data.firstStep === 'choose' || (params.get('hall') === '1' && store.canSwitch));
 const sound = new SymphonicAudioEngine(data.muted, data.factionChosen && !inHall ? 0 : 8);
 sound.onPlayback = (playing) => reflectPlayback(root, playing);
@@ -68,11 +72,9 @@ let swapId = 0,
   heroId = store.deck[0],
   selected = 0;
 let battle: BattleController | undefined,
-  pending: BattleOptions = {},
-  chess: Chess | undefined;
+  pending: BattleOptions = {};
 let messageTimer = 0,
-  modalType = '',
-  chessTimer = 0;
+  modalType = '';
 function toast(text: string) {
   message.textContent = text;
   message.classList.add('show');
@@ -88,7 +90,7 @@ let gallery: GalleryView | undefined;
 let viewed: GallerySelection | undefined;
 let fromDetail = 0;
 async function openGallery(id: number, resume = false) {
-  if (battle || chess || UNITS[id]?.rarity !== 5) return;
+  if (battle || (UNITS[id]?.rarity !== 5 && !isBondHero(id))) return;
   if (!resume) {
     fromDetail = modalType === 'details' ? id : 0;
     viewed = undefined;
@@ -114,6 +116,10 @@ function releaseGallery() {
 let previewFromHall = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
+  if (modalType === 'showcase' && viewed) {
+    void openGallery(viewed.id, true);
+    return;
+  }
   if (modalType === 'showcase' && (previewFromHall || overlay.querySelector('[data-example]'))) closeModal();
   else if (modalType === 'showcase' && overlay.querySelector('.practice-card')) showDetail(selected);
   else if (modalType === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
@@ -144,7 +150,7 @@ function modal(content: string, type = 'normal') {
 }
 const discovered = new Set<string>();
 function mountPageArt() {
-  if (battle || chess || modalType || inHall || !data.factionChosen) return;
+  if (battle || modalType || inHall || !data.factionChosen) return;
   const stage = root.querySelector<HTMLElement>('[data-epoch-stage]');
   const id = Number(stage?.dataset.epochStage);
   if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -198,12 +204,8 @@ function leaveBattle() {
   metrics.leave();
   inHall = false;
   message.classList.remove('show');
-  if (battle || chess) {
-    battle?.destroy();
-    battle = undefined;
-    chess = undefined;
-    clearTimeout(chessTimer);
-  }
+  battle?.destroy();
+  battle = undefined;
   closeModal();
 }
 function go(t: Tab) {
@@ -228,7 +230,7 @@ function switchFaction(f: FactionId) {
   render(true);
   if (gifted) toast(`首日${store.theme.name}王牌【${gifted.name}】已赠予入列！`);
 }
-const result = () => battle?.sim.result ?? chess?.result;
+const result = () => battle?.sim.result;
 // The same settlement can be repainted by the optional double reward.
 const forgeOffered = new WeakSet<BattleSettlementReport>();
 const forged = new WeakSet<BattleSettlementReport>();
@@ -279,19 +281,8 @@ function finish(r: BattleSettlementReport) {
       '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 51 张牌</p>');
   }
 }
-function paintChess() {
-  if (!chess) return;
-  root.innerHTML = chessView(chess);
-  if (chess.result) {
-    sound.settle(chess.result.victory);
-    finish(chess.result);
-  } else if (chess.side === -1)
-    chessTimer = window.setTimeout(() => {
-      chess?.respond();
-      paintChess();
-    }, 380);
-}
 function startBattle(opts: BattleOptions = {}, guided = false, invited = false, fromTalent = false) {
+  if (opts.mode != null && !playable(opts.mode)) return;
   leaveBattle();
   if (opts.faction) switchFaction(opts.faction);
   stopArt();
@@ -306,13 +297,6 @@ function startBattle(opts: BattleOptions = {}, guided = false, invited = false, 
         : 1);
   pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ARENAS[mapIndex].id : undefined) };
   tab = 'battle';
-  if (mode === 'chess') {
-    sound.playTrack(3);
-    chess = new Chess(store);
-    metrics.begin('chess','chess',stage);
-    paintChess();
-    return;
-  }
   battle = new BattleController(root, store, pending, sound, finish, toast, guided);
   const sim=battle.sim;
   if(sim.enemy.rival){
@@ -325,10 +309,13 @@ function startBattle(opts: BattleOptions = {}, guided = false, invited = false, 
   if (invited) pending = { ...pending, rapid }; // One round only. Preserve the player's default.
 }
 function showStage(id: number, fromHall = false) {
-  if (battle || chess || !UNITS[id]) return;
+  if (battle || !UNITS[id]) return;
   // Changing heroes keeps the original return path, even on a fresh deep link.
   if (modalType !== 'showcase') previewFromHall = fromHall;
-  if (modalType !== 'gallery' && modalType !== 'showcase') viewed = undefined;
+  if (modalType !== 'gallery' && modalType !== 'showcase') {
+    viewed = undefined;
+    fromDetail = 0;
+  }
   metrics.preview(id);
   if (!heroes.includes(id)) {
     const preview = new PlayerStore(undefined, memoryStore(), true);
@@ -337,13 +324,12 @@ function showStage(id: number, fromHall = false) {
     stopStudy = playStage(overlay, id, sound, preview.faction, 0, 0, 1, data.origins);
     return;
   }
-  if (modalType !== 'gallery' && modalType !== 'showcase') fromDetail = 0;
   const enlist = previewFromHall && store.unlockAll && data.firstStep === 'choose' && (id === 136 || id === 244);
   modal(mythicStage(id, enlist, data.origins.includes(id)), 'showcase');
   stopStudy = playStage(overlay, id, sound, undefined, 0, 0, 1, data.origins);
 }
 function showStudy(id: number, origins = data.origins) {
-  if (!UNITS[id] || battle || chess) return;
+  if (!UNITS[id] || battle) return;
   modal(rehearsal(id), 'study');
   stopStudy = startRehearsal(overlay, id, sound, origins);
 }
@@ -373,7 +359,7 @@ async function ad(p: Placement, trusted: boolean, id?: number) {
     if (p === 'double' && status.ok) metrics.reward();
     finish(r);
   }
-  if (!battle && !chess) {
+  if (!battle) {
     render();
     if (p === 'training' && id) showDetail(id);
   }
@@ -401,7 +387,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   store.daily();
   switch (a) {
     case 'epoch': {
-      if (battle || chess) break;
+      if (battle) break;
       if (btn.dataset.era && (btn.dataset.era === 'origin') === data.origins.includes(n)) break;
       store.toggleOrigin(n);
       if (inHall) epochStyle(store);
@@ -416,7 +402,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     }
     case 'pace':
-      if (store.unlockAll && !battle && !chess) {
+      if (store.unlockAll && !battle) {
         rapid = !rapid;
         render();
         root.querySelector<HTMLButtonElement>('[data-action="pace"]')?.focus({preventScroll:true});
@@ -474,7 +460,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     case 'preview-sortie':
     case 'guide-sortie': {
-      if (!store.unlockAll || battle || chess || (n !== 136 && n !== 244)) break;
+      if (!store.unlockAll || battle || (n !== 136 && n !== 244)) break;
       if (a === 'preview-sortie') {
         if (!previewFromHall || modalType !== 'showcase' || data.firstStep !== 'choose' ||
             !btn.closest('.showcase-body[data-hero="'+n+'"]')) break;
@@ -525,7 +511,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       root.querySelector<HTMLElement>('.first-upgrade button:not(:disabled)')?.focus({ preventScroll: true });
       break;
     case 'talent-stage2':
-      if (!battle && !chess && tab === 'talents' && store.stage2Ready)
+      if (!battle && tab === 'talents' && store.stage2Ready)
         startBattle({ mode: 'campaign', stage: 2 }, false, false, true);
       break;
     case 'talent-study':
@@ -589,13 +575,13 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     }
     case 'bounties':
-      if (!battle && !chess) {
+      if (!battle) {
         store.refresh();
         modal(bountyPanel(store),'bounties');
       }
       break;
     case 'bounty': {
-      if(modalType!=='bounties'||battle||chess||!Number.isInteger(n)||!TIERS[n])break;
+      if(modalType!=='bounties'||battle||!Number.isInteger(n)||!TIERS[n])break;
       store.refresh();
       const today=dailyBounty(store);
       if (today.date!==shownDay||n>today.stars) {
@@ -696,7 +682,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (post) {
         if (rack || !overlay.contains(panel) || !report || report.playerFaction !== store.faction ||
             report.mode !== 'campaign' || !panel.closest('.outcome-overview')) break;
-      } else if (modalType || battle || chess || inHall || !root.contains(panel) ||
+      } else if (modalType || battle || inHall || !root.contains(panel) ||
           (rack ? tab !== 'deck' : tab !== 'battle' || !store.introduced)) break;
       if (!rack && (Number(panel.dataset.stage) !== stage || !allowedBond(stage, choose ? n : undefined))) break;
       if (!(choose ? applyBond(store,n) : undoBond(store))) break;
@@ -727,7 +713,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       }
       break;
     case 'autoDeck': {
-      if (tab !== 'deck' || battle || chess || modalType || inHall) break;
+      if (tab !== 'deck' || battle || modalType || inHall) break;
       cycleUndo = undefined;
       const plan = store.autoDeck();
       render();
@@ -767,7 +753,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       const report = post ? result() : undefined;
       if (post) {
         if (!report || modalType !== 'result' || !forgeOffered.has(report) || !promotionCount(report)) break;
-      } else if (battle || chess || (all ? tab !== 'deck' : modalType !== 'details' || selected !== n)) break;
+      } else if (battle || (all ? tab !== 'deck' : modalType !== 'details' || selected !== n)) break;
       const changes = store.forge(all ? store.deck : [n], a === 'upgrade');
       if (!changes.length) break;
       if (report) forged.add(report);
@@ -860,22 +846,6 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       } else toast('未能兑换，请检查余额和卡牌状态');
       break;
     }
-    case 'square':
-      if (chess?.side === 1) {
-        chess.pick(n);
-        paintChess();
-      }
-      break;
-    case 'promote':
-      chess?.promote(n);
-      paintChess();
-      break;
-    case 'exit':
-      if (chess) {
-        chess.settle(false);
-        paintChess();
-      } else battle?.action(a, n);
-      break;
     case 'card':
       if (click.detail === 0) battle?.action(a, n);
       break;
@@ -919,7 +889,7 @@ document.addEventListener('keydown', (e) => {
 });
 window.addEventListener('storage', e => {
   if(isMetricsKey(e.key)) return;
-  if (!store.watching && !battle && !chess) {
+  if (!store.watching && !battle) {
     store.refresh();
     if (!store.introduced && data.firstStep !== 'choose') inHall = false;
     closeModal();
@@ -984,9 +954,7 @@ function getState() {
         })),
         result: s.result ?? null,
       }
-    : chess
-      ? { mode: 'chess', board: chess.pos.board, ply: chess.ply, side: chess.side, result: chess.result }
-      : null;
+    : null;
   return structuredClone({
     faction: store.faction,
     playerFaction: store.faction,
@@ -1033,7 +1001,7 @@ const debug = {
   setArena: (id: ArenaId) => {
     mapIndex = ARENAS.indexOf(findArena(id));
     if (battle) return battle.switchMap(id);
-    if (!chess) render();
+    render();
   },
   clampGroundPositionOutOfRiver,
   deploy: (slot: number, x: number, z: number) => battle?.deploy(slot, x, z),
@@ -1042,10 +1010,7 @@ const debug = {
     return ok;
   },
   forceSettleBattle: (win: boolean) => {
-    if (chess) {
-      chess.settle(win, '测试结算');
-      paintChess();
-    } else battle?.settle(win);
+    battle?.settle(win);
     return structuredClone(result());
   },
 };
@@ -1063,19 +1028,19 @@ if (
   (store.canSwitch || data.firstStep === 'choose' || faction === store.faction)
 )
   store.switchFaction(faction);
-else if (params.get('autostart') === '1') store.switchFaction(store.faction);
+else if (autostart) store.switchFaction(store.faction);
 heroId = store.deck[0];
-metrics.init(()=>modalType||(battle?'field':chess?'chess':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
+metrics.init(()=>modalType||(battle?'field':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
  ()=>data.factionChosen?store.faction:'');
 render();
-if (params.get('autostart') === '1')
+if (autostart)
   startBattle({
-    mode: params.get('mode') as BattleMode,
+    mode: requestedMode,
     stage: Number(params.get('stage') || 1),
     arenaId: params.has('arena') ? findArena(params.get('arena')!).id : undefined,
   });
 if (params.has('showcase')) showStage(Number(params.get('showcase')));
-else if (params.has('motion') && !battle && !chess) {
+else if (params.has('motion') && !battle) {
   const key = Number(params.get('motion'));
   if ([1136, 1144, 1145, 1244].includes(key)) showStudy(key - 1000, [key - 1000]);
   else showStudy(key);
@@ -1084,7 +1049,7 @@ let shownDay=store.bountyDate();
 setInterval(() => {
   const next=store.bountyDate(), changed=next!==shownDay;
   shownDay=next;
-  if ((store.daily()||changed) && !battle && !chess){
+  if ((store.daily()||changed) && !battle){
     render();
     if(modalType==='bounties')modal(bountyPanel(store),'bounties');
   }

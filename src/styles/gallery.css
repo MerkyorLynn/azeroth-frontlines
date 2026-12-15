@@ -122,6 +122,24 @@
   content: attr(data-error);
   color: var(--gold);
 }
+.masterwork[aria-busy=true]:not(.immersive) .art-window:has(img)::after {
+  content: '载入原画…';
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  background: #050916c9;
+  color: var(--gold);
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 7px 10px;
+  pointer-events: none;
+  animation: art-wait .1s .24s backwards;
+}
+@keyframes art-wait {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 .art-window:empty:not([data-error])::after {
   content: '✦';
   font-size: 28px;
@@ -159,6 +177,7 @@
 .art-forms {
   display: flex;
   align-items: stretch;
+  gap: 8px;
   padding: 3px;
   border: 1px solid var(--line);
   background: #03081290;
@@ -192,7 +211,7 @@
   align-items: stretch;
   justify-content: center;
   padding: 0 8% 8%;
-  gap: clamp(13px, 4vh, 52px);
+  gap: clamp(12px, 3vh, 40px);
   min-height: 0;
 }
 .art-caption {
@@ -237,7 +256,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 3px;
+  gap: 8px;
 }
 .modal.gallery .art-heroes button.art-turn {
   height: 44px;
@@ -246,7 +265,7 @@
   border-radius: 6px;
 }
 .modal.gallery .art-heroes button.art-medallion {
-  width: 17%;
+  width: min(17%, calc((82% - 40px) / 4));
   aspect-ratio: 1;
   border-radius: 50%;
   border-color: #91774f;
@@ -315,7 +334,7 @@
   color: #31200e;
   box-shadow: inset 0 0 0 2px #64421c66;
 }
-.modal.gallery .art-options .play-hero:hover {
+.modal.gallery .masterwork .art-options .play-hero:enabled:hover {
   color: #241000;
   background: #ffeaad;
 }
@@ -337,7 +356,7 @@
   }
   .masterwork .art-tools {
     padding-inline: 3%;
-    gap: 5px;
+    gap: 8px;
   }
   .modal.gallery .art-motion button {
     padding-inline: 6px;
@@ -386,7 +405,7 @@
   }
   .masterwork .art-tools {
     padding: max(7px, env(safe-area-inset-top)) 4% 7px;
-    gap: clamp(6px, 2.5vw, 18px);
+    gap: clamp(8px, 2.5vw, 18px);
   }
   .masterwork figcaption {
     padding: 8px 0 max(11px, env(safe-area-inset-bottom));
@@ -422,6 +441,159 @@
   }
   .modal.gallery .art-options button {
     font-size: clamp(12px, 3.6vw, 18px);
+  }
+}
+/* Only the current team needs medallions; the arrows browse the entire collection. */
+.art-groups,
+.art-bonds {
+  display: grid;
+  gap: 8px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.modal.gallery :is(.art-groups, .art-bonds) button {
+  height: clamp(32px, 5vh, 50px);
+  font: 600 clamp(12px, 1.1vw, 17px)/1 var(--serif);
+  color: #c7bec0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #171926b0;
+}
+.modal.gallery .art-groups button em {
+  font: 500 .88em Georgia, serif;
+  margin-left: 5px;
+  color: #ecd5a2;
+}
+.modal.gallery .art-groups button[aria-pressed=true] {
+  color: #ffe8ac;
+  border-color: #d9b56b;
+  background: linear-gradient(#674629ad, #332523);
+  box-shadow: inset 0 1px 0 #ffd68c38;
+}
+.modal.gallery .art-bonds button {
+  font-size: clamp(12px, 1.02vw, 16px);
+  height: clamp(28px, 4.3vh, 44px);
+  background: none;
+  border-radius: 0;
+  border-color: transparent transparent var(--line);
+}
+.modal.gallery .art-bonds button[aria-pressed=true] {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--hue) 16%, transparent));
+  border-bottom-color: var(--hue);
+  color: #fff4d7;
+}
+.masterwork[data-bond] .art-options {
+  grid-template-columns: 1fr;
+}
+.masterwork[data-bond] .art-heroes {
+  display: grid;
+  grid-template-columns: 8% repeat(3, minmax(0, 1fr)) 8%;
+}
+.masterwork[data-bond] .art-heroes:has(.art-medallion:nth-child(5)) {
+  grid-template-columns: 8% repeat(4, minmax(0, 1fr)) 8%;
+}
+.modal.gallery .masterwork[data-bond] .art-turn {
+  width: 100%;
+}
+.modal.gallery .masterwork[data-bond] button.art-medallion {
+  width: 100%;
+  max-width: none;
+  flex-direction: column;
+  aspect-ratio: auto;
+  padding: 0;
+  gap: 5px;
+  background: none;
+  box-shadow: none;
+  border: none;
+  border-radius: 4px;
+  font-size: clamp(11px, 1vw, 16px);
+  line-height: 1.2;
+}
+.modal.gallery .masterwork[data-bond] .art-medallion[aria-pressed=true]::after {
+  display: none;
+}
+.masterwork[data-bond] .art-medallion i {
+  aspect-ratio: 1;
+  height: auto;
+  width: min(100%, 8.1vh, 84px);
+  border-radius: 50%;
+  border: 2px solid #a18862;
+  box-shadow: inset 0 0 0 1px #1c1411, 0 4px 7px #0205128f;
+  background-position: center;
+  background-size: cover;
+}
+.masterwork[data-bond] .art-medallion:is([aria-pressed=true], :hover) i {
+  border-color: #ffe7a8;
+  box-shadow: 0 0 0 1px #926c36, 0 0 14px color-mix(in srgb, var(--hue) 56%, transparent);
+}
+.masterwork[data-bond] .art-medallion[aria-pressed=true] span {
+  color: #ffdf95;
+}
+.art-gain {
+  font: clamp(11px, 1.04vw, 16px)/1.55 system-ui;
+  color: #d6d6e6;
+  text-wrap: balance;
+}
+.art-gain b {
+  color: #efd8aa;
+  font-weight: 550;
+}
+@media (orientation: landscape) and (max-height: 780px) {
+  .masterwork figcaption {
+    padding: 0 4% max(6px, env(safe-area-inset-bottom));
+    gap: clamp(8px, 2.3vh, 17px);
+  }
+  .art-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .art-caption strong {
+    font-size: clamp(17px, 4.5vh, 26px);
+    letter-spacing: .025em;
+  }
+  .art-caption small {
+    display: none;
+  }
+  .art-caption span {
+    letter-spacing: 0;
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait), (max-width: 535px) {
+  .masterwork[data-bond] figcaption {
+    gap: clamp(8px, 1.1vh, 14px);
+  }
+  .masterwork[data-bond] .art-medallion i {
+    width: min(90%, 7vh);
+  }
+  .art-caption {
+    flex-wrap: wrap;
+  }
+}
+@media (orientation: landscape) and (max-height: 390px) {
+  .masterwork[data-bond] .art-medallion i {
+    width: min(100%, 11vh);
+  }
+  .modal.gallery .masterwork[data-bond] button.art-medallion {
+    gap: 3px;
+  }
+  .modal.gallery .art-groups button,
+  .modal.gallery .art-bonds button {
+    height: 28px;
+  }
+  .modal.gallery .art-options button {
+    height: 32px;
+  }
+}
+@media (orientation: landscape) and (max-height: 349px) {
+  .masterwork figcaption {
+    gap: 8px;
+  }
+  .art-gain {
+    line-height: 1.38;
   }
 }
 .masterwork.immersive :is(.art-tools, figcaption) {

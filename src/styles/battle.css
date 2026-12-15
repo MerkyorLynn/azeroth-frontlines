@@ -161,66 +161,6 @@
     #1c1026a8 10%
   );
 }
-.chess {
-  width: min(97vw, calc(100dvh - 150px));
-  margin: auto;
-  padding-top: 12px;
-  text-align: center;
-}
-.board {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  aspect-ratio: 1;
-  box-shadow: 0 0 0 3px var(--line);
-  background: var(--art-board, none) center/cover;
-  margin: 15px 0;
-}
-.board button {
-  padding: 0;
-  border-radius: 0;
-  box-shadow: none;
-  border: 0;
-  display: grid;
-  place-items: center;
-}
-.board .portrait {
-  position: absolute;
-  inset: 0;
-}
-.board .light {
-  background: #e7c98ce0;
-}
-.board .dark {
-  background: #422b25d9;
-}
-.board b {
-  background: #164779;
-  font-size: clamp(10px, 2dvh, 18px);
-  border-radius: 50%;
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  border: 1px solid #ffe39b;
-  padding: 0 0.24em;
-}
-.board .enemy b {
-  background: #9b2c1b;
-}
-.board .last {
-  box-shadow: inset 0 0 0 4px #ffda61;
-}
-.board .picked {
-  background: #62afef;
-}
-.board .legal::after {
-  content: '';
-  width: 32%;
-  aspect-ratio: 1;
-  background: #76fdad;
-  border-radius: 50%;
-  box-shadow: 0 0 6px #043b26;
-  z-index: 2;
-}
 /* Keep the buttons outside the scrollport so they never cover the last reward. */
 .modal.result {
   padding: 0;

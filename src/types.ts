@@ -3,7 +3,7 @@ export type RarityTier = 1 | 2 | 3 | 4 | 5;
 export type Archetype = 'melee' | 'ranged' | 'magic' | 'siege' | 'flying';
 export type WarcraftAttackType = 'normal' | 'pierce' | 'magic' | 'siege';
 export type WarcraftArmorType = 'light' | 'medium' | 'heavy' | 'fort';
-export type BattleMode = 'campaign' | 'chess' | 'arena' | 'practice' | 'boss_raid' | 'bounty';
+export type BattleMode = 'campaign' | 'arena' | 'practice' | 'boss_raid' | 'bounty';
 
 export interface Signature {
   name: string;

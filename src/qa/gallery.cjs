@@ -1,14 +1,23 @@
-const { probePage, fixtureBundle, fixtureOrigin } = require('./probe.cjs');
+const { probePage, fixtureBundle, fixtureOrigin, fixtureURL } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path');
 const out = process.env.AF_GALLERY_OUT || fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'af-gallery-'));
-const base = fixtureOrigin + '/azeroth-frontlines/';
+const base = fixtureOrigin + '/';
+const collections = {
+  alliance: [[245, 240, 226], [238, 242, 227, 236], [243, 237, 229], [235, 234, 233]],
+  horde: [[134, 135, 143, 125], [133, 142, 139], [127, 140, 126], [138, 148, 128]],
+};
+const bondIds = Object.values(collections).flat(2);
+assert.equal(new Set(bondIds).size, 26);
+const coverage = [];
 const sizes = [
   [320, 568],
   [390, 844],
   [568, 320],
+  [360, 640],
+  [1280, 800],
   [844, 390],
   [1920, 1080],
 ];
@@ -19,6 +28,7 @@ const errors = [],
   assets = [],
   evidence = [];
 async function run(browser) {
+  fs.mkdirSync(out, { recursive: true });
   console.log('QA', out);
   const p = await probePage(browser, {
     viewport: { width: 390, height: 844 },
@@ -86,8 +96,9 @@ async function run(browser) {
       errors.push('external request');
       return r.abort();
     }
-    const sub = new URL(url).pathname.slice(new URL(base).pathname.length) || 'index.html';
-    if (sub === 'events') {
+    const route = new URL(url).pathname;
+    const sub = route === '/__frontlines_qa' ? 'index.html' : route.slice(1);
+    if (sub === 'azeroth-frontlines/events' && r.request().method() === 'POST') {
       rows.push(...r.request().postDataJSON().rows);
       return r.fulfill({ status: 204 });
     }
@@ -100,7 +111,12 @@ async function run(browser) {
     if (/^assets\/index-.*\.js$/.test(sub))
       return r.fulfill({
         contentType: 'application/javascript',
-        body: fixtureBundle(url, fs.readFileSync(file, 'utf8')),
+        // Only this in-memory fixture has analytics enabled; its endpoint is
+        // fulfilled by our route above, on the same non-routable .invalid origin.
+        body: fixtureBundle(url, fs.readFileSync(file, 'utf8')).replace(
+          /\.pathname\.startsWith\(["']\/azeroth-frontlines\/["']\)/,
+          '.pathname.startsWith("/__frontlines_qa")',
+        ),
       });
     return r.fulfill({ path: file });
   });
@@ -117,7 +133,7 @@ async function run(browser) {
   };
   const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('azeroth.frontlines.v4'))?.origins || []);
   const ready = async (id, form = 'present', mode = 'live2d') => {
-    const source = './assets/' + forms[form] + '/' + id + '.webp' + (Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
+    const source = './assets/' + forms[form] + '/' + id + '.webp' + (bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
     await p.waitForFunction(
       ({ source, mode }) => {
         const f = document.querySelector('.masterwork'),
@@ -125,7 +141,7 @@ async function run(browser) {
           img = f?.querySelector('img');
         return (
           f?.dataset.motion === mode &&
-          !f.hasAttribute('aria-busy') &&
+          !f.hasAttribute('aria-busy') && !f.querySelector('[data-error]') &&
           img?.naturalWidth > 600 &&
           img.dataset.source === source &&
           (mode === 'static' ? !c : c?.dataset.source === source && f.classList.contains('painted-ready'))
@@ -184,7 +200,8 @@ async function run(browser) {
         !document.querySelector('.epoch-canvas') && audit.created === audit.closed && audit.lost === audit.contexts,
     );
   try {
-    await p.goto(base + '?hall=1');
+    await p.goto(fixtureURL + '?hall=1');
+    assert.equal(p.url().split('?')[0], fixtureURL);
     await p.waitForSelector('.hall .art-link');
     await p.waitForTimeout(950);
     const origins = await save();
@@ -195,6 +212,8 @@ async function run(browser) {
       assert((await p.locator('.hall .art-link').boundingBox()).height <= 32);
     }
     assert(!assets.some((k) => /Gallery-|ArtRenderer-|ui\/(portraits|ultimates)\/|epochs\//.test(k)));
+    assert(!assets.some(k => k.endsWith('/chessboard.jpg')));
+    assert.deepEqual(assets.filter(k => /^assets\/ui\/retina\/\d+\.webp$/.test(k) && bondIds.includes(Number(path.basename(k, '.webp')))), []);
     const first = Number(await p.locator('.hall .art-link').getAttribute('data-value'));
     await tap('art-open');
     await ready(first);
@@ -257,6 +276,11 @@ async function run(browser) {
         await tap('art-motion', 'live2d');
         await ready(id, f);
         assert.deepEqual(await save(), origins);
+        await tap('art-immerse');
+        assert.equal(await p.locator('.masterwork.immersive figcaption[inert]').count(), 1);
+        await p.keyboard.press('Escape');
+        assert.equal(await p.locator('.immersive').count(), 0);
+        coverage.push([id, f]);
       }
     }
     await p.evaluate(() => {
@@ -279,6 +303,76 @@ async function run(browser) {
     assert.equal(await p.locator('.epoch-canvas').count(), 0);
     await tap('close');
     await ready(136, 'ultimate');
+    const fullDownloads = () => assets.filter(k => /^assets\/ui\/portraits\/\d+\.webp$/.test(k)).length;
+    for (const [group, teams] of Object.entries(collections)) {
+      let count = fullDownloads();
+      await tap('art-group', group);
+      await ready(teams[0][0]);
+      assert.equal(fullDownloads(), ++count, 'one full image per collection selection');
+      assert.equal(await p.locator('.art-bonds button').count(), 4);
+      for (const team of teams) {
+        if (team !== teams[0]) {
+          await tap('art-bond', team[0]);
+          await ready(team[0]);
+          assert.equal(fullDownloads(), ++count);
+        }
+        assert.deepEqual(
+          await p.locator('.art-medallion').evaluateAll(bs => bs.map(b => Number(b.dataset.value))),
+          team,
+        );
+        assert.equal(await p.locator('.art-equip:visible, .art-forms:visible').count(), 0);
+        assert.match(await p.locator('.art-gain').innerText(), /满编/);
+        for (const id of team) {
+          if (id !== team[0]) {
+            await tap('art-hero', id);
+            await ready(id);
+            assert.equal(fullDownloads(), ++count);
+          }
+          const selected = p.locator('.art-medallion[aria-pressed=true] i');
+          assert((await selected.evaluate(el => getComputedStyle(el).backgroundImage)).includes('/' + id + '.webp?v=29'));
+          assert.deepEqual(await p.locator('.art-window > img').evaluate(img => [img.naturalWidth, img.naturalHeight]), [1024, 1536]);
+          await fit('.masterwork button', 'bond-' + id);
+          await tap('art-motion', 'static');
+          await ready(id, 'present', 'static');
+          await off();
+          await tap('art-immerse');
+          assert.equal(await p.locator('.masterwork.immersive figcaption[inert]').count(), 1);
+          await p.keyboard.press('Escape');
+          assert.equal(await p.locator('.immersive').count(), 0);
+          await tap('art-motion', 'live2d');
+          await ready(id);
+          assert.equal(fullDownloads(), count, 'reused decoded portrait on mode switch');
+          assert.equal(await p.evaluate(() => audit.urls), 1);
+          assert.deepEqual(await save(), origins);
+          coverage.push([id, 'present']);
+          if (id === 238 || id === 134 || id === 142) {
+            for (const [w, h] of sizes) {
+              await resize(w, h);
+              await snap('bond-' + id + '-' + w);
+              await fit('.masterwork button', 'bond-' + id + '-' + w);
+              const clipped = await p.locator('.masterwork').evaluate(f => {
+                const panel = f.querySelector('figcaption');
+                const gain = f.querySelector('.art-gain');
+                return panel.scrollWidth > panel.clientWidth + 1 || panel.scrollHeight > panel.clientHeight + 1 ||
+                  gain.scrollWidth > gain.clientWidth + 1 || f.scrollHeight > f.clientHeight + 1;
+              });
+              assert(!clipped, 'panel ' + w + ' ' + id);
+            }
+            await resize(390, 844);
+          }
+        }
+      }
+      const last = teams.at(-1).at(-1);
+      await tap('showcase', last, '.masterwork');
+      await p.waitForSelector('.show-field canvas');
+      assert.equal(await p.locator('.epoch-canvas').count(), 0);
+      await tap('close');
+      await ready(last);
+    }
+    assert.equal(coverage.length, 38);
+    assert.equal(new Set(coverage.map(([id]) => id)).size, 30);
+    await tap('art-group', 'myths');
+    await ready(136); // A new gallery after practice starts with the equipped form.
     await tap('close');
     await p.waitForSelector('.hall');
     await off();
@@ -299,10 +393,12 @@ async function run(browser) {
     await p.waitForTimeout(150);
     assert.equal(await p.evaluate(() => audit.urls), 0);
     await p.emulateMedia({ reducedMotion: 'no-preference' });
+    const battleIndex = assets.length;
     await tap('choose-faction', 'alliance');
     await tap('guide-sortie');
     await p.waitForSelector('#field canvas');
     assert.equal(await p.locator('.epoch-canvas').count(), 0);
+    assert(!assets.slice(battleIndex).some(k => /^assets\/ui\/portraits\/\d+\.webp$/.test(k) && bondIds.includes(Number(path.basename(k, '.webp')))));
     await p.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
     await tap('home');
     for (const [tab, sel] of [
@@ -389,9 +485,9 @@ async function run(browser) {
     assert.deepEqual(errors, []);
     fs.writeFileSync(
       path.join(out, 'measurements.json'),
-      JSON.stringify({ sizes, evidence, balances, events, errors }, null, 2),
+      JSON.stringify({ sizes, coverage, evidence, balances, events, errors }, null, 2),
     );
-    console.log('PASS gallery', evidence.length, 'layouts', events.length, 'actions');
+    console.log('PASS gallery', coverage.length, 'paintings', evidence.length, 'layouts', events.length, 'actions');
   } catch (e) {
     console.log('fixture', errors, await p.evaluate(() => window.audit));
     await snap('failure');

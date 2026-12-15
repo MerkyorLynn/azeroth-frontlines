@@ -5,7 +5,7 @@ export const tracks = [
   ['bg_normal', '城镇 · 拉多镇'],
   ['mm_wilderness', '未知的荒野 · 战报殿堂'],
   ['mm_fortress', '废工厂 · 天赋圣殿'],
-  ['mm_march', '战车进行曲 · 皇家战棋'],
+  ['mm_march', '战车进行曲 · 军团行进'],
   ['bg_war', '战车恰恰 · 常规战斗'],
   ['getReward', '赏金首之战 · 首领战'],
   ['xiu3', '战斗 · 使用道具'],

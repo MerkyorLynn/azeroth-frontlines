@@ -85,8 +85,7 @@ export const names = {
   arena: '天梯竞技',
   practice: '练习对决',
   boss_raid: '首领竞技场',
-  chess: '皇家战棋',
-};
+} satisfies Record<BattleMode, string>;
 const towerNames = ['左守卫塔', '右守卫塔', '国王主堡'];
 // Each pair marches down one bridge, lead first. The drum is a separate practice reward.
 export const ARROW_GUARD = { horde: [133, 138, 135, 142], alliance: [245, 243, 237, 240] } as const;

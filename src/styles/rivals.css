@@ -333,12 +333,6 @@
 }
 .bounty-pay b {width:100%;color:#ffda87;font-size:clamp(12px,1.2vw,16px);text-wrap:balance}
 .bounty-pay small {font-size:11px;margin:0;color:#d8bd9b}
-.home .arena-column button.tavern-game[data-action] {
-  display:flex;justify-content:space-between;align-items:center;
-  background:#151d2d8a;border:1px solid #91a9ce32;
-  padding:9px 14px;color:#b3bfd1;font:500 13px/1.4 system-ui,sans-serif;
-}
-.tavern-game b {color:#d7e1f3}
 .modal .bounty-next b {font:800 13px/1.2 system-ui,sans-serif;padding:6px 2px}
 .modal.bounties .bounty-fight.primary {
   grid-column:1 / -1;

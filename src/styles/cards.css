@@ -307,3 +307,23 @@
   .demo-bust .portrait.bust::after { background-size:115%;background-position:center 0 }
   .demo-bust .portrait.painted::before { background-size:135% auto;background-position:center 5% }
 }
+
+/* Collection links share a row only where both the label and all partners fit. */
+.details .bond-detail {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:10px 16px; margin:12px 0; padding:12px; border:1px solid #b590505c;
+  border-radius:12px; background:linear-gradient(112deg,#2f251e,#131e30 74%);
+}
+.bond-detail > div {display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; min-width:0}
+.bond-detail strong {font:600 14px/1.4 var(--serif); color:#f8dba4}
+.bond-partners {display:flex; gap:8px}
+.details .bond-partner {
+  display:grid; place-items:center; padding:0; width:40px; height:40px;
+  min-height:40px; border:1px solid #e6be75; border-radius:50%; background:#1b1421;
+}
+.bond-partner img {display:block; border-radius:50%}
+.details .bond-portrait-open {
+  flex:1 0 148px; min-height:42px; padding:8px 10px; border:1px solid #e0b577;
+  background:linear-gradient(#553523,#281a17); color:#ffe2ac; font-size:14px;
+}
+.bond-detail button:focus-visible {outline:2px solid #80f3ff; outline-offset:2px}

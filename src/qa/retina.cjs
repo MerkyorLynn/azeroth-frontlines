@@ -1,4 +1,4 @@
-const { probePage } = require('./probe.cjs');
+const { probePage, fixtureURL, mountCandidate } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'),
@@ -7,8 +7,6 @@ const fs = require('node:fs'),
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'af-retina-view-'));
   console.log('screens', dir);
-  const server = await (await import('vite')).preview({ preview: { host: '127.0.0.1', port: 0 } });
-  const base = 'http://127.0.0.1:' + server.httpServer.address().port + '/';
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -40,9 +38,10 @@ const fs = require('node:fs'),
             await image.decode();
             return [image.naturalWidth, image.naturalHeight, new URL(image.src).pathname + new URL(image.src).search];
           }, pseudo);
-        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file + (file === '145-card.webp' ? '?v=27' : file === '136-card.webp' ? '?v=26' : '?v=24')]);
+        assert.deepEqual(image, [width, height, '/assets/ui/retina/' + file + (file === '134.webp' ? '?v=29' : file === '145-card.webp' ? '?v=27' : file === '136-card.webp' ? '?v=26' : '?v=24')]);
       };
-      await page.goto(base + '?hall=1');
+      const checkIsolation = await mountCandidate(page);
+      await page.goto(fixtureURL + '?hall=1');
       await click('choose-faction', 'horde');
       await click('skip-guide');
       await click('tab', 'deck');
@@ -51,6 +50,7 @@ const fs = require('node:fs'),
       await check('.grid-cards [data-bust="101"]', '::after', 384, 384, '101.webp');
       await check('.grid-cards .painted[data-portrait="136"]', '::before', 512, 768, '136-card.webp');
       await check('.grid-cards .painted[data-portrait="145"]', '::before', 512, 768, '145-card.webp');
+      await check('.grid-cards [data-bust="134"]', '::after', 384, 384, '134.webp');
       await shot('deck');
       await click('detail', 101);
       await check('.study-portrait [data-bust="101"]', '::after', 384, 384, '101.webp');
@@ -85,13 +85,13 @@ const fs = require('node:fs'),
       const rotated = await size();
       await shot('landscape');
       console.log({ dpr, moving, paused, rotated });
+      await checkIsolation();
       await page.close();
     }
     assert.deepEqual(errors, []);
     console.log('PASS Retina 2x / 3x');
   } finally {
     await browser.close();
-    await server.close();
   }
 })().catch((e) => {
   console.error(e);

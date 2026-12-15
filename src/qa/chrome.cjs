@@ -175,13 +175,8 @@ async function run() {
     const afterGift = await state();
     assert.equal(afterGift.heroShards[144] - beforeGift.heroShards[144], 45);
     assert.equal(afterGift.talentPoints - beforeGift.talentPoints, 12);
-    await click('launch', 'chess');
-    await click('square', 52);
-    await click('square', 36);
-    await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.ply === 2);
-    await shot('chess');
-    await click('exit');
-    await click('home');
+    assert.equal(await page.locator('[data-value=chess],.chess,.tavern-game').count(), 0);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('chessboard.jpg'))), false);
     assert.equal(await page.locator('[data-action=switch]').count(), 1);
     // Both matches can drop a random high-rarity shard, including a neutral hero.
     const beforeCampaign = (await state()).heroShards;

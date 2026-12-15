@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 const { outputFiles } = await build({
   stdin: {
-    contents: "export {UNITS} from './src/data/units';export {portraits} from './src/data/sprites'",
+    contents: "export {BONDS} from './src/data/bonds';export {UNITS} from './src/data/units';export {portraits} from './src/data/sprites'",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -16,7 +16,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
 });
-const { UNITS, portraits } = await import(
+const { UNITS, portraits, BONDS } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64')
 );
 const root = 'public/assets/',
@@ -265,6 +265,8 @@ function bust(u) {
   );
 }
 if (!verify) mkdirSync(folder, { recursive: true });
+// Gallery busts are exported from lossless illustrations, never enlarge a sprite over them.
+const authored = new Set(BONDS.flatMap(b => [...b.ids, ...b.bonus]));
 let slot = 0;
 for (const u of Object.values(UNITS)) {
   if (u.rarity === 5) {
@@ -282,10 +284,19 @@ for (const u of Object.values(UNITS)) {
     }
     continue;
   }
-  const img = save(folder + u.id + '.webp', 384, 384, () => bust(u));
+  const file = folder + u.id + '.webp';
+  const collectible = authored.has(u.id);
+  const img = collectible ? decode(file) : save(file, 384, 384, () => bust(u));
+  if (collectible) {
+    const full = decode(root + 'ui/portraits/' + u.id + '.webp');
+    assert(full.width === 1024 && full.height === 1536, file);
+    assert(img.width === 384 && img.height === 384, file);
+    outputs.push(file);
+    counts.collectible = (counts.collectible || 0) + 1;
+  }
   let solid = 0;
   for (let k = 3; k < img.data.length; k += 4) if (img.data[k] > 120) solid++;
-  assert(solid > 13000 && solid < 384 * 384, u.id + ' invalid portrait');
+  assert(collectible ? solid === 384 * 384 : solid > 13000 && solid < 384 * 384, u.id + ' invalid portrait');
   if (contact)
     PNG.bitblt(
       plate(img, 128, 128, 0, 0, 384, 0),

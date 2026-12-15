@@ -1,5 +1,5 @@
 // Run from the candidate root. No listener, fixture analytics, or network origin.
-const { probePage, fixtureOrigin } = require('./probe.cjs');
+const { probePage, fixtureOrigin, fixtureURL, mountCandidate } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,7 +8,6 @@ const assert = require('node:assert/strict');
 
 const dist = path.resolve(process.env.AF_HEROIC_DIST || 'dist');
 const out = process.env.AF_HEROIC_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'frontlines-heroic-'));
-const base = fixtureOrigin + '/azeroth-frontlines/';
 const sizes = [[1360,860],[320,568],[390,844],[568,320],[844,390]];
 const evidence = [];
 fs.mkdirSync(out, { recursive: true });
@@ -40,25 +39,7 @@ console.log('Heroic QA', out);
         [faction]:{stage:1,deck,cards:{[deck[3]]:{level:1,shards:150,owned:true}}},
       }));
     }, fixtureOrigin);
-    await page.route('**/*', route => {
-      const url = route.request().url();
-      if (!url.startsWith(base)) {
-        errors.push('Foreign origin refused: ' + new URL(url).origin);
-        return route.abort();
-      }
-      const sub = new URL(url).pathname.slice('/azeroth-frontlines/'.length) || 'index.html';
-      if (/^events\/?$/.test(sub)) {
-        errors.push('Unexpected telemetry on offline origin');
-        return route.fulfill({ status: 204 });
-      }
-      const file = path.resolve(dist, sub);
-      if (!file.startsWith(dist + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-        errors.push('Missing local asset: ' + sub);
-        return route.abort();
-      }
-      return route.fulfill({ path: file });
-    });
-
+    const verifyIsolation = await mountCandidate(page,dist);
     const api = () => page.evaluate(() => window.__AZEROTH_DEBUG__.getState());
     const action = name => page.locator('[data-action="'+name+'"]').first();
     const shot = async (name, selectors, hit=true) => {
@@ -85,7 +66,7 @@ console.log('Heroic QA', out);
     };
     const card = slot => page.locator('.hand [data-action=card][data-value="'+slot+'"]');
     const load = async f=>{
-      await page.goto(base+'?case='+f);
+      await page.goto(fixtureURL+'?case='+f);
       await page.locator('.hub').waitFor();
       await page.locator('#boot-splash').waitFor({state:'detached'});
       assert.equal(await page.evaluate(()=>localStorage.getItem('af.stats.choice')),'off');
@@ -97,10 +78,10 @@ console.log('Heroic QA', out);
       const banner=action('bounties');
       assert.match(await banner.innerText(),/红卡碎片 \+35.*上阵碎片 \+65.*天赋 \+12/);
       assert.match(await page.locator('.march-cta').innerText(),/立即出征/);
-      assert.equal(await page.locator('.rival-modes [data-value=chess]').count(),0);
+      assert.equal(await page.locator('[data-value=chess],.tavern-game,.chess').count(),0);
       await shot('hub','.march-cta,.bounty-open,.bounty-pay b,.bounty-pay span');
-      await page.locator('.tavern-game').scrollIntoViewIfNeeded();
-      await shot('tavern','.tavern-game');
+      await page.locator('.ladder').scrollIntoViewIfNeeded();
+      await shot('ladder','.ladder');
       await page.locator('.page').evaluate(el=>el.scrollTop=0);
       await banner.tap();
       await shot('bounty-modal','.bounty-fight,button.bounty-row:not(:disabled)');
@@ -223,14 +204,9 @@ console.log('Heroic QA', out);
       assert.equal(await page.locator('.rival-advice').count(),0);
       await action('home').tap();
     }
-    await startChess();
-    async function startChess(){
-      await page.locator('.tavern-game').tap();
-      await page.locator('.chess').waitFor();
-      await settle(false);
-      assert.equal(await page.locator('.rival-advice,.rival-forge').count(),0);
-    }
-    console.log('PASS rescue 15s/8s, river and energy boundaries, empty stock, draws, chess');
+    assert.equal(await page.locator('[data-value=chess],.tavern-game,.chess').count(),0);
+    console.log('PASS rescue 15s/8s, river and energy boundaries, empty stock, draws, retired mode absent');
+    await verifyIsolation();
     assert.deepEqual(errors,[]);
     console.log('PASS',evidence.length,'DPR 1.5, three recovery routes, all tiers, replay');
   } finally {

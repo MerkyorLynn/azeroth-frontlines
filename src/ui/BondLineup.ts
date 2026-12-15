@@ -4,6 +4,7 @@ import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { BattleSettlementReport } from '../types';
 import { button, disabled } from './common';
+import { bondMedals } from './BondMedals';
 
 import { bondPlan, choices } from '../state/DeckPlanner';
 export { bondPlan } from '../state/DeckPlanner';
@@ -44,27 +45,31 @@ function choice(s: PlayerStore, slot: number, mode: 'rack' | 'counter' | 'exam')
   const full = active && b.bonus.some(id => s.deck.includes(id));
   const applied = !!plan && plan.join() === s.deck.join();
   const third = plan ? b.bonus.find(id => plan.includes(id)) : b.bonus[0];
-  const names = [...b.ids,...(third ? [third] : [])].map(id => UNITS[id].name).join(' · ');
-  const line = [...b.ids,...(third ? [third] : [])].map(id =>
-    '<span>' + UNITS[id].name + '</span>').join('');
+  const ids = [...b.ids,...(third ? [third] : [])];
+  const names = ids.map(id => UNITS[id].name).join(' · ');
+  const medals = bondMedals(ids);
   const average = plan ? '均费 ' + cost(plan) : '尚未集齐';
   let label: string;
   if (mode === 'counter') {
     const prompt = !plan ? '尚未集齐【' + b.name + '】'
       : applied ? '✓ 【' + b.name + '】克制编队已就绪 · ' + average : '一键启用【' + b.name + '】羁绊 ›';
     label = '<strong>' + (applied ? '' : '✦ 第 ' + b.stage + ' 关克制推荐 · ') + prompt +
-      '</strong><small>敌情：' + b.foeTag + ' → ' + b.counterTip + (b.stage === 5 ? ' · 首次同场压制敌箭 ' + FIRST_BOND_WINDOW + ' 秒' : '') + '</small>' +
+      '</strong>' + medals + '<small>敌情：' + b.foeTag + ' → ' + b.counterTip + (b.stage === 5 ? ' · 首次同场压制敌箭 ' + FIRST_BOND_WINDOW + ' 秒' : '') + '</small>' +
       (applied ? '<small class="bond-order">首张沉底，第二张跟同路。两人同场激活羁绊</small>' : '');
   } else if (mode === 'exam') {
-    label = '<strong>' + (applied ? '✓ ' : '') + b.name + '</strong><small>' + average + '</small>';
+    label = '<strong>' + (applied ? '✓ ' : '') + b.name + '</strong>' + medals + '<small>' + average + '</small>';
   } else {
     const status = full ? '三人已编入' : active ? '双人已编入' : '一键启用 ›';
     label = '<strong>' + b.name + '<em>' + average + '</em></strong><span>第 ' + b.stage + ' 关 · ' +
-      b.foeTag + '</span><small class="bond-roster">' + line + '</small><small>' + b.effect + '</small>' +
+      b.foeTag + '</span>' + medals + '<small>' + b.effect + '</small>' +
       (plan ? '<b>' + status + '</b>' : '');
   }
-  return button('bond',label,'bond-choice' + (applied ? ' active' : ''),slot,
+  const equip = button('bond',label,'bond-choice' + (applied ? ' active' : ''),slot,
     'title="' + names + ' · ' + b.counterTip + '" aria-pressed="' + applied + '" ' + disabled(!plan || applied));
+  if (mode !== 'rack') return equip;
+  const inspect = button('art-open','✦ 赏画','bond-art-open',b.ids[0],
+    'aria-label="欣赏' + b.name + '英雄原画，打开' + UNITS[b.ids[0]].name + '"');
+  return '<div class="bond-preset">' + equip + inspect + '</div>';
 }
 
 export function bondRack(s: PlayerStore) {

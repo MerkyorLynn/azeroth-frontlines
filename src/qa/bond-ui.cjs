@@ -70,9 +70,22 @@ console.log('Settlement QA', out);
       const cards=box.locator('[data-action=bond]');
       const count=rack||stage>=9?4:1;
       assert.equal(await cards.count(),count,tag);
+      assert.equal(await box.locator('button[data-action=art-open]').count(),rack ? count : 0,tag);
       const capture=async(label)=>{
         await box.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
         await page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame)});
+        const medals=await cards.evaluateAll(async nodes=>Promise.all(nodes.map(async button=>{
+          const faces=[...button.querySelectorAll('[data-medal]')];
+          await Promise.all(faces.map(img=>img.decode()));
+          const names=[...button.querySelectorAll('.bond-names span')];
+          const link=button.closest('.bond-preset')?.querySelector('[data-action=art-open]');
+          return (faces.length===3 && names.length===3 &&
+            (!link || link.dataset.value===faces[0].dataset.medal) &&
+            faces.every(img=>img.naturalWidth===384 && img.naturalHeight===384 &&
+              img.src.endsWith('/retina/'+img.dataset.medal+'.webp?v=29')) &&
+            names.every(n=>n.textContent.trim() && n.offsetWidth && n.offsetHeight && n.scrollWidth<=n.clientWidth+1));
+        })));
+        assert(medals.every(Boolean),tag+' missing bond face or label');
         const {width,height}=page.viewportSize();
         const key=label+'-'+width+'x'+height;
         const results=await box.evaluate(el=>{
@@ -177,6 +190,25 @@ console.log('Settlement QA', out);
       assert.equal((await api()).battle.stageNumber,stage);
       await page.waitForFunction(()=>document.querySelector('#guide')?.textContent==='首张放塔后');
       await page.screenshot({path:path.join(out,'lesson-start-'+width+'.png')});
+      const opening=(await deck()).slice(0,2);
+      const play=slot=>page.waitForFunction(slot=>window.__AZEROTH_DEBUG__.deploy(slot,4,9),slot,{timeout:25000,polling:100});
+      await play(0);
+      const banner=page.locator('.bond-salute');
+      assert.equal(await banner.count(),0);
+      await play(1);
+      await banner.waitFor();
+      const scene=await banner.evaluate(async el=>{
+        const faces=[...el.querySelectorAll('[data-medal]')];
+        await Promise.all(faces.map(img=>img.decode()));
+        const b=el.getBoundingClientRect();
+        return {ids:faces.map(img=>+img.dataset.medal).sort(),
+          pass:faces.every(img=>img.naturalWidth===384) && getComputedStyle(el).pointerEvents==='none' &&
+            b.left>=0 && b.right<=innerWidth && b.top>=0 && b.bottom<innerHeight/2 &&
+            el.scrollWidth<=el.clientWidth+1};
+      });
+      assert(scene.pass); assert.deepEqual(scene.ids,opening.sort());
+      await page.screenshot({path:path.join(out,'salute-'+width+'.png')});
+      await banner.waitFor({state:'detached'});
       await settle(false);
       assert.equal(await page.locator('.outcome .bond-guide').count(),1);
       await load(stage,0,'resources');await start(stage);await settle(false);

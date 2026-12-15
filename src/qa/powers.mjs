@@ -257,7 +257,7 @@ function setup(id) {
     c = dummy(solo, x, 0, 101, 0);
   solo.sigils.update(22, [a, c], () => {});
   assert.deepEqual(solo.sigils.counts, [1, 0]);
-  for (const mode of ['campaign', 'arena', 'boss_raid', 'chess'])
+  for (const mode of ['campaign', 'arena', 'boss_raid', 'bounty'])
     assert.equal(game('horde', { mode, sigils: true }).sigils, undefined);
   console.log('Sigils: start, tie, flying, arrival, quotas, expiry and mode isolation PASS');
 }

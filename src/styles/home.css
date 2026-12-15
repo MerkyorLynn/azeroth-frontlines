@@ -221,8 +221,7 @@
 .modes small {
   color: #ffe9be;
 }
-.modes .relic,
-.chess-icon {
+.modes .relic {
   width: 42px;
   font-size: 40px;
   line-height: 1;

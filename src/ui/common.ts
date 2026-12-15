@@ -1,3 +1,4 @@
+import { isBondHero, bondPortrait } from './BondArt';
 import { art } from './Epoch';
 import { portraits } from '../data/sprites';
 import { UNITS } from '../data/units';
@@ -13,15 +14,15 @@ export const portrait = (id: number, cls = '', fullBody = false) => {
   if (u.rarity === 5)
     return `<i aria-hidden="true" class="portrait painted q5 ${cls}" data-portrait="${id}" style="--painting:var(--skin-${id},url('${new URL(art(id, false, true), document.baseURI).href}'));--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
   if (!fullBody) {
-    const url = new URL('./assets/ui/retina/' + id + '.webp?v=24', document.baseURI).href;
+    const url = new URL(isBondHero(id) ? bondPortrait(id) : './assets/ui/retina/' + id + '.webp?v=24', document.baseURI).href;
     return `<i aria-hidden="true" data-bust="${id}" class="portrait bust q${u.rarity} ${cls}" style="--portrait:url('${url}');--scale:100% 100%;--pos:0%"></i>`;
   }
   return `<i aria-hidden="true" data-placeholder="${u.name.slice(0, 2)}" class="portrait kit-${sheet.name} q${u.rarity} ${cls}" style="--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
 };
 export const galleryLink = (id: number, avatar = false) =>
-  button('art-open', avatar ? portrait(id) + '<span>原画 ›</span>' : '✦ 四神原画',
+  button('art-open', avatar ? portrait(id) + '<span>原画 ›</span>' : '✦ 传奇原画',
     avatar ? 'art-avatar' : 'art-link', id,
-    'aria-label="' + (avatar ? '鉴赏' + UNITS[id].name + '原画' : '鉴赏四神十二幅动态原画') + '"');
+    'aria-label="' + (avatar ? '鉴赏' + UNITS[id].name + '原画' : '鉴赏三十位英雄的传奇原画') + '"');
 export const energy = (cost: number) => `<b class="cost">${cost}</b>`;
 export const heading = (name: string, aside = '') => `<div class="heading"><h2>${name}</h2>${aside}</div>`;
 export const bar = (n: number, cls = '') =>

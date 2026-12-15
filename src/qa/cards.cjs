@@ -1,13 +1,13 @@
-const { probePage } = require('./probe.cjs');
+const { probePage, fixtureURL, mountCandidate } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const bondHeroes = new Set([245, 240, 226, 238, 242, 227, 236, 243, 237, 229, 235, 234, 233, 134, 135, 143, 125, 133, 142, 139, 127, 140, 126, 138, 148, 128]);
 async function run() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-cards-'));
   console.log('Cards QA', dir, 'PID', process.pid);
-  const server = await (await import('vite')).preview({ preview: { host: '127.0.0.1', port: 0 } });
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -33,7 +33,8 @@ async function run() {
           const { deck, talentPoints, heroShards, stage, arenaPoints } = window.__AZEROTH_DEBUG__.getState();
           return { deck, talentPoints, heroShards, stage, arenaPoints };
         });
-      await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/?hall=1');
+      const checkIsolation = await mountCandidate(page);
+      await page.goto(fixtureURL + '?hall=1');
       await click('choose-faction', side);
       await click('skip-guide');
       await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().loadedSpriteSheets.length === 20);
@@ -76,12 +77,24 @@ async function run() {
           JSON.stringify({ id, info }),
         );
         assert.equal(info.stats, 4);
+        const links = page.locator('.bond-detail [data-action="art-open"]');
+        assert.equal(await links.count(), Number(bondHeroes.has(id)));
+        if (bondHeroes.has(id)) {
+          assert.equal(await links.getAttribute('data-value'), String(id));
+          const badge = page.locator('.bond-detail .bond-partner').first();
+          const target = await badge.getAttribute('data-value');
+          assert(bondHeroes.has(+target) && +target !== id);
+          await badge.click();
+          assert.equal(await page.locator('[data-guide]').getAttribute('data-guide'), target);
+          await click('pair-back');
+          assert.equal(await page.locator('[data-guide]').getAttribute('data-guide'), String(id));
+        }
         assert(ids.includes(info.ally) && info.ally !== id);
         assert(info.clip <= 1, 'overflow ' + id + ' ' + info.clip);
         if ([101, 136, 142, 144, 145, 150, 243, 244, 238, 206, 246, 134, 245].includes(id)) {
           await page.waitForTimeout(260);
           await shot(id + '-guide');
-          await click('guide-pair');
+          await page.locator('.tactic .ally').click();
           assert.equal(await page.locator('[data-guide]').getAttribute('data-guide'), String(info.ally));
           await click('pair-back');
           assert.equal(await page.locator('[data-guide]').getAttribute('data-guide'), String(id));
@@ -94,11 +107,11 @@ async function run() {
         const compact = width <= height || height <= 480;
         const demoArt = page.locator('.practice-card ' + (compact ? '.demo-bust' : '.hs-portrait-well') + ' .portrait');
         assert(await demoArt.isVisible(), 'missing demo portrait ' + id);
-        assert(await demoArt.evaluate((el, id) => {
+        assert(await demoArt.evaluate((el, {id, bond}) => {
           const painted = el.classList.contains('painted');
           const url = getComputedStyle(el, painted ? '::before' : '::after').backgroundImage;
-          return url.includes('/' + id + (painted ? '-card' : '') + (id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
-        },id), 'stale demo portrait ' + id);
+          return url.includes('/' + id + (painted ? '-card' : '') + (bond ? '.webp?v=29' : id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
+        },{id, bond:bondHeroes.has(id)}), 'stale demo portrait ' + id);
         if ([101, 136, 142, 145, 150, 238, 244, 246, 134].includes(id)) {
           await page.waitForTimeout(110);
           await shot(id + '-cast');
@@ -114,6 +127,7 @@ async function run() {
         if (i % 5 === 0) console.log(side, i + 1, id, report.entries.length);
       }
       assert.deepEqual(await read(), saved);
+      await checkIsolation();
       await page.close();
     }
     assert.equal(new Set(report.entries.map((x) => x.id)).size, 100);
@@ -142,7 +156,6 @@ async function run() {
   } finally {
     await fs.writeFile(path.join(dir, 'cards.json'), JSON.stringify(report, null, 2));
     await browser.close();
-    await server.close();
   }
 }
 run().catch((e) => {

@@ -5,7 +5,7 @@ import type { MatchRewards } from '../types';
 import { bar, button, heading, relic } from './common';
 
 export function income(r: MatchRewards) {
-  if (!r.drops) return '旧版战报';
+  if (!r?.drops) return '旧版战报';
   return `<div class="income"><span>竞技点 +${r.arenaPoints}</span><span>天赋点 +${r.talentPoints}</span><span>英雄碎片 +${r.heroShards}</span></div>
     ${r.skyArrow ? '<small class="arrow-credit">完赛补给 · 穿云箭 +1</small>' : ''}
     ${r.welcomeBonus ? '<small>新兵补贴 +' + r.welcomeBonus + ' 竞技点</small>' : ''}
@@ -32,8 +32,8 @@ export function records(s: PlayerStore) {
         .map(
           (
             r,
-          ) => `<article class="record"><div class="split"><b class="${r.victory ? 'win' : ''}">${r.reason === '平局' ? '平局' : r.victory ? '胜利' : '落败'}　${r.stageTitle}</b>
-      <small>${r.date} · ${r.durationSec} 秒</small></div>${income(r.rewards)}</article>`,
+          ) => `<article class="record"><div class="split"><b class="${r.victory ? 'win' : ''}">${r.reason === '平局' ? '平局' : r.victory ? '胜利' : '落败'}　${r.stageTitle || (r.mode === 'chess' ? '皇家战棋' : '历史对局')}</b>
+      <small>${r.date ?? ''} · ${r.durationSec ?? '—'} 秒</small></div>${income(r.rewards)}</article>`,
         )
         .join('') || '<p>完成对战后，可在这里查看每局的资源收入。</p>'
     }</div>
