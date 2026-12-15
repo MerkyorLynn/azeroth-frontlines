@@ -40,6 +40,14 @@ for (const f of ['alliance','horde']) {
     if(stage%5===0){
       const game=new CombatSim(store,{stage,seed:42,bossId:144});
       assert.equal(game.bossId,RAID_BOSSES[f][stage/5-1]);
+      if(stage===5) {
+        assert(!game.fireSkyArrow(1));
+        game.elapsed=18;
+        game.elixir[1]=UNITS[game.bossId].elixirCost;
+        assert(game.deploy(2,4.2,-6,1));
+        assert(!game.fireSkyArrow(1));
+        game.elapsed=52;
+      }
       for(const side of [0,1]){assert(game.fireSkyArrow(side));assert(!game.fireSkyArrow(side));}
       store.credit(game.settle(true));
     }

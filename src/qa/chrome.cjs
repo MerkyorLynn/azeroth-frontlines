@@ -1,6 +1,5 @@
-const { probePage } = require('./probe.cjs');
-// Build first, then run with Playwright on NODE_PATH. A private browser context
-// and an ephemeral loopback server keep the player's localStorage untouched.
+const { probePage, fixtureURL, mountCandidate } = require('./probe.cjs');
+// Build first. Use a private offline context with an unreachable origin.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -8,10 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 async function run() {
-  const { preview } = await import('vite');
   const out = await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-webgl-'));
   console.log('QA output', out);
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
   let browser, page;
   const errors = [],
     log = {};
@@ -23,7 +20,7 @@ async function run() {
     });
     log.browser = browser.version();
     log.clock = 'native requestAnimationFrame';
-    page = await probePage(browser, { viewport: { width: 1360, height: 880 } });
+    page = await probePage(browser, { offline:true, viewport: { width: 1360, height: 880 } });
     page.setDefaultTimeout(12000);
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {
@@ -39,7 +36,8 @@ async function run() {
       await page.waitForTimeout(260);
       await page.screenshot({ path: path.join(out, name + '.png') });
     };
-    await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
+    const verifyIsolation = await mountCandidate(page);
+    await page.goto(fixtureURL);
     await page.waitForFunction(() => {
       const d = window.__AZEROTH_DEBUG__?.getState(),
         c = document.documentElement.classList;
@@ -103,7 +101,7 @@ async function run() {
     await page.route('**/royale-battlefield-icecrown.jpg*', async (route) => {
       if (++attempts === 1)
         await route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from([255, 216, 255, 224]) });
-      else await route.continue();
+      else await route.fallback();
     });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.documentElement.classList.contains('has-map-elwynn_durotar'));
@@ -284,9 +282,9 @@ async function run() {
   } catch (e) {
     if (page && !page.isClosed()) await page.screenshot({ path: path.join(out, 'failure.png') }).catch(() => {});
     throw e;
+    await verifyIsolation();
   } finally {
     await browser?.close();
-    await server.close();
     await fs.writeFile(path.join(out, 'report.json'), JSON.stringify({ ...log, errors }, null, 2));
   }
 }

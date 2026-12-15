@@ -1,3 +1,4 @@
+import { deckPlans } from './DeckPlanner';
 import { TIERS } from '../data/rivals';
 import { FACTION_THEMES } from '../config/brand';
 import {
@@ -364,6 +365,9 @@ export class PlayerStore {
     return true;
   }
   recommendedDeck() {
+    return deckPlans(this)[0]?.deck ?? this.openingDeck();
+  }
+  private openingDeck() {
     const opening = FIRST_BATTLE_DECK[this.faction];
     const has = (id:number) => this.army.cards[id]?.owned;
     const melee = [DAY2_RED_ID, DAY3_RED_ID].find(has);
@@ -448,10 +452,19 @@ export class PlayerStore {
     this.save();
     return true;
   }
+  // A manual edit, faction switch or new chapter must not carry a stale cursor.
+  private rotation?: { stage: number; deck: number[] };
   autoDeck() {
-    this.army.deck = this.recommendedDeck();
+    const plans = deckPlans(this);
+    const rotating = this.rotation?.deck === this.deck && this.rotation.stage === this.army.stage;
+    const index = plans.findIndex(plan => plan.deck.every((id,i) => this.deck[i] === id));
+    const next = plans.length && (index === 0 || (rotating && index > 0)) ? (index + 1) % plans.length : 0;
+    const plan = plans[next];
+    this.army.deck = plan?.deck ?? this.openingDeck();
+    this.rotation = plan ? { stage:this.army.stage, deck:this.deck } : undefined;
     if (this.data.firstStep === 'deck') this.data.firstStep = 'ready';
     this.save();
+    if (plan) return { bond:plan.bond, alternatives:plans.length > 1 };
   }
   level(id: number) {
     const u = UNITS[id];

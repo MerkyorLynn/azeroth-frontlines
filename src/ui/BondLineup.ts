@@ -1,14 +1,13 @@
-import { BONDS } from '../data/bonds';
+import { FIRST_BOND_WINDOW } from '../data/bonds';
 import { campaignIntel, type Rival } from '../data/rivals';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
-import type { BattleSettlementReport, FactionId } from '../types';
+import type { BattleSettlementReport } from '../types';
 import { button, disabled } from './common';
 
-// Combat indices are stable. The stage order of the two factions is different.
-const roster = (f: FactionId) => BONDS.filter(b => b.faction === f).sort((a,b) => a.stage - b.stage);
-const groups = { alliance: roster('alliance'), horde: roster('horde') };
-const choices = (s: PlayerStore) => groups[s.faction];
+import { bondPlan, choices } from '../state/DeckPlanner';
+export { bondPlan } from '../state/DeckPlanner';
+
 const cost = (deck: number[]) => (deck.reduce((n,id) => n + UNITS[id].elixirCost,0) / deck.length).toFixed(2);
 const previous = new WeakMap<number[], { before: number[]; after: string }>();
 function restorePoint(s: PlayerStore) {
@@ -22,28 +21,6 @@ export function bondStage(r: BattleSettlementReport) {
 export function allowedBond(stage: number, slot?: number) {
   return Number.isInteger(stage) && stage >= 5 && stage <= 10 &&
     (slot === undefined || (Number.isInteger(slot) && slot >= 0 && slot <= 3 && (stage >= 9 || slot === stage - 5)));
-}
-
-export function bondPlan(s: PlayerStore, slot: number) {
-  const b = choices(s)[slot];
-  const owned = (id: number) => !!s.army.cards[id]?.owned;
-  if (!b || !b.ids.every(owned) || !owned(s.commander.id)) return;
-  // At the first boss, place the healer or charging warrior deep, then
-  // bring the partner up at the bridge as the two meet.
-  const [first,second] = b.stage === 5 ? [b.ids[1], b.ids[0]] : b.ids;
-  const third = b.bonus.find(owned);
-  // A cheap blocker and a ranged cover card in hand. At the wall trade
-  // pierce for 135% magic. Both partners are ready from the opening draw.
-  const fastWing = b.stage === 5 && s.faction === 'horde';
-  const supports = fastWing ? [101,104,114,122,103,105,108]
-    : s.faction === 'horde'
-    ? [103, b.stage === 6 ? 115 : 105, 114, b.stage === 7 ? 122 : 150, 104, 108, 107, 101, 105]
-    : [201, b.stage === 6 ? 207 : 206, 203, b.stage === 7 ? 247 : 246, 206, 207, 208, 201, 202];
-  const pool = [...new Set([...supports, ...s.owned.filter(u => u.elixirCost <= 3).map(u => u.id)])]
-    .filter(id => owned(id) && id !== third && !b.ids.includes(id));
-  if (pool.length < (third ? 4 : 5)) return;
-  if (fastWing) return [first, second, pool[0], pool[1], s.commander.id, pool[2], third ?? pool[4], pool[3]];
-  return [first, second, pool[0], pool[1], pool[3], pool[2], third ?? pool[4], s.commander.id];
 }
 
 export function applyBond(s: PlayerStore, slot: number) {
@@ -76,7 +53,7 @@ function choice(s: PlayerStore, slot: number, mode: 'rack' | 'counter' | 'exam')
     const prompt = !plan ? '尚未集齐【' + b.name + '】'
       : applied ? '✓ 【' + b.name + '】克制编队已就绪 · ' + average : '一键启用【' + b.name + '】羁绊 ›';
     label = '<strong>' + (applied ? '' : '✦ 第 ' + b.stage + ' 关克制推荐 · ') + prompt +
-      '</strong><small>敌情：' + b.foeTag + ' → ' + b.counterTip + '</small>' +
+      '</strong><small>敌情：' + b.foeTag + ' → ' + b.counterTip + (b.stage === 5 ? ' · 首次同场压制敌箭 ' + FIRST_BOND_WINDOW + ' 秒' : '') + '</small>' +
       (applied ? '<small class="bond-order">首张沉底，第二张跟同路。两人同场激活羁绊</small>' : '');
   } else if (mode === 'exam') {
     label = '<strong>' + (applied ? '✓ ' : '') + b.name + '</strong><small>' + average + '</small>';

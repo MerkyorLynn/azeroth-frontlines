@@ -36,4 +36,32 @@ function fixtureBundle(url, source) {
   return source.replaceAll('dl.merkyorlynn.com', 'frontlines.invalid')
     .replace(guard, '&&location.origin===' + JSON.stringify(fixtureOrigin));
 }
-module.exports = { probePage, fixtureOrigin, fixtureBundle };
+// Serve the exact candidate from disk, never through a public or preview
+// listener. Unlike the analytics fixtures, these tests opt out even locally.
+const fixtureURL = fixtureOrigin + '/__frontlines_qa';
+async function mountCandidate(page, dist = 'dist') {
+  const path = require('node:path');
+  const root = path.resolve(dist);
+  const blocked = [];
+  await page.addInitScript(() => {
+    localStorage.setItem('af.stats.choice','off');
+    sessionStorage.removeItem('af.stats.pending');
+  });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    const sub = url.pathname === '/__frontlines_qa' ? 'index.html' : url.pathname.slice(1);
+    const file = path.resolve(root,sub);
+    if (url.origin !== fixtureOrigin || !file.startsWith(root + path.sep) ||
+        (sub !== 'index.html' && !sub.startsWith('assets/')) || route.request().method() !== 'GET') {
+      blocked.push(url.origin + url.pathname);
+      return route.abort();
+    }
+    return route.fulfill({ path:file });
+  });
+  return async () => {
+    const optedOut = await page.evaluate(() => localStorage.getItem('af.stats.choice') === 'off');
+    if (!optedOut || blocked.length || new URL(page.url()).origin !== fixtureOrigin)
+      throw Error('Unexpected QA traffic or missing opt-out ' + JSON.stringify(blocked));
+  };
+}
+module.exports = { probePage, fixtureOrigin, fixtureBundle, fixtureURL, mountCandidate };

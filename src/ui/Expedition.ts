@@ -147,8 +147,8 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
           rivalMode(factionTitle(f), '第 ' + stage + ' 关 · ' + campaign.name, relic(s.theme.shield), intel) +
           `<span class="march-cta">${stage<=2?'立即出征':'继续远征'} ›</span>`,
           s.stage2Ready ? 'primary stage2-gateway' : 'primary', 'campaign')}
-        ${button('launch', rivalMode('天梯竞技', army.rating + ' 杯 · ' + ranked.name, '', arenaRival(s)), 'ranked', 'arena')}
         ${bondGuide(s, stage, intel)}
+        ${button('launch', rivalMode('天梯竞技', army.rating + ' 杯 · ' + ranked.name, '', arenaRival(s)), 'ranked', 'arena')}
         ${bountyLauncher(s)}
       </div>
       ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}

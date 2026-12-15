@@ -726,12 +726,23 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         render();
       }
       break;
-    case 'autoDeck':
+    case 'autoDeck': {
+      if (tab !== 'deck' || battle || chess || modalType || inHall) break;
       cycleUndo = undefined;
-      store.autoDeck();
+      const plan = store.autoDeck();
       render();
-      toast('已按兵种覆盖、费用和战力配卡');
+      const bond = plan?.bond;
+      const avg = (store.deck.reduce((sum,id) => sum + UNITS[id].elixirCost,0) / 8).toFixed(2);
+      const tag = !plan ? '已按兵种覆盖、费用和战力配卡'
+        : !bond ? '高战力双红均衡编队'
+        : bond.stage === store.army.stage ? '第 ' + bond.stage + ' 关克制羁绊【' + bond.name + '】'
+        : '【' + bond.name + '】' + (bond.bonus.some(id => store.deck.includes(id)) ? '三人' : '双人') + '羁绊';
+      const notice = root.querySelector<HTMLElement>('.deck-notice');
+      if (notice && plan) {
+        notice.textContent = '✦ 已配装' + tag + '\n均费 ' + avg + (plan.alternatives ? ' · 再点切换流派' : '');
+      } else toast(tag);
       break;
+    }
     case 'study':
       showStudy(n);
       break;

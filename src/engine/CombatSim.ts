@@ -1,4 +1,4 @@
-import { BONDS, formation, type HeroBond } from '../data/bonds';
+import { FIRST_BOND_WINDOW, BONDS, formation, type HeroBond } from '../data/bonds';
 import { BridgeSigils, SIGILS, sealSeconds, type Sigil } from './Sigils';
 import { findArena, ladderArena, stageArena, type Arena, type ArenaId } from '../data/arenas';
 import { artId, airbornePose, hasWingBeat, spiritId, isMounted, wingPhase } from './motion';
@@ -588,6 +588,8 @@ export class CombatSim {
       const guaranteed=this.elixir[1]+(deadline-this.elapsed)*this.incomeRate(1,false);
       if (guaranteed-cost < UNITS[this.bossId].elixirCost) return false;
     }
+    if (side && this.boss && id === this.bossId && this.bossSpawnAt === undefined &&
+        this.elapsed < this.chapterRecovery) return false;
     const [first, second] = this.landingFiles(id, x, z, side);
     const left = this.spawn(side, id, first, z);
     if (!left) return false;
@@ -603,16 +605,28 @@ export class CombatSim {
     this.onMetric?.('deploy', id, side);
     if (side === 1 && left.boss && !left.reinforcement && this.bossSpawnAt === undefined) {
       this.bossSpawnAt = this.elapsed;
+      this.enemyFlareLockUntil = Math.max(this.enemyFlareLockUntil, this.elapsed +
+        Math.max(this.bossGap, this.mode === 'campaign' && this.stage <= 8 ? 8 : 5));
       this.onMetric?.('boss_spawn', id, side);
     }
     if (side === 1 && this.mode === 'campaign' && this.stage === 5 && this.bossSpawnAt !== undefined) {
       // Once the first boss joins, let players answer each paid wave.
-      this.chapterRecovery = this.elapsed + 4.0;
+      const pause = this.elapsed === this.bossSpawnAt ? 6.5 : 4;
+      this.chapterRecovery = Math.max(this.chapterRecovery, this.elapsed + pause);
     }
     return true;
   }
   fireSkyArrow(side: Side = 0) {
     if (this.result || this.usedArrow[side] || (side ? !this.boss : !this.store.consumeArrow())) return false;
+    if (side) {
+      if (this.elapsed < this.enemyFlareLockUntil ||
+          (this.mode === 'campaign' && this.stage === 5 && !this.bossFlareReady())) return false;
+      // nextAI alone is bypassed by reserveBoss when fully funded.
+      const rest = this.mode === 'campaign' && this.stage <= 8 ? 6.5 : 4.5;
+      const pause = this.bossSpawnAt === undefined ? Math.max(rest, this.bossGap) : rest;
+      this.chapterRecovery = Math.max(this.chapterRecovery, this.elapsed + pause);
+      this.nextAI = Math.max(this.nextAI, this.chapterRecovery);
+    }
     this.usedArrow[side] = true;
     this.onMetric?.('item', 'arrow', side);
     this.onSound?.('flare', 0);
@@ -717,6 +731,12 @@ export class CombatSim {
   private committed?: { lead: Actor; lane: number; until: number };
   private nextFlank = 0;
   private chapterRecovery = 0;
+  private enemyFlareLockUntil = 0;
+  private openingBondAnswered = false;
+  // Stage 10 also guarantees a 6.5 s gap in either order, even at full elixir.
+  private get bossGap() {
+    return this.mode === 'campaign' && this.stage <= 10 ? 6.5 : 0;
+  }
   private counterPlay(threats: Actor[]) {
     const rival = this.enemy.rival;
     if (!rival) return false;
@@ -976,11 +996,17 @@ export class CombatSim {
   }
   // Both sides have one flare. The first boss reserves it for the counterpush.
   private bossFlareReady() {
+    if (this.elapsed < this.enemyFlareLockUntil) return false;
     if (this.mode !== 'campaign' || this.stage >= 20) return true;
-    if(this.enemy.mask & (1<<11))return this.elapsed>=18;
     const keep = this.keeps[1];
+    if (this.stage <= 8) {
+      return this.bossSpawnAt !== undefined && this.elapsed >= this.bossSpawnAt + 14 &&
+        (keep.hp <= keep.maxHp * .6 || this.towers.slice(3, 5).some(t => t.hp < t.maxHp * .55) ||
+          this.elapsed >= 52);
+    }
+    if (lit(this.enemy.mask, 11)) return this.elapsed >= 18;
     if (keep.hp <= keep.maxHp * (this.stage===10 ? .34 : this.stage===15 ? .45 : .6)) return true;
-    return this.stage === 5 ? this.elapsed >= 90 : this.stage === 10 && this.elapsed >= 105;
+    return this.stage === 10 && this.elapsed >= 105;
   }
   private think() {
     if (this.elapsed < this.chapterRecovery) return;
@@ -1000,16 +1026,15 @@ export class CombatSim {
     const threats = this.units.filter((a) => !a.side && a.hp > 0 && a.stealth <= 0).sort((a, b) => a.z - b.z);
     if (
       this.boss &&
+      // A pending paid boss must not miss the 18 s reserve window because
+      // a flare just won priority. Earlier flares must recover by then.
+      (this.bossSpawnAt !== undefined || this.elapsed + Math.max(this.bossGap,4.5) <= 18) &&
       !this.usedArrow[1] && this.bossFlareReady() &&
       (this.crowns[0] > 0 ||
         this.towers.slice(3).some((t) => t.hp < t.maxHp * 0.6) ||
         threats.filter((a) => a.z < 0).length >= 3)
     ) {
-      this.fireSkyArrow(1);
-      if (this.mode === 'campaign' && this.stage === 5) {
-        this.nextAI = this.elapsed + 5;
-        return;
-      }
+      if (this.fireSkyArrow(1)) return;
     }
     if (this.reserveBoss(threats)) return;
     if (this.advanced && this.tacticalPlay(threats)) return;
@@ -1087,6 +1112,12 @@ export class CombatSim {
       }
     }
     if (newlyActive) {
+      // Only a real on-field pairing earns the one-time first-boss counter.
+      if (event.side === 0 && this.mode === 'campaign' && this.stage === 5 && bond.stage === 5 &&
+          !this.openingBondAnswered && !this.usedArrow[1]) {
+        this.openingBondAnswered = true;
+        this.enemyFlareLockUntil = Math.max(this.enemyFlareLockUntil, this.elapsed + FIRST_BOND_WINDOW);
+      }
       this.ring(event, '#7affe0', 1.55);
       this.onFx?.({kind: 'hit', from: event, color: '#ffe999', text: '✦ 羁绊 · ' + bond.name});
     }

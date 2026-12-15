@@ -1,0 +1,117 @@
+import { BONDS, type HeroBond } from '../data/bonds';
+import { healthy } from '../data/rivals';
+import { DAY2_RED_ID, DAY3_RED_ID, UNITS } from '../data/units';
+import type { FactionId } from '../types';
+import type { PlayerStore } from './PlayerStore';
+
+// Combat indices are stable. The stage order of the two factions is different.
+const roster = (f: FactionId) => BONDS.filter(b => b.faction === f).sort((a,b) => a.stage - b.stage);
+const groups = { alliance: roster('alliance'), horde: roster('horde') };
+export const choices = (s: PlayerStore) => groups[s.faction];
+
+type Plan = { deck: number[]; bond?: HeroBond; strength: number };
+
+// Use the same effective level (including legacy floors), talent and shield
+// multipliers as combat. Preserve the lesson order on an untrained roster.
+function strength(s: PlayerStore, id: number) {
+  return s.powerLevel(id) + 10 * (s.stats(id).withShield - 1);
+}
+function ranked(s: PlayerStore, ids: readonly number[]) {
+  return ids.filter(id => s.army.cards[id]?.owned)
+    .map(id => ({ id, value: strength(s,id) }))
+    .sort((a,b) => b.value - a.value).map(x => x.id);
+}
+
+// Start with the authored support slots. Substitutions must preserve a
+// playable opening, a frontline, two air answers and the total cost ceiling.
+function improve(s: PlayerStore, deck: number[], slots: number[], pool: number[]) {
+  if (!healthy(deck)) return;
+  const remaining = new Set(slots);
+  for (const id of ranked(s,pool)) {
+    if (!remaining.size) break;
+    if (deck.includes(id)) continue;
+    const u = UNITS[id];
+    let best = 0, index = -1;
+    for (const i of remaining) {
+      const old = UNITS[deck[i]];
+      if (i < 4 && (u.elixirCost > 3 || (old.canTargetAir && !u.canTargetAir) ||
+          (old.archetype === 'melee' && u.archetype !== 'melee'))) continue;
+      const gain = strength(s,id) - strength(s,old.id);
+      if (gain <= 0) continue;
+      const score = gain + (u.archetype === old.archetype ? 1 : 0) +
+        (u.roleClass === old.roleClass ? .4 : 0);
+      if (score <= best) continue;
+      const next = deck.slice();
+      next[i] = id;
+      if (healthy(next)) { best = score; index = i; }
+    }
+    if (index >= 0) {
+      deck[index] = id;
+      remaining.delete(index);
+    }
+  }
+  return deck;
+}
+
+export function bondPlan(s: PlayerStore, slot: number) {
+  const b = choices(s)[slot];
+  const has = (id: number) => !!s.army.cards[id]?.owned;
+  if (!b || !b.ids.every(has) || !has(s.commander.id)) return;
+  const [first,second] = b.stage === 5 ? [b.ids[1], b.ids[0]] : b.ids;
+  const third = ranked(s, b.bonus)[0];
+  const horde = s.faction === 'horde', fastWing = b.stage === 5 && horde;
+  const supports = fastWing ? [101,104,114,122,103,105,108]
+    : horde ? [103,b.stage === 6 ? 115 : 105,114,b.stage === 7 ? 122 : 150,104,108,107,101,105]
+    : [201,b.stage === 6 ? 207 : 206,203,b.stage === 7 ? 247 : 246,206,207,208,201,202];
+  const cheap = s.owned.filter(u => u.elixirCost <= 3).map(u => u.id);
+  const pool = [...new Set([...supports, ...cheap])]
+    .filter(id => has(id) && id !== third && !b.ids.includes(id));
+  if (pool.length < (third ? 4 : 5)) return;
+  const core = s.commander.id;
+  const deck = [first,second,pool[0],pool[1],fastWing ? core : pool[3],pool[2],third ?? pool[4],fastWing ? pool[3] : core];
+  // A partially collected roster can be missing the usual tank or air support.
+  if (!healthy(deck)) {
+    const tank = cheap.find(id => UNITS[id].roleClass === 'tank' && !deck.includes(id));
+    const air = cheap.find(id => UNITS[id].canTargetAir && !deck.includes(id));
+    if (tank && !deck.some(id => UNITS[id].roleClass === 'tank')) deck[2] = tank;
+    if (air && !deck.includes(air) && deck.filter(id => UNITS[id].canTargetAir).length < 2) deck[3] = air;
+  }
+  return improve(s,deck,[2,3,5,fastWing ? 7 : 4,...(third ? [] : [6])],cheap);
+}
+
+function balanced(s: PlayerStore) {
+  const melee = ranked(s,[DAY2_RED_ID,DAY3_RED_ID])[0];
+  if (!melee || !s.army.cards[s.commander.id]?.owned) return;
+  const pool = ranked(s,s.owned.filter(u => u.rarity < 5).map(u => u.id));
+  const deck = [s.commander.id,melee];
+  const take = (test: (u: typeof UNITS[number]) => boolean) => {
+    const id = pool.find(id => !deck.includes(id) && test(UNITS[id]));
+    if (id) deck.push(id);
+  };
+  take(u => u.elixirCost <= 3 && u.roleClass === 'tank' && u.archetype === 'melee');
+  take(u => u.elixirCost <= 3 && u.canTargetAir);
+  take(u => u.elixirCost <= 3 && u.archetype === 'siege');
+  for (const cap of [2,3,4]) {
+    for (const id of pool) if (deck.length < 8 && UNITS[id].elixirCost <= cap && !deck.includes(id)) deck.push(id);
+  }
+  if (deck.length !== 8) return;
+  const [ranged,front,block,air,siege,...flex] = deck;
+  return improve(s,[block,air,siege,ranged,front,...flex],[5,6,7],pool);
+}
+
+export function deckPlans(s: PlayerStore) {
+  const plans: Plan[] = [];
+  if (!s.introduced || s.army.stage < 5) return plans;
+  const stage = s.army.stage;
+  choices(s).forEach((bond,slot) => {
+    const deck = bondPlan(s,slot);
+    if (!deck) return;
+    const core = deck.filter(id => bond.ids.includes(id) || bond.bonus.includes(id));
+    plans.push({ deck,bond,strength: core.reduce((sum,id) => sum + strength(s,id),0) / core.length });
+  });
+  if (stage <= 8) plans.sort((a,b) => Number(b.bond!.stage === stage) - Number(a.bond!.stage === stage));
+  else plans.sort((a,b) => b.strength - a.strength);
+  const deck = balanced(s);
+  if (deck) plans.push({deck,strength:0});
+  return plans;
+}

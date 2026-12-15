@@ -86,7 +86,9 @@ export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
   const available=s.deck.filter(id=>s.upgradePlan(id)).length;
   const deck = s.deck.map((id) => UNITS[id]),
     avg = deck.reduce((n, u) => n + u.elixirCost, 0) / 8;
-  return `<section class="panel deck-panel">${heading('皇家卡组', button('autoDeck', '一键最优配卡', 'primary'))}
+  return `<section class="panel deck-panel">${heading('皇家卡组', button('autoDeck', '一键最优配卡', 'primary', '',
+    s.introduced && s.army.stage >= 5 ? 'title="优先配装克制羁绊，再点切换可用流派"' : ''))}
+  <div class="deck-notice" role="status" aria-live="polite"></div>
   <div class="forge-bar"><span>${available?available+' 张可升级':'收集同名碎片以强化'}</span>${skinButton(s.commander.id,s.data.origins.includes(s.commander.id))}${galleryLink(s.commander.id)}${button('forge-deck','▲ 一键强化上阵卡组','forge-all','',disabled(!available))}</div>
   ${cycleHint(s,undo)}
   ${bondRack(s)}

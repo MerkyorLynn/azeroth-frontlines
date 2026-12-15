@@ -1,4 +1,4 @@
-const { probePage } = require('./probe.cjs');
+const { probePage, fixtureURL, mountCandidate } = require('./probe.cjs');
 // Test-only bundle, never exposed to the live game or its player profile.
 const { chromium } = require('playwright');
 const { build } = require('esbuild');
@@ -7,7 +7,6 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 async function stress(profile) {
-  const { preview } = await import('vite');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-load-'));
   console.log('Stress QA', dir);
   const bundle = await build({
@@ -18,7 +17,6 @@ async function stress(profile) {
     minify: true,
     write: false,
   });
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
   const myths = !!profile || process.argv.includes('--mythic');
   const frames = profile ? 540 : 180;
   const viewport = profile?.viewport ?? {width:480,height:720};
@@ -30,7 +28,7 @@ async function stress(profile) {
       executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       args: ['--use-gl=angle'],
     });
-    const page = await probePage(browser, { viewport, deviceScaleFactor: profile?.dpr ?? 2 });
+    const page = await probePage(browser, { offline:true, viewport, deviceScaleFactor: profile?.dpr ?? 2 });
     page.on('pageerror', (e) => {
       report.errors.push(String(e));
       console.log(e.message);
@@ -41,7 +39,8 @@ async function stress(profile) {
         console.log(m.text());
       }
     });
-    await page.route('**/fixture', (r) =>
+    const verifyIsolation = await mountCandidate(page);
+    await page.route(fixtureURL, (r) =>
       r.fulfill({
         contentType: 'text/html',
         body: profile
@@ -49,7 +48,7 @@ async function stress(profile) {
           : '<!doctype html><meta charset=utf-8><style>body{margin:0}#field{position:relative;width:480px;height:720px;overflow:hidden}canvas{width:100%;height:100%}.floating{color:white;position:absolute;opacity:0}.tower-life{display:none}</style><div id=field></div>',
       }),
     );
-    await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/fixture');
+    await page.goto(fixtureURL);
     if(profile){
       const css=(await fs.readdir('dist/assets')).find(name=>/^index-.*\.css$/.test(name));
       await page.addStyleTag({path:path.resolve('dist/assets',css)});
@@ -70,6 +69,7 @@ async function stress(profile) {
       report.maps.push(sample);
       await page.screenshot({ path: path.join(dir, sample.id + '.png') });
     }
+    await verifyIsolation();
     assert.deepEqual(report.errors, []);
     for (const row of report.maps) {
       if(profile)assert(row.frames===540 && row.cutinFrames>0 && row.maxCalls<=11 &&
@@ -91,7 +91,6 @@ async function stress(profile) {
   } finally {
     await fs.writeFile(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
     await browser?.close();
-    await server.close();
   }
 }
 async function main(){

@@ -11,6 +11,8 @@ export { cardMask, commandMask } from './src/data/rivals';
 export { UNITS, FIRST_BATTLE_DECK } from './src/data/units'`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'})).outputFiles[0].text;
 const {bondPlan,PlayerStore,memoryStore,CombatSim,cardMask,commandMask,UNITS,FIRST_BATTLE_DECK}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const n=Number(process.env.RUNS||128), offset=Number(process.env.SEED||0), hz=Number(process.env.HZ||30);
+const profile=process.env.TALENTS || 'normal';
+assert(['normal','max','zero'].includes(profile));
 function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   let v=Math.imul(seed+1,2654435761)>>>0;
   const rand=()=>((v=(Math.imul(v,1664525)+1013904223)>>>0)/4294967296);
@@ -21,10 +23,15 @@ function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   const level=1+seed%2;
   for(const k of store.deck)store.army.cards[k].level=level;
   const first=faction==='alliance'?244:136;
-  store.army.cards[first].mask=cardMask(1+(seed>>1)%2);
-  const cost=1+(seed>>1)%2;
+  const cost=profile==='zero'?0:profile==='max'?12:1+(seed>>1)%2;
+  store.army.cards[first].mask=cardMask(cost);
+  if(profile==='max'){
+    for(const k of store.deck)store.army.cards[k].mask=cardMask(12);
+    store.army.command=commandMask(18);
+  }
   store.save();
   const game=new CombatSim(store,{stage,seed});
+  if(stage===5||stage===10)assert.equal(!!(game.enemy.mask & (1<<11)),profile==='max');
   const flares=[];
   let bonds=0;
   game.onFx=e=>{if(e.from?.side===0 && e.text?.startsWith('✦ 羁绊'))bonds++};
@@ -78,6 +85,10 @@ function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   assert(stage<9 ? red<=1:red===2);
   assert.equal(flares.length,Number(game.usedArrow[1]));
   if(stage%5===0)assert(game.bossSpawnAt!=null);
+  if(flares.length && (stage===5 || stage===10)) {
+    const gap=flares[0]-game.bossSpawnAt;
+    assert(stage===5 ? gap>=14 : Math.abs(gap)>=6.5,JSON.stringify({seed,faction,stage,profile,gap}));
+  }
   return {slot,bonds,flares,seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
     seconds:game.result.durationSec,crowns:game.crowns,boss:game.bossSpawnAt,enemy:game.enemy.level,spent,...game.tactics};
 }
@@ -99,4 +110,4 @@ for(const stage of (process.env.STAGES||'5,6,7,8,9,10').split(',').map(Number)){
     console.log(stage,faction,guided?'bond':'default',arrow,wins,n);
   }
 }
-if(process.env.OUT)writeFileSync(process.env.OUT,JSON.stringify({n,hz,offset,summary,results}));
+if(process.env.OUT)writeFileSync(process.env.OUT,JSON.stringify({n,hz,offset,profile,summary,results}));

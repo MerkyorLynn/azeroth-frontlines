@@ -1,3 +1,6 @@
+// The first successful stage-five pairing suppresses the enemy flare once.
+export const FIRST_BOND_WINDOW = 72;
+
 export interface HeroBond {
   name: string;
   faction: 'alliance' | 'horde';

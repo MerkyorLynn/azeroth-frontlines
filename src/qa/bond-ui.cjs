@@ -1,5 +1,5 @@
 // Run from the candidate root. No listener, fixture analytics, or network origin.
-const { probePage, fixtureOrigin } = require('./probe.cjs');
+const { probePage, fixtureOrigin, fixtureURL, mountCandidate } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,8 +8,8 @@ const assert = require('node:assert/strict');
 
 const dist = path.resolve(process.env.AF_BRIDGE_DIST || 'dist');
 const out = process.env.AF_BRIDGE_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'frontlines-bridge-'));
-const base = fixtureOrigin + '/azeroth-frontlines/';
-const sizes = [[1360,860],[320,568],[390,844],[568,320],[844,390]];
+const base = fixtureURL;
+const sizes = [[390,844],[360,640],[320,568],[568,320],[1280,800]];
 const evidence = [];
 fs.mkdirSync(out, { recursive: true });
 console.log('Settlement QA', out);
@@ -47,25 +47,7 @@ console.log('Settlement QA', out);
         [faction]:{stage,wins:stage-1,command:maxed?262143:0,deck,cards},
       }));
     }, fixtureOrigin);
-    await page.route('**/*', route => {
-      const url = route.request().url();
-      if (!url.startsWith(base)) {
-        errors.push('Foreign origin refused: ' + new URL(url).origin);
-        return route.abort();
-      }
-      const sub = new URL(url).pathname.slice('/azeroth-frontlines/'.length) || 'index.html';
-      if (/^events\/?$/.test(sub)) {
-        errors.push('Unexpected telemetry on offline origin');
-        return route.fulfill({ status: 204 });
-      }
-      const file = path.resolve(dist, sub);
-      if (!file.startsWith(dist + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-        errors.push('Missing local asset: ' + sub);
-        return route.abort();
-      }
-      return route.fulfill({ path: file });
-    });
-
+    const verifyIsolation = await mountCandidate(page,dist);
     const api = () => page.evaluate(() => window.__AZEROTH_DEBUG__.getState());
     const action = name => page.locator('[data-action="'+name+'"]').first();
     const settle = win => page.evaluate(v=>window.__AZEROTH_DEBUG__.forceSettleBattle(v),win);
@@ -74,7 +56,7 @@ console.log('Settlement QA', out);
       await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle?.phase==='combat');
     };
     const load=async(stage,stars=0,build='empty',extra='')=>{
-      const side=page.viewportSize().width%3?'horde':'alliance';
+      const side=[390,320,1280].includes(page.viewportSize().width)?'horde':'alliance';
       await page.goto(base+'?side='+side+'&stage='+stage+'&stars='+stars+'&build='+build+extra);
       await page.locator('.hub').waitFor();
       await page.locator('#boot-splash').waitFor({state:'detached'});
@@ -133,11 +115,59 @@ console.log('Settlement QA', out);
       }
       console.log('PASS',tag,page.viewportSize().width);
     };
+    const audit=async(selector,children,tag)=>{
+      const box=page.locator(selector).first();
+      await box.waitFor();
+      const {width,height}=page.viewportSize();
+      const key=tag+'-'+width+'x'+height;
+      await page.evaluate(async()=>{await document.fonts.ready; await new Promise(requestAnimationFrame);});
+      const state=await box.evaluate((el,sel)=>{
+        const nodes=[...el.querySelectorAll(sel)].filter(e=>e.getClientRects().length);
+        const rect=nodes.map(e=>e.getBoundingClientRect());
+        const gaps=rect.flatMap((a,i)=>rect.slice(i+1).map(b=>
+          Math.max(b.top-a.bottom,a.top-b.bottom,b.left-a.right,a.left-b.right)));
+        const overflow=Math.max(...[el,...nodes].map(e=>e.scrollWidth-e.clientWidth));
+        const doc=document.documentElement.scrollWidth-innerWidth;
+        const bounds=rect.map(r=>[r.x,r.y,r.width,r.height]);
+        return {gaps,overflow,doc,bounds};
+      },children);
+      evidence.push({key,...state});
+      await page.screenshot({path:path.join(out,key+'.png')});
+      assert(state.doc<=1 && state.overflow<=1 && state.gaps.every(n=>n>=7.99),JSON.stringify(evidence.at(-1)));
+      return state;
+    };
+    const rotations=async(stage)=>{
+      const cards=[], names=[];
+      for(let i=0;i<6;i++){
+        await action('autoDeck').tap();
+        const ids=await deck(), message=await page.locator('.deck-notice').innerText();
+        const selected=page.locator('.bond-rack .bond-choice.active[aria-pressed=true]');
+        assert.equal(new Set(ids).size,8);
+        assert(message.includes('均费') && message.includes('切换流派'),message);
+        assert.equal(await selected.count(),i===4?0:1);
+        if(i===4) assert(message.includes('双红'));
+        else {
+          const name=(await selected.locator('strong').innerText()).split('均费')[0].trim();
+          assert(message.includes(name),message);
+          if(!i && stage<=8)assert.equal(Number(await selected.getAttribute('data-value')),stage-5);
+          names.push(name);
+        }
+        cards.push(ids.slice().sort().join());
+        if(!i||i===4)await audit('.deck-panel',':scope > .deck-notice,:scope > .forge-bar,:scope > .bond-rack,:scope > .deck-row','auto'+i);
+      }
+      assert.equal(new Set(cards).size,5);assert.equal(cards[0],cards[5]);assert.equal(new Set(names).size,4);
+    };
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height});
       const stage=[5,6,7,8,5][sizes.findIndex(s=>s[0]===width)];
       await load(stage,0,'resources');
+      const hub=await audit('.hub .rival-modes',':scope > *','entry'+stage);
+      const [campaign,guideRect,ranked]=hub.bounds;
+      assert(campaign[1]+campaign[3]+7.99<=guideRect[1] && guideRect[1]+guideRect[3]+7.99<=ranked[1]);
       await guide('.hub .bond-guide','hub'+stage,stage);
+      await page.locator('[data-action=tab][data-value=deck]').tap();
+      await rotations(stage);
+      await load(stage,0,'resources');
       await page.locator('[data-action=tab][data-value=deck]').tap();
       await guide('.bond-rack','deck',stage,true);
       await start(stage-1); await settle(true);
@@ -158,6 +188,20 @@ console.log('Settlement QA', out);
       await guide('.outcome .bond-guide','exam-win'+(exam-1),exam);
       await load(exam,0,'resources');await start(exam);await settle(false);
       await guide('.outcome .bond-guide','exam-loss'+exam,exam);
+      for(let n=5;n<=10;n++)for(const won of [true,false]){
+        await load(n,0,'resources');await start(n);await settle(won);
+        const result=page.locator('.outcome');
+        await result.waitFor();
+        const hasBond=n+Number(won)<=10;
+        assert.equal(await result.locator('.bond-guide').count(),Number(hasBond));
+        await audit('.outcome .actions',':scope > button',(won?'success':'defeat')+n);
+        const visible=await result.locator('.actions button').evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).every(e=>{
+          const b=e.getBoundingClientRect(), hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+          return b.y>=0 && b.bottom<=innerHeight+.5 && e.contains(hit);
+        }));
+        assert(visible,'inaccessible actions '+width+' '+n+' '+won);
+        await verifyIsolation();
+      }
     }
     assert.deepEqual(errors,[]);
     console.log('PASS',evidence.length,'views · no analytics');

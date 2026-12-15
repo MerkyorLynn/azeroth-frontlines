@@ -24,7 +24,8 @@ console.log('QA',out);
    if(/^assets\/index-.*\.js$/.test(sub)){
     const src=fixtureBundle(url,fs.readFileSync(file,'utf8'));
     const body=src.replace(/fireSkyArrow:\(\)=>([\w$]+)\?\.sim\.fireSkyArrow\(\)/,
-      'enemyCast:()=>$1.sim.fireSkyArrow(1),inventory:n=>{$1.sim.store.data.skyArrowCount=n},$&');
+      // This AI-off UI fixture starts after the first boss's legal flare gate.
+      'enemyCast:()=>{const g=$1.sim;if(g.stage===5){g.bossSpawnAt=18;g.elapsed=52}return g.fireSkyArrow(1)},inventory:n=>{$1.sim.store.data.skyArrowCount=n},$&');
     assert.notEqual(src===body,true);
     return route.fulfill({contentType:'application/javascript',body});
    }
