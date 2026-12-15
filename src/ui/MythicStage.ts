@@ -256,6 +256,8 @@ export function playStage(
     paused = !paused;
     pause.textContent = paused ? '继续' : '暂停';
   };
+  const resumeStorm=()=>{ if (paused) pause.click(); };
+  host.addEventListener('storm-replay',resumeStorm);
   pace.onclick = () => {
     speed = speed === 1 ? 0.5 : 1;
     pace.textContent = speed + '× 速度';
@@ -273,6 +275,7 @@ export function playStage(
   });
   return () => {
     done = true;
+    host.removeEventListener('storm-replay',resumeStorm);
     resize.disconnect();
     cancelAnimationFrame(raf);
     field.dispose();

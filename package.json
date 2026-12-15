@@ -42,6 +42,7 @@
     "qa:balance": "node src/qa/balance.mjs",
     "qa:gallery": "node src/qa/gallery.cjs",
     "qa:ultimate": "node src/qa/ultimate.cjs",
+    "qa:webgpu": "node src/qa/webgpu-50k-stress.cjs",
     "qa:stress:ultimate": "node src/qa/stress.cjs --ultimate",
     "qa:epochs": "node src/qa/epochs.cjs",
     "qa:retina": "node src/qa/retina.cjs",

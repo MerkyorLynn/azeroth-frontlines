@@ -1,3 +1,4 @@
+import '../styles/rehearsal.css';
 import { art } from './Epoch';
 import { V24_MOTION } from '../data/motionLayout';
 import { strideRate } from '../engine/motion';

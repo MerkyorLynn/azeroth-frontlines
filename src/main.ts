@@ -1,10 +1,8 @@
 import { dailyBounty, TIERS } from './data/rivals';
 import {metrics,privacyEntry,privacyPanel,feedback,isMetricsKey} from './platform/analytics';
 import './styles/insights.css';
-import { rehearsal, startRehearsal } from './ui/Rehearsal';
 import './styles/main.css';
 import './styles/frontlines.css';
-import './styles/rehearsal.css';
 import './styles/first-battle.css';
 import './styles/mythic.css';
 import './styles/cards.css';
@@ -328,8 +326,18 @@ function showStage(id: number, fromHall = false) {
   modal(mythicStage(id, enlist, data.origins.includes(id)), 'showcase');
   stopStudy = playStage(overlay, id, sound, undefined, 0, 0, 1, data.origins);
 }
-function showStudy(id: number, origins = data.origins) {
+async function showStudy(id: number, origins = data.origins) {
   if (!UNITS[id] || battle) return;
+  modal('<span role="status">正在载入动作…</span>', 'study');
+  const host = overlay.querySelector('.modal.study')!;
+  let module: typeof import('./ui/Rehearsal');
+  try { module = await import('./ui/Rehearsal'); }
+  catch {
+    host.querySelector('span[role=status]')!.textContent = '动作载入失败，请关闭后重试';
+    return;
+  }
+  if (!host.isConnected || battle) return;
+  const { rehearsal, startRehearsal } = module;
   modal(rehearsal(id), 'study');
   stopStudy = startRehearsal(overlay, id, sound, origins);
 }

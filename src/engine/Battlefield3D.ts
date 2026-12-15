@@ -96,6 +96,9 @@ export class Battlefield3D {
   private color = new T.Color();
   private labels = new CombatReadouts();
   private towerHp = pool(6, () => document.createElement('b'));
+  private storm?: ReturnType<typeof import('../ui/StormControls').controls>;
+  private disposed = false;
+  private cancelMount?: () => void;
   selected = false;
   constructor(
     private host: HTMLElement,
@@ -138,12 +141,32 @@ export class Battlefield3D {
     this.observer = new ResizeObserver(resize);
     this.observer.observe(host);
     resize();
+    // Never even read the WebGPU getter on touch devices or embedded browsers.
+    const eligible = () => isSecureContext && innerWidth >= 900 && !navigator.maxTouchPoints
+      && !matchMedia('(pointer: coarse), (any-pointer: coarse)').matches
+      && !/Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(navigator.userAgent)
+      && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (host.id === 'field' || [136,144,145,244].includes(Number(host.closest<HTMLElement>('.showcase-body')?.dataset.hero))) {
+      const mount = () => {
+        if (this.disposed || !eligible()) return;
+        window.removeEventListener('resize',mount);
+        const gpu=navigator.gpu;
+        if (gpu) void import('../ui/StormControls').then(({controls}) => {
+          if (!this.disposed && eligible()) this.storm=controls(host,gpu,this.renderer.domElement,this.camera,sim,eligible);
+        }).catch(()=>{}); // Optional enhancement. A chunk failure must not interrupt combat.
+      };
+      if (innerWidth<900 && !navigator.maxTouchPoints && !/Mobile|MicroMessenger|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+        window.addEventListener('resize',mount);
+        this.cancelMount=()=>window.removeEventListener('resize',mount);
+      } else mount();
+    }
     sim.onFx = (e) => {
       if (e.kind === 'banner' || e.kind === 'flare') announce(e.text!, e.color);
       if (e.kind === 'flare') {
         audio.duckBgm(0.14, 2100);
       }
       this.fx(e);
+      if (e.signature) this.storm?.cast(e);
     };
   }
   ground(x: number, y: number) {
@@ -436,6 +459,7 @@ export class Battlefield3D {
         if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
       }
     this.renderer.render(this.scene, this.camera);
+    this.storm?.frame(dt);
   }
   sync() {
     this.architecture.sync();
@@ -456,6 +480,9 @@ export class Battlefield3D {
     };
   }
   dispose() {
+    this.disposed=true;
+    this.cancelMount?.();
+    this.storm?.dispose();
     this.sim.onFx = undefined;
     this.sim.onWeapon = undefined;
     this.sim.onSound = undefined;
