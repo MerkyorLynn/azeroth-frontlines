@@ -132,9 +132,17 @@ async function run() {
         const compact = width <= height || height <= 480;
         const demoArt = page.locator('.practice-card ' + (compact ? '.demo-bust' : '.hs-portrait-well') + ' .portrait');
         assert(await demoArt.isVisible(), 'missing demo portrait ' + id);
-        assert(await demoArt.evaluate((el, {id, bond, fresh}) => {
+        assert(await demoArt.evaluate(async (el, {id, bond, fresh}) => {
           const painted = el.classList.contains('painted');
           const url = getComputedStyle(el, painted ? '::before' : '::after').backgroundImage;
+          if (id === 119) {
+            const expected = new URL('./assets/ui/retina/119.webp?v=35', document.baseURI).href;
+            if (painted || url !== 'url("' + expected + '")') return false;
+            const image = new Image();
+            image.src = expected;
+            await image.decode();
+            return image.naturalWidth === 384 && image.naturalHeight === 384;
+          }
           return url.includes('/' + id + (painted ? '-card' : '') + ([151,253].includes(+id) ? '.webp?v=34' : fresh ? '.webp?v=33' : bond ? '.webp?v=29' : id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
         },{id, bond:bondHeroes.has(id), fresh:expansion.has(id)}), 'stale demo portrait ' + id);
         if (expansion.has(id)) {
@@ -149,7 +157,7 @@ async function run() {
           if (id === 253) await page.waitForSelector('.practice-card[data-reaction=recall]');
           if (id === 152) await page.waitForSelector('.practice-card[data-reaction=guard]');
         }
-        if ([101, 136, 142, 145, 150, 238, 244, 246, 134].includes(id)) {
+        if ([101, 119, 136, 142, 145, 150, 238, 244, 246, 134].includes(id)) {
           await page.waitForTimeout(110);
           await shot(id + '-cast');
           await page.locator('[data-local=pause]').click();

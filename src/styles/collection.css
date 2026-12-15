@@ -234,6 +234,16 @@ button.unit.hs-card,
   text-align: center;
   color: #f8d78d;
 }
+.home .tree-title button.talent-demo {
+  display: block;
+  margin: 8px auto 0;
+  padding: 7px 16px;
+  min-height: 36px;
+  font-size: 14px;
+  color: #ffe4a0;
+  border: 1px solid #b78342;
+  background: linear-gradient(#553322, #24171e);
+}
 .tree-title label {
   font-size: 13px;
 }

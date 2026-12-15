@@ -7,7 +7,7 @@ const dir=process.argv[2];
 if(!dir) throw Error('Pass the transparent key-painting directory');
 const ids = [151,152,153,154,251,252,253,254,903,904];
 const selected = process.argv.slice(3).map(Number);
-if (selected.some(id => !ids.includes(id))) throw Error('Unknown key painting');
+if (selected.some(id => id !== 119 && !ids.includes(id))) throw Error('Unknown key painting');
 for(const id of selected.length ? selected : ids) {
  const {width:w,height:h,data}=PNG.sync.read(readFileSync(dir+'/keys-'+id+'.png'));
  const out=new PNG({width:1536,height:384});

@@ -295,7 +295,12 @@ for (const u of Object.values(UNITS)) {
   }
   const file = folder + u.id + '.webp';
   const collectible = authored.has(u.id);
-  const img = collectible ? decode(file) : save(file, 384, 384, () => bust(u));
+  const img = collectible || u.id === 119 ? decode(file) : save(file, 384, 384, () => bust(u));
+  if (u.id === 119) {
+    assert.equal(img.width, 384);
+    assert.equal(img.height, 384);
+    outputs.push(file);
+  }
   if (collectible) {
     const full = decode(root + 'ui/portraits/' + u.id + '.webp');
     assert(full.width === 1024 && full.height === 1536, file);

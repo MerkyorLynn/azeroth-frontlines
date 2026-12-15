@@ -60,7 +60,9 @@ export class StageDrill {
       const front = this.sim.units.find(a => a.side === 1)!;
       const step = (length - (front.x - x)) / 3;
       for (let k = 1; k <= 3; k++) {
-        const target = this.dummy(front.x + k * step, Z, k === 3 && id !== 145 ? this.support : this.guard);
+        // Offset the health bars without leaving the narrowest line hitbox.
+        const z = Z + (k === 1 ? -.24 : k === 2 ? .24 : -.18);
+        const target = this.dummy(front.x + k * step, z, k === 3 && id !== 145 ? this.support : this.guard);
         if (id === 152 && k === 3) this.archer = target;
       }
     } else {

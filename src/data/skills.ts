@@ -3,7 +3,7 @@ import type { Signature } from '../types';
 export const SKILLS: Record<number, Signature> = {
   101: { name: '战斧重劈', cd: 6.4, action: 'cleave_wave', mult: 175, radius: 2, color: '#E85B35' },
   102: { name: '暗影背刺', cd: 6, action: 'cleave_wave', mult: 185, radius: 1.71, color: '#9D5CE6' },
-  103: { name: '盾牌猛击', cd: 6.8, action: 'stomp', mult: 165, radius: 2.19, color: '#D9A443' },
+  103: { name: '黑石盾猛', cd: 6.8, action: 'stomp', mult: 165, radius: 2.19, color: '#D9A443' },
   104: { name: '多重散射', cd: 6.2, action: 'chain', mult: 160, radius: 4.67, count: 3, color: '#8A64E8' },
   105: { name: '狂暴投矛', cd: 6, action: 'chain', mult: 180, radius: 4.53, count: 2, color: '#38C976' },
   106: { name: '震地猛击', cd: 6.8, action: 'stomp', mult: 170, radius: 2.35, color: '#E09B3D' },
@@ -66,7 +66,7 @@ export const SKILLS: Record<number, Signature> = {
   },
   138: { name: '地狱火陨石', cd: 5.4, action: 'bombard', radius: 2.8, color: '#73ef45' },
   139: { name: '奎尔萨拉斯剑舞', cd: 5.8, action: 'cleave_wave', mult: 205, radius: 2.53, color: '#FFB83D' },
-  140: { name: '神王雷霆践踏', cd: 6.4, action: 'stomp', mult: 180, radius: 2.67, color: '#F5A638' },
+  140: { name: '先祖雷霆践踏', cd: 6.4, action: 'stomp', mult: 180, radius: 2.67, color: '#F5A638' },
   141: { name: '皇家凋零双斧连斩', cd: 5.5, action: 'cleave_wave', mult: 205, radius: 2.56, color: '#8F58F5' },
   142: {
     name: '太阳之井·神圣复苏光辉',

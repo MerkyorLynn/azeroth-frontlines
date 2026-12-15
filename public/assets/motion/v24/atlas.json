@@ -234,17 +234,17 @@
     "battleBytes": 159617
   },
   "119": {
-    "version": "v18",
+    "version": "v35",
     "frames": 48,
     "rows": 6,
     "layers": 3,
     "grid": "76cf674dea09f983e69aa31c403c4fe5a57dfee867dac017d3b4a24f862ed7d5",
-    "master": "aefa656e3f97c1c52b8b07719d576b507af504139134ecc83e0f83317b7e180c",
-    "art": "dd32c47668a42a54f2618fb9699bb414687aaedf7b6eca3ad5001219c8c17b7c",
-    "vectors": "4ebb60f12447b702912638b29b5f482460277d3af86c44df85ab4d21caa78e2b",
-    "study": "4ebb60f12447b702912638b29b5f482460277d3af86c44df85ab4d21caa78e2b",
-    "studyArt": "3c3ca5b191147421e4ce5a166ec9b67cd45568e764745b333f698dc85c133783",
-    "battleBytes": 170523
+    "master": "b8c558c99ca90a3122e946dbaf90a650ef51beab425569cf88a4cddd2afc5a1b",
+    "art": "34b185dff8fbace1b1417e22bc0ffbe029a379b433ad0cd1e2b47dc6da6d5ba2",
+    "vectors": "7520aae17ea8e7a18016eb0c4db26cd04f85dd0fa3e25df671beb42f8b61467b",
+    "study": "7520aae17ea8e7a18016eb0c4db26cd04f85dd0fa3e25df671beb42f8b61467b",
+    "studyArt": "85b770e7743d9c71ace1ca965624516b87df1e90d460432bef230dfd72014e79",
+    "battleBytes": 176224
   },
   "120": {
     "version": "v18",

@@ -551,7 +551,8 @@ export class CombatEffects {
     const collapse = e.kind === 'ring' && a instanceof Actor && !a.unit && a.hp <= 0;
     if (collapse || e.signature) {
       const seal = e.signature && crest[e.signature];
-      if (this.motion.matches || seal) {
+      // Signatures communicate the affected area even in reduced motion.
+      if (e.signature || this.motion.matches) {
         const q = this.bursts[this.cursor++ % this.bursts.length];
         q.id = e.signature ?? 0;
         q.caster = q.id === 144 && a instanceof Actor ? a : null;
@@ -1218,14 +1219,14 @@ export class CombatEffects {
     }
   }
   private spells(dt: number) {
-    this.shake = Math.max(0, this.shake - dt / .18);
+    this.shake = this.motion.matches ? Math.max(0, this.shake - dt / .18) : 0;
     for (const q of this.bursts) {
       if (q.age > (q.id === 244 ? 1.47 : 1.12)) {
         q.caster = null;
         continue;
       }
       q.age += dt;
-      if (q.quiet || !this.motion.matches) continue;
+      if (!q.id && (q.quiet || !this.motion.matches)) continue;
       const t = q.age,
         x = q.x + q.dx,
         z = q.z + q.dz;
@@ -1402,24 +1403,26 @@ export class CombatEffects {
       }
     }
   }
-  // Draw only into floor slots left over after all gameplay cues. Even a
+  // Reserve formation cues first, then seals, then spell debris. Even a
   // simultaneous volley can contribute at most one decal per pooled burst.
   private legendCrests(dt: number) {
     if (this.crestLife <= 0) return;
     this.crestLife -= dt;
     for (const q of this.bursts) {
-      if (!q.seal || q.age >= .64) continue;
+      // spells() advances the shared clock after this pass.
+      const age = q.age + dt;
+      if (!q.seal || age >= .64) continue;
       if (this.floor.count >= this.floor.instanceMatrix.count) break;
       const quiet = q.quiet || !this.motion.matches;
-      if (quiet && q.age > .26) continue;
+      if (quiet && age > .26) continue;
       const spec = SKILLS[q.id];
       const x = q.centered ? q.x : q.x + q.dx;
       const z = q.centered ? q.z : q.z + q.dz;
       // The bright outer stroke coincides with the skill radius. A soft
       // afterglow fades in place without implying a second damage pulse.
       const d = (spec.radius ?? 2) * (2 / .915);
-      const power = quiet ? .50 : Math.min(1, (.64 - q.age) / .46);
-      const rotate = quiet ? 0 : .26 * Math.min(1, q.age / .22);
+      const power = quiet ? .50 : Math.min(1, (.64 - age) / .46);
+      const rotate = quiet ? 0 : .26 * Math.min(1, age / .22);
       this.draw(x, z, d, d*this.C, this.element(q.id), power * (d > 10 ? .62 : .87),
         q.seal, 0, q.bearing + rotate);
     }
@@ -1525,6 +1528,7 @@ export class CombatEffects {
       else this.charging.delete(a);
     }
     this.projectiles(dt);
+    this.legendCrests(dt);
     this.spells(dt);
     if (this.motion.matches) {
       for (const p of this.sparks) {
@@ -1719,7 +1723,6 @@ export class CombatEffects {
           height(a) + 1.59,
         );
       }
-    this.legendCrests(dt);
     this.floor.visible = !!this.floor.count;
     if (this.floor.visible) {
       this.floorShapes.needsUpdate = true;

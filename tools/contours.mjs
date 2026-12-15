@@ -107,8 +107,10 @@ const accents = {
   902: 'a87bdb',
 };
 function joinAccent(cell, id, k, main, p) {
-  const color = accents[id];
-  if (!color || (k < 16 && ![230, 248, 1136].includes(id))) return false;
+  // In key 14 the flame bird has just left the mage's palms.
+  const phoenix = id === 119 && k === 14 && p.loX >= 100 && p.hiY < 96;
+  const color = phoenix ? 'ffc14c' : accents[id];
+  if (!color || (k < 16 && !phoenix && ![230, 248, 1136].includes(id))) return false;
   const pad = id === 250 ? 34 : 18;
   let d = pad * pad + 1,
     bx,

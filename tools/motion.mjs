@@ -70,7 +70,7 @@ function shaded(data, id) {
 }
 
 function bake(u, id) {
-  if (motionVersion(id) === 'v33' || motionVersion(id) === 'v34') {
+  if (['v33', 'v34', 'v35'].includes(motionVersion(id))) {
     const keys = load('tools/art/v33/' + id + '.png');
     if (keys.width !== W || keys.height !== 2*S) throw Error('Invalid key strip ' + id);
     keys.v33 = true;
@@ -169,7 +169,7 @@ function audit(id, u) {
 // BEGIN PROCESS
 mkdirSync(directory, { recursive: true });
 const ids = [...Object.keys(UNITS).map(Number), 1136, 1144, 1145, 1244, 901, 902, 903, 904];
-const incremental = process.argv.includes('--v34') ? 'v34' : process.argv.includes('--v33') ? 'v33' : process.argv.includes('--v24') ? 'v24' : '';
+const incremental = process.argv.includes('--v35') ? 'v35' : process.argv.includes('--v34') ? 'v34' : process.argv.includes('--v33') ? 'v33' : process.argv.includes('--v24') ? 'v24' : '';
 if (incremental && process.env.MOTION_IDS) throw Error('Choose a version or MOTION_IDS, not both');
 const targets = ids.filter((id) => incremental ? motionVersion(id) === incremental
   : !process.env.MOTION_IDS || process.env.MOTION_IDS.split(',').includes(String(id)));

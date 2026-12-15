@@ -24,7 +24,7 @@ const folder = process.env.MOTION_OUT || '.motion-cache/v24',
   root = 'public/assets/motion/', dest = root + 'v24';
 const ids = [...Object.keys(UNITS).map(Number), 901, 902, 903, 904, 1136, 1144, 1145, 1244];
 const selected = process.env.MOTION_IDS?.split(',').map(Number);
-const expansion = process.argv.includes('--v34') ? 'v34' : process.argv.includes('--v33') ? 'v33' : '';
+const expansion = process.argv.includes('--v35') ? 'v35' : process.argv.includes('--v34') ? 'v34' : process.argv.includes('--v33') ? 'v33' : '';
 const incremental = expansion || process.argv.includes('--v24');
 assert(!selected || !incremental, 'Choose either MOTION_IDS for a partial pass or --v24 for a complete release');
 const file = dest + '/atlas.json',

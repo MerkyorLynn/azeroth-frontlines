@@ -1,6 +1,7 @@
+import { isBondHero } from './BondArt';
 import { firstNode } from './FirstBattle';
 import { UNITS, isPost } from '../data/units';
-import { cardWings, commandWings, countLit, lit, tree } from '../data/talents';
+import { POWER_CAP, cardWings, commandWings, countLit, lit, tree } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import { bar, button, disabled, galleryLink, heading, portrait } from './common';
 
@@ -37,11 +38,12 @@ export function talents(s: PlayerStore, id: number) {
   return `${s.stage2Ready ? readyCard(s) : teaching ? teachingCard(s, next) : ''}<section class="sanctuary panel">
     <div class="split"><div class="actions">${button('tree', '单卡专精', id ? 'selected' : '', id || s.deck[0])}
       ${button('tree', '统帅星图', id ? '' : 'selected', 0)}</div><b>${countLit(mask)} / ${nodes.length} 节点</b></div>
-    <div class="tree-title">${id ? UNITS[id].rarity === 5 ? galleryLink(id, true) : portrait(id) : '<span>✧</span>'}
+    <div class="tree-title">${id ? (UNITS[id].rarity === 5 || isBondHero(id)) ? galleryLink(id, true) : portrait(id) : '<span>✧</span>'}
       <div>${heading(id ? UNITS[id].name + ' · Lv.' + s.level(id) : s.theme.name + '统帅 · 战争星图')}
-      ${id ? `<label>切换英雄　<select id="hero">${s.owned.map((u) => `<option value="${u.id}" ${id === u.id ? 'selected' : ''}>${u.name}</option>`).join('')}</select></label>` : '<p>本阵营全军与防御塔共享加成</p>'}</div>
-      <div class="meter"><b>${id ? power.toFixed(2) + '×　' : ''}战力上限 &lt; 3.0×</b>
-        ${bar((power || 2.55) / 3)}<small>${isPost(id) ? '耐久 × 光环覆盖面积' : '有效生命 × 每秒伤害 · 封顶 2.55×'}</small></div>
+      ${id ? `<label>切换英雄　<select id="hero">${s.owned.map((u) => `<option value="${u.id}" ${id === u.id ? 'selected' : ''}>${u.name}</option>`).join('')}</select></label>
+        ${button('showcase', '▷ 战技演示', 'talent-demo', id)}` : '<p>本阵营全军与防御塔共享加成</p>'}</div>
+      <div class="meter"><b>${id ? power.toFixed(2) + '×　' : ''}战力上限 ${POWER_CAP.toFixed(2)}×</b>
+        ${bar((power || POWER_CAP) / POWER_CAP)}<small>${isPost(id) ? '耐久 × 光环覆盖面积' : '有效生命 × 普攻每秒伤害'}</small></div>
     </div>
     <div class="branches">${wings
       .map(

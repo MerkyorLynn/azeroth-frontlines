@@ -128,6 +128,7 @@ function releaseGallery() {
   gallery = undefined;
 }
 let previewFromHall = false;
+let previewFromTalents = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
   if (dialogs.kind === 'gallery' && savedResult && result()) {
@@ -146,7 +147,7 @@ function dismissModal() {
     void openGallery(viewed.id, true);
     return;
   }
-  if (dialogs.kind === 'showcase' && (previewFromHall || overlay.querySelector('[data-example]'))) closeModal();
+  if (dialogs.kind === 'showcase' && (previewFromHall || previewFromTalents || overlay.querySelector('[data-example]'))) closeModal();
   else if (dialogs.kind === 'showcase' && overlay.querySelector('.practice-card')) showDetail(selected);
   else if (dialogs.kind === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
   else if (dialogs.kind === 'showcase')
@@ -167,6 +168,7 @@ function closeModal() {
   releaseGallery();
   viewed = undefined;
   partnerTrail.length = 0;
+  previewFromTalents = false;
   dialogs.close();
   queueMicrotask(mountPageArt);
 }
@@ -357,7 +359,10 @@ async function loadGuide(resume: () => void) {
 function showStage(id: number, fromHall = false) {
   if (battle || !UNITS[id]) return;
   // Changing heroes keeps the original return path, even on a fresh deep link.
-  if (dialogs.kind !== 'showcase') previewFromHall = fromHall;
+  if (dialogs.kind !== 'showcase') {
+    previewFromHall = fromHall;
+    previewFromTalents = !dialogs.kind && tab === 'talents';
+  }
   if (dialogs.kind !== 'gallery' && dialogs.kind !== 'showcase') {
     viewed = undefined;
     fromDetail = 0;

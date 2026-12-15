@@ -72,7 +72,7 @@ async function run() {
       assert.equal(stat.flow, stat.images);
       assert(stat.gpu.depth <= 160 && stat.gpu.depth * 2 >= stat.gpu.rows);
       assert(used.every(([f, b]) => {
-        const file = /^motion\/(v18|v24|v33|v34)\/(\d+)\.(webp|bin)$/.exec(f);
+        const file = /^motion\/(v18|v24|v33|v34|v35)\/(\d+)\.(webp|bin)$/.exec(f);
         return file && file[1] === atlas[file[2]]?.version && b > 0;
       }));
       assert.deepEqual(

@@ -234,9 +234,9 @@ const expansion: Array<[
   armor: UnitDefinition['armorType'], rarity: 3 | 4 | 5, hp: number, atk: number, interval: number,
   range: number, speed: number, splashRadius: number,
 ]> = [
-  [151, '日怒王子·凯尔', '日精灵', 'dps', 'magic', 'light', 5, 620, 128, 1.24, 5.4, 1.54, 1.6],
+  [151, '日怒王子·凯尔', '血精灵', 'dps', 'magic', 'light', 5, 620, 128, 1.24, 5.4, 1.54, 1.6],
   [152, '狂血督军·祖尔', '森林巨魔', 'dps', 'ranged', 'medium', 4, 688, 129, 1.12, 5.8, 1.64, 0],
-  [153, '猩红女王·兰娜', '血裔', 'dps', 'flying', 'light', 4, 634, 137, 1.12, 4.6, 1.96, 0],
+  [153, '猩红女王·兰娜', '萨莱茵', 'dps', 'flying', 'light', 4, 634, 137, 1.12, 4.6, 1.96, 0],
   [154, '嗜血风暴图腾', '图腾', 'support', 'magic', 'medium', 3, 740, 0, 2, 3.6, 0, 0],
   [251, '赤龙女皇·阿莱克丝', '赤龙', 'dps', 'flying', 'heavy', 5, 828, 152, 1.24, 4.9, 1.76, 1.3],
   [252, '星界守护·麦迪', '人类', 'dps', 'magic', 'light', 4, 550, 119, 1.24, 5.2, 1.54, 1.4],
