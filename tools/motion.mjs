@@ -70,6 +70,21 @@ function shaded(data, id) {
 }
 
 function bake(u, id) {
+  if (motionVersion(id) === 'v33') {
+    const keys = load('tools/art/v33/' + id + '.png');
+    if (keys.width !== W || keys.height !== 2*S) throw Error('Invalid key strip ' + id);
+    keys.v33 = true;
+    const cast = Array.from({length: 4}, (_,i) => {
+      const tile = new PNG({width:S,height:S});
+      PNG.bitblt(keys,tile,(i+4)*S,S,S,S,0,0);
+      return tile.data;
+    });
+    const poses = drawAtlas(u, null, 0, null, null, keys, cast, null, id);
+    const grid = new PNG({width:W,height:poses.height});
+    grid.data.set(poses.data);
+    writeFileSync(directory+'/'+id+'.png', PNG.sync.write(grid, {deflateLevel:5}));
+    return;
+  }
   const companion = id === 901 || id === 902;
   const updated = 'tools/art/v21/' + id + '.png';
   const master = existsSync(updated) ? updated : 'tools/art/epochs/' + id + '.png';
@@ -153,17 +168,17 @@ function audit(id, u) {
 
 // BEGIN PROCESS
 mkdirSync(directory, { recursive: true });
-const ids = [...Object.keys(UNITS).map(Number), 1136, 1144, 1145, 1244, 901, 902];
-const incremental = process.argv.includes('--v24');
+const ids = [...Object.keys(UNITS).map(Number), 1136, 1144, 1145, 1244, 901, 902, 903, 904];
+const incremental = process.argv.includes('--v33') ? 'v33' : process.argv.includes('--v24') ? 'v24' : '';
 if (incremental && process.env.MOTION_IDS) throw Error('Use --v24 or MOTION_IDS, not both');
-const targets = ids.filter((id) => incremental ? motionVersion(id) === 'v24'
+const targets = ids.filter((id) => incremental ? motionVersion(id) === incremental
   : !process.env.MOTION_IDS || process.env.MOTION_IDS.split(',').includes(String(id)));
 if (!targets.length) throw Error('No targets');
 let frames = 0,
   total = 0;
 const errors = [];
 for (const id of targets) {
-  const u = id === 901 || id === 902 ? { ...UNITS[id === 901 ? 207 : 101], id, rarity: 1 } : UNITS[id % 1000];
+  const u = id >= 901 && id <= 904 ? { ...UNITS[id === 901 ? 207 : 101], id, rarity: 1 } : UNITS[id % 1000];
   try {
     if (!process.argv.includes('--verify')) bake(u, id);
     total += audit(id, u);
@@ -175,4 +190,4 @@ for (const id of targets) {
   }
 }
 console.log(JSON.stringify({ sheets: targets.length, frames, bytes: total, errors }));
-if (errors.length || (targets.length === 106 && frames !== 5216)) process.exitCode = 1;
+if (errors.length || (targets.length === 116 && frames !== 5728)) process.exitCode = 1;

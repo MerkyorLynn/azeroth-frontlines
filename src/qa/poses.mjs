@@ -93,6 +93,17 @@ for (const u of Object.values(UNITS)) {
     idle: seen(l.idle, l.hit),
     entry: seen(l.land, l.turn),
   };
+  if (u.id===154 || u.id===254) {
+    assert(a.fixed && a.post && !a.canCast());
+    assert.equal(contact.length,0);
+    assert.equal(steps+beats+row.windup+row.recovery+row.idle,0);
+    assert.equal(row.walk,16);
+    assert.equal(row.entry,l.turn-l.land);
+    sim.damage(target,a,20);
+    assert.equal(motionCell(a),l.hit);
+    rows.push({...row,post:true});
+    continue;
+  }
   const reactive = new Actor(0, 0, 4, 'unit');
   reactive.unit = u;
   reactive.age = 1;
@@ -110,7 +121,7 @@ for (const u of Object.values(UNITS)) {
   assert.equal(wards, before + 1, u.name + ' ward');
   Object.assign(row, { steps, beats, shield: wards > before });
   if (!ground) assert.equal(steps, 0, u.name + ' airborne');
-  if ([122, 149, 220, 247].includes(u.id)) assert(beats > 0, u.name + ' wing');
+  if ([122, 149, 153, 220, 247, 251].includes(u.id)) assert(beats > 0, u.name + ' wing');
   reactive.flash = 0;
   assert(motionCell(reactive) < l.hit);
   reactive.windup = 0.97;
@@ -142,7 +153,8 @@ for (const u of Object.values(UNITS)) {
   rows.push(row);
   if (process.env.DETAIL) console.log(JSON.stringify(row));
 }
-const failures = rows.filter(
+const attackers = rows.filter(r=>!r.post);
+const failures = attackers.filter(
   (s) =>
     s.release.length !== 2 ||
     s.release.some((hit) => hit.frame !== (hit.skill ? s.l.release : s.l.strike) || hit.prev !== hit.frame - 1) ||
@@ -153,5 +165,7 @@ const failures = rows.filter(
     (s.ground && !s.idle),
 );
 console.log(JSON.stringify({ actors: rows.length, releases: rows.flatMap((r) => r.release).length, failures }));
-assert.equal(rows.length, 100);
+assert.equal(rows.length,108);
+assert.equal(attackers.length,106);
+assert.equal(attackers.flatMap(r=>r.release).length,212);
 assert.equal(failures.length, 0);

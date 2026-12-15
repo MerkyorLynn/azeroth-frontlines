@@ -149,3 +149,18 @@
   .outcome .outcome-overview:has(.bond-exam) .rival-links {gap:6px}
   .outcome .outcome-overview:has(.bond-exam) .rival-links button {padding-inline:3px;font-size:12px}
 }
+
+/* The fifth formation arrives in the finale. Keep earlier trials four-wide. */
+@media (min-width:971px) and (min-height:501px) {
+  .bond-options, .bond-guide[data-stage="12"] .bond-matrix {
+    grid-template-columns:repeat(5,minmax(0,1fr));
+  }
+}
+@media (max-width:970px), (max-height:500px) {
+  .bond-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bond-options .bond-preset:nth-child(5),
+  .bond-matrix .bond-choice:nth-child(5) {grid-column:1/-1}
+  .bond-matrix .bond-choice:nth-child(5) span.bond-medals {
+    flex-direction:row; flex-wrap:wrap;
+  }
+}

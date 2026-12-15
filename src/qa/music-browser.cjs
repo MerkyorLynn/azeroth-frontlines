@@ -20,6 +20,10 @@ async function run() {
     await page.locator('button').click();
     await page.waitForFunction(()=>engine.snapshot().playing);
     const check=async(rate,gain)=>{
+      // Rate changes synchronously. A scheduled AudioParam write is
+      // observable on the audio rendering thread's next quantum.
+      assert.equal(await page.evaluate(()=>engine.snapshot().rate),rate);
+      await page.waitForFunction(target=>Math.abs(engine.snapshot().gain-target)<.001,gain,{timeout:100});
       const s=await page.evaluate(()=>engine.snapshot());
       assert.equal(s.rate,rate);
       assert(Math.abs(s.gain-gain)<.001,JSON.stringify(s));

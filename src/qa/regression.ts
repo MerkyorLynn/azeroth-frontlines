@@ -80,16 +80,18 @@ export async function verifyIntegration() {
     playable.data.horde.cards[136].owned &&
       playable.data.horde.cards[144].owned &&
       playable.data.horde.cards[145].owned &&
+      playable.data.horde.cards[151].owned &&
+      playable.data.alliance.cards[251].owned &&
       playable.data.alliance.cards[244].owned &&
       playable.data.alliance.cards[144].owned &&
       playable.data.alliance.cards[145].owned &&
-      playable.owned.length === 51,
+      playable.owned.length === 55,
     'playable all unlocked on entry',
   );
   playable.switchFaction('alliance');
   check(
-    playable.owned.length === 51 && playable.equip(244, 0) && playable.equip(144, 1) && playable.equip(145, 2),
-    'playable triple red equip',
+    playable.owned.length === 55 && playable.equip(244, 0) && playable.equip(144, 1) && playable.equip(145, 2) && playable.equip(251, 3),
+    'playable four red equip',
   );
   check(
     playable.claimGift(144) &&
@@ -109,7 +111,7 @@ export async function verifyIntegration() {
     const gifted = store.switchFaction(f);
     check(gifted?.id === (f === 'horde' ? 136 : 244), 'day1 starter red ' + f);
     starters.push([...store.deck]);
-    check(pyramid(store.roster).join() === '3,5,10,17,16', 'pyramid ' + f);
+    check(pyramid(store.roster).join() === '4,7,11,17,16', 'pyramid ' + f);
     check(
       store.owned.length === 9 &&
         store.army.cards[f === 'horde' ? 136 : 244].owned &&
@@ -119,7 +121,7 @@ export async function verifyIntegration() {
         store.deck.every((id) => UNITS[id].rarity === 1),
       'starter ' + f,
     );
-    check(store.roster.length === 51 && store.roster.every((u) => !!SKILLS[u.id]), 'id ' + f);
+    check(store.roster.length === 55 && store.roster.every((u) => !!SKILLS[u.id]), 'id ' + f);
     check(
       archetypes.every((type) => store.roster.some((u) => u.archetype === type)),
       'coverage',
@@ -127,7 +129,7 @@ export async function verifyIntegration() {
     check(!store.equip(144, 0) && !store.learn(144, 0) && !store.equip(145, 0), 'locked');
   }
   check(
-    unique === 100 &&
+    unique === 108 &&
       units.every((u) =>
         u.rarity === 1
           ? [2, 3].includes(u.elixirCost)
@@ -206,6 +208,7 @@ export async function verifyIntegration() {
     date = '2026-01-' + String(day).padStart(2, '0');
     store.daily();
     if (day > 1) check(store.data.skyArrowCount === 1 && store.consumeArrow(), 'new day');
+    check(store.data.horde.cards[151].owned === (day >= 4) && store.data.alliance.cards[251].owned === (day >= 4), 'trial commanders');
     if (day === 2)
       check(
         store.claimGift() &&
@@ -447,7 +450,9 @@ export function verifyCombat() {
         positions++;
       }
     }
-    check(a.strikes > 0, 'failed to attack ' + u.kit);
+    if (u.id === 154 || u.id === 254) {
+      check(a.fixed && a.strikes === 0 && a.x === 4.2 && a.z === sign*2.4 && a.hp < a.maxHp, 'stationary post ' + u.kit);
+    } else check(a.strikes > 0, 'failed to attack ' + u.kit);
     actors++;
   }
   for (const id of [101, 105, 201, 205]) {
@@ -538,7 +543,9 @@ export function verifyCollection() {
     (u) => s.data.horde.cards[u.id]?.owned || s.data.alliance.cards[u.id]?.owned,
   ).length;
   check(
-    owned === 100 &&
+    owned === 108 &&
+      earned === 210 * 55 + 110 && earned - s.data.arenaPoints === 11520 &&
+      s.data.horde.cards[151].owned && s.data.alliance.cards[251].owned &&
       s.data.alliance.cards[144].owned &&
       s.data.alliance.cards[145].owned &&
       s.data.totalAdsWatched === 0,

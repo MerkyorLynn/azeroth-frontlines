@@ -48,9 +48,10 @@ export function toggleIntel(store: PlayerStore, r: BattleSettlementReport, trigg
   const opponent = rival
     ? `<span>${UNITS[rival.leader].name}</span><span>${rival.warning}</span>`
     : '等待敌军情报';
-  const bond = choices(store)[Math.max(0, stage - 5)];
-  const hint = stage <= 8
+  const bond = choices(store).find(b => b.stage === Math.max(5, stage));
+  const hint = bond
     ? (stage < 5 ? '第 5 关预告' : '克制推荐') + ' · ' + bond.name + '　' + bond.counterTip
+    : stage === 12 ? '六神终章，五套羁绊任选。留好解场手段，等对手先交奥义。'
     : allowedBond(stage) ? '双红压阵，按敌军威胁从四套羁绊中选一套。' : '';
   box.innerHTML = `<strong>${opponent}</strong>${rival ? '<span>' + rival.tip + '</span>' : ''}
     ${hint ? '<span>' + hint + '</span>' : ''}

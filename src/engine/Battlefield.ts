@@ -1,5 +1,5 @@
 import { drawOrder } from './DrawOrder';
-import { V24_MOTION } from '../data/motionLayout';
+import { motionVersion } from '../data/motionLayout';
 import { artId, paintingKey, motionSample, riderOffset, battleImage, TILE, airbornePose, wingPhase, recovery } from './motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { boardKey, loaded, portraits, spriteFor } from '../data/sprites';
@@ -202,11 +202,19 @@ export class Battlefield {
       u = a.unit!,
       x = X(a.x),
       y = Y(a.z);
+    if (a.morph > 0) {
+      this.oval(x, y, 16, 6, '#17192c80');
+      this.oval(x, y - 12, 14, 10, '#fbf5dc');
+      const face = x + (a.right ? 10 : -10);
+      this.oval(face, y - 13, 6, 7, '#4e4147');
+      this.oval(face + 1, y - 14, 1.7, 1.7, '#fff');
+      return;
+    }
     this.prepare(artId(a));
     const animation = this.sheets.get(artId(a));
     const phase = wingPhase(a);
     const height = airbornePose(a) ? (a.isFlying ? 1.18 : 0.31) + 0.11 * Math.sin(phase - 0.47) : 0;
-    const authored = animation && V24_MOTION.has(artId(a));
+    const authored = animation && motionVersion(artId(a)) !== 'v18';
     const z = y - height * 35 - (!authored && a.moving ? Math.abs(Math.sin((a.stride * Math.PI) / 2)) * 1.5 : 0);
     const tintColor = a.side ? '#ff7c63' : '#84eaff';
     this.oval(x, y, 24, 8, '#190f218c', a.isFlying ? undefined : tintColor);

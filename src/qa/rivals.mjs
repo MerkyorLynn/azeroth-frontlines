@@ -94,7 +94,7 @@ for(const faction of ['horde','alliance'])for(const [kind,n,cmd] of [
   if(kind==='store')assert.equal(s.affordableTalent,undefined);
   else assert(s.affordableTalent);
   for(const mode of ['campaign','arena','bounty']){
-    for(const k of mode==='campaign'?[1,2,3,4,5,7,8,10,11,13,15,21]:mode==='arena'?[0,300,749,900,1200,2400]:[0,1,2]){
+    for(const k of mode==='campaign'?[1,2,3,4,5,7,8,10,11,12,13,15,21]:mode==='arena'?[0,300,749,900,1200,2400]:[0,1,2]){
       if(mode==='arena')s.army.rating=k;
       const g=new CombatSim(s,{mode,stage:mode==='campaign'?k:1,tier:mode==='bounty'?k:0});
       const {mask,command}=g.enemy;
@@ -106,6 +106,12 @@ for(const faction of ['horde','alliance'])for(const [kind,n,cmd] of [
       const cap=mode==='campaign'?k<=10:mode==='arena'?k<=1200:k<2;
       if(cap){
         assert(mn<=read.playerCoreNodes+3);assert(cn<=cmd+4);
+      }
+      if(mode==='campaign' && (k===11 || k===12)){
+        const delta = k===11 ? 3 : 4;
+        assert(mn<=read.playerCoreNodes+delta);
+        assert(cn<=cmd+delta+1);
+        assert(g.enemy.level >= (k===11 ? 4 : 4.5));
       }
       if(mode==='campaign' ? k<13 : mode==='arena'||k<2){
         if(!read.spring)assert(!(command&(1<<6)));
@@ -168,7 +174,7 @@ for(const faction of ['alliance','horde']){
   const foe=faction==='alliance'?'horde':'alliance';
   const pool=ROLE_POOLS[foe];
   assert.equal(Object.keys(pool).length,6);
-  assert.equal(new Set(Object.values(pool).flat()).size,51);
+  assert.equal(new Set(Object.values(pool).flat()).size,55);
   const seen=new Set(), rows=[],campaign=new Set(),ladder=new Set();
   let costMin=100,costMax=0;
   for(let seed=0;seed<4096;seed++){
@@ -200,6 +206,12 @@ for(const faction of ['alliance','horde']){
           assert(red<=(stage<=4?0:1));
           assert(deck.filter(k=>UNITS[k].rarity===4).length<=1);
         } else if(stage<=10) {assert.equal(red,2);assert(rival.warning.includes('双红压阵'));}
+        if(stage===11){
+          const k=foe==='horde'?151:251;
+          assert([k,k+1,k+2,k+3].every(id=>deck.includes(id)));
+          assert.equal(rival.leader,k);
+        }
+        if(stage===12){assert.equal(red,3);assert.equal(rival.name,'六神终考');}
         if(stage>=9){
           assert(deck.some(k=>pool.dive.includes(k)),'no answer to backline');
           assert(deck.some(k=>pool.caster.includes(k)),'no answer to heavy');
@@ -250,8 +262,8 @@ for(const faction of ['alliance','horde']){
   console.log('stage 11',styles.size,'formations',warnings.size,'warnings',sameStage.size,'cards');
   assert(styles.size>=4 && warnings.size>=8);
   assert(seen.size>300);
-  assert.equal(campaign.size,51);
-  assert.equal(ladder.size,51);
+  assert.equal(campaign.size,55);
+  assert.equal(ladder.size,55);
   assert(fixedStage.size>=12 && fixedStage.size<24);assert(!fixedStage.has(144) && !fixedStage.has(145));
   rosterAudit.push({faction,worst,total:4096*5,distinct:seen.size,stage8:[...fixedStage].sort(),styles:[...styles],warnings:[...warnings],sameStage:[...sameStage].sort(),campaign:[...campaign].sort(),arena:[...ladder].sort(),costMin,costMax,examples:rows.slice(0,8)});
 }

@@ -135,7 +135,8 @@ async function main() {
             }
           }
         }
-        assert.equal(heroes.size,30);
+        assert.equal(heroes.size,36);
+        for (const hero of [151,152,153,251,252,253]) assert(heroes.has(String(hero)));
       }
       await action('art-motion','static');
       await visible('.masterwork canvas',{state:'detached'});
@@ -143,7 +144,9 @@ async function main() {
       await ready();
       await click('.masterwork [data-action=showcase]');
       await visible('.show-field canvas');
-      await click('.storm-test');
+      // A visible button is not actionable until the stage finishes streaming.
+      await visible('.storm-test:enabled',{timeout:2500});
+      await click('.storm-test:enabled');
       await visible('.webgpu-storm[data-active="1"]',{timeout:7000});
       await p.keyboard.press('Escape');
       await ready();

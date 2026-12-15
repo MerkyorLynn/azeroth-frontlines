@@ -8,9 +8,9 @@ import {
   WARCRAFT_COUNTER_MATRIX,
   formatUnitCombatBadge,
 } from '../data/counterMatrix';
-import { art, skinButton, skinLabel } from './Epoch';
+import { art, hasOrigin, skinButton, skinLabel } from './Epoch';
 import type { fieldGuide as guideFor } from '../data/fieldGuide';
-import { UNITS, rarityNames, archetypes, labels, redUnlockDay } from '../data/units';
+import { UNITS, rarityNames, archetypes, labels, redUnlockDay, isExpansion, isPost } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { WarcraftArmorType, WarcraftAttackType } from '../types';
 import { button, disabled, energy, galleryLink, heading, portrait } from './common';
@@ -49,7 +49,7 @@ export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
     st = s.stats(id),
     atk = Math.round(st.finalAtk),
     hp = Math.round(st.finalHp),
-    role = (u.isNeutral ? '中立' : '') + labels[u.archetype].split(' ')[1],
+    role = isPost(id) ? '阵地' : (u.isNeutral ? '中立' : '') + labels[u.archetype].split(' ')[1],
     redHint = u.rarity === 5 && !c.owned ? (redUnlockDay(id) === 1 ? '选阵营赠送' : `第${redUnlockDay(id)}天解锁`) : '',
     subtitle =
       !c.owned && use === 'shop'
@@ -70,10 +70,10 @@ export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
 }
 function filters(s: PlayerStore, rarity: number, role: string) {
   return `<div class="filters"><div>${[0, 5, 4, 3, 2, 1].map((r) => button('rarity', r ? rarityNames[r] + ' ' + s.roster.filter((u) => u.rarity === r).length : '全部', r === rarity ? 'selected' : '', r)).join('')}</div>
-    <div>${button('role', '全兵种', role ? '' : 'selected')}${archetypes.map((t) => button('role', labels[t], role === t ? 'selected' : '', t)).join('')}</div></div>`;
+    <div>${button('role', '全兵种', role ? '' : 'selected')}${button('role', '✦ 新卡', role === 'expansion' ? 'selected' : 'new-cards', 'expansion', 'aria-pressed="' + (role === 'expansion') + '"')}${archetypes.map((t) => button('role', labels[t], role === t ? 'selected' : '', t)).join('')}</div></div>`;
 }
 const filtered = (s: PlayerStore, r: number, type: string) =>
-  s.roster.filter((u) => (!r || r === u.rarity) && (!type || type === u.archetype));
+  s.roster.filter((u) => (!r || r === u.rarity) && (type === 'expansion' ? isExpansion(u.id) : !type || type === u.archetype));
 function cycleHint(s: PlayerStore, undo: boolean) {
   if (undo) return `<aside class="cycle-note done"><div><b>周转牌已加入</b><small>红金卡及其位置已保留</small></div>${button('cycle-undo','撤销调整')}</aside>`;
   const plan = s.cyclePlan();
@@ -103,7 +103,7 @@ export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
     .join(
       '',
     )}${button('study', '演武场', 'study-open', s.faction === 'horde' ? 136 : 244)}${button('matrix', '克制军略图')}</div></section>
-  <section class="panel">${heading(s.theme.name + '收藏 · ' + s.owned.length + ' / ' + s.roster.length, '<small>49张阵营专属 + 2张中立双神(两边通用)</small>')}
+  <section class="panel">${heading(s.theme.name + '收藏 · ' + s.owned.length + ' / ' + s.roster.length, '<small>' + s.roster.filter(u => !u.isNeutral).length + ' 张阵营专属 + 2 张中立双神</small>')}
   ${filters(s, r, type)}<div class="grid-cards">${
     filtered(s, r, type)
       .map((u) => unitCard(s, u.id))
@@ -134,8 +134,8 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
   return `<section class="panel">${heading('军需荣誉商店', '<small>指定兑换 · 零随机抽卡</small>')}
     <p>${
       allOpen
-        ? '当前试玩版全 100 张卡牌（本阵营 51 张含 3 张神话红卡）已全部解锁开放组牌！竞技点可定向兑换任意英雄碎片（+15）与天赋点（+6）。'
-        : '绿卡 60　蓝卡 110　紫卡 170　金卡 220 竞技点（4 张神话红卡按首日选阵营 / 次日巫妖王 / 三日伊利丹免费解锁）。已拥有的英雄可兑换指定碎片。'
+        ? `全服 ${Object.keys(UNITS).length} 张卡牌，本阵营 ${s.roster.length} 张已集齐，含 ${s.reds.length} 张神话红卡。竞技点可兑换指定英雄碎片与天赋点。`
+        : '绿卡 60　蓝卡 110　紫卡 170　金卡 220 竞技点（首日领阵营统帅，次日领巫妖王，第 3 天领伊利丹，第 4 天自动解锁日怒王子与赤龙女皇）。已拥有的英雄可兑换指定碎片。'
     }</p>
     ${s.data.introMatches < 2 ? '<p>新兵补给 · 完成前两场对局后，基础竞技点不足 220 的差额由军需处补足。已完成 ' + s.data.introMatches + ' / 2 场。</p>' : ''}
     ${bundles(funds)}
@@ -162,7 +162,7 @@ function bondDetail(id: number) {
   if (!bond) return '';
   const partners = [...bond.ids, ...bond.bonus].filter(other => other !== id);
   return `<section class="bond-detail" aria-label="羁绊与原画">
-    <div><strong>✦ 原著羁绊 · ${bond.name}</strong>
+    <div><strong>✦ 英雄羁绊 · ${bond.name}</strong>
       <div class="bond-partners">${partners.map(other => {
         const name = UNITS[other].name;
         return button('guide-pair', `<img src="${bondPortrait(other)}" width="36" height="36" alt="">`,
@@ -190,7 +190,8 @@ export function detail(s: PlayerStore, id: number, fieldGuide: typeof guideFor) 
   const guide = fieldGuide(id, c.mask, s.faction, s.army.command);
   const partner = UNITS[guide.partner];
   const stat = (name: string, value: string | number) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
-  const targets = u.buildingOnly ? '只攻建筑' : u.canTargetAir ? '对空对地' : '只对地';
+  const post = isPost(id);
+  const targets = post ? '固定阵地 · 不攻击' : u.buildingOnly ? '只攻建筑' : u.canTargetAir ? '对空对地' : '只对地';
   return `<div class="codex q${u.rarity}" data-guide="${id}">
      <div class="inspect">
      ${button('study', unitCard(s, id, 'display') + '<span>动作演示　›</span>', 'study-portrait', id, 'aria-label="查看' + u.name + '的动作"')}
@@ -198,15 +199,17 @@ export function detail(s: PlayerStore, id: number, fieldGuide: typeof guideFor) 
        <small>${u.isNeutral ? '中立' : s.theme.name}　/　${rarityNames[u.rarity]}　/　${u.elixirCost} 圣水</small>
        <h2>${u.name}</h2>
        <p><b>${guide.role}</b>　${targets}${u.spawnCount === 2 ? ' × 2' : ''}</p>
-       <dl>${stat('生命', Math.round(v.finalHp))}${stat('攻击', Math.round(v.finalAtk))}${stat('射程', guide.range)}${stat('间隔', v.interval.toFixed(2) + '秒')}</dl>
-       <p class="identity">${u.race} · ${labels[u.archetype].split(' ')[1]} · ${badge(id)}</p>
+       <dl>${stat('生命', Math.round(v.finalHp))}${post
+         ? stat('驻场', '14秒') + stat('半径', guide.range) + stat('脉冲', guide.cooldown + '秒')
+         : stat('攻击', Math.round(v.finalAtk)) + stat('射程', guide.range) + stat('间隔', v.interval.toFixed(2) + '秒')}</dl>
+       <p class="identity">${u.race} · ${post ? ARMOR_TYPE_META[u.armorType].short + ' · 光环支援' : labels[u.archetype].split(' ')[1] + ' · ' + badge(id)}</p>
      </div>
      </div>
-     ${u.rarity === 5 ? eraPicker(id,s.data.origins.includes(id)) : bondDetail(id)}
+     ${hasOrigin(id) ? eraPicker(id,s.data.origins.includes(id)) : bondDetail(id)}
      <section class="signature">
-       <h3>${guide.name}<small>冷却 ${guide.cooldown} 秒</small></h3>
+       <h3>${guide.name}<small>${post ? '脉冲' : '冷却'} ${guide.cooldown} 秒</small></h3>
        ${button('card-demo', '<i aria-hidden="true"></i> 实战演示', 'demo-launch', id)}
-       <div class="condition ${guide.enabled ? '' : 'locked'}">${guide.enabled ? '就绪后随下次攻击自动施放 · 沉默时暂停施放' : '战技四阶解锁 · 解锁后随攻击自动施放'}</div>
+       <div class="condition ${guide.enabled ? '' : 'locked'}">${post ? '落地后自动生效 · 同类光环不叠加' : guide.enabled ? '就绪后随下次攻击自动施放 · 沉默时暂停施放' : '战技四阶解锁 · 解锁后随攻击自动施放'}</div>
        <p>${guide.effect}</p>
        ${guide.trait ? '<p><strong>特性</strong>' + guide.trait + '</p>' : ''}
      </section>

@@ -455,15 +455,25 @@ function animation(u, rig, stride, paint, cast, companion, key, cycle, action) {
     }
     return tile;
   }) : undefined;
+  // V33 paints use row 1 for travel and row 2 for four strike and
+  // four cast poses. Use the simulation contact/release phases exactly.
+  const expansion = paint && paint.v33;
   const lead = u.id === 136 || u.id === 244;
   if (lead && !authored) throw Error('Required 16-frame walk ' + key);
-  const gait = lead ? authored : march
+  const gait = expansion ? walk(march, false) : lead ? authored : march
     ? walk(march, red && march.length === 4).map((cell, k) => walkPhase(u, cell, k, sample, key))
     : Array.from({ length: 16 }, (_, k) => locomotion(u, rig, k / 16, false));
   const rest = march ? march[0] : locomotion(u, rig, 0.04, true);
   const heavy = u.roleClass === 'tank' || u.archetype === 'siege';
   let attack;
-  if (action) {
+  if (expansion) {
+    const [a,b,c,d] = readRow(paint, 1);
+    const ready = passage(rest, a, sample)(0.39);
+    const recovery = passage(d, rest, sample)(0.89);
+    attack = sequence(u, key, red
+      ? [[0, ready],[1,a],[3,b],[4,c],[8,d],[11,recovery]]
+      : [[0,ready],[1,a],[2,b],[3,c],[6,d],[9,recovery]]);
+  } else if (action) {
     const [a,b,c,d,e,f,g,h] = readRow(action, 0);
     attack = sequence(u, key, [[0,a],[1,b],[2,c],[3,d],[4,e],[5,f],[8,g],[11,h]]);
   } else if (stride?.height === 2 * S) {
@@ -495,9 +505,12 @@ function animation(u, rig, stride, paint, cast, companion, key, cycle, action) {
     attack = sequence(u, key, beats);
   }
   const [a, b, c, d] = (u.id === 244 ? cast.map((p, i) => mageKey(key, i, p, sample, true)) : cast) || readRow(companion, 0).slice(5, 7);
+  const prepare = expansion ? passage(rest, a, sample)(0.24) : rest;
+  const settle = expansion ? passage(d, rest, sample)(0.84) : rest;
   const special = sequence(u, key, red
-    ? [[0, rest], [2, a], [4, b], [6, c], [10, d], [15, rest]]
-    : [[0, rest], [2, a], [4, b], [11, rest]], true);
+    ? [[0, prepare], [2, a], [4, b], [6, c], [10, d], [15, settle]]
+    : expansion ? [[0,prepare],[1,a],[3,b],[4,c],[7,d],[11,settle]]
+      : [[0, rest], [2, a], [4, b], [11, rest]], true);
   const frames = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / n, i));
   const land = frames(red ? 6 : 3, (t, k) => {
     const b = red ? [3.2, 1.5, -4, -7, -2.5, 1.2] : [2, -6, 0.8];

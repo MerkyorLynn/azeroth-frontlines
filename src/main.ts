@@ -18,7 +18,7 @@ import { isBondHero } from './ui/BondArt';
 import { focusBonds, toggleIntel } from './ui/ResultSpotlight';
 import { applyBond, undoBond, bondGuide, allowedBond, bondStage } from './ui/BondLineup';
 import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/Rivals';
-import { epochStyle, mountArt, stopArt } from './ui/Epoch';
+import { hasOrigin, epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import type { GallerySelection, GalleryView } from './ui/Gallery';
 import { briefing, talentLesson } from './ui/FirstBattle';
@@ -33,6 +33,7 @@ import { screenX, screenZ, inRiver, clampGroundPositionOutOfRiver } from './engi
 import { type BattleOptions } from './engine/CombatSim';
 import { dismissBootSplash, reportBootProgress } from './platform/minigameAdapter';
 import { playRewarded } from './platform/rewarded';
+import { choices } from './state/DeckPlanner';
 import { memoryStore, PlayerStore, type Placement } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
 import { records, reflectPlayback } from './ui/Altar';
@@ -304,7 +305,7 @@ function finish(r: BattleSettlementReport) {
   if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
     const other = r.playerFaction === 'horde' ? '联盟' : '部落';
     overlay.querySelector('.outcome-scroll')?.insertAdjacentHTML('beforeend',
-      '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 51 张牌</p>');
+      '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 ' + ROSTER[opposite(store.faction)].length + ' 张牌</p>');
   }
 }
 function startBattle(opts: BattleOptions = {}, source?: 'invite' | 'talent') {
@@ -439,7 +440,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   store.daily();
   switch (a) {
     case 'epoch': {
-      if (battle) break;
+      if (battle || !hasOrigin(n)) break;
       if (btn.dataset.era && (btn.dataset.era === 'origin') === data.origins.includes(n)) break;
       store.toggleOrigin(n);
       if (inHall) epochStyle(store);
@@ -498,6 +499,9 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       }
       break;
     }
+    case 'art-page':
+      if (dialogs.kind === 'showcase' && heroes.includes(n)) void openGallery(n, true);
+      break;
     case 'art-open':
       void openGallery(n);
       break;
@@ -745,7 +749,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       const report = post ? result() : undefined;
       const stage = report ? bondStage(report) : store.army.stage;
       const choose = a === 'bond';
-      if (choose && !/^[0-3]$/.test(value)) break;
+      if (choose && (String(n) !== value || !choices(store)[n])) break;
       if (post) {
         if (rack || !overlay.contains(panel) || !report || report.playerFaction !== store.faction ||
             report.mode !== 'campaign' || !panel.closest('.outcome-overview')) break;
@@ -951,8 +955,9 @@ document.addEventListener('keydown', (e) => {
   ) {
     e.preventDefault();
     if (e.repeat) return;
-    const i = heroes.indexOf(Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero));
-    showStage(heroes[(i + (e.key === 'ArrowRight' ? 1 : 3)) % 4]);
+    const current=Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero);
+    const i = heroes.indexOf(current);
+    showStage(heroes[(i + (e.key === 'ArrowRight' ? 1 : heroes.length-1)) % heroes.length]);
     return;
   }
 
@@ -1062,7 +1067,10 @@ const debug = {
   verifyPowerCeiling,
   tree,
   getRoster: () =>
-    Object.values(UNITS).map((u) => ({ ...u, sheet: portraits[u.kit].sheet.name, row: portraits[u.kit].row })),
+    Object.values(UNITS).map((u) => {
+      const frame = portraits[u.kit];
+      return { ...u, sheet: frame.sheet.name, row: frame.row };
+    }),
   getArenas: () => structuredClone(ARENAS),
   archetypes: [...archetypes],
   prices: [...CARD_PRICE],

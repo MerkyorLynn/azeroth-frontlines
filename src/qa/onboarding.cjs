@@ -105,7 +105,8 @@ async function run() {
       );
       await click('art-open');
       const seen = new Set();
-      for (let k = 0; k < 4; k++) {
+      const commanders = [136,144,145,151,244,251];
+      for (let k = 0; k < commanders.length; k++) {
         const gallery = page.locator('.masterwork:not([aria-busy])');
         const id = Number(await gallery.getAttribute('data-portrait'));
         if (!k) assert.equal(id, leader);
@@ -120,7 +121,7 @@ async function run() {
         if (!k) await shot('gallery');
         await page.keyboard.press('ArrowRight');
       }
-      assert.deepEqual([...seen].sort(), [136, 144, 145, 244]);
+      assert.deepEqual([...seen].sort((a,b)=>a-b),commanders);
       await page.keyboard.press('Escape');
       assert.equal((await get()).firstStep, 'red');
       assert.equal((await get()).talentPoints, before.talentPoints);

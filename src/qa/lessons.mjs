@@ -18,23 +18,31 @@ for (const f of ['alliance','horde']) {
   store.switchFaction(f);
   const start=FIRST_BATTLE_DECK[f].slice(), foe=opposite(f);
   store.army.deck=start.slice();
-  const slots=f==='alliance'?[0,1,2,6]:[3,5,4,7];
+  const slots=f==='alliance'?[0,1,2,6,9]:[3,5,4,7,8];
   for(const [i,key] of slots.entries()){
     const plan=bondPlan(store,i), b=BONDS[key];
     assert(healthy(plan));
     assert([...b.ids,b.bonus[0]].every(id=>plan.includes(id)));
-    assert.equal(b.stage,5+i);
+    assert.equal(b.stage,i===4?11:5+i);
     assert(applyBond(store,i));assert.deepEqual(store.deck,plan);
     assert(undoBond(store));assert.deepEqual(store.deck,start);
     assert(!undoBond(store));
   }
-  for(const stage of [4,5,6,7,8,9,10,11]){
+  for(const stage of [4,5,6,7,8,9,10,11,12,13]){
     for(const victory of [true,false]) {
       assert.equal(bondStage({mode:'campaign',stageNumber:stage,victory}),stage+Number(victory));
       assert.equal(bondStage({mode:'arena',stageNumber:stage,victory}),0);
     }
-    for(let i=-1;i<=4;i++)assert.equal(allowedBond(stage,i),stage>=5&&stage<=10&&i>=0&&i<4&&(stage>=9||stage===i+5));
-    if(stage===4||stage===11)continue;
+    const allowed = stage===11?[4]:stage===12?[0,1,2,3,4]:stage===9||stage===10?[0,1,2,3]:stage>=5&&stage<=8?[stage-5]:[];
+    for(let i=-1;i<=5;i++)assert.equal(allowedBond(stage,i),allowed.includes(i));
+    assert.equal(allowedBond(stage),allowed.length>0);
+    if(stage===4||stage===13)continue;
+    if(stage===11||stage===12){
+      const trial=campaignIntel(store,stage);
+      assert.deepEqual(new CombatSim(store,{stage,ai:false}).enemy.rival,trial);
+      assert.equal(trial.leader,foe==='horde'?151:251);
+      continue;
+    }
     const info=campaignIntel(store,stage);
     assert.deepEqual(new CombatSim(store,{stage,ai:false}).enemy.rival,info);
     if(stage%5===0){

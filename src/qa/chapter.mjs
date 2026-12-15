@@ -12,7 +12,7 @@ export { UNITS, FIRST_BATTLE_DECK } from './src/data/units'`,resolveDir:process.
 const {bondPlan,PlayerStore,memoryStore,CombatSim,cardMask,commandMask,UNITS,FIRST_BATTLE_DECK}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const n=Number(process.env.RUNS||128), offset=Number(process.env.SEED||0), hz=Number(process.env.HZ||30);
 const profile=process.env.TALENTS || 'normal';
-assert(['normal','max','zero'].includes(profile));
+assert(['normal','max','zero','grown'].includes(profile));
 function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   let v=Math.imul(seed+1,2654435761)>>>0;
   const rand=()=>((v=(Math.imul(v,1664525)+1013904223)>>>0)/4294967296);
@@ -20,7 +20,7 @@ function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   store.switchFaction(faction);
   store.army.deck=[...FIRST_BATTLE_DECK[faction]];
   if(slot>=0) store.army.deck=bondPlan(store,slot);
-  const level=1+seed%2;
+  const level=profile==='grown'?4+seed%3:1+seed%2;
   for(const k of store.deck)store.army.cards[k].level=level;
   const first=faction==='alliance'?244:136;
   const cost=profile==='zero'?0:profile==='max'?12:1+(seed>>1)%2;
@@ -29,12 +29,21 @@ function simulate(seed,faction,stage,trained,arrow,slot=-1) {
     for(const k of store.deck)store.army.cards[k].mask=cardMask(12);
     store.army.command=commandMask(18);
   }
+  if(profile==='grown'){
+    store.army.command=commandMask(5);
+    for(const k of store.deck)store.army.cards[k].mask=cardMask(UNITS[k].rarity===5?6:3);
+  }
   store.save();
   const game=new CombatSim(store,{stage,seed});
   if(stage===5||stage===10)assert.equal(!!(game.enemy.mask & (1<<11)),profile==='max');
   const flares=[];
-  let bonds=0;
-  game.onFx=e=>{if(e.from?.side===0 && e.text?.startsWith('✦ 羁绊'))bonds++};
+  let bonds=0, enemyBonds=0;
+  const fielded=new Set(), castIds=new Set();
+  game.onFx=e=>{
+    if(!e.text?.startsWith('✦ 羁绊'))return;
+    if(e.from?.side===0)bonds++;
+    if(e.from?.side===1)enemyBonds++;
+  };
   const cast=game.fireSkyArrow.bind(game);
   game.fireSkyArrow=(side=0)=>{const ok=cast(side);if(ok&&side===1)flares.push(game.elapsed);return ok};
   const opponent=game.queues[1].slice();
@@ -43,7 +52,11 @@ function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   const release=4+rand()*17,arrowTime=arrow?release:Infinity;
   const focus=rand();
   let next=1+rand()*4,moves=0, spent=0;
-  game.onMetric=(event,id,side)=>{if(event==='deploy'&&side)spent+=UNITS[id].elixirCost};
+  game.onMetric=(event,id,side)=>{
+    if(!side)return;
+    if(event==='deploy'){spent+=UNITS[id].elixirCost;fielded.add(id);}
+    if(event==='skill')castIds.add(id);
+  };
   while(!game.result && game.elapsed<181){
     if(game.elapsed>=arrowTime && !game.usedArrow[0])game.fireSkyArrow();
     if(game.elapsed>=next){
@@ -82,14 +95,21 @@ function simulate(seed,faction,stage,trained,arrow,slot=-1) {
   }
   assert(game.result && spent===game.spent[1]);
   const red=opponent.filter(k=>UNITS[k].rarity===5).length;
-  assert(stage<9 ? red<=1:red===2);
+  const leader=faction==='horde'?251:151;
+  if(stage===11){
+    assert([leader,leader+1,leader+2,leader+3].every(k=>opponent.includes(k)));
+    assert(red===1 || red===2);
+  } else if(stage===12) {
+    assert.equal(red,3);
+    assert(opponent.includes(leader) && opponent.includes(leader+2));
+  } else assert(stage<9 ? red<=1:red===2);
   assert.equal(flares.length,Number(game.usedArrow[1]));
   if(stage%5===0)assert(game.bossSpawnAt!=null);
   if(flares.length && (stage===5 || stage===10)) {
     const gap=flares[0]-game.bossSpawnAt;
     assert(stage===5 ? gap>=14 : Math.abs(gap)>=6.5,JSON.stringify({seed,faction,stage,profile,gap}));
   }
-  return {slot,bonds,flares,seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
+  return {slot,bonds,enemyBonds,fielded:[...fielded],castIds:[...castIds],flares,seed,faction,stage,trained,opponent,level,pointsSpent:cost,enemyMask:game.enemy.mask,enemyCommand:game.enemy.command,won:game.result.victory,arrow:game.usedArrow[0],moves,
     seconds:game.result.durationSec,crowns:game.crowns,boss:game.bossSpawnAt,enemy:game.enemy.level,spent,...game.tactics};
 }
 
@@ -101,13 +121,21 @@ const paired=process.env.LESSONS==='1';
 for(const stage of (process.env.STAGES||'5,6,7,8,9,10').split(',').map(Number)){
   for(const faction of ['alliance','horde'])for(const guided of paired?[false,true]:[false])for(const arrow of [false,true]){
     const runs=Array.from({length:n},(_,i)=>{
-      const slot=!guided?-1:stage<=8?stage-5:(i+Math.floor(i/4))%4;
+      const slot=!guided?-1:stage<=8?stage-5:stage===11||stage===12?4:(i+Math.floor(i/4))%4;
       return simulate(i+offset,faction,stage,false,arrow,slot);
     });
     const wins=runs.filter(r=>r.won).length;
     results.push(...runs);
     summary.push({stage,faction,arrow,wins,n,guided,activated:runs.filter(r=>r.bonds).length});
-    console.log(stage,faction,guided?'bond':'default',arrow,wins,n);
+    if(stage===11 || stage===12) {
+      const lead=faction==='horde'?251:151, counts=summary.at(-1);
+      counts.enemyBonds=runs.filter(r=>r.enemyBonds).length;
+      counts.fielded=runs.filter(r=>r.fielded.includes(lead)).length;
+      counts.cast=runs.filter(r=>r.castIds.includes(lead)).length;
+      assert.equal(counts.fielded,n,'the paid trial commander must reach the field');
+      assert(counts.cast>0,'the trial commander never cast a skill');
+      console.log('trial',JSON.stringify(counts));
+    } else console.log(stage,faction,guided?'bond':'default',arrow,wins,n);
   }
 }
 if(process.env.OUT)writeFileSync(process.env.OUT,JSON.stringify({n,hz,offset,profile,summary,results}));

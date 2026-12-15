@@ -7,6 +7,8 @@ import {
   UNITS,
   NEUTRAL_IDS,
   FACTION_STARTER_RED,
+  FACTION_TRIAL_RED,
+  isExpansion,
   FIRST_BATTLE_DECK,
   DAY2_RED_ID,
   DAY3_RED_ID,
@@ -110,6 +112,16 @@ function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
   } catch {}
   if (!s || typeof s !== 'object') s = {};
   if (s.levelScale !== MAX_LEVEL && (s.horde || s.alliance)) migrated?.();
+  const loginDays = Math.max(num(s.loginDays), Array.isArray(s.days) ? s.days.length : 0);
+  const horde = army('horde', s.horde, !current, unlockAll, s.levelScale === MAX_LEVEL);
+  const alliance = army('alliance', s.alliance, !current, unlockAll, s.levelScale === MAX_LEVEL);
+  // A same-day load bypasses daily(). Grant only the newly earned cards and
+  // leave today's receipts, existing levels and deck order untouched.
+  for (const [f, a] of [['horde', horde], ['alliance', alliance]] as const) {
+    const red = FACTION_TRIAL_RED[f];
+    if (loginDays >= 4) a.cards[red].owned = true;
+    if (s[f]?.cards && !s[f].cards[red]) migrated?.();
+  }
   const veteran = s.deployCount == null && s.deployTaught == null &&
     (num(s.horde?.wins) > 0 || num(s.alliance?.wins) > 0 || (Array.isArray(s.days) && s.days.some((d:Day)=>num(d?.wins)>0)));
   const deployCount = s.deployTaught === true || veteran ? 2 : num(s.deployCount, 2);
@@ -128,9 +140,7 @@ function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
     firstStep: (firstSteps.includes(s.firstStep) ? s.firstStep : 'choose') as FirstStep,
     muted: !!s.muted,
     track: num(s.track, 9),
-    loginDays: Math.max(num(s.loginDays), Array.isArray(s.days) ? s.days.length : 0),
-    horde: army('horde', s.horde, !current, unlockAll, s.levelScale === MAX_LEVEL),
-    alliance: army('alliance', s.alliance, !current, unlockAll, s.levelScale === MAX_LEVEL),
+    loginDays, horde, alliance,
     arenaPoints: num(s.arenaPoints),
     talentPoints: num(s.talentPoints ?? s.talentTomes),
     introMatches: num(s.introMatches, 2),
@@ -266,6 +276,8 @@ export class PlayerStore {
       d.alliance.cards[FACTION_STARTER_RED.alliance].owned = true;
       d.horde.cards[DAY3_RED_ID].owned = true;
       d.alliance.cards[DAY3_RED_ID].owned = true;
+      d.horde.cards[FACTION_TRIAL_RED.horde].owned = true;
+      d.alliance.cards[FACTION_TRIAL_RED.alliance].owned = true;
     }
     if (this.unlockAll) {
       if (!prior && d.dailyFreeArrowClaimedDate !== date) d.skyArrowCount++;
@@ -376,6 +388,7 @@ export class PlayerStore {
     const core = opening.map(id => id === DAY2_RED_ID && melee ? melee : id);
     if (core.every(has)) return core;
     const candidates = this.owned
+      .filter(u => this.army.stage >= 11 || !isExpansion(u.id))
       .map((u) => {
         const s = this.stats(u.id);
         const score = Math.sqrt((s.finalHp * s.finalAtk * u.spawnCount) / s.interval) / Math.pow(u.elixirCost, 0.72);
@@ -415,7 +428,7 @@ export class PlayerStore {
     const cost = () => deck.reduce((n, id) => n + UNITS[id].elixirCost, 0);
     if (cost() / 8 < 4.6) return;
     const changes: { slot: number; from: number; to: number }[] = [];
-    const cheap = this.owned.filter(u => u.elixirCost <= 3 && !u.buildingOnly);
+    const cheap = this.owned.filter(u => u.elixirCost <= 3 && !u.buildingOnly && (this.army.stage >= 11 || !isExpansion(u.id)));
     const front = (id: number) => UNITS[id].archetype === 'melee' && UNITS[id].roleClass === 'tank';
     const air = (id: number) => UNITS[id].canTargetAir;
     const low = (id: number) => UNITS[id].elixirCost <= 3;
@@ -559,7 +572,7 @@ export class PlayerStore {
     return true;
   }
   get reds() {
-    return [UNITS[FACTION_STARTER_RED[this.faction]], UNITS[DAY2_RED_ID], UNITS[DAY3_RED_ID]];
+    return [UNITS[FACTION_STARTER_RED[this.faction]], UNITS[DAY2_RED_ID], UNITS[DAY3_RED_ID], UNITS[FACTION_TRIAL_RED[this.faction]]];
   }
   claimGift(id?: number) {
     this.refresh();

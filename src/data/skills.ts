@@ -170,6 +170,14 @@ export const SKILLS: Record<number, Signature> = {
   248: { name: '奥术壁垒', action: 'stomp', radius: 2.4, cd: 6, color: '#ba90ff' },
   249: { name: '银枪破阵', action: 'cleave_wave', radius: 2.5, cd: 5.2, color: '#fff5a9' },
   250: { name: '月刃穿阵', action: 'cleave_wave', radius: 3, cd: 5.9, color: '#8dfcff' },
+  151: { name: '烈焰风暴·凤凰涅槃', action: 'bombard', cd: 6.6, mult: 195, radius: 2.8, color: '#ff9a32' },
+  152: { name: '狂血誓约·双旋回斧', action: 'cleave_wave', cd: 5.6, mult: 170, radius: 1.15, color: '#f05837' },
+  153: { name: '猩红镜界·鲜血契约', action: 'chain', cd: 5.8, mult: 145, radius: 3.5, count: 2, color: '#ef3474' },
+  154: { name: '嗜血战歌', action: 'heal_wave', cd: 2, radius: 3.6, buffSpd: 22, color: '#ff5731' },
+  251: { name: '生命缚誓·龙皇吐息', action: 'bombard', cd: 6.2, mult: 180, radius: 1.45, color: '#ffce59' },
+  252: { name: '星界渡鸦·奥术变形', action: 'chain', cd: 6.5, mult: 155, radius: 4.2, count: 3, color: '#ad8eff' },
+  253: { name: '绯红审判·圣光唤回', action: 'bombard', cd: 7, mult: 145, radius: 3.4, healPct: 15, color: '#ffdb8a' },
+  254: { name: '圣光净化', action: 'heal_wave', cd: 3, radius: 3.6, color: '#fff2aa' },
 };
 
 // Keep the rule seen by players identical to the one used at the hit tick.

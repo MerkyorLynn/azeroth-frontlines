@@ -65,6 +65,22 @@ for (const unit of Object.values(UNITS)) {
   sim.strike(a, foes[0]);
   const guide = fieldGuide(id, a.mask, faction);
   assert(a.casting && a.skillCD > 0, 'cast ' + id);
+  if (id === 153) {
+    // The pact hits one enemy directly. A separate later hit propagates once.
+    assert.equal(foes.filter(v=>v.hp<v.maxHp).length,1);
+    assert.equal(foes.filter(v=>v.linked).length,spec.count);
+    assert.equal(foes[0].linked,foes[1]);
+    assert.equal(foes[1].linked,foes[0]);
+    const before=foes[0].hp;
+    sim.damage(a,foes[0],100,'','basic');
+    // The two heavy defenders split the 135% magic hit before armor.
+    near(before-foes[0].hp,100*.70*1.35);
+    near(foes[1].maxHp-foes[1].hp,100*.30*1.35);
+    assert(foes.slice(2).every(v=>v.hp===v.maxHp));
+    assert.match(guide.effect,/联结.*30%/);
+    chains.push(id);
+    continue;
+  }
   assert.equal(foes.filter((v) => v.hp < v.maxHp).length, spec.count, 'hits ' + id);
   if (spec.count === 1) {
     assert.match(guide.effect, /单个/);
@@ -82,7 +98,7 @@ for (const unit of Object.values(UNITS)) {
   } else assert(guide.effect.includes('最多命中 ' + spec.count + ' 个目标'), 'guide ' + id);
   chains.push(id);
 }
-assert(chains.includes(211) && chains.includes(241));
+assert([211,241,153,252].every(k=>chains.includes(k)));
 console.log('Single and multi-target attacks', chains.length, 'PASS');
 
 function setup(id) {

@@ -12,6 +12,7 @@ DAY = 86400000
 hexid = re.compile('[0-9a-f]{32}')
 field = re.compile('[a-zA-Z0-9._:-]{0,40}')
 COMBAT = set('skill deploy summon revive detonate charge dash'.split())
+CARD_ID = re.compile(r'[12](?:0[1-9]|[1-4][0-9]|5[0-4])')
 ATTEMPTS = {'no_elixir','bad_zone','hand_only'}
 EXTRA = ATTEMPTS | {'pace_offer','pace_join','breach','opening','checkpoint','reward'}
 KINDS = EXTRA | COMBAT | set('enter exit hide resume button start finish demo item vote leave time'.split())
@@ -64,11 +65,11 @@ def validate(batch,clock):
         if not all(isinstance(a,str) and field.fullmatch(a) for a in (k,v,x,p,m,f)):raise ValueError
         if k not in KINDS or f not in ('','horde','alliance') or (m and not hexid.fullmatch(m)):raise ValueError
         if (k in COMBAT or k in ('start','finish','item','leave','vote')) and not m: raise ValueError
-        if (k in COMBAT or k=='demo') and not re.fullmatch(r'[12](?:0[1-9]|[1-4][0-9]|50)',v):raise ValueError
+        if (k in COMBAT or k=='demo') and not CARD_ID.fullmatch(v):raise ValueError
         if (k in COMBAT or k=='item') and x not in ('ally','enemy'):raise ValueError
         if k=='item' and v not in ('left','right','frost','rider','spring','arrow'):raise ValueError
         if k in EXTRA and not m:raise ValueError
-        if k in ATTEMPTS and (not re.fullmatch(r'[12](?:0[1-9]|[1-4][0-9]|50)',v) or x):raise ValueError
+        if k in ATTEMPTS and (not CARD_ID.fullmatch(v) or x):raise ValueError
         if k in ('pace_offer','pace_join') and (v!='rapid' or x or not n or n%5==0):raise ValueError
         if k=='opening' and (v not in ('v2','v3') or x or n):raise ValueError
         if k=='breach' and (v not in ('1','2') or x not in ('ally','enemy')):raise ValueError
@@ -113,6 +114,20 @@ def bad_zone_comparison(c,limits):
         groups['after' if values.pop('after_cutover') else 'before']=values
     return dict(cutover=SNAP_CUTOVER,**groups)
 
+def unit_event(k, v, x, m):
+    """Decode only valid new-roster receipts in this local report connection."""
+    if k != 'enter' or not v.startswith('unit:'):
+        return k
+    match = re.fullmatch(r'unit:[12]5[1-4]:([a-z_]+)', v)
+    if not match:
+        return k
+    name = match.group(1)
+    if name in COMBAT and m and x in ('ally','enemy'):
+        return name
+    if not x and (name == 'demo' or (name in ATTEMPTS and m)):
+        return name
+    return k
+
 def report_views(c):
     """Read only main; TEMP objects are private to this single report snapshot."""
     # Lookup by browser and match over all retained days. A delayed start repairs
@@ -120,7 +135,11 @@ def report_views(c):
     c.execute("""CREATE TEMP TABLE missing(u TEXT,m TEXT,PRIMARY KEY(u,m)) WITHOUT ROWID""")
     c.execute("""INSERT INTO missing SELECT u,m FROM main.events WHERE m<>''
                  EXCEPT SELECT u,m FROM main.events WHERE k='start' AND m<>''""")
-    c.execute("""CREATE TEMP VIEW matched_events AS SELECT e.* FROM main.events e
+    c.create_function("unit_event", 4, unit_event, deterministic=True)
+    c.execute("""CREATE TEMP VIEW matched_events AS SELECT u,s,i,t,d,
+                 CASE WHEN k='enter' THEN unit_event(k,v,x,m) ELSE k END AS k,
+                 CASE WHEN k='enter' AND unit_event(k,v,x,m)!='enter' THEN substr(v,6,3) ELSE v END AS v,
+                 x,p,m,n,f FROM main.events e
                  WHERE e.m='' OR NOT EXISTS
                  (SELECT 1 FROM missing x WHERE x.u=e.u AND x.m=e.m)""")
     # Only an unanchored, late-sequence lifecycle tail. Do not infer a bot from

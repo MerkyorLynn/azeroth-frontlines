@@ -22,9 +22,10 @@ const { layoutFor, motionVersion, UNITS } = await import(
 );
 const folder = process.env.MOTION_OUT || '.motion-cache/v24',
   root = 'public/assets/motion/', dest = root + 'v24';
-const ids = [...Object.keys(UNITS).map(Number), 901, 902, 1136, 1144, 1145, 1244];
+const ids = [...Object.keys(UNITS).map(Number), 901, 902, 903, 904, 1136, 1144, 1145, 1244];
 const selected = process.env.MOTION_IDS?.split(',').map(Number);
-const incremental = process.argv.includes('--v24');
+const expansion = process.argv.includes('--v33');
+const incremental = expansion || process.argv.includes('--v24');
 assert(!selected || !incremental, 'Choose either MOTION_IDS for a partial pass or --v24 for a complete release');
 const file = dest + '/atlas.json',
   verify = process.argv.includes('--verify'),
@@ -36,7 +37,7 @@ const expected = verify ? JSON.parse(readFileSync(file)) : null;
 const manifest = {};
 // The v21 index records the exact four files for each untouched v18 hero.
 // Reuse only verified records. Never synthesize missing baseline hashes.
-const prior = incremental ? JSON.parse(readFileSync(root + 'v21/atlas.json')) : null;
+const prior = incremental ? JSON.parse(readFileSync(expansion ? file : root + 'v21/atlas.json')) : null;
 function reuse(id, base, layout) {
   const entry = prior[id];
   assert.equal(entry.version, motionVersion(id));
@@ -115,11 +116,13 @@ function dimensions(img, side, l) {
 }
 for (const id of ids) {
   if (selected && !selected.includes(id)) continue;
-  const l = layoutFor(id === 901 || id === 902 ? 1 : UNITS[id % 1000].rarity);
+  const l = layoutFor(id >= 901 && id <= 904 ? 1 : UNITS[id % 1000].rarity);
   const source = folder + '/' + id + '.png',
     base = root + motionVersion(id) + '/' + id;
-  const cap = id === 901 || id === 902 ? 139000 : l.count === 64 ? 211000 : 185000;
-  if (incremental && motionVersion(id) !== 'v24') {
+  const cap = motionVersion(id) === 'v33'
+    ? (id >= 903 ? 135000 : l.count === 64 ? 201000 : 181000)
+    : (id === 901 || id === 902 ? 139000 : l.count === 64 ? 211000 : 185000);
+  if (incremental && (expansion ? motionVersion(id) !== 'v33' : motionVersion(id) === 'v18')) {
     manifest[id] = reuse(id, base, l);
     continue;
   }
@@ -160,11 +163,11 @@ for (const id of ids) {
 }
 if (!selected) {
   const total = Object.values(manifest).reduce((n, x) => n + x.frames, 0);
-  assert.equal(total, 5216);
+  assert.equal(total, 5728);
   // Even an adversarial set containing BOTH skins of every mythic and
   // the two summons must fit, independent of which decks are fashionable.
   const worst = Object.keys(manifest)
-    .filter((id) => !['901', '902'].includes(id))
+    .filter((id) => !['901', '902', '903', '904'].includes(id))
     .map((id) => manifest[id].battleBytes)
     .sort((a, b) => b - a)
     .slice(0, 16)

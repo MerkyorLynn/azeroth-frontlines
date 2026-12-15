@@ -44,6 +44,7 @@ void main(){
   float keep=.011*band(y,.34,.36,.105);
   p.y-=sign(p.y-.5)*uCalibrate*mix(keep,pad,smoothstep(.06,.17,abs(p.x-.5)));
   vec3 color=sampleBoard(p);
+  float spray=0.;
   if(riverMask>0.){
     vec2 bounds=p.x<.28?vec2(.004,.198):p.x>.72?vec2(.802,.996):vec2(.364,.636);
     float bank=smoothstep(.019,.049,y);
@@ -61,6 +62,36 @@ void main(){
       float age=wake.z;
       d.x-=age*(uBiomeMode<.5?.031:.008);
       float L=length(d);
+      if(i>=4){
+        // Two travelling fronts. The gradient refracts the underlying current.
+        float power=wake.w-1.;
+        // Linear shallow-water wave speed c=sqrt(g*h). Convert seconds
+        // and world units to board UV. Dissipation is higher in lava.
+        float depth=uBiomeMode<.5?.92:uBiomeMode<1.5?.45:.71;
+        float travel=sqrt(9.81*depth)/(.72*19.09);
+        float radius=.008+travel*age*(1.14-.25*age);
+        float width=.006+.008*age;
+        vec2 q=(vec2(L-radius)+vec2(0.,.024+.02*age))/width;
+        vec2 crests=exp(-q*q);
+        float fall=(1.-age)*(1.-age*.55);
+        // Image source across the closest bank gives the returning wave.
+        float edgeY=sign(wake.y-.5)*.078-(wake.y-.5);
+        vec2 reflected=vec2(d.x,(p.y-.5-edgeY)*1.5);
+        float echo=(length(reflected)-radius)/width;
+        float bounce=.32*exp(-echo*echo);
+        float ridge=(dot(crests,vec2(1.,.64))+bounce)*fall;
+        vec2 normal=d/max(L,.001);
+        offset+=normal*(.016+.005*power)*dot(q*crests,vec2(1.,.76))*fall;
+        offset+=.019*reflected/max(.001,length(reflected))*echo*bounce*fall;
+        float jet=exp(-pier*54.-L*6.)*fall;
+        float lace=.52+.48*sin(dot(flow,vec2(232.,445.))+2.7*eddy+age*25.);
+        float froth=(jet+ridge*.57)*smoothstep(.17,.87,lace);
+        vec3 foam=uBiomeMode>.5&&uBiomeMode<1.5?vec3(1.,.33,.042):vec3(.78,.98,1.);
+        vec3 tint=mix(uWakeTint[i],vec3(1.,.58,.12),step(2.5,wake.w)*.72);
+        sheen+=foam*froth*.69+tint*ridge*(.27+.17*power);
+        spray+=jet+ridge*.68;
+        continue;
+      }
       float wave=L-.012-.133*age;
       float pulse=exp(-abs(wave)*70.)*wake.w*(1.-age);
       offset+=.008*pulse*d/max(.001,L)*sin(215.*wave);
@@ -113,9 +144,32 @@ void main(){
   float edgeGlow=smoothstep(.396,.515,max(abs(p.x-.5),abs(p.y-.5)));
   vec3 battleTint=mix(vec3(.37,.032,.69),vec3(.77,.044,.003),smoothstep(1.,2.,uPressure));
   color+=battleTint*edgeGlow*min(1.,uPressure)*(.38+.14*sin(t*2.1));
+  vec3 illumination=vec3(0.);
   for(int i=0;i<4;i++){
     vec4 light=uLightPos[i];
-    color+=uLightColor[i]*light.w*pool((p-light.xy)*vec2(1.,1.5)*light.z);
+    vec2 delta=(p-light.xy)*vec2(1.,1.5)*light.z;
+    vec3 radiance=uLightColor[i]*light.w;
+    color+=radiance*pool(delta);
+    if(y<.077)illumination+=radiance*pool(delta*.58);
+  }
+  // Integrate three slices of advected valley mist along the oblique sight line.
+  // The board stays opaque. No extra pass, depth buffer or texture fetch.
+  if(y<.077 && uReady>.5){
+    float trans=1.;
+    vec3 haze=uBiomeMode<.5?vec3(.23,.62,.79):uBiomeMode<1.5?vec3(.83,.25,.055):vec3(.5,.67,1.);
+    vec3 glow=haze+illumination*2.3+battleTint*uPressure*.26;
+    vec3 scatter=vec3(0.);
+    for(int j=0;j<3;j++){
+      float h=float(j)*.5;
+      vec2 r=p+vec2(h*.007-t*(.017+.009*h),-h*.012);
+      float fold=sin(36.*r.x+121.*r.y+t*.43+h);
+      float density=smoothstep(-.7,1.65,fold+cos(r.x*79.-r.y*108.+fold*1.65+2.*h));
+      float depth=(1.-smoothstep(.013,.065,abs(r.y-.5)))*(1.-h*.49);
+      float alpha=depth*(.013+.055*density+.085*min(1.,spray))*(1.-.43*bridges);
+      scatter+=trans*alpha*glow;
+      trans*=1.-alpha;
+    }
+    color=color*trans+scatter;
   }
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>

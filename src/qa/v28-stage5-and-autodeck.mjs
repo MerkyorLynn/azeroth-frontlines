@@ -30,19 +30,20 @@ for (const f of ['horde','alliance']) {
       assert.deepEqual(s.deck,FIRST_BATTLE_DECK[f]);
     }
   }
-  for (const stage of [5,6,7,8,9,10,15,30]) {
+  for (const stage of [5,6,7,8,9,10,11,12,15,30]) {
     const s=setup(f,stage);
     const best=choices(s)[2];
     for(const id of best.ids)s.army.cards[id].level=13;
-    const expected=stage<9?stage:7;
+    const expected=stage<9?stage:stage===11||stage===12?11:7;
+    const count=stage<=10?4:5;
     const initial=s.recommendedDeck();
-    assert.deepEqual(initial,bondPlan(s,expected-5));
+    assert.deepEqual(initial,bondPlan(s,expected===11?4:expected-5));
     const sets=new Set(),names=new Set();
-    for(let i=0;i<5;i++) {
+    for(let i=0;i<=count;i++) {
       const picked=s.autoDeck();
       assert(healthy(s.deck) && s.deck.every(id=>s.army.cards[id]?.owned));
       if(!i)assert.deepEqual(s.deck,initial);
-      if(i<4) {
+      if(i<count) {
         assert(picked.bond.ids.every(id=>s.deck.includes(id)));
         names.add(picked.bond.name);
       } else {
@@ -53,8 +54,8 @@ for (const f of ['horde','alliance']) {
       sets.add(label(s.deck));
       rotations++;
     }
-    assert.equal(sets.size,5);
-    assert.equal(names.size,4);
+    assert.equal(sets.size,count+1);
+    assert.equal(names.size,count);
     s.autoDeck();
     assert.deepEqual(s.deck,initial);
     s.army.deck=bondPlan(s,expected === 8 ? 1 : 3);

@@ -56,6 +56,7 @@ async function run() {
           .map((r) => [new URL(r.name).pathname.split('/assets/').at(-1), r.encodedBodySize, r.transferSize]),
       );
       const used = rows.filter(([f]) => /^(motion|ui\/spirits)\//.test(f));
+      assert(!rows.some(([f]) => /^(motion\/v33\/|sprites\/roster-v33|ui\/(portraits|retina|ultimates)\/[12]5[1-4][.-])/.test(f)), 'Expansion bytes leaked into opening');
       const sum = (a) => a.reduce((n, r) => n + r[1], 0);
       const stat = {
         motion: sum(used),
@@ -71,7 +72,7 @@ async function run() {
       assert.equal(stat.flow, stat.images);
       assert(stat.gpu.depth <= 160 && stat.gpu.depth * 2 >= stat.gpu.rows);
       assert(used.every(([f, b]) => {
-        const file = /^motion\/(v18|v24)\/(\d+)\.(webp|bin)$/.exec(f);
+        const file = /^motion\/(v18|v24|v33)\/(\d+)\.(webp|bin)$/.exec(f);
         return file && file[1] === atlas[file[2]]?.version && b > 0;
       }));
       assert.deepEqual(

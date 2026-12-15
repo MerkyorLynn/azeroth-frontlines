@@ -68,7 +68,7 @@ console.log('Settlement QA', out);
       const box=page.locator(sel);
       await box.waitFor();
       const cards=box.locator('[data-action=bond]');
-      const count=rack||stage>=9?4:1;
+      const count = rack || stage === 12 ? 5 : stage === 9 || stage === 10 ? 4 : 1;
       assert.equal(await cards.count(),count,tag);
       assert.equal(await box.locator('button[data-action=art-open]').count(),rack ? count : 0,tag);
       const capture=async(label)=>{
@@ -82,7 +82,8 @@ console.log('Settlement QA', out);
           return (faces.length===3 && names.length===3 &&
             (!link || link.dataset.value===faces[0].dataset.medal) &&
             faces.every(img=>img.naturalWidth===384 && img.naturalHeight===384 &&
-              img.src.endsWith('/retina/'+img.dataset.medal+'.webp?v=29')) &&
+              img.src.endsWith('/retina/'+img.dataset.medal+([151,251].includes(+img.dataset.medal)?'-card':'')+
+                '.webp?v='+([151,152,153,251,252,253].includes(+img.dataset.medal)?33:29))) &&
             names.every(n=>n.textContent.trim() && n.offsetWidth && n.offsetHeight && n.scrollWidth<=n.clientWidth+1));
         })));
         assert(medals.every(Boolean),tag+' missing bond face or label');
@@ -107,7 +108,7 @@ console.log('Settlement QA', out);
       for(let i=0;i<count;i++){
         const card=cards.nth(i);
         const val=Number(await card.getAttribute('data-value'));
-        assert.equal(val,count===1?stage-5:i);
+        assert.equal(val,count===1 ? (stage===11 ? 4 : stage-5) : i);
         if(await card.isDisabled())continue;
         await card.tap();
         await box.locator('[data-action=bond-undo]').waitFor();
@@ -118,10 +119,10 @@ console.log('Settlement QA', out);
         await box.locator('[data-action=bond-undo]').tap();
         assert.deepEqual(await deck(),before);
       }
-      if(stage>=9 && !rack) {
+      if(count>=4 && !rack) {
         await cards.nth(0).tap();
         const first=await deck();
-        await cards.nth(3).tap();
+        await cards.nth(count-1).tap();
         assert.notDeepEqual(await deck(),first);
         await box.locator('[data-action=bond-undo]').tap();
         assert.deepEqual(await deck(),first);
@@ -220,11 +221,15 @@ console.log('Settlement QA', out);
       await guide('.outcome .bond-guide','exam-win'+(exam-1),exam);
       await load(exam,0,'resources');await start(exam);await settle(false);
       await guide('.outcome .bond-guide','exam-loss'+exam,exam);
-      for(let n=5;n<=10;n++)for(const won of [true,false]){
+      for(const finale of [11,12]){
+        await load(finale,0,'resources');
+        await guide('.hub .bond-guide','finale'+finale,finale);
+      }
+      for(let n=5;n<=12;n++)for(const won of [true,false]){
         await load(n,0,'resources');await start(n);await settle(won);
         const result=page.locator('.outcome');
         await result.waitFor();
-        const hasBond=n+Number(won)<=10;
+        const hasBond=n+Number(won)<=12;
         assert.equal(await result.locator('.bond-guide').count(),Number(hasBond));
         await audit('.outcome .actions',':scope > button',(won?'success':'defeat')+n);
         const visible=await result.locator('.actions button').evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).every(e=>{

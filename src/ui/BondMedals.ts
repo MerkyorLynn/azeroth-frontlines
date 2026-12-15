@@ -3,6 +3,7 @@ import { bondPortrait } from './BondArt';
 
 // Short, unambiguous labels, with the full card name exposed to readers.
 const short: Record<number, string> = {
+  151: '凯尔', 152: '祖尔', 153: '兰娜', 251: '阿莱克丝', 252: '麦迪', 253: '怀特',
   245: '瓦里安', 240: '安度因', 226: '格雷迈恩', 238: '玛法里奥', 242: '泰兰德',
   227: '珊蒂斯', 236: '玛维', 243: '乌瑟尔', 237: '弗丁', 229: '图拉扬',
   235: '奥蕾莉亚', 234: '卡德加', 233: '洛萨',

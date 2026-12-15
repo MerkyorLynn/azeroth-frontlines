@@ -15,6 +15,7 @@ const pool = <V>(n: number, fn: () => V) => Array.from({ length: n }, fn);
 const crest: Readonly<Partial<Record<number, number>>> = {
   133: 23, 134: 24, 135: 25, 138: 26, 142: 27,
   237: 28, 238: 29, 240: 30, 243: 31, 245: 32,
+  152: 33, 153: 34, 252: 35, 253: 36,
 };
 
 // One submission for tracers, rings, debris, bridge signals and footprint dust.
@@ -95,8 +96,73 @@ export class CombatEffects {
           float edge=max(1.-smoothstep(.0,.09,d),smoothstep(.41,.5,rib));
           alpha=smoothstep(-.03,.01,d)*smoothstep(.06,.35,u)*(1.-smoothstep(.95,1.,u))*(.61+.37*edge);
           col=mix(ink*.084,ink,edge);
+        } else if(vShape.x>36.5 && vShape.x<37.5) {
+          // One billboard, including the gait, muzzle, horns, and a scalloped wool rim.
+          // Motion sign carries facing; the original unit stays on its own navigation layer.
+          vec2 p=vec2(xy.x*sign(vShape.z),xy.y);
+          float trot=sin(abs(vShape.z));
+          float foot=abs(abs(abs(p.x+.11)-.33+.045*trot)-.09)-.057;
+          float hooves=max(foot,abs(p.y+.50)-.25);
+          float wool=length((p+vec2(.12,.01))*vec2(.78,1.))-.493
+                    -.041*cos(11.*atan(p.y+.01,p.x+.12));
+          vec2 head=p-vec2(.46,.025);
+          float face=length(head*vec2(1.25,.94))-.324;
+          float ear=length((head-vec2(.22,.095))*vec2(.63,1.25))-.134;
+          float horn=length(head-vec2(-.218,.037));
+          float curl=length((head-vec2(-.042,.247))*vec2(.65,1.))-.184-.033*cos(head.x*33.);
+          float eye=length(head-vec2(.078,.008));
+          float outline=min(min(hooves,wool),min(min(ear,face),min(horn-.177,curl)));
+          vec3 dark=vec3(.029,.016,.055);
+          col=mix(vec3(.076,.036,.106),vec3(.19,.13,.25),smoothstep(-.8,.24,p.y));
+          vec3 fleece=mix(vec3(.41,.29,.59),vec3(1.,.955,.82),smoothstep(-.43,.21,p.y-.22*p.x));
+          fleece+=.13*(1.-smoothstep(.0,.066,abs(wool+.064)));
+          col=mix(col,fleece,1.-smoothstep(-.04,.007,wool));
+          col=mix(col,vec3(.48,.205,.239),1.-smoothstep(-.049,.02,ear));
+          col=mix(col,vec3(.098,.061,.128),1.-smoothstep(-.04,.008,face));
+          col=mix(col,vec3(.84,.48,.14),1.-smoothstep(.015,.066,abs(horn-.111)));
+          col=mix(col,vec3(1.,.971,.93),1.-smoothstep(-.038,.01,curl));
+          col=mix(col,vec3(1.),1.-smoothstep(.032,.075,eye));
+          col=mix(col,dark,1.-smoothstep(.014,.041,length(head-vec2(.098,.003))));
+          col=mix(col,vec3(.66,.38,.44),1.-smoothstep(.042,.083,length(head-vec2(.13,-.16))));
+          col=mix(col,dark,smoothstep(-.018,.045,outline));
+          alpha=1.-smoothstep(.027,.078,outline);
+        } else if(vShape.x>37.5 && vShape.x<38.5) {
+          // Twin hooked sun edges joined by a gold hub.
+          vec2 p=abs(xy);
+          float d=max(abs(r-.76)-.135,p.x*.64-p.y);
+          float rim=1.-smoothstep(.0,.065,abs(d));
+          float haft=max(p.x-.077,p.y-.73);
+          float gem=p.x+p.y-.275;
+          alpha=1.-smoothstep(-.014,.054,min(gem,min(d,haft)));
+          col=mix(ink*.58,vec3(1.,.58,.125),1.-smoothstep(-.03,.035,haft));
+          col=mix(col,vec3(1.,.958,.695),max(rim,1.-smoothstep(.006,.07,abs(gem))));
+        } else if(vShape.x>38.5 && vShape.x<39.5) {
+          // Raven viewed from above. Distinct primary feathers sweep behind the leading edge.
+          float y=abs(xy.y);
+          float blade=.57*sqrt(max(0.,1.-y))-.18*y+.09*sin(vShape.z)*y;
+          float feathers=.32*(1.-smoothstep(.0,.45,abs(fract(y*6.5)-.5)))*y;
+          float wing=max(y-.94,max(xy.x-blade,blade-xy.x-(.83-.51*y)+feathers));
+          float core=y-.18*(1.-.9*abs(xy.x))-.15*max(0.,-xy.x);
+          float hull=min(wing,max(core,abs(xy.x)-.83));
+          float mark=min(abs(hull),abs(xy.x-blade+.15)+.22*step(.0,hull));
+          col=mix(ink*.073,ink,1.-smoothstep(.008,.105,mark));
+          col+=vec3(.7,.69,.87)*(1.-smoothstep(.016,.089,length(xy-vec2(.47,.01))));
+          alpha=1.-smoothstep(-.018,.055,hull);
+        } else if(vShape.x>39.5 && vShape.x<40.5) {
+          float drop=length(vec2(xy.x,xy.y+.29))-.55;
+          drop=min(drop,max(xy.y-.9,abs(xy.x)-.56*(.97-xy.y)+.055));
+          float edge=1.-smoothstep(.015,.136,abs(drop));
+          float glint=1.-smoothstep(.024,.173,length(xy+vec2(.235,.18)));
+          col=mix(ink*.45,ink,edge)+vec3(1.,.55,.51)*glint;
+          alpha=1.-smoothstep(-.055,.067,drop);
+        } else if(vShape.x>40.5 && vShape.x<41.5) {
+          float strand=abs(abs(xy.y)-.42*abs(sin(xy.x*6.283))*cos(xy.x*1.43));
+          float ray=1.-smoothstep(.014,.105,strand);
+          float pulse=pow(.5+.5*cos(xy.x*9.-vShape.z),4.);
+          alpha=(.81*ray+.39*(1.-smoothstep(.0,.35,strand)))*(1.-smoothstep(.83,1.,abs(xy.x)));
+          col=mix(ink,vec3(1.,.94,.77),pulse*ray);
         } else if(vShape.x>22.5) {
-          // One world-space radius, ten heraldic silhouettes. Rotate in
+          // One world-space radius, fourteen heraldic silhouettes. Rotate in
           // local coordinates to preserve the perspective of the footprint.
           float a=atan(xy.y,xy.x)+vShape.z;
           float seal=vShape.x;
@@ -126,8 +192,25 @@ export class CombatEffects {
           } else if(seal<31.5) {       // interlocking squared wards
             vec2 q=abs(xy);
             d=min(abs(max(q.x,q.y)-.50),abs((q.x+q.y)*.7071-.50));
-          } else {                      // paired spirals
+          } else if(seal<32.5) {       // paired spirals
             d=abs(r-.49-.218*sin(2.*a+4.28*r));
+          } else if(seal<33.5) {       // opposed axe arcs
+            vec2 p=abs(vec2(cos(a),sin(a))*r);
+            float edgeA=abs(r-.627)+.24*step(p.y,p.x*.87);
+            d=min(edgeA,min(max(p.x-.015,p.y-.63),abs(p.x+p.y-.202)));
+          } else if(seal<34.5) {       // twin mirrored blood lenses
+            vec2 p=vec2(abs(cos(a))*r,sin(a)*r);
+            float lens=abs(length((p-vec2(.275,.0))*vec2(1.,.61))-.327);
+            d=min(lens,abs(abs(p.x-.26)+abs(p.y)*.63-.176));
+          } else if(seal<35.5) {       // pairs of raven pinions
+            vec2 p=vec2(abs(cos(a))*r,sin(a)*r);
+            float wing=abs(abs(p.y-.41*p.x+.19)-.326+.23*p.x);
+            float vane=abs(fract(6.*p.x+1.57*p.y)-.5)*.13;
+            d=min(wing,vane+.14*step(.0,abs(p.y-.41*p.x+.19)-.326+.23*p.x));
+            d+=.23*step(.75,r);
+          } else {                      // rose window crossed by a sun ray
+            vec2 p=abs(vec2(cos(a),sin(a))*r);
+            d=min(abs(r-.477-.104*cos(8.*a)),abs(min(p.x,p.y)+.21*max(p.x,p.y)-.142));
           }
           float crestLine=min(min(d,lip),edge);
           float bright=1.-smoothstep(.007,.032,crestLine);
@@ -295,7 +378,7 @@ export class CombatEffects {
     style: 0,
   }));
   private bursts = pool(24, () => ({ id: 0, age: 2, x: 0, z: 0, dx: 0, dz: 0, h: 0, dh: 0, caster: null as Actor | null,
-    seal: 0, centered: false, quiet: false, bearing: 0 }));
+    seal: 0, centered: false, quiet: false, bearing: 0, radius: 0 }));
   private cursor = 0;
   private crestLife = 0;
   private shake = 0;
@@ -343,6 +426,8 @@ export class CombatEffects {
     const tint = this.accent(id);
     if (tint) return tint;
     switch (id) {
+      case 151: return 0xff7936;
+      case 251: return 0x65ffbb;
       case 136: return 0xc070ff;
       case 244: case 144: return 0x54e3ff;
       case 145: return 0x85ff35;
@@ -409,10 +494,11 @@ export class CombatEffects {
         q.caster = q.id === 144 && a instanceof Actor ? a : null;
         q.seal = seal ?? 0;
         q.quiet = !this.motion.matches;
+        q.radius = a instanceof Actor && a.post ? a.range : 0;
         if (seal) {
           // Whirls, stomps, heals and intrinsic cleaves originate at the
           // caster. The ambush cleave switches to self with the cleave talent.
-          q.centered = q.id !== 134 && q.id !== 138 &&
+          q.centered = seal < 33 && q.id !== 134 && q.id !== 138 &&
             (q.id !== 133 || (a instanceof Actor && a.has(9)));
           q.bearing = Math.atan2(b.z - a.z, b.x - a.x);
           this.crestLife = .64;
@@ -440,6 +526,8 @@ export class CombatEffects {
       return;
     }
     const u = a instanceof Actor ? a.unit : undefined;
+    // For a live link, use one persistent ribbon sampled at both endpoints each frame.
+    if (e.chain && e.sourceId === 153) return;
     const p = this.bolts[this.bi++ % this.bolts.length];
     p.flare = e.kind === 'flare';
     p.ice = e.kind === 'shot' && !e.chain && !!u?.frost;
@@ -457,11 +545,13 @@ export class CombatEffects {
     if (e.kind === 'shot' && (e.chain || (a instanceof Actor && a.casting && u))) {
       const id = e.chain ? e.sourceId : u!.id;
       if (id) p.ink = this.element(id);
-      p.style = id === 206 ? 19 : id === 136 ? 14 : id === 240 ? 20
+      p.style = id === 152 ? 38 : id === 252 ? 39 : id === 153 ? 40
+        : id === 206 ? 19 : id === 136 ? 14 : id === 240 ? 20
         : p.zap ? 22 : p.ice ? 17
         : u?.artillery || u?.projectileKind === 'siege' || id === 107 || id === 208 ? 18 : 17;
       p.zap = p.style === 22;
       p.life = p.zap ? .18 : e.chain ? .16 : p.style === 18 ? .32 : .24;
+      if (p.style === 38) { p.dh = 0; p.life = .4; }
     }
     p.age = 0;
     this.light.flash(b, e.color, p.flare ? 6 : p.style ? 2.7 : 1.68, p.flare ? 1.6 : p.style ? .7 : .39);
@@ -478,7 +568,7 @@ export class CombatEffects {
     phase = 0,
     alt = 0,
   ) {
-    const behind = shape >= 23 || shape === 16 || shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
+    const behind = (shape >= 23 && shape <= 36) || shape === 16 || shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
     const target = behind ? this.floor : this.mesh;
     if (target.count >= target.instanceMatrix.count || opacity <= 0) return;
     const slot = target.count++,
@@ -497,6 +587,35 @@ export class CombatEffects {
                   h: number, arc: number, heading: number) {
     const {style, ink} = p;
     const moving = this.motion.matches;
+    if (style === 38) {
+      // The crossing of the returning blades coincides with the second damage test at 400 ms.
+      const spread = .42 * Math.sin(t * Math.PI);
+      for (let dir = -1; dir <= 1; dir += 2) {
+        const px = x - Math.sin(heading) * spread * dir;
+        const lift = h + Math.cos(heading) * spread * dir;
+        const turn = heading + dir * (moving ? t * tau * 2.4 : .45);
+        this.draw(px,z,1.63,1.63,0xff641d,.83,1,0,turn,lift);
+        this.draw(px,z,1.34,1.34,ink,1,38,turn,0,lift);
+        this.draw(px,z,.65,.65,0xffef96,.9,8,turn,0,lift);
+      }
+      return;
+    }
+    if (style === 39) {
+      this.draw(x,z,1.52,2.16,ink,.7,0,heading,0,h);
+      this.draw(x,z,1.41,1.98,ink,1,39,heading,moving ? t * tau : 0,h);
+      if (moving) for (let i=1; i<5; i++) {
+        const k=t-i*.05;
+        if (k<=0) break;
+        this.draw(p.x+p.dx*k,p.z+p.dz*k,.44,.16,i%2?0xeadeff:ink,
+          .89-.13*i,2,heading+.36*Math.sin(i*4),0,p.h+p.dh*k+4*arc*k*(1-k)+.21*Math.cos(i*3));
+      }
+      return;
+    }
+    if (style === 40) {
+      this.draw(x,z,1.44,1.44,ink,.64,0,0,0,h);
+      this.draw(x,z,.88,1.54,ink,1,40,heading+Math.PI/2,0,h);
+      return;
+    }
     if (style === 22) {
       const rise = p.dh - p.dz*this.C;
       const reach = Math.max(.15, Math.hypot(rise,p.dx));
@@ -541,9 +660,10 @@ export class CombatEffects {
       }
       p.age += dt;
       const t = clamp(p.age / p.life, 0, 1),
-        x = p.x + p.dx * t,
-        z = p.z + p.dz * t;
-      const arc = p.zap || p.style===14 || p.style===20 ? 0 : p.size > 0.6 ? 2.15 : p.flare ? 0.4 : 0.59;
+        path = p.style === 38 ? 1 - Math.abs(2 * t - 1) : t,
+        x = p.x + p.dx * path,
+        z = p.z + p.dz * path;
+      const arc = p.zap || p.style===14 || p.style===20 || p.style===38 ? 0 : p.size > 0.6 ? 2.15 : p.flare ? 0.4 : 0.59;
       const h = p.h + p.dh * t + 4 * arc * t * (1 - t);
       const heading = Math.atan2(p.dh - p.dz * this.C + 4 * arc * (1 - 2 * t), p.dx);
       if (p.flare && this.motion.matches && t < 1) {
@@ -634,6 +754,66 @@ export class CombatEffects {
       if(!up)this.draw(px,pz,.42,.59,i%2?0xfff3b7:0xffffff,opacity,arrow?3:8,arrow?2.72:t*3,0,alt-.43);
     }
   }
+  private technique(q: (typeof this.bursts)[number]) {
+    const k = q.age / .67;
+    if (k >= 1) return;
+    const x = q.x + q.dx, z = q.z + q.dz, h = q.h + q.dh;
+    const hue = this.element(q.id), hot = Math.sin(k*Math.PI);
+    switch (q.id) {
+      case 152: {
+        const turn = Math.atan2(-q.dz*this.C,q.dx);
+        for (let dir=-1; dir<=1; dir+=2) {
+          const angle=turn+dir*(k*2.83-.31);
+          const size=1.83+1.73*k;
+          this.draw(x,z,size,size,hue,hot*.93,21,angle,0,h);
+          this.draw(x,z,size*.72,size*.72,0xffcc64,hot*.84,21,angle+.27*dir,0,h);
+        }
+        break;
+      }
+      case 153: {
+        for (let i=0;i<6;i++) {
+          const angle=i*tau/6+2.62*k, d=1.58*(1-k)+.17;
+          const lift=h+.94*k+.34*Math.sin(angle*2);
+          this.draw(x+d*Math.cos(angle),z+d*Math.sin(angle),.29,.61,
+            i%2?0xff5d9d:hue,hot,40,-.48*Math.sin(angle),0,lift);
+        }
+        this.draw(x,z,1.2+1.66*k,1.54+1.87*k,hue,.91*hot,1,0,-5*k,h);
+        break;
+      }
+      case 252: {
+        for (let i=0;i<8;i++) {
+          const angle=i*tau/8+2.34*k, d=.52+1.51*k;
+          const lift=h+k*(i%3+.74);
+          this.draw(x+d*Math.cos(angle),z+d*Math.sin(angle),.19,.75,i%2?0xcdadff:0x7655d8,
+            hot,14,angle+1.1,5*k,lift);
+        }
+        this.draw(x,z,1.74,1.74,hue,.65*hot,0,0,0,h);
+        break;
+      }
+      case 253: {
+        this.draw(x,z,1.78,4.13,0xe5282c,.92*hot,15,0,k*9,2.04);
+        this.draw(x,z,1.53,2.37,0xffdf85,hot,8,0,0,h+1.38*(1-k));
+        this.draw(q.x,q.z,1.38,3.47,0xffe790,.74*hot,15,0,-k*7,1.72);
+        for (let i=0;i<6;i++) {
+          const theta=i*tau/6+k;
+          this.draw(q.x+Math.cos(theta),q.z+Math.sin(theta),.29,.6,0xfffbe0,hot,8,0,0,.3+k*1.62);
+        }
+        break;
+      }
+      case 154:
+      case 254: {
+        const war = q.id === 154;
+        const d = q.radius * (1 - (1-k)**3);
+        for (let i=0;i<8;i++) {
+          const angle=i*tau/8;
+          const px=x+d*Math.cos(angle), pz=z+d*Math.sin(angle);
+          const lift=war?.15+.32*hot:.24+.95*k;
+          this.draw(px,pz,.59,.75,war?0xff6834:0xffec99,.86*hot,war?3:8,0,0,lift);
+        }
+        break;
+      }
+    }
+  }
   private spells(dt: number) {
     this.shake = Math.max(0, this.shake - dt / .18);
     for (const q of this.bursts) {
@@ -646,6 +826,39 @@ export class CombatEffects {
       const t = q.age,
         x = q.x + q.dx,
         z = q.z + q.dz;
+      if ((q.id >= 152 && q.id <= 154) || (q.id >= 252 && q.id <= 254)) {
+        this.technique(q);
+        continue;
+      }
+      if (q.id===151 || q.id===251) {
+        const k=Math.min(1,t/1.12), fade=Math.sin(k*Math.PI);
+        if(q.id===151){
+          const radius=2.1+3.55*k;
+          this.draw(x,z,radius,radius*this.C,0xffac38,.95*fade,11,0,-t*1.8);
+          this.draw(x,z,1.46,4.8,0xff6437,.77*fade,2,0,0,1.7);
+          for(let j=0;j<36;j++){
+            const f=j/36, twist=f*9+6*t+(j%2)*Math.PI;
+            const wing=(j%2?1:-1)*f*3.4, lift=Math.min(1,1.34*k);
+            const px=x+Math.cos(twist)*(.43+f)*(1-lift)+wing*lift;
+            const pz=z+Math.sin(twist)*(.5+.57*f);
+            this.draw(px,pz,.15,.52+f*.45,j%3?0xff7034:0xffe475,fade,2,
+              Math.atan2(x-px,1.2),0,.22+1.8*f+1.91*k+.42*Math.sin(5*f));
+          }
+        }else{
+          const length=Math.hypot(q.dx,q.dz)||1;
+          const angle=Math.atan2(-q.dz*this.C,q.dx);
+          for(let j=0;j<42;j++){
+            const home=j%2===0, f=(j/42+k*1.16)%1, path=home?1-f:f;
+            const spread=(.42+path*1.28)*Math.sin(j*2.46);
+            const px=q.x+path*q.dx-q.dz*spread/length;
+            const pz=q.z+path*q.dz+q.dx*spread/length;
+            this.draw(px,pz,.94,.13,home?0x4dffbd:j%3?0xff9746:0xff4a1d,
+              fade*Math.sin(Math.PI*f),2,angle,0,.45+.96*Math.sin(Math.PI*path)+.25*Math.cos(j));
+          }
+          this.draw(q.x,q.z,2.8,2.8*this.C,0x5cffbe,fade,12,0,t);
+        }
+        continue;
+      }
       if (q.id && q.id !== 244 && q.id !== 144 && q.id !== 136 && q.id !== 145) {
         if (t > 0.58) continue;
         const spec = SKILLS[q.id],
@@ -853,6 +1066,67 @@ export class CombatEffects {
         q.seal, 0, q.bearing + rotate);
     }
   }
+  // Persistent, gameplay-relevant marks always have priority over decorative sparks.
+  // Only their motion is optional. A transformed actor must remain visible even on quiet devices.
+  private battleMarks(a: Actor, now: number, t: number) {
+    const active = this.motion.matches, phase = active ? t : 0;
+    const h = height(a);
+    if (a.morph > 0) {
+      const hop = a.moving ? .059 * Math.abs(Math.sin(phase * 8)) : 0;
+      const facing = a.right ? 1 : -1;
+      const step = a.moving ? phase * 9 + .001 : .001;
+      this.draw(a.x,a.z,1.82,.68,0x241326,.72,4);
+      this.draw(a.x,a.z,2.09,1.84,0xffefdf,1,37,0,step*facing,h+hop);
+      this.draw(a.x,a.z,2.05,2.05*this.C,0xb385ff,.92,5,0,1-a.morph/2.2);
+    } else if (a.post) {
+      const war = a.unit!.id === 154;
+      const ink = war ? 0xff7433 : 0xffe397;
+      const d = a.range * 2 / .89;
+      const opacity = .38 + .09 * Math.cos(phase*3);
+      this.draw(a.x,a.z,d,d*this.C,ink,opacity,1,0,phase*1.07);
+      // Same radius as both preview and aura checks; never imply a stacking extension.
+      for (let i=0; i<4; i++) {
+        const theta = i*tau/4 + .18*phase;
+        const x = a.x + a.range*Math.cos(theta), z = a.z + a.range*Math.sin(theta);
+        this.draw(x,z,.55,.51,ink,.79,war?3:8,war?-theta-Math.PI/2:0,0,.07);
+      }
+    } else if (a.egg) {
+      this.draw(a.x,a.z,2.09,2.09*this.C,0xffd369,.99,5,0,clamp(1-(a.hatchAt-now)/3,0,1));
+      this.draw(a.x,a.z,1.52,1.73,0xff9441,.25+.12*Math.sin(phase*7),0,0,0,.63);
+    } else if (a.summonName === '烈焰凤凰' && a.age < .88 && active) {
+      const k = a.age/.88;
+      this.draw(a.x,a.z,1.15+3.8*k,1.47,0xffac2a,.9*(1-k),1,0,7*k,h*k);
+      this.draw(a.x,a.z,1.5,3.3,0xff9433,.65*(1-k),15,0,k*9,1.6);
+    }
+    if (a.guardUntil > now) {
+      const left = (a.guardUntil-now)/2.5;
+      this.draw(a.x,a.z,2.67,2.67*this.C,0xff532a,.98,5,0,left);
+      this.draw(a.x,a.z,1.86,2.07,0xff672c,.9,1,0,phase*4,h+.17);
+      this.draw(a.x,a.z,.84,.75,0xffd557,.98,38,.24*Math.sin(phase*5),0,h+1.02);
+    }
+    if (a.drainUntil > now)
+      this.draw(a.x+.64,a.z,.4,.62,0xff3967,1,40,0,0,h+.34+.09*Math.sin(phase*5));
+    const peer = a.linked;
+    if (peer && a.linkUntil > now && peer.hp > 0 && peer.linked === a) {
+      this.draw(a.x,a.z,1.37,1.37*this.C,0xff2967,.83,1,0,phase*3);
+      if (a.x < peer.x || (a.x === peer.x && a.z < peer.z)) {
+        const dx = peer.x-a.x, dz = peer.z-a.z, dh = height(peer)-h;
+        const rise = dh-dz*this.C;
+        this.draw(a.x+.5*dx,a.z+.5*dz,Math.hypot(dx,rise),.63,0xff3170,.98,41,
+          Math.atan2(rise,dx),phase*9,h+.5*dh);
+        const k = active ? (phase*1.5)%1 : .5;
+        this.draw(a.x+dx*k,a.z+dz*k,.56,.56,0xffeade,.88,8,0,0,h+k*dh);
+      }
+    }
+    if (a.recalled && a.age < 1.15) {
+      const k = a.age/1.15;
+      this.draw(a.x,a.z,.81,1.35,0xffed9e,1-k,8,0,0,h+.92+(active?k*.69:0));
+      if (active) {
+        this.draw(a.x,a.z,2.15,4.2,0xffdb81,.62*(1-k),15,0,k*8,2.03);
+        this.draw(a.x,a.z,2.13,2.13*this.C,0xffdf72,.85*(1-k),11,0,-k*.8);
+      }
+    }
+  }
   render(s: CombatSim, t: number, dt: number) {
     this.floor.count = this.mesh.count = 0;
     for (const b of s.banners) {
@@ -880,6 +1154,8 @@ export class CombatEffects {
         this.draw(r.x, r.z, d, d * 0.66, r.ink, 0.94 * (1 - k), 1, 0, k * 7);
       }
     for (const a of s.units) {
+      if (a.morph || a.fixed || a.recalled || a.linked || a.drainUntil > s.elapsed ||
+          a.guardUntil > s.elapsed || a.summonName === '烈焰凤凰') this.battleMarks(a, s.elapsed, t);
       if (a.bondActive || a.bondFull) {
         const phase = this.motion.matches ? t : 0;
         this.draw(a.x,a.z,1.95,1.95*this.C,0xffcd58,a.bondActive ? .74 : .34,16,0,.55*phase);

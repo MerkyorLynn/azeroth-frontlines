@@ -1,6 +1,6 @@
 import { BONDS, type HeroBond } from '../data/bonds';
 import { healthy } from '../data/rivals';
-import { DAY2_RED_ID, DAY3_RED_ID, UNITS } from '../data/units';
+import { DAY2_RED_ID, DAY3_RED_ID, isExpansion, isPost, UNITS } from '../data/units';
 import type { FactionId } from '../types';
 import type { PlayerStore } from './PlayerStore';
 
@@ -60,10 +60,12 @@ export function bondPlan(s: PlayerStore, slot: number) {
   const [first,second] = b.stage === 5 ? [b.ids[1], b.ids[0]] : b.ids;
   const third = ranked(s, b.bonus)[0];
   const horde = s.faction === 'horde', fastWing = b.stage === 5 && horde;
-  const supports = fastWing ? [101,104,114,122,103,105,108]
+  const trial = b.stage === 11;
+  const supports = trial ? (horde ? [103,104,154,114,105,101,102] : [204,206,254,203,201,202,205])
+    : fastWing ? [101,104,114,122,103,105,108]
     : horde ? [103,b.stage === 6 ? 115 : 105,114,b.stage === 7 ? 122 : 150,104,108,107,101,105]
     : [201,b.stage === 6 ? 207 : 206,203,b.stage === 7 ? 247 : 246,206,207,208,201,202];
-  const cheap = s.owned.filter(u => u.elixirCost <= 3).map(u => u.id);
+  const cheap = s.owned.filter(u => u.elixirCost <= 3 && (trial || s.army.stage >= 11 || !isExpansion(u.id))).map(u => u.id);
   const pool = [...new Set([...supports, ...cheap])]
     .filter(id => has(id) && id !== third && !b.ids.includes(id));
   if (pool.length < (third ? 4 : 5)) return;
@@ -76,13 +78,14 @@ export function bondPlan(s: PlayerStore, slot: number) {
     if (tank && !deck.some(id => UNITS[id].roleClass === 'tank')) deck[2] = tank;
     if (air && !deck.includes(air) && deck.filter(id => UNITS[id].canTargetAir).length < 2) deck[3] = air;
   }
-  return improve(s,deck,[2,3,5,fastWing ? 7 : 4,...(third ? [] : [6])],cheap);
+  const slots = [2,3,5,fastWing ? 7 : 4,...(third ? [] : [6])];
+  return improve(s,deck,trial ? slots.filter(i=>!isPost(deck[i])) : slots,cheap);
 }
 
 function balanced(s: PlayerStore) {
   const melee = ranked(s,[DAY2_RED_ID,DAY3_RED_ID])[0];
   if (!melee || !s.army.cards[s.commander.id]?.owned) return;
-  const pool = ranked(s,s.owned.filter(u => u.rarity < 5).map(u => u.id));
+  const pool = ranked(s,s.owned.filter(u => u.rarity < 5 && (s.army.stage >= 11 || !isExpansion(u.id))).map(u => u.id));
   const deck = [s.commander.id,melee];
   const take = (test: (u: typeof UNITS[number]) => boolean) => {
     const id = pool.find(id => !deck.includes(id) && test(UNITS[id]));
@@ -104,12 +107,15 @@ export function deckPlans(s: PlayerStore) {
   if (!s.introduced || s.army.stage < 5) return plans;
   const stage = s.army.stage;
   choices(s).forEach((bond,slot) => {
+    if (stage <= 10 && bond.stage === 11) return;
     const deck = bondPlan(s,slot);
     if (!deck) return;
     const core = deck.filter(id => bond.ids.includes(id) || bond.bonus.includes(id));
     plans.push({ deck,bond,strength: core.reduce((sum,id) => sum + strength(s,id),0) / core.length });
   });
   if (stage <= 8) plans.sort((a,b) => Number(b.bond!.stage === stage) - Number(a.bond!.stage === stage));
+  else if (stage === 11 || stage === 12) plans.sort((a,b) =>
+    Number(b.bond!.stage === 11) - Number(a.bond!.stage === 11) || b.strength - a.strength);
   else plans.sort((a,b) => b.strength - a.strength);
   const deck = balanced(s);
   if (deck) plans.push({deck,strength:0});

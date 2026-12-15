@@ -28,8 +28,16 @@ function save() {
   else sessionStorage.setItem(spool,JSON.stringify(backlog));
  } catch { /* No storage access must block gameplay. */ }
 }
+// Older collectors reject the entire batch if a combat ID is outside
+// the launch roster. Preserve one sequence number per event and the
+// side, match, timing and original ID in a backwards-readable envelope.
+const rosterEvents = new Set(['deploy','skill','summon','revive','detonate','charge','dash','demo','no_elixir','bad_zone','hand_only']);
 function push(k:string,v:string|number='',x:string|number='',n=0) {
  if(!enabled)return;
+ if(rosterEvents.has(k) && /^[12]5[1-4]$/.test(String(v))){
+  v='unit:'+v+':'+k;
+  k='enter';
+ }
  let b=backlog[backlog.length-1];
  if(!b||b.s!==session||b.rows.length>=48){b={u:player,s:session,rows:[]};backlog.push(b)}
  b.rows.push([++seq,Date.now(),k,safe(v),safe(x),safe(pageName()),match,Math.max(0,Math.round(n)),faction()]);

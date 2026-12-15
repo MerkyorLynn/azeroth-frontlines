@@ -1,5 +1,5 @@
 import { drawOrder } from './DrawOrder';
-import { V24_MOTION } from '../data/motionLayout';
+import { motionVersion } from '../data/motionLayout';
 import { CombatReadouts } from './CombatReadouts';
 import { artId, airbornePose, wingPhase, recovery, riderOffset, motionSample } from './motion';
 import * as T from 'three';
@@ -149,13 +149,16 @@ export class Battlefield3D {
       && !matchMedia('(pointer: coarse), (any-pointer: coarse)').matches
       && !/Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(navigator.userAgent)
       && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (host.id === 'field' || [136,144,145,244].includes(Number(host.closest<HTMLElement>('.showcase-body')?.dataset.hero))) {
+    if (host.id === 'field' || [136,144,145,244,151,251].includes(Number(host.closest<HTMLElement>('.showcase-body')?.dataset.hero))) {
       const mount = () => {
         if (this.disposed || !eligible()) return;
         window.removeEventListener('resize',mount);
         const gpu=navigator.gpu;
         if (gpu) void import('../ui/StormControls').then(({controls}) => {
-          if (!this.disposed && eligible()) this.storm=controls(host,gpu,this.renderer.domElement,this.camera,sim,eligible);
+          if (!this.disposed && eligible()) this.storm=controls(
+            host,gpu,this.renderer.domElement,this.camera,sim,eligible,
+            () => this.troops.stageReady && this.architecture.textureReady,
+          );
         }).catch(()=>{}); // Optional enhancement. A chunk failure must not interrupt combat.
       };
       if (innerWidth<900 && !navigator.maxTouchPoints && !/Mobile|MicroMessenger|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
@@ -163,6 +166,9 @@ export class Battlefield3D {
         this.cancelMount=()=>window.removeEventListener('resize',mount);
       } else mount();
     }
+    sim.onRiverImpact = (kind, source) => {
+      if (this.architecture.impact(kind, source)) this.storm?.water(kind, source);
+    };
     sim.onFx = (e) => {
       if (e.kind === 'banner' || e.kind === 'flare') announce(e.text!, e.color);
       if (e.kind === 'flare') {
@@ -231,7 +237,7 @@ export class Battlefield3D {
       offX = 0,
       offZ = 0,
       flip = 1;
-    const animated = u && this.troops.has(artId(a), a);
+    const animated = u && this.troops.has(artId(a));
     if (u) {
       const { sheet, row } = this.atlas.cell(u.kit, a.right);
       const walkCols = sheet.walkCols ?? 0;
@@ -288,7 +294,7 @@ export class Battlefield3D {
         alt = (a.isFlying ? 1.22 : 0.31) + 0.1 * Math.sin(wing - 0.47) + dropAlt;
         if (animated) alt -= (w * sy * riderOffset(u.id, motionSample(a))) / 192;
         rollZ = clamp(-a.vx * 0.05, -0.13, 0.13) + 0.025 * Math.sin(wing * 0.5);
-      } else if (animated && V24_MOTION.has(artId(a))) {
+      } else if (animated && motionVersion(artId(a)) !== 'v18') {
         // Contact, weight transfer and counter-swing are painted into these
         // frames. Pin the feet and avoid applying a second whole-card tilt.
         alt = 0.13 * bridge + 0.02 + dropAlt;
@@ -453,7 +459,7 @@ export class Battlefield3D {
     drawOrder(this.sim.units, this.sorted, true);
     this.bars.count = Math.min(this.sorted.length, this.barUnits);
     for (const a of this.sorted) this.body(a, index++);
-    this.troops.flush();
+    this.troops.flush(this.renderer);
     for (; index < this.bodies.length; index++) this.bodies[index].visible = false;
     this.effects.render(this.sim, t, dt);
     const trauma = this.effects.trauma;
@@ -495,6 +501,7 @@ export class Battlefield3D {
     this.sorted.length = 0;
     for (const tail of this.tails) tail.unit = undefined;
     this.labels.dispose();
+    this.sim.onRiverImpact = undefined;
     this.sim.onFx = undefined;
     this.sim.onWeapon = undefined;
     this.sim.onSound = undefined;

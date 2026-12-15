@@ -2,7 +2,7 @@ import { SKILLS } from './skills';
 import { countLit } from './talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { FactionId } from '../types';
-import { GOLDEN_DECK, UNITS, opposite, ROSTER, RAID_BOSSES } from './units';
+import { FACTION_STARTER_RED, FACTION_TRIAL_RED, GOLDEN_DECK, isExpansion, UNITS, opposite, ROSTER, RAID_BOSSES } from './units';
 import { fromLegacy } from './economy';
 
 export type Rival = { id: number; name: string; leader: number; warning: string; tip: string };
@@ -191,6 +191,13 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   const nodes=chapter?[1,2,2,2,3,4,5,6][stage-3]:
     master?Math.min(12,8+Math.floor((stage-13)/4)):Math.min(9,5+Math.floor(Math.max(0,stage-5)*.63));
   const cmdBase=chapter?[0,0,1,2,3,4,5,7][stage-3]:master?18:Math.min(8,stage-2);
+  // The finale now always funds its two heroes. Avoid a simultaneous
+  // jump to the sixth command node against untrained or newly drawn cards.
+  if(mode==='campaign' && (stage===11 || stage===12)){
+    const exam=stage===12;
+    const ceiling=Math.max(4,mean+2.5)+(exam?.5:0);
+    return {deck:[], rival, counter, level:Math.min(level,ceiling), ...mirror(s,nodes,cmdBase,0,exam?4:3)};
+  }
   const lead=master?18:stage>10?5:chapter && stage<=7?1:2;
   const margin=chapter && stage<=8?(stage===3?2:1):0;
   const cardLead=mode==='campaign' && master && stage<20?0:lead;
@@ -214,8 +221,8 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
 
 // Six overlapping tactical pools. Keep specialists eligible even if their primary
 // job is protection, healing, or ranged support rather than direct damage.
-function pools(f:FactionId) {
-  const all=ROSTER[f];
+function pools(f:FactionId, chapter=false) {
+  const all=chapter ? ROSTER[f].filter(u=>!isExpansion(u.id)) : ROSTER[f];
   const ids=(take:(u:typeof all[number])=>boolean)=>all.filter(take).map(u=>u.id);
   return {
     leader:ids(u=>u.rarity>=4),
@@ -226,6 +233,8 @@ function pools(f:FactionId) {
     special:ids(u=>u.isFlying||u.buildingOnly||u.artillery||u.archetype==='siege'||u.roleClass==='support'||u.roleClass==='dps'),
   };
 }
+// Never advance the RNG against the enlarged pool in the first ten chapters.
+const chapterPools={horde:pools('horde',true),alliance:pools('alliance',true)};
 export const ROLE_POOLS={horde:pools('horde'),alliance:pools('alliance')};
 export function healthy(deck:readonly number[]) {
   const cards=deck.map(id=>UNITS[id]), cost=cards.reduce((v,u)=>v+u.elixirCost,0);
@@ -252,7 +261,7 @@ function shuffle(values:readonly number[],rand:(length:number)=>number) {
 // Neither the doctrine leader nor its emergency fallback is safe for a
 // tutorial. Deal from a closed pool, including all four reserve slots.
 function recruitPool(side:FactionId) {
-  return ROSTER[side].filter(u=>u.rarity<=3 && !u.healerFollow && SKILLS[u.id]?.action!=='heal_wave').map(u=>u.id);
+  return ROSTER[side].filter(u=>!isExpansion(u.id) && u.rarity<=3 && !u.healerFollow && SKILLS[u.id]?.action!=='heal_wave').map(u=>u.id);
 }
 const recruits={horde:recruitPool('horde'),alliance:recruitPool('alliance')};
 const patrol={horde:[106,107,109,110,113,114,115,116],alliance:[207,208,209,210,211,212,215,216]};
@@ -281,12 +290,41 @@ export function siegeColumn(stage:number, seed:number) {
   return stage===9 && seed%5 < 4;
 }
 type Selection={seed:number;boss?:number;f:FactionId;stage:number;mode:string;caster:boolean;armor:boolean;daily?:number;twins:boolean};
+// The first trial showcases all four recruits. The exam keeps both faction
+// commanders, rotating the shared mythic and the supporting cast on rematch.
+function trial(plan:ArmyPlan, f:FactionId, stage:number, rand:(n:number)=>number): ArmyPlan {
+  const h=f==='horde', lead=FACTION_TRIAL_RED[f], exam=stage===12;
+  const roles=ROLE_POOLS[f], draw=(ids:readonly number[])=>ids[rand(ids.length)];
+  const locked=exam ? [lead,lead+2,FACTION_STARTER_RED[f],draw([144,145])] : [lead,lead+2,lead+1,lead+3];
+  const tank=roles.tank.filter(id=>!UNITS[id].buildingOnly && UNITS[id].elixirCost<=(exam?3:5));
+  const dive=roles.dive.filter(id=>UNITS[id].elixirCost<=(exam?3:5));
+  const flex=exam ? roles.cycle : roles.special;
+  let support:number[]=[];
+  for(let i=0;i<64;i++){
+    support=[draw(tank),draw(dive),draw(roles.cycle),draw(flex)];
+    if(healthy([...locked,...support]))break;
+  }
+  if(!healthy([...locked,...support]))support=h?[103,102,104,105]:[204,202,206,201];
+  const [front,flanker,cycle,wing]=support;
+  const deck=[front,lead,cycle,lead+2,...shuffle([flanker,wing,locked[2],locked[3]],rand)];
+  const u=UNITS[wing];
+  const style=u.buildingOnly?'攻城':u.isFlying?'空袭':u.healerFollow?'续航':
+    u.attackType==='magic'?'法阵':u.attackType==='pierce'?'齐射':u.roleClass==='tank'?'铁壁':'突进';
+  const name=exam?'六神终考':(h?'日怒鲜血':'龙火圣契')+' · '+style;
+  const warning=(exam?'三红压阵':h?'护卵重生':'复生护盾')+' · '+UNITS[exam?locked[3]:wing].name;
+  const tip=exam ? '等两位统帅在同路交出奥义，再从弱侧过桥。留一张低费牌接住突袭。'
+    : h ? '分散后排避开火柱。凤凰第一次倒下时，集中攻击地面的卵，三秒内打破它。'
+    : '避开龙息正面，派突袭兵绕到侧面先解决怀特，防止她唤回刚阵亡的主力。';
+  return {...plan, deck, rival:{id:exam?4:h?5:2, leader:lead, name, warning, tip}};
+}
 function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   const {seed,boss,f,stage,mode,daily,twins}=opts;
-  const motif=plan.deck, roles=ROLE_POOLS[f], campaign=mode==='campaign';
+  const motif=plan.deck, campaign=mode==='campaign';
+  const roles=campaign && stage<=10 ? chapterPools[f] : ROLE_POOLS[f];
   const easy=campaign&&stage<=2, school=campaign&&(stage===3||stage===4);
   const rand=random(seed^Math.imul(mode==='arena'?1:stage,0x9e3779b1)^(f==='horde'?442:129));
   if(easy)return {...plan,deck:tutorialDeck(f,rand)};
+  if(campaign && (stage===11 || stage===12))return trial(plan,f,stage,rand);
   const pinned=[...new Set([boss,daily].filter((k):k is number=>!!k))];
   const candidates=Object.values(roles);
   const required=(pool:number[],d:number[])=>d.some(k=>pool.includes(k));

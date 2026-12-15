@@ -3,7 +3,7 @@ import { bondMedals } from './BondMedals';
 import { SIGILS } from '../engine/Sigils';
 import { UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
-import { art, myths, painting } from './Epoch';
+import { art, hasOrigin, myths, painting } from './Epoch';
 
 const glyphs = {
   spring: 'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0C19 10 14 6 12 2Z M8 15Q8 18 11 19',
@@ -62,7 +62,7 @@ export class BattleCues {
     };
   }
   private painting(id: number) {
-    return painting(id, this.sim.store.data.origins.includes(id) ? 'origin' : 'ultimate');
+    return painting(id, hasOrigin(id) && this.sim.store.data.origins.includes(id) ? 'origin' : 'ultimate');
   }
   // Called after the first render submission. Let the compositor present it
   // before requesting any art. Keep only the active roster decoded.
@@ -96,7 +96,7 @@ export class BattleCues {
   }
   private cast(e: Effect) {
     const id = e.signature!;
-    if (this.disposed || UNITS[id].rarity !== 5) return;
+    if (this.disposed || UNITS[id]?.rarity !== 5) return;
     const side = e.from instanceof Actor && e.from.side === 1 ? 1 : 0;
     if (this.sim.elapsed - this.shown[side] < 1.42) return;
     this.shown[side] = this.sim.elapsed;

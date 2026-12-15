@@ -20,8 +20,12 @@ export function bondStage(r: BattleSettlementReport) {
   return r.mode === 'campaign' ? r.stageNumber + Number(r.victory) : 0;
 }
 export function allowedBond(stage: number, slot?: number) {
-  return Number.isInteger(stage) && stage >= 5 && stage <= 10 &&
-    (slot === undefined || (Number.isInteger(slot) && slot >= 0 && slot <= 3 && (stage >= 9 || slot === stage - 5)));
+  if (!Number.isInteger(stage) || stage < 5 || stage > 12) return false;
+  if (slot === undefined) return true;
+  if (!Number.isInteger(slot) || slot < 0) return false;
+  if (stage <= 8) return slot === stage - 5;
+  if (stage <= 10) return slot < 4;
+  return stage === 11 ? slot === 4 : slot < 5;
 }
 
 export function applyBond(s: PlayerStore, slot: number) {
@@ -74,7 +78,7 @@ function choice(s: PlayerStore, slot: number, mode: 'rack' | 'counter' | 'exam')
 
 export function bondRack(s: PlayerStore) {
   const stage = s.introduced ? s.army.stage : 1;
-  const recommended = allowedBond(stage) && stage <= 8 ? choices(s)[stage - 5] : undefined;
+  const recommended = choices(s).find(b => b.stage === stage);
   return '<section class="bond-rack" data-faction="' + s.faction + '">' +
     '<div class="bond-head"><strong>✦ 英雄羁绊 · 三人编队战技冷却 −15%</strong>' + undoButton(s) + '</div>' +
     (recommended ? '<div class="bond-intel">第 ' + stage + ' 关 · 推荐' + recommended.name + ' → ' +
@@ -85,14 +89,16 @@ export function bondRack(s: PlayerStore) {
 export function bondGuide(s: PlayerStore, stage: number, intel?: Rival) {
   if (!allowedBond(stage)) return '';
   const attrs = ' data-stage="' + stage + '" data-faction="' + s.faction + '"';
-  if (stage <= 8)
+  const options = choices(s);
+  const lesson = options.findIndex(b => b.stage === stage);
+  if (lesson >= 0)
     return '<section class="bond-guide bond-counter"' + attrs + '>' +
-      choice(s,stage - 5,'counter') + undoButton(s) + '</section>';
+      choice(s,lesson,'counter') + undoButton(s) + '</section>';
   const foe = intel ?? campaignIntel(s,stage);
   const warning = foe ? UNITS[foe.leader].name + ' · ' + foe.warning : '双红压阵';
   return '<section class="bond-guide bond-exam"' + attrs + '>' +
-    '<div class="bond-head"><strong>🎓 第 ' + stage + ' 关 · 双红毕业试炼</strong>' + undoButton(s) + '</div>' +
+    '<div class="bond-head"><strong>🎓 第 ' + stage + (stage === 12 ? ' 关 · 六神终章试炼' : ' 关 · 双红毕业试炼') + '</strong>' + undoButton(s) + '</div>' +
     '<div class="bond-intel">敌情：' + warning + '</div>' +
-    '<div class="bond-caption">四套羁绊自由选配' + (stage === 10 ? ' · 双方各一支穿云箭' : ' · 根据敌情选阵') + '</div>' +
-    '<div class="bond-matrix">' + choices(s).map((_,i) => choice(s,i,'exam')).join('') + '</div></section>';
+    '<div class="bond-caption">' + (stage === 12 ? '五套' : '四套') + '羁绊自由选配' + (stage === 10 ? ' · 双方各一支穿云箭' : ' · 根据敌情选阵') + '</div>' +
+    '<div class="bond-matrix">' + options.map((_,i) => allowedBond(stage,i) ? choice(s,i,'exam') : '').join('') + '</div></section>';
 }

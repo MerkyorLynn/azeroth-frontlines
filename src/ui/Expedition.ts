@@ -49,7 +49,7 @@ export function hall(s: PlayerStore) {
     </header>
     <section class="choose" aria-label="选择阵营">
       <div class="choices">${choose(true)}${choose(false)}</div>
-      <small>${s.unlockAll ? '试玩版 · 100 张卡牌全开放' : '双阵营进度独立保存'}<i></i>${s.canSwitch ? '可随时切换阵营' : '第 1 关结束后可切换阵营'}</small>
+      <small>${s.unlockAll ? '试玩版 · ' + Object.keys(UNITS).length + ' 张卡牌全开放' : '双阵营进度独立保存'}<i></i>${s.canSwitch ? '可随时切换阵营' : '第 1 关结束后可切换阵营'}</small>
     </section>
   </main>`;
 }
@@ -99,8 +99,8 @@ function redGiftBox(s: PlayerStore) {
     return !s.army.cards[DAY3_RED_ID].owned
       ? `<section class="gift-box">${galleryLink(DAY3_RED_ID, true)}<div><small>三日王牌馈赠 · 第 3 / 3 天</small>
         <h3>${UNITS[DAY3_RED_ID].name}</h3>${button('gift', '免费解锁伊利丹', 'primary', DAY3_RED_ID)}</div></section>`
-      : `<section class="gift-box">${galleryLink(DAY3_RED_ID, true)}<div><small>三日王牌馈赠 · 四神全集结</small>
-        <h3>四张红卡已全数解锁</h3><small>明日零点起每日领 45 碎片 + 12 天赋点</small></div></section>`;
+      : `<section class="gift-box">${galleryLink(h ? 151 : 251, true)}<div><small>王牌馈赠 · 中立双神已集结</small>
+        <h3>明日解锁 · 日怒王子与赤龙女皇</h3><small>第 4 天登录，两阵营各得一张新红卡</small></div></section>`;
   }
   return `<section class="gift-box">${galleryLink(s.reds[0].id, true)}<div><small>每日王牌馈赠</small>
     <h3>${s.day.gift ? '今日补给已领取' : '红卡专属补给'}</h3>

@@ -1,7 +1,7 @@
 import { isBondHero, bondPortrait } from './BondArt';
 import { art } from './Epoch';
 import { portraits } from '../data/sprites';
-import { UNITS } from '../data/units';
+import { UNITS, isExpansion } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 
 export const tabs = ['battle', 'deck', 'talents', 'honorShop', 'records'] as const;
@@ -9,8 +9,13 @@ export type Tab = (typeof tabs)[number];
 export const button = (a: string, label: string, cls = '', value: string | number = '', attrs = '') =>
   `<button type="button" class="${cls}" data-action="${a}" data-value="${value}" ${attrs}>${label}</button>`;
 export const portrait = (id: number, cls = '', fullBody = false) => {
-  const u = UNITS[id],
-    { sheet, row } = portraits[u.kit];
+  const u = UNITS[id];
+  if (isExpansion(id)) {
+    const url = new URL(bondPortrait(id), document.baseURI).href;
+    const myth = u.rarity === 5;
+    return `<i aria-hidden="true" data-${myth ? 'portrait' : 'bust'}="${id}" class="portrait ${myth ? 'painted' : 'bust'} q${u.rarity} ${cls}" style="--painting:url('${url}');--portrait:url('${url}');--scale:100% 100%;--pos:0%"></i>`;
+  }
+  const { sheet, row } = portraits[u.kit];
   if (u.rarity === 5)
     return `<i aria-hidden="true" class="portrait painted q5 ${cls}" data-portrait="${id}" style="--painting:var(--skin-${id},url('${new URL(art(id, false, true), document.baseURI).href}'));--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
   if (!fullBody) {
@@ -22,7 +27,7 @@ export const portrait = (id: number, cls = '', fullBody = false) => {
 export const galleryLink = (id: number, avatar = false) =>
   button('art-open', avatar ? portrait(id) + '<span>原画 ›</span>' : '✦ 传奇原画',
     avatar ? 'art-avatar' : 'art-link', id,
-    'aria-label="' + (avatar ? '鉴赏' + UNITS[id].name + '原画' : '鉴赏三十位英雄的传奇原画') + '"');
+    'aria-label="' + (avatar ? '鉴赏' + UNITS[id].name + '原画' : '鉴赏三十六位英雄的传奇原画') + '"');
 export const energy = (cost: number) => `<b class="cost">${cost}</b>`;
 export const heading = (name: string, aside = '') => `<div class="heading"><h2>${name}</h2>${aside}</div>`;
 export const bar = (n: number, cls = '') =>

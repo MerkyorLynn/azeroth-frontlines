@@ -6,11 +6,14 @@ const assert = require('node:assert/strict'),
 const out = process.env.AF_GALLERY_OUT || fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'af-gallery-'));
 const base = fixtureOrigin + '/';
 const collections = {
-  alliance: [[245, 240, 226], [238, 242, 227, 236], [243, 237, 229], [235, 234, 233]],
-  horde: [[134, 135, 143, 125], [133, 142, 139], [127, 140, 126], [138, 148, 128]],
+  alliance: [[245, 240, 226], [238, 242, 227, 236], [243, 237, 229], [235, 234, 233], [253, 252]],
+  horde: [[134, 135, 143, 125], [133, 142, 139], [127, 140, 126], [138, 148, 128], [153, 152]],
 };
 const bondIds = Object.values(collections).flat(2);
-assert.equal(new Set(bondIds).size, 26);
+const leaders = [136, 244, 144, 145, 151, 251];
+const expansion = new Set([151, 152, 153, 251, 252, 253]);
+assert.equal(new Set(bondIds).size, 30);
+assert.equal(new Set([...leaders, ...bondIds]).size, 36);
 const coverage = [];
 const sizes = [
   [320, 568],
@@ -133,7 +136,7 @@ async function run(browser) {
   };
   const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('azeroth.frontlines.v4'))?.origins || []);
   const ready = async (id, form = 'present', mode = 'live2d') => {
-    const source = './assets/' + forms[form] + '/' + id + '.webp' + (bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
+    const source = './assets/' + forms[form] + '/' + id + '.webp' + (expansion.has(Number(id)) ? '?v=33' : bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
     await p.waitForFunction(
       ({ source, mode }) => {
         const f = document.querySelector('.masterwork'),
@@ -214,6 +217,7 @@ async function run(browser) {
     assert(!assets.some((k) => /Gallery-|ArtRenderer-|ui\/(portraits|ultimates)\/|epochs\//.test(k)));
     assert(!assets.some(k => k.endsWith('/chessboard.jpg')));
     assert.deepEqual(assets.filter(k => /^assets\/ui\/retina\/\d+\.webp$/.test(k) && bondIds.includes(Number(path.basename(k, '.webp')))), []);
+    assert(!assets.some(k => /retina\/(15[1-4]|25[1-4])(-card)?\.webp$/.test(k)), 'new thumbnails must be lazy on the hall');
     const first = Number(await p.locator('.hall .art-link').getAttribute('data-value'));
     await tap('art-open');
     await ready(first);
@@ -264,11 +268,22 @@ async function run(browser) {
       console.log('gallery', w);
     }
     await resize(390, 844);
-    for (const id of [136, 244, 144, 145]) {
+    assert.deepEqual(await p.locator('.art-medallion').evaluateAll(bs => bs.map(b => +b.dataset.value)), leaders);
+    assert.deepEqual(await p.locator('.art-groups em').allTextContents(), ['6', '15', '15']);
+    for (const id of leaders) {
       await tap('art-hero', id);
-      for (const f of Object.keys(forms)) {
+      const available = expansion.has(id) ? ['present', 'ultimate'] : Object.keys(forms);
+      assert.deepEqual(await p.locator('.art-forms button:visible').evaluateAll(bs => bs.map(b => b.dataset.value)), available);
+      for (const f of available) {
         await tap('art-form', f);
         await ready(id, f);
+        if (expansion.has(id)) {
+          assert.deepEqual(await p.locator('.art-window > img').evaluate(img => [img.naturalWidth, img.naturalHeight]), [1024, 1536]);
+          assert.equal(await p.locator('.art-equip:visible').count(), 0);
+          const thumb = await p.locator('.art-medallion[aria-pressed=true] i').evaluate(el => getComputedStyle(el).backgroundImage);
+          assert(thumb.includes('/' + id + '-card.webp?v=33'));
+          await fit('.masterwork button', 'myth-' + id + '-' + f);
+        }
         await snap(id + '-' + f);
         await tap('art-motion', 'static');
         await ready(id, f, 'static');
@@ -289,11 +304,14 @@ async function run(browser) {
     });
     await ready(145, 'ultimate');
     await p.keyboard.press('ArrowRight');
-    await ready(136, 'ultimate');
+    await ready(151, 'ultimate');
     await p.keyboard.press('ArrowLeft');
     await ready(145, 'ultimate');
-    await p.locator('.art-turn').last().tap();
-    await ready(136, 'ultimate');
+    for (const id of [151, 251, 136]) {
+      await p.locator('.art-turn').last().tap();
+      await ready(id, 'ultimate');
+    }
+    assert(!assets.some(k => /epochs\/(151|251)(-card)?\.webp$/.test(k)));
     await p.locator('.art-window').tap();
     await snap('live-pure');
     await p.keyboard.press('Escape');
@@ -309,7 +327,7 @@ async function run(browser) {
       await tap('art-group', group);
       await ready(teams[0][0]);
       assert.equal(fullDownloads(), ++count, 'one full image per collection selection');
-      assert.equal(await p.locator('.art-bonds button').count(), 4);
+      assert.equal(await p.locator('.art-bonds button').count(), 5);
       for (const team of teams) {
         if (team !== teams[0]) {
           await tap('art-bond', team[0]);
@@ -329,7 +347,7 @@ async function run(browser) {
             assert.equal(fullDownloads(), ++count);
           }
           const selected = p.locator('.art-medallion[aria-pressed=true] i');
-          assert((await selected.evaluate(el => getComputedStyle(el).backgroundImage)).includes('/' + id + '.webp?v=29'));
+          assert((await selected.evaluate(el => getComputedStyle(el).backgroundImage)).includes('/' + id + '.webp?v=' + (expansion.has(id) ? 33 : 29)));
           assert.deepEqual(await p.locator('.art-window > img').evaluate(img => [img.naturalWidth, img.naturalHeight]), [1024, 1536]);
           await fit('.masterwork button', 'bond-' + id);
           await tap('art-motion', 'static');
@@ -345,7 +363,7 @@ async function run(browser) {
           assert.equal(await p.evaluate(() => audit.urls), 1);
           assert.deepEqual(await save(), origins);
           coverage.push([id, 'present']);
-          if (id === 238 || id === 134 || id === 142) {
+          if ([238, 134, 142, 153, 253].includes(id)) {
             for (const [w, h] of sizes) {
               await resize(w, h);
               await snap('bond-' + id + '-' + w);
@@ -369,8 +387,8 @@ async function run(browser) {
       await tap('close');
       await ready(last);
     }
-    assert.equal(coverage.length, 38);
-    assert.equal(new Set(coverage.map(([id]) => id)).size, 30);
+    assert.equal(coverage.length, 46);
+    assert.equal(new Set(coverage.map(([id]) => id)).size, 36);
     await tap('art-group', 'myths');
     await ready(136); // A new gallery after practice starts with the equipped form.
     await tap('close');
@@ -468,7 +486,7 @@ async function run(browser) {
         screen,
       );
     for (const [k, values] of Object.entries({
-      'art-hero': ['136', '244', '144', '145'],
+      'art-hero': leaders.map(String),
       'art-page': ['136'],
       'art-form': Object.keys(forms),
       'art-motion': ['live2d', 'static'],
@@ -480,7 +498,7 @@ async function run(browser) {
         );
     assert.deepEqual(
       events.filter((x) => x[0] === 'art-page').map((x) => x[1]),
-      ['136', '145', '136'],
+      ['151', '145', '151', '251', '136'],
     );
     assert.deepEqual(errors, []);
     fs.writeFileSync(

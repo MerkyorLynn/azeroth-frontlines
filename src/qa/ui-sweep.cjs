@@ -141,13 +141,13 @@ async function run(browser, width, height, index) {
     assert.equal(report.rotations[0].deck, report.rotations[5].deck);
     await shot('04-deck','.forge-bar button');
     const rack = page.locator('.bond-rack');
-    assert.equal(await rack.locator('.bond-choice').count(),4);
+    assert.equal(await rack.locator('.bond-choice').count(),5);
     await rack.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     report.medals = await rack.locator('[data-medal]').evaluateAll(async imgs => {
       await Promise.all(imgs.map(i => i.decode()));
       return imgs.map(i=>[i.dataset.medal,i.naturalWidth,i.naturalHeight]);
     });
-    assert.equal(report.medals.length,12);
+    assert.equal(report.medals.length,15);
     assert(report.medals.every(([,w,h])=>w===384&&h===384));
     await shot('05-bonds','.bond-rack button',8);
     await tap('matrix');

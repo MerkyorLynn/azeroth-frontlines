@@ -6,18 +6,28 @@ import { controls } from './BattleView';
 import { formatTime } from './common';
 
 const SIDES = [0, 1] as const;
-const PAIR = 16, JOIN = 32, MISSING = 64;
+const PAIR = 16, JOIN = 32, MISSING = 64, MISSING_BOTH = MISSING | PAIR;
 
 // Match refreshBond's identity test. Only actors accepted by CombatSim.spawn
 // carry a bond, so pets, arrow reinforcements and duplicate copies cannot light it.
 export function handBond(units: CombatSim['units'], id: number, bond: HeroBond) {
+  // The two finale bonds specifically need both named commanders alive.
+  // Simulate this drop, ignoring a bonus member when counting the core pair.
+  const strict = bond.stage === 11;
+  const bonus = strict && id !== bond.ids[0] && id !== bond.ids[1];
   let cue = MISSING;
+  let cores = id === bond.ids[0] ? 1 : id === bond.ids[1] ? 2 : 0;
   for (const a of units) {
     if (a.side !== 0 || a.hp <= 0 || a.bond !== bond) continue;
-    if (a.unit!.id === id) return 0;
-    cue = a.bondActive ? JOIN : PAIR;
+    const live = a.unit!.id;
+    if (live === id) return 0;
+    if (!strict) cue = a.bondActive ? JOIN : PAIR;
+    else if (live === bond.ids[0]) cores |= 1;
+    else if (live === bond.ids[1]) cores |= 2;
   }
-  return cue;
+  if (!strict) return cue;
+  if (cores === 3) return bonus ? JOIN : PAIR;
+  return cores ? MISSING : MISSING_BOTH;
 }
 
 // One HUD per battle. Only the hand is replaced on deployment. All other
@@ -156,7 +166,7 @@ export class BattleHud {
       const horn = id === commander, suggested = chosen < 0 && i === suggestion && !short;
       const bond = this.teams.get(id)?.bond;
       const candidate = bond ? handBond(this.sim.units, id, bond) : 0;
-      const cue = candidate === MISSING && !selected ? 0 : candidate;
+      const cue = (candidate & MISSING) && !selected ? 0 : candidate;
       const state = cue | Number(short) | (Number(selected) << 1) | (Number(horn) << 2) | (Number(suggested) << 3);
       const previous = this.states[i];
       if (previous === state) continue;
@@ -170,9 +180,10 @@ export class BattleHud {
       if (changed & 8) card.classList.toggle('suggested', suggested);
       if (changed & (PAIR | JOIN | MISSING)) {
         if (cue) {
+          const missing = cue === MISSING_BOTH ? 2 : cue === MISSING ? 1 : 0;
           const description = '「' + bond!.name + '」羁绊 · ' +
-            (cue === MISSING ? '出兵后还缺 1 人' : cue === PAIR ? '打出即觉醒' : '出兵可并肩');
-          card.dataset.resonance = cue === MISSING ? '缺1人' : cue === PAIR ? '即觉醒' : '并肩';
+            (missing ? '出兵后还缺 ' + missing + ' 人' : cue === PAIR ? '打出即觉醒' : '出兵可并肩');
+          card.dataset.resonance = missing ? '缺' + missing + '人' : cue === PAIR ? '即觉醒' : '并肩';
           card.setAttribute('aria-description', description);
           card.title = description;
         } else {

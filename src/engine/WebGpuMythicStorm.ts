@@ -47,10 +47,41 @@ fn solve(@builtin(global_invocation_id) gid:vec3u) {
   var g = state[i];
   var p = g.p.xyz;
   var v = g.v.xyz;
-  if(s.burst.y>0.) {
+  // Phase the handoff across 80 ms. Each particle changes ownership exactly once.
+  let delay = select(0.,rand(i)*.08,s.burst.y>1.5);
+  let born = s.burst.y>0. && t>delay && t-dt<=delay+.000001;
+  if(born) {
     let radial = ring(a*6.283185);
     let tangent = vec2f(-radial.y,radial.x);
-    if(id==244u){
+    if(id<=2u){
+      let lane = select(sign(src.x),phase,id==2u);
+      let edge = select(-1.,1.,(i&2u)!=0u);
+      let start = vec2f(lane*${BRIDGE_X}+edge*1.48,sign(src.y)*.82);
+      let away = vec2f(edge*abs(radial.x),radial.y*.61);
+      let power = select(.77,1.,id==2u);
+      p=xyz(start+radial*.18*b,.08+.18*a);
+      v=xyz((away+radial*.41)*power*(.45+3.55*b),power*(1.05+4.6*a));
+      if(u<.33){
+        let front=select(1.,.73,b>.56);
+        p=xyz(start+away*(.075+.17*b),.08+.14*a);
+        v=xyz(away*front*power*(4.45+.41*b),.28+.36*b);
+      }else if(u>.81){
+        v=xyz(away*(.62+2.*b),.64+1.33*a);
+      }
+    }else if(id==151u){
+      // Counterposed plumes wound around the impact point.
+      let spiral = ring(phase*1.5708 + 8.2*u + .55*a);
+      let height = .12 + u*3.1;
+      p = xyz(dst + spiral*(.22 + 1.85*u + .4*b),height);
+      v = xyz(vec2f(-spiral.y,spiral.x)*(3.4+2.1*a),1.8+2.8*b);
+    }else if(id==251u){
+      // A hot expanding wall and a narrower returning current share one dispatch.
+      let route = max(4.,length(span));
+      let k = select(.02+.41*u,.73+.27*u,phase<0.);
+      let arc = side*(a-.5)*(1.1+4.2*k);
+      p = xyz(src + axis*k*route + arc,2.6-1.87*k + .55*b);
+      v = xyz(phase*(axis*route+arc)*(.79+.51*b),-.86*phase);
+    }else if(id==244u){
       let angle = u*14. + phase*1.57 + b*1.35;
       let r = ring(angle);
       p = xyz(dst + r*(0.24 + 3.1*u + .85*a), .45 + 5.4*u + .7*b);
@@ -71,7 +102,28 @@ fn solve(@builtin(global_invocation_id) gid:vec3u) {
     }
   }
   let d = p.xz-dst;
-  if(id==244u){
+  if(id<=2u){
+    if(u>.81){
+      v+=(vec3f(1.55,.24,0.)-v+curl(p+vec3f(.45*t))*.82)*dt;
+    }else if(u<.33){
+      v+=xyz(-v.xz*.84,-1.65)*dt;
+    }else{
+      v+=xyz(vec2f(.38,0.)-v.xz*.32,-9.81)*dt;
+    }
+  }else if(id==151u){
+    let lift = clamp(t*.68 + u*.46,0.,1.);
+    let feather = floor(8.*u)*.125;
+    let wing = vec2f(phase*(.28+3.3*feather+1.15*b), (a-.5)*.88+1.35*b);
+    let vane = ring(phase*1.5708 + u*8.2 + 3.15*t + .55*a);
+    let center = dst + mix(vane*(.37+1.68*u),wing,smoothstep(.18,.87,lift));
+    let height = .34 + lift*(2.25 + 2.15*sin(feather*2.49) + 1.53*b) + .42*(a-.5);
+    v += (xyz(center-p.xz,height-p.y)*22. - v*5.1 + curl(p)*1.35)*dt;
+  }else if(id==251u){
+    let k = clamp(dot(p.xz-src,axis)/max(4.,length(span)),0.,1.);
+    let channel = src + axis*max(4.,length(span))*k + side*(a-.5)*(.6+k*4.8);
+    let center = xyz(channel, .52+(1.-k)*2.15+.33*sin(6.*t+u*7.));
+    v += ((center-p)*8. + curl(p)*1.95 - v*.74)*dt;
+  }else if(id==244u){
     let wind = vec2f(-d.y,d.x)*3.2 -d*(3.2+u*1.5);
     v += xyz(wind-v.xz*1.15,-7.5)*dt;
   }else if(id==136u){
@@ -87,7 +139,7 @@ fn solve(@builtin(global_invocation_id) gid:vec3u) {
   }
   let old = p;
   p += v*dt;
-  var impact = select(unpack4x8unorm(g.style).y,0.,s.burst.y>0.)*max(0.,1.-dt*4.6);
+  var impact = select(unpack4x8unorm(g.style).y,0.,born)*max(0.,1.-dt*4.6);
   let river = abs(p.z) <= ${BANK};
   let offset = abs(p.x)-${BRIDGE_X};
 
@@ -134,11 +186,18 @@ fn solve(@builtin(global_invocation_id) gid:vec3u) {
   let view = vec2f(dot(v,s.right.xyz),dot(v,s.up.xyz));
   let speed = length(view);
   let axis2 = select(vec2f(0.,1.),view/max(.001,speed),speed>.001);
-  let size = (.008+.027*b*b+.010*impact)*select(1.,.82,id==136u);
+  var size = (.008+.027*b*b+.010*impact)*select(1.,.82,id==136u);
+  var alpha=.10+.53*b*b*b+.28*impact;
+  if(id==151u || id==251u){ alpha*=.73; size*=.84; }
+  if(id<=2u){
+    let mist=u>.81;
+    size*=select(.82,2.65,mist);
+    alpha*=select(select(.74,.95,id==2u),.085,mist)*(1.-smoothstep(.4,1.86,t));
+  }
   let major = axis2*size*(1.+min(speed*.15,2.));
   let minor = vec2f(-axis2.y,axis2.x)*size;
   let axes = pack4x8snorm(vec4f(major*7.,minor*21.));
-  let style = pack4x8unorm(vec4f(smoothstep(.52,1.,b),impact,.10+.53*b*b*b+.28*impact,0.));
+  let style = pack4x8unorm(vec4f(smoothstep(.52,1.,b),impact,alpha,u));
   state[i]=Grain(p,axes,v,style);
 }
 
@@ -158,7 +217,18 @@ struct Pixel {
   clip.z=(clip.z+clip.w)*.5;
   var cold=vec3f(.09,.53,1.);
   var hot=vec3f(.76,1.,1.);
-  if(hero==136u){
+  if(hero<=2u){
+    cold=select(vec3f(.13,.76,.98),vec3f(.54,.66,1.),s.burst.w==2.);
+    if(s.burst.w==1.){cold=vec3f(.99,.21,.016);hot=vec3f(1.,.8,.24);}
+    if(hero==2u && info.w<.33){cold=vec3f(1.,.47,.02);hot=vec3f(1.,.95,.51);}
+  }else if(hero==151u){
+    cold=vec3f(.96,.046,.012);
+    hot=vec3f(1.,.81,.13);
+  }else if(hero==251u){
+    let home = (i&1u)==0u;
+    cold=select(vec3f(1.,.14,.028),vec3f(.025,.67,.33),home);
+    hot=select(vec3f(1.,.85,.25),vec3f(.42,1.,.72),home);
+  }else if(hero==136u){
     cold=vec3f(.25,.015,.55);
     hot=vec3f(1.,.12,.38);
   }else if(hero==144u){
@@ -288,6 +358,9 @@ export async function createStorm(
     let active=false, elapsed=0, last=0, lastFrame=0, sample=0, frames=0;
     function cast(id:number, from:Point, to:Point) {
       if (disposed) return;
+      // One storage buffer, one writer. Red signatures > volley > bridge wake.
+      if (active && id<=2 && (params[30]>id || (params[30]===id && elapsed<.65))) return;
+      const takeover = active && elapsed > 0;
       if (!active) {
         last=sample=frames=0;
         watch.sample(0);
@@ -297,7 +370,8 @@ export async function createStorm(
       params[24]=from.x; params[25]=from.z; params[26]=to.x; params[27]=to.z;
       params[30]=id;
       params[32]=(params[32]+1)%65536;
-      params[33]=1;
+      params[33]=takeover ? 2 : 1;
+      params[35]=sim.arena.mode;
       canvas.dataset.hero=String(id);
     }
     function frame(dt:number) {
@@ -334,7 +408,7 @@ export async function createStorm(
         params[29]=step;
         params[34]=Math.min(1,(2.35-elapsed)/1.15);
         device.queue.writeBuffer(uniform, 0, params);
-        params[33]=0;
+        if (params[33]===1 || elapsed>=.08) params[33]=0;
         const encoder=device.createCommandEncoder();
         const kernel=encoder.beginComputePass();
         kernel.setPipeline(compute);

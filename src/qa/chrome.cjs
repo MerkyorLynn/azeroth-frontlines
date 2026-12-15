@@ -60,7 +60,8 @@ async function run() {
     log.regression = await page.evaluate(() => window.__AZEROTH_DEBUG__.verifyIntegration());
     assert(log.regression.pass);
     const hordeOwned = (await state()).owned;
-    assert.equal(hordeOwned.length, 51);
+    assert.equal(hordeOwned.length, 55);
+    assert.deepEqual(hordeOwned.filter(id => id >= 151 && id <= 154).sort(), [151,152,153,154]);
     assert(hordeOwned.includes(136) && hordeOwned.includes(144) && hordeOwned.includes(145));
     console.log('Isolated tests', log.regression);
     await click('launch', 'practice');
@@ -196,7 +197,10 @@ async function run() {
     await click('home');
     await click('switch');
     const allianceOwned = (await state()).owned;
-    assert.equal(allianceOwned.length, 51);
+    assert.equal(allianceOwned.length, 55);
+    assert.deepEqual(allianceOwned.filter(id => id >= 251 && id <= 254).sort(), [251,252,253,254]);
+    assert.equal(new Set([...hordeOwned,...allianceOwned]).size,108);
+    assert.deepEqual(hordeOwned.filter(id => allianceOwned.includes(id)).sort(), [144,145]);
     assert(allianceOwned.includes(244) && allianceOwned.includes(144) && allianceOwned.includes(145));
     const switched = (await state()).heroShards;
     for (const id of [144, 145]) assert.equal(switched[id], awarded[id]);

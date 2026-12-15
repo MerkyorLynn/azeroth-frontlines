@@ -4,7 +4,7 @@ export const FIRST_BOND_WINDOW = 72;
 export interface HeroBond {
   name: string;
   faction: 'alliance' | 'horde';
-  stage: 5 | 6 | 7 | 8;
+  stage: 5 | 6 | 7 | 8 | 11;
   foeTag: string;
   counterTip: string;
   ids: readonly number[];
@@ -52,6 +52,16 @@ export const BONDS: readonly HeroBond[] = [
     name: '邪能之血', faction: 'horde', stage: 8, foeTag: '风暴空骑攻城阵',
     ids: [138, 148], bonus: [128], effect: '对空与技能伤害 +16% · 满编并肩生命 +12% 击杀回血 10%',
     counterTip: '古尔丹邪能范围制空破甲，深渊巨坦扛炮、刃拳突进拆攻城器',
+  },
+  {
+    name: '日怒鲜血', faction: 'horde', stage: 11, foeTag: '龙火圣契阵',
+    ids: [151, 153], bonus: [152], effect: '法术与穿刺伤害 +16% · 满编并肩凤凰卵护盾 +25% 汲取 +10%',
+    counterTip: '兰娜联结前排，凯尔用烈焰引爆人群，祖尔的回斧追击后排神官',
+  },
+  {
+    name: '龙火圣契', faction: 'alliance', stage: 11, foeTag: '日怒鲜血阵',
+    ids: [251, 253], bonus: [252], effect: '治疗、护盾与魔法伤害 +16% · 满编并肩冷却再减 10% 复生附盾',
+    counterTip: '赤龙女皇吐息护住前排，麦迪变形打断集火，怀特救回阵亡主力',
   },
 ];
 

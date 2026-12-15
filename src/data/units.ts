@@ -225,11 +225,41 @@ for (const [id, name, sheet, row, race, roleClass, archetype, armorType, elixirC
           : 1.92,
   };
 }
+
+// These units have dedicated atlases, independent of the original sheet rows.
+export const isPost = (id: number) => id === 154 || id === 254;
+export const isExpansion = (id: number) => (id >= 151 && id <= 154) || (id >= 251 && id <= 254);
+const expansion: Array<[
+  id: number, name: string, race: string, role: UnitDefinition['roleClass'], kind: Archetype,
+  armor: UnitDefinition['armorType'], rarity: 3 | 4 | 5, hp: number, atk: number, interval: number,
+  range: number, speed: number, splashRadius: number,
+]> = [
+  [151, '日怒王子·凯尔', '日精灵', 'dps', 'magic', 'light', 5, 620, 128, 1.24, 5.4, 1.54, 1.6],
+  [152, '狂血督军·祖尔', '森林巨魔', 'dps', 'ranged', 'medium', 4, 688, 129, 1.12, 5.8, 1.64, 0],
+  [153, '猩红女王·兰娜', '血裔', 'dps', 'flying', 'light', 4, 634, 137, 1.12, 4.6, 1.96, 0],
+  [154, '嗜血风暴图腾', '图腾', 'support', 'magic', 'medium', 3, 740, 0, 2, 3.6, 0, 0],
+  [251, '赤龙女皇·阿莱克丝', '赤龙', 'dps', 'flying', 'heavy', 5, 828, 152, 1.24, 4.9, 1.76, 1.3],
+  [252, '星界守护·麦迪', '人类', 'dps', 'magic', 'light', 4, 550, 119, 1.24, 5.2, 1.54, 1.4],
+  [253, '绯红神官·怀特', '人类', 'support', 'magic', 'light', 4, 540, 98, 1.24, 5, 1.54, 0],
+  [254, '暴风圣光战旗', '战旗', 'support', 'magic', 'heavy', 3, 740, 0, 3, 3.6, 0, 0],
+];
+for (const [id, name, race, roleClass, archetype, armorType, rarity, baseHp, baseAtk, atkInterval, attackRange, moveSpeed, splashRadius] of expansion) {
+  UNITS[id] = {
+    id, name, race, roleClass, archetype, armorType, rarity, baseHp, baseAtk, atkInterval, attackRange, moveSpeed, splashRadius,
+    faction: id < 200 ? 'horde' : 'alliance', kit: 'v33_' + id, isApex: rarity === 5,
+    elixirCost: rarity === 5 ? 6 : rarity === 4 ? 5 : 3,
+    attackType: attacks[archetype], projectileKind: isPost(id) ? undefined : archetype === 'ranged' ? 'arrow' : 'magic',
+    spawnCount: 1, isFlying: archetype === 'flying', canTargetAir: !isPost(id),
+    buildingOnly: false, artillery: false, deathBomb: false, chargeTrait: false, assassinDash: false,
+    tankTaunt: false, healerFollow: false, frost: false, zap: false,
+  };
+}
 export const NEUTRAL_IDS = [144, 145] as const;
 export const FACTION_STARTER_RED = { horde: 136, alliance: 244 } as const;
+export const FACTION_TRIAL_RED = { horde: 151, alliance: 251 } as const;
 export const DAY2_RED_ID = 144;
 export const DAY3_RED_ID = 145;
-export const redUnlockDay = (id: number) => (id === DAY2_RED_ID ? 2 : id === DAY3_RED_ID ? 3 : 1);
+export const redUnlockDay = (id: number) => (id === DAY2_RED_ID ? 2 : id === DAY3_RED_ID ? 3 : isExpansion(id) && UNITS[id].rarity === 5 ? 4 : 1);
 const all = Object.values(UNITS);
 export const ROSTER = {
   horde: all.filter((u) => u.faction === 'horde' || u.isNeutral),

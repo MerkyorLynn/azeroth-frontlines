@@ -12,7 +12,8 @@ import {
   demonDuration,
   leech,
 } from './skills';
-import { UNITS } from './units';
+import { postRadius } from './talents';
+import { isPost, UNITS } from './units';
 import { tips } from './cardTips';
 import type { FactionId } from '../types';
 
@@ -29,6 +30,10 @@ const passives: Record<number, string> = {
   144: '部署时召唤一名冰霜死灵。',
   145: '沿地面突进切入同岸后排，也能攻击飞兵。',
   149: '每次命中附加 3 次灼烧，每次造成攻击力 29% 的伤害。',
+  151: '凤凰首次阵亡会落成可攻击的卵。守住 3 秒就能令它满血重生，并灼烧周围敌人。每只仅限一次。',
+  152: '生命越少攻速越快，最多提高 60%。首次受到致命伤时锁住 1 点生命，持续 2.5 秒。',
+  154: '固定支点，不攻击、不移动，持续损耗生命，最多驻场 14 秒。可吸引攻城火力。',
+  254: '固定支点，不攻击、不移动，持续损耗生命，最多驻场 14 秒。可吸引攻城火力。',
   232: '部署时召唤发条卫士。',
   233: '部署时带禁卫同行。',
   238: '部署时召唤树人。',
@@ -72,6 +77,24 @@ function bonus(id: number) {
 function active(id: number, mask: number, command: number) {
   const u = UNITS[id],
     s = SKILLS[id];
+  switch (id) {
+    case 151:
+      return `向敌军密集处降下半径 ${s.radius} 格的火柱，并召唤一只可对空、对地的烈焰凤凰。`;
+    case 152:
+      return '朝目标掷出穿透敌阵的回旋斧。去程和回程各造成攻击力 85% 的伤害，站在路径上的敌人会被击中两次。';
+    case 153:
+      return '联结目标和附近一名敌人 4 秒，一方受到伤害时将 30% 传给另一方。周围友军同时获得 10% 生命汲取，持续 4 秒。';
+    case 154:
+      return `周围 ${postRadius(mask).toFixed(1)} 格内的友军攻速和移速提高 ${s.buffSpd}%。多座图腾的加速取最高值。`;
+    case 251:
+      return '沿目标方向喷吐龙焰，灼烧沿途敌人，同时治疗沿途友军并赋予龙鳞盾。护盾最多达到各自最大生命的 15%。';
+    case 252:
+      return `渡鸦弹射最多命中 ${s.count} 个目标。威胁最高的非首领精锐变形 2.2 秒，禁攻禁技，移速减半，承伤提高 25%。结束后 1 秒内免疫再次变形。`;
+    case 253:
+      return '惩击敌军并为友军恢复 15% 最大生命。唤回 6 秒内阵亡的最高价值队友，在身旁以半血复生。每名队友限一次，召唤物和支点除外。';
+    case 254:
+      return `周围 ${postRadius(mask).toFixed(1)} 格内的友军承伤降低 16%，每次脉冲净化减速和沉默。多面战旗的减伤取最高值。`;
+  }
   if (u.buildingOnly)
     return (
       (
@@ -164,7 +187,7 @@ export function fieldGuide(id: number, mask: number, faction: FactionId, command
     enabled: hasSignature(u.rarity, trained),
     cooldown: Number(skillCooldown(spec, u.rarity, trained).toFixed(2)),
     effect: active(id, mask, command),
-    range: Number(
+    range: isPost(id) ? postRadius(mask) : Number(
       (u.attackRange + (u.archetype === 'ranged' ? (mask & 2 ? 0.45 : 0) + (command & 8192 ? 0.25 : 0) : 0)).toFixed(2),
     ),
   };

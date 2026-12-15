@@ -47,6 +47,7 @@ export class BridgeSigils {
       for (const a of units) {
         if (
           a.hp <= 0 ||
+          a.fixed ||
           a.isFlying ||
           a.age < 0.26 ||
           Math.abs(a.x - x) > BRIDGE_SPAN + 0.18 ||

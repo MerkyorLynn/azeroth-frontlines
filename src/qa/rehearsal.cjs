@@ -1,4 +1,4 @@
-const { probePage } = require('./probe.cjs');
+const { probePage, fixtureURL, mountCandidate } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path'),
@@ -7,8 +7,6 @@ const path = require('node:path'),
 async function run() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-stage-'));
   console.log('Rehearsal QA', dir, 'PID', process.pid);
-  const { preview } = await import('vite');
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
   let browser;
   const report = { errors: [], layouts: [], actors: [], cells: 0 };
   try {
@@ -16,7 +14,7 @@ async function run() {
       headless: true,
       executablePath: process.env.CHROME_PATH,
     });
-    const page = await probePage(browser, { viewport: { width: 1280, height: 810 }, deviceScaleFactor: 1 });
+    const page = await probePage(browser, { offline: true, viewport: { width: 1280, height: 810 }, deviceScaleFactor: 1 });
     page.setDefaultTimeout(7000);
     page.on('pageerror', (e) => report.errors.push(String(e)));
     page.on('response', (r) => {
@@ -28,7 +26,8 @@ async function run() {
       )
         report.errors.push(r.status() + ' ' + r.url());
     });
-    const base = 'http://127.0.0.1:' + server.httpServer.address().port + '/';
+    const verifyIsolation = await mountCandidate(page);
+    const base = fixtureURL;
     const click = (id) => page.locator('[data-study="' + id + '"]').click();
     const ready = async (id) => {
       await page.waitForFunction(
@@ -102,7 +101,9 @@ async function run() {
     await click('play');
     await click('0');
     const ids = await page.locator('.study-cast select').evaluate((el) => Array.from(el.options, (o) => +o.value));
-    assert.equal(new Set(ids).size, 100);
+    assert.equal(new Set(ids).size, 108);
+    assert.equal(ids.length,108);
+    for (const id of [151,152,153,154,251,252,253,254]) assert(ids.includes(id));
 
     const rarities = await page.evaluate(() =>
       Object.fromEntries(window.__AZEROTH_DEBUG__.getRoster().map((u) => [u.id, u.rarity])),
@@ -136,12 +137,21 @@ async function run() {
         return Math.min(seen.size, hashes.size);
       });
       assert.equal(count, rarities[id] === 5 ? 64 : 48, 'Unit ' + id);
+      if ([151,152,153,154,251,252,253,254].includes(id)) {
+        const btn = page.locator('.portraits [aria-pressed=true] i');
+        const hero = rarities[id] === 5;
+        const thumb = await btn.evaluate((el, hero) =>
+          getComputedStyle(el, hero ? '::before' : '::after').backgroundImage,hero);
+        assert(thumb.includes('/retina/' + id + (hero ? '-card' : '') + '.webp?v=33'),thumb);
+        await shot('new-' + id);
+      }
       report.cells += count;
       report.actors.push(id);
       if (report.actors.length % 20 === 0)
         console.log('Verified', report.actors.length, 'actors', report.cells, 'cells');
     }
-    assert.equal(report.cells, 4864);
+    assert.equal(report.cells, 5280);
+    assert.equal(ids.filter(id => rarities[id] === 5).length, 6);
     await page.locator('.study-cast select').evaluate((el) => {
       for (const id of [101, 201, 144, 207, 136]) {
         el.value = String(id);
@@ -213,11 +223,11 @@ async function run() {
     });
     assert(report.cachedArt.every((n) => n > 0));
     assert.deepEqual(report.errors, []);
+    await verifyIsolation();
     report.pass = true;
   } finally {
     await fs.writeFile(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
     await browser?.close();
-    await server.close();
   }
 }
 run().catch((e) => {

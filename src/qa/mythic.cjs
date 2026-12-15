@@ -42,7 +42,7 @@ async function main() {
     const before = await status();
     await page.locator('.showcase-body').waitFor();
     await page.waitForTimeout(480);
-    for (const id of [244, 136, 144, 145]) {
+    for (const id of [244, 136, 144, 145, 151, 251]) {
       if (id !== 244) await page.locator('.show-nav button[data-value="' + id + '"]').click();
       await page.locator('.showcase-body[data-hero="' + id + '"]').waitFor();
       if (id === 244) {

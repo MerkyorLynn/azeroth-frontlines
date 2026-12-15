@@ -69,7 +69,7 @@ export class BattleController {
   ) {
     this.sim = new CombatSim(store, opts);
     const { mode, stage, deck } = this.sim;
-    if (mode === 'campaign' && stage >= 5 && stage <= 8 &&
+    if (mode === 'campaign' && stage >= 5 &&
         BONDS.some(b => b.stage === stage && b.ids.includes(deck[0]) && b.ids.includes(deck[1])))
       this.lessonSlot = 0;
     root.innerHTML = battleView(this.sim);

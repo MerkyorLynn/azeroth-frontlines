@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { ARENAS, arenaKey } from '../data/arenas';
 import { boardKey, loaded, observeArt } from '../data/sprites';
-import { WIDTH, DEPTH, screenX, screenZ, type Point } from './geometry';
+import { WIDTH, DEPTH, BRIDGE_X, screenX, screenZ, type Point } from './geometry';
 import { boardVertex, boardFragment, motesVertex, motesFragment } from './arenaShaders';
 import type { CombatSim } from './CombatSim';
 
@@ -24,6 +24,11 @@ export class Architecture {
   private biome = { uTime: this.time, uIndex: { value: 0 }, uScale: { value: 1 } };
   private light = 0;
   private ripples = 0;
+  private readonly lastLane = [-Infinity, -Infinity];
+  private lastVolley = -Infinity;
+  private readonly bridgeLight = { x: 0, z: 0 };
+  private crossings = 0;
+  private volleys = 0;
   private stop: () => void;
   private current = '';
   private board = new T.Mesh(
@@ -83,9 +88,41 @@ export class Architecture {
   }
   ripple(x: number, z: number, color: number, strength: number) {
     if (!this.motion.matches || Math.abs(z) > 3.2) return;
-    const i = this.ripples++ % 8;
+    // Keep four general wakes separate from the four principal pier waves.
+    const i = this.ripples++ % 4;
     this.uniforms.uWake.value[i].set(screenX(x), 1 - screenZ(z), 0, strength);
     this.uniforms.uWakeTint.value[i].setHex(color);
+  }
+  impact(kind: 'heavy' | 'arrow', source: Point) {
+    const now = this.sim.elapsed;
+    if (!this.motion.matches) return false;
+    const volley = kind === 'arrow';
+    if (volley) {
+      if (now - this.lastVolley < .36) return false;
+      this.lastVolley = now;
+      this.volleys++;
+    } else {
+      const lane = source.x < 0 ? 0 : 1;
+      if (now - this.lastVolley < 1.24 || now - this.lastLane[lane] < .88) return false;
+      this.crossings++;
+    }
+    const mode = this.uniforms.uBiomeMode.value;
+    const tint = mode === 1 ? 0xff913b : mode === 2 ? 0xc1d6ff : 0x95f6ff;
+    for (let lane = 0; lane < 2; lane++) {
+      if (!volley && (lane === 0) !== (source.x < 0)) continue;
+      this.lastLane[lane] = now;
+      const x = (lane ? 1 : -1) * BRIDGE_X;
+      const z = Math.sign(source.z) * .82;
+      for (let side = 0; side < 2; side++) {
+        const i = 4 + lane * 2 + side;
+        this.uniforms.uWake.value[i].set(screenX(x + (side ? 1.47 : -1.47)), 1-screenZ(z), 0, volley ? 3 : 2);
+        this.uniforms.uWakeTint.value[i].setHex(tint);
+      }
+      this.bridgeLight.x = x;
+      this.bridgeLight.z = z;
+      this.flash(this.bridgeLight, volley ? '#ffbb48' : mode === 1 ? '#ff913b' : '#74dfff', volley ? 5.6 : 3.7, volley ? .94 : .44);
+    }
+    return true;
   }
   flash(pos: Point, color: string, size: number, intensity = 0.87) {
     const i = this.light++ % 4;
@@ -97,13 +134,14 @@ export class Architecture {
     const pressure = this.uniforms.uPressure;
     pressure.value += (phase - pressure.value) * (1 - Math.exp(-dt * 2.6));
     this.time.value += dt * (1 + pressure.value * 0.27);
-    for (const wave of this.uniforms.uWake.value) if (wave.w > 0 && (wave.z += dt * 1.24) >= 1) wave.w = 0;
+    for (const wave of this.uniforms.uWake.value) if (wave.w > 0 && (wave.z += dt * (wave.w > 1.5 ? .72 : 1.24)) >= 1) wave.w = 0;
     const decay = Math.exp(-dt * 5.6);
     for (const light of this.uniforms.uLightPos.value) light.w *= decay;
   }
   scale(value: number) {
     this.biome.uScale.value = value;
   }
+  get textureReady() { return !!this.current; }
   snapshot() {
     const { image, repeat, offset } = this.boardTex;
     return {
@@ -119,6 +157,8 @@ export class Architecture {
       lights: this.uniforms.uLightPos.value.map((v) => v.w),
       impulses: this.light,
       ripples: this.ripples,
+      crossings: this.crossings, volleys: this.volleys,
+      pierWaves: this.uniforms.uWake.value.slice(4).map(w => w.w),
       pressure: this.uniforms.uPressure.value,
       shader: this.board.material.type,
     };

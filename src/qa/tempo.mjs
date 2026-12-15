@@ -102,29 +102,44 @@ for (const faction of ['horde','alliance']){
   invitationCases+=2; // Collection mode and a cross-faction retry sequence.
 }
 console.log('PASS',invitationCases,'invitation cases including retries, cross-faction saves and boss boundaries');
-let pulls=0, skipped=0, opportunities=0;
+let pulls=0, skipped=0, posts=0, diversions=0, opportunities=0;
 for(const u of Object.values(UNITS)) for(const shield of [false,true]) for(const x of [-4.2,4.2]) for(const hz of [30,60,120]){
   const h=u.faction!=='horde';
   const sim=match(h?'horde':'alliance');
   const foe=sim.spawn(1,u.id,x,2.2);
   sim.queue[0]=h?(shield?103:101):(shield?204:201);
   const pos={x,z:3.15};
+  const post=u.id===154 || u.id===254;
+  assert.equal(foe.post,post);
   const n=sim.units.length, preview=sim.preview(0,pos);
-  assert.equal(preview.pulled.includes(foe),!u.buildingOnly && foe.stealth <= 0,'preview '+u.id);
+  assert.equal(preview.pulled.includes(foe),!post && !u.buildingOnly && foe.stealth <= 0,'preview '+u.id);
   if (foe.stealth > 0) assert.equal(u.id,133);
   assert.equal(preview.bypass.some(b=>b.actor===foe&&b.reason==='只攻塔'),u.buildingOnly);
   assert.equal(sim.units.length,n);
   assert(sim.deploy(0,x,pos.z));
   const defenders=sim.units.slice(n);
-  assert.equal(defenders.includes(sim.target(foe)),!u.buildingOnly);
+  if(!post)assert.equal(defenders.includes(sim.target(foe)),!u.buildingOnly);
   const strike=sim.strike.bind(sim);
   let struck=false;
   sim.strike=(a,b)=>{if(a===foe && defenders.includes(b))struck=true;return strike(a,b)};
   for(let i=0;i<2*hz && foe.hp>0;i++)sim.tick(1/hz);
-  assert.equal(struck,!u.buildingOnly,'contact '+u.id);
-  if(struck)pulls++;else skipped++;
+  assert.equal(struck,!post && !u.buildingOnly,'contact '+u.id);
+  if(post){
+    assert.equal(foe.strikes,0);
+    assert.deepEqual([foe.x,foe.z],[x,2.2]);
+    posts++;
+  } else if(struck)pulls++;else skipped++;
+  if(u.buildingOnly){
+    const test=match(h?'horde':'alliance');
+    const attacker=test.spawn(1,u.id,x,2.2);
+    test.queue[0]=h?154:254;
+    assert(test.preview(0,pos).pulled.includes(attacker));
+    assert(test.deploy(0,x,pos.z));
+    assert.equal(test.target(attacker),test.units.at(-1));
+    diversions++;
+  }
 }
-assert.equal(pulls,1092);assert.equal(skipped,108);
+assert.equal(pulls,1164);assert.equal(skipped,108);assert.equal(posts,24);assert.equal(diversions,108);
 for(const x of [-4.2,4.2]){
   const sim=match('alliance',{mode:'practice'});
   sim.queue[0]=201;
@@ -144,7 +159,7 @@ for(const x of [-4.2,4.2]){
   rush.elapsed+=BANNER.duration;
   assert(rush.preview(0,landing).pulled.includes(raider));
 }
-console.log('PASS',pulls,'contact attacks',skipped,'tower-only orders, both files and rush expiry');
+console.log('PASS',pulls,'contact attacks',posts,'stationary posts',diversions,'siege diversions',skipped,'tower-only orders, both files and rush expiry');
 for(const faction of ['horde','alliance']) {
   for(const mode of ['practice','arena','boss_raid','campaign'])for(const stage of [1,2,5,6,21])for(const unlocked of [false,true]){
     const sim=match(faction,{mode,stage,rapid:true},unlocked);
@@ -183,9 +198,11 @@ for(const faction of ['horde','alliance']) {
   const reds=store.owned.filter(u=>u.rarity===5);
   const golds=store.owned.filter(u=>u.rarity===4);
   const purples=store.owned.filter(u=>u.rarity===3 && u.elixirCost>=5);
-  assert(store.applyDeck([...reds,...golds].map(u=>u.id)));
+  assert.equal(reds.length,4);assert.equal(golds.length,7);
+  const elite=[...reds,...golds.slice(0,8-reds.length)].map(u=>u.id);
+  assert(store.applyDeck(elite));
   const only=store.cyclePlan();assert(only.manual&&only.changes.length===0);
-  const heavy=[...reds,...golds.slice(0,2),...purples.slice(0,3)].map(u=>u.id);
+  const heavy=[...reds,...golds.slice(0,1),...purples.slice(0,3)].map(u=>u.id);
   assert(store.applyDeck(heavy));
   const plan=store.cyclePlan();assert(plan.changes.length>=2 && plan.changes.length<=3);
   assert.deepEqual(plan.deck.slice(0,5),heavy.slice(0,5));

@@ -24,11 +24,11 @@ for (const [id, cost, hp, atk] of [
   const u = UNITS[id];
   assert.deepEqual([u.elixirCost, u.baseHp, u.baseAtk], [cost, Math.round(hp * 1.08), Math.round(atk * 1.08)], u.name);
 }
-assert.deepEqual(BONDS.map(b => b.name), ['暴风父子', '暗夜眷侣', '白银三杰', '血契兄弟', '雷霆血蹄', '银月剑星', '洛萨之子', '邪能之血']);
-assert.deepEqual(BONDS.map(b => b.stage), [5, 6, 7, 5, 7, 6, 8, 8]);
+assert.deepEqual(BONDS.map(b => b.name), ['暴风父子', '暗夜眷侣', '白银三杰', '血契兄弟', '雷霆血蹄', '银月剑星', '洛萨之子', '邪能之血', '日怒鲜血', '龙火圣契']);
+assert.deepEqual(BONDS.map(b => b.stage), [5, 6, 7, 5, 7, 6, 8, 8, 11, 11]);
 const members = new Set();
 for (const b of BONDS) {
-  assert.equal(b.foeTag, ['首领试锋消耗阵', '黑石重甲铁壁阵', '暗影双路疾袭阵', '风暴空骑攻城阵'][b.stage - 5]);
+  assert.equal(b.foeTag, b.stage === 11 ? (b.faction==='alliance'?'日怒鲜血阵':'龙火圣契阵') : ['首领试锋消耗阵', '黑石重甲铁壁阵', '暗影双路疾袭阵', '风暴空骑攻城阵'][b.stage - 5]);
   assert(b.counterTip.trim());
   for (const id of [...b.ids, ...b.bonus]) {
     assert.equal(UNITS[id].faction, b.faction);
@@ -37,7 +37,8 @@ for (const b of BONDS) {
   }
 }
 const gold = Object.values(UNITS).filter(u => u.rarity === 4);
-assert.equal(gold.length, 10);
+assert.equal(members.size, 32);
+assert.equal(gold.length, 14);
 for (const u of gold) assert(members.has(u.id), u.name);
 
 let cases = 0;
@@ -120,4 +121,4 @@ for (const i of [6, 7]) for (const full of [false, true]) for (const side of [0,
   }
   cases++;
 }
-console.log('PASS', cases, 'pair/full and side fixtures, 6 card budgets, 8 bonds and 10 legendary heroes');
+console.log('PASS', cases, 'pair/full and side fixtures, 6 card budgets, 10 bonds and 14 legendary heroes');

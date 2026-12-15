@@ -4,9 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const bondHeroes = new Set([245, 240, 226, 238, 242, 227, 236, 243, 237, 229, 235, 234, 233, 134, 135, 143, 125, 133, 142, 139, 127, 140, 126, 138, 148, 128]);
+const bondHeroes = new Set([245, 240, 226, 238, 242, 227, 236, 243, 237, 229, 235, 234, 233, 134, 135, 143, 125, 133, 142, 139, 127, 140, 126, 138, 148, 128, 151, 152, 153, 251, 252, 253]);
+const expansion = new Set([151, 152, 153, 154, 251, 252, 253, 254]);
+assert.equal(bondHeroes.size, 32);
 async function run() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-cards-'));
+  const dir = process.env.AF_CARDS_OUT || await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-cards-'));
+  await fs.mkdir(dir, { recursive: true });
   console.log('Cards QA', dir, 'PID', process.pid);
   const browser = await chromium.launch({
     headless: true,
@@ -16,7 +19,7 @@ async function run() {
   const report = { entries: [], errors: [] };
   try {
     for (const side of ['horde', 'alliance']) {
-      const page = await probePage(browser, { viewport: { width: 390, height: 844 } });
+      const page = await probePage(browser, { offline: true, viewport: { width: 390, height: 844 } });
       page.setDefaultTimeout(7200);
       page.on('pageerror', (e) => report.errors.push(e.message));
       page.on('response', (r) => {
@@ -42,7 +45,20 @@ async function run() {
       const ids = await page
         .locator('.grid-cards [data-action=detail]')
         .evaluateAll((els) => els.map((e) => Number(e.dataset.value)));
-      assert.equal(new Set(ids).size, 51);
+      assert.equal(new Set(ids).size, 55);
+      assert.equal(ids.length, 55);
+      const fresh = side === 'horde' ? [151,152,153,154] : [251,252,253,254];
+      const grid = () => page.locator('.grid-cards [data-action=detail]').evaluateAll(
+        es => es.map(e => +e.dataset.value).sort((a, b) => a - b));
+      for (const mode of ['deck','honorShop']) {
+        if (mode === 'honorShop') await click('tab', mode);
+        await click('role', 'expansion');
+        assert.deepEqual(await grid(), fresh, mode + ' / ' + side + ' expansion list');
+        await shot(mode + '-new');
+        await page.locator('.filters [data-action="role"][data-value=""]').click();
+        assert.equal((await grid()).length, 55);
+      }
+      await click('tab', 'deck');
       const saved = await read();
       for (const [i, id] of ids.entries()) {
         const [width, height] = [136, 244, 101, 145, 238, 150].includes(id)
@@ -77,6 +93,15 @@ async function run() {
           JSON.stringify({ id, info }),
         );
         assert.equal(info.stats, 4);
+        if (expansion.has(id)) {
+          assert.equal(await page.locator('.era-picker').count(), 0);
+          assert.equal(await page.locator('.bond-detail .bond-partner').count(), bondHeroes.has(id) ? 2 : 0);
+          if (id === 154 || id === 254) {
+            assert.deepEqual(await page.locator('.bio dt').allTextContents(), ['生命', '驻场', '半径', '脉冲']);
+            assert.match(await page.locator('.bio').innerText(), /14秒/);
+            assert.match(await page.locator('.signature .condition').innerText(), /落地/);
+          }
+        }
         const links = page.locator('.bond-detail [data-action="art-open"]');
         assert.equal(await links.count(), Number(bondHeroes.has(id)));
         if (bondHeroes.has(id)) {
@@ -91,7 +116,7 @@ async function run() {
         }
         assert(ids.includes(info.ally) && info.ally !== id);
         assert(info.clip <= 1, 'overflow ' + id + ' ' + info.clip);
-        if ([101, 136, 142, 144, 145, 150, 243, 244, 238, 206, 246, 134, 245].includes(id)) {
+        if (expansion.has(id) || [101, 136, 142, 144, 145, 150, 243, 244, 238, 206, 246, 134, 245].includes(id)) {
           await page.waitForTimeout(260);
           await shot(id + '-guide');
           await page.locator('.tactic .ally').click();
@@ -107,11 +132,23 @@ async function run() {
         const compact = width <= height || height <= 480;
         const demoArt = page.locator('.practice-card ' + (compact ? '.demo-bust' : '.hs-portrait-well') + ' .portrait');
         assert(await demoArt.isVisible(), 'missing demo portrait ' + id);
-        assert(await demoArt.evaluate((el, {id, bond}) => {
+        assert(await demoArt.evaluate((el, {id, bond, fresh}) => {
           const painted = el.classList.contains('painted');
           const url = getComputedStyle(el, painted ? '::before' : '::after').backgroundImage;
-          return url.includes('/' + id + (painted ? '-card' : '') + (bond ? '.webp?v=29' : id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
-        },{id, bond:bondHeroes.has(id)}), 'stale demo portrait ' + id);
+          return url.includes('/' + id + (painted ? '-card' : '') + (fresh ? '.webp?v=33' : bond ? '.webp?v=29' : id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
+        },{id, bond:bondHeroes.has(id), fresh:expansion.has(id)}), 'stale demo portrait ' + id);
+        if (expansion.has(id)) {
+          await shot(id + '-cast');
+          if (id === 151) {
+            await page.waitForSelector('.practice-card[data-reaction=egg]');
+            await shot('151-egg');
+            await page.waitForSelector('.practice-card[data-reaction=hatch]');
+            await shot('151-hatch');
+          }
+          if (id === 252) await page.waitForSelector('.practice-card[data-reaction=morph]');
+          if (id === 253) await page.waitForSelector('.practice-card[data-reaction=recall]');
+          if (id === 152) await page.waitForSelector('.practice-card[data-reaction=guard]');
+        }
         if ([101, 136, 142, 145, 150, 238, 244, 246, 134].includes(id)) {
           await page.waitForTimeout(110);
           await shot(id + '-cast');
@@ -130,10 +167,10 @@ async function run() {
       await checkIsolation();
       await page.close();
     }
-    assert.equal(new Set(report.entries.map((x) => x.id)).size, 100);
-    assert.equal(report.entries.length, 102);
+    assert.equal(new Set(report.entries.map((x) => x.id)).size, 108);
+    assert.equal(report.entries.length, 110);
     for (const side of ['horde', 'alliance'])
-      assert.equal(new Set(report.entries.filter((x) => x.side === side).map((x) => x.id)).size, 51);
+      assert.equal(new Set(report.entries.filter((x) => x.side === side).map((x) => x.id)).size, 55);
     // Neutral heroes may teach a different combination in each faction.
     for (const key of ['tip', 'risk']) {
       const owner = new Map();
@@ -143,7 +180,7 @@ async function run() {
         if (owner.has(text)) assert.equal(owner.get(text), row.id, 'shared ' + key + ' ' + row.id);
         owner.set(text, row.id);
       }
-      assert(owner.size >= 100);
+      assert(owner.size >= 108);
     }
     assert.deepEqual(report.errors, []);
     console.log(

@@ -34,18 +34,22 @@ for(const [i,bond] of BONDS.entries())for(const third of [0,...bond.bonus]){
  a.hp-=60;
  game.damage(a,target,100,'','basic');
  const factor=getCounterMultiplier(a.unit.attackType,target.armor);
- near(initial-target.hp,100*factor*[1.15,1.15,1.14,1.16,1,1,1.16,1.16][i]);
+ near(initial-target.hp,100*factor*[1.15,1.15,1.14,1.16,1,1,1.16,1.16,1.16,1.16][i]);
  near(a.hp,a.maxHp-60+(i===3?11.6*factor:0));
  a.stealth=b.stealth=0;
  a.skillCD=a.silence=0; a.strikes=10; a.stun=0;
  game.strike(a,target);
- near(a.skillCD,skillCooldown(SKILLS[a.unit.id],a.unit.rarity,a.has(3))*(third?.85:1));
+ near(a.skillCD,skillCooldown(SKILLS[a.unit.id],a.unit.rarity,a.has(3))*(third?.85:1)*(third && i===9?.9:1));
  near(a.cd,a.interval/(i===5?1.15:(i===0||i===6)&&third?1.12:1));
  b.revived=true; game.damage(target,b,1e6);
  assert(!a.bondActive && !same.bondActive);
  near(a.maxHp,start.hp); near(a.range,start.range); near(a.speed,start.speed);
  a.shield=0;
- const next=make(third||bond.ids[1]); assert(a.bondActive && next.bondActive); near(a.shield,0);
+ if (i>=8 && third) {
+   const support=make(third);
+   assert(!a.bondActive && !support.bondActive && titles.length===1);
+ }
+ const next=make(i>=8 ? bond.ids[1] : third||bond.ids[1]); assert(a.bondActive && next.bondActive); near(a.shield,0);
  assert.equal(titles.length,2);
  count++;
 }

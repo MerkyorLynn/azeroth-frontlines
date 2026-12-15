@@ -7,7 +7,7 @@ import { layoutFor, poseCount } from '../data/motionLayout';
 import { StudyRenderer } from './StudyRenderer';
 import { cancelStudy, motionImage } from '../engine/studyAtlas';
 import { paintingKey, velocityFor, hasWingBeat, riderOffset } from '../engine/motion';
-import { labels, rarityNames, UNITS } from '../data/units';
+import { labels, rarityNames, UNITS, isPost } from '../data/units';
 import { SKILLS } from '../data/skills';
 import { skyline } from './Expedition';
 import { portrait } from './common';
@@ -140,7 +140,7 @@ export function startRehearsal(
     const strike = k >= l.release ? l.release : l.strike;
     const end = strike === l.release ? l.land : l.skill;
     const release = k >= strike && k < end ? (1 - (phase - strike) / (end - strike)) ** 2 : 0;
-    const reach = release * (u.projectileKind ? -7 : 11);
+    const reach = isPost(u.id) ? 0 : release * (u.projectileKind ? -7 : 11);
     if (inFlow && gpu) {
       showFlow(true);
       gpu.draw(phase, reach * 0.52, shiftY, u.rarity);
@@ -203,6 +203,10 @@ export function startRehearsal(
     slider.max = String(cycles[mode].length - 1);
     cursor = 0;
     elapsed = ts = 0;
+    btn('1').textContent = isPost(id) ? '风动' : u.isFlying ? '飞行' : '行进';
+    btn('2').textContent = isPost(id) ? '蓄能' : '普攻';
+    btn('7').textContent = isPost(id) ? '脉冲' : '技能';
+    for (const i of ['1', '2', '7']) btn(i).setAttribute('aria-label', btn(i).textContent!);
     btn('5').textContent = u.rarity === 5 ? '登场' : '落地';
     stage.dataset.unit = String(id);
     select.value = String(id);
@@ -222,7 +226,7 @@ export function startRehearsal(
     stage.style.setProperty('--glimmer', SKILLS[id].color || '#ffd690');
     find('h2').textContent = u.name;
     find('.study-caption p').textContent =
-      namesOf(id) + '　·　' + rarityNames[u.rarity] + '　·　' + labels[u.archetype];
+      namesOf(id) + '　·　' + rarityNames[u.rarity] + '　·　' + (isPost(id) ? '阵地支援' : labels[u.archetype]);
     find('.study-meta span').textContent = SKILLS[id].name;
     find('.study-meta span:last-child').textContent = u.race;
     find('.portraits').innerHTML = Array.from({ length: 7 }, (_, i) => {

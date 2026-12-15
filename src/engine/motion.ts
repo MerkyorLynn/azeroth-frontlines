@@ -5,18 +5,22 @@ import { clamp } from './geometry';
 
 export const MOTION_W = 1536,
   MOTION_H = 8 * 192;
-export const spiritId = (id: number) => (id === 244 ? 901 : id === 136 || id === 144 ? 902 : 0);
+export const spiritId = (id: number) => (id === 151 ? 903 : id === 244 ? 901 : id === 136 || id === 144 ? 902 : 0);
 export const artId = (a: Actor) =>
+  a.summonName === '烈焰凤凰' ? 903 : a.summonName === '浴火金卵' ? 904 :
   a.summonName === '水元素' ? 901 : a.summonName === '亡灵军团' || a.summonName === '冰霜死灵' ? 902 : a.unit!.id;
-export const rarityFor = (id: number) => (id === 901 || id === 902 ? 1 : UNITS[id % 1000].rarity);
+export const rarityFor = (id: number) => (id >= 901 && id <= 904 ? 1 : UNITS[id % 1000].rarity);
 export const sheetRows = (id: number) => poseRows(rarityFor(id));
 export const paintingKey = (id: number, origins: readonly number[]) =>
-  id < 900 && rarityFor(id) === 5 && origins.includes(id) ? 1000 + id : id;
+  (id === 136 || id === 144 || id === 145 || id === 244) && origins.includes(id) ? 1000 + id : id;
 export const motionPath = (key: number) => './assets/motion/' + motionVersion(key) + '/' + key;
 export const motionTexture = (key: number, study = false) =>
   motionPath(key) + (study ? '.study.webp' : '.webp') + (key === 136 ? '?v=26' : '');
 const TAU = Math.PI * 2;
 const wings: Record<number, number> = {
+  153: 1.03,
+  251: 1.23,
+  903: 1.82,
   119: 0.96,
   122: 2.17,
   129: 1.02,
@@ -34,7 +38,7 @@ export const isMounted = (id: number) => [110, 112, 148, 213, 218, 239, 249].inc
 // distance travelled on the battlefield on the same authored clock.
 export const strideRate = (u: (typeof UNITS)[number]) =>
   isMounted(u.id) ? 2.62 : u.roleClass === 'tank' || u.archetype === 'siege' ? 3.05 : u.assassinDash ? 3.7 : 3.4;
-export const hasWingBeat = (id: number) => [122, 129, 149, 220, 224, 247].includes(id);
+export const hasWingBeat = (id: number) => [122, 129, 149, 153, 220, 224, 247, 251, 903].includes(id);
 // These four flight strips are registered by the lowest visible tip at y=174.
 // Keep the saddle steady as the downstroke moves that tip below the rider.
 const saddle: Record<number, readonly number[]> = {
@@ -51,7 +55,7 @@ export function riderOffset(id: number, sample: number) {
   return offsets[k] + (offsets[(k + 1) % 4] - offsets[k]) * t;
 }
 export const airbornePose = (a: Actor) => a.isFlying || a.unit?.id === 248;
-export const wingPhase = (a: Actor) => (a.age * (wings[a.unit!.id] ?? 1.38) + a.gaitSeed * 0.25) * TAU;
+export const wingPhase = (a: Actor) => (a.age * (wings[artId(a)] ?? 1.38) + a.gaitSeed * 0.25) * TAU;
 export const recovery = (a: Actor) => clamp(1 - a.swing / (a.swingTime || a.recoverTime), 0, 1);
 const phase = (start: number, end: number, t: number) =>
   start + Math.min(end - start - 1, Math.max(0, t) * (end - start));
@@ -77,6 +81,7 @@ const timeline = (a: Actor) => {
   if (a.flash > 0) return Math.floor(phase(l.hit, l.count, 1 - a.flash / 0.14));
   if (a.age < 0.26) return phase(l.land, l.turn, a.age / 0.26);
   if (a.pivot > 0 && a.moving && !airbornePose(a)) return phase(l.turn, l.idle, 1 - a.pivot / 0.14);
+  if (a.fixed) return ((a.age * 0.62 + a.gaitSeed * 0.25) % 1) * 16;
   if (airbornePose(a)) return ((wingPhase(a) * 16) / TAU) % 16;
   if (a.moving || a.gait > 0.22) return (a.stride * 4) % 16;
   const breath = a.unit?.roleClass === 'tank' ? 0.62 : 0.81;
@@ -110,6 +115,10 @@ export function velocityFor(id: number, study = false, sheet = id) {
 }
 export const warmMotion = (deck: number[], origins: readonly number[] = []) => {
   for (const id of deck) {
+    if (id === 151) {
+      void battleImage(904).catch(() => {});
+      void velocityFor(904);
+    }
     if (spiritId(id)) {
       void battleImage(spiritId(id)).catch(() => {});
       void velocityFor(spiritId(id));

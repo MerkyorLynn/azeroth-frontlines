@@ -1,5 +1,5 @@
 import type { Archetype, UnitDefinition } from '../types';
-import { UNITS } from './units';
+import { isPost, UNITS } from './units';
 import { SKILLS } from './skills';
 
 export const cardWings = ['战技', '坚守', '奇谋'];
@@ -78,7 +78,18 @@ function specialties(u: UnitDefinition): Talent[] {
   };
   return spec[u.archetype];
 }
+// Posts cannot attack, move, heal, or refund elixir on expiry. Their upgrades
+// extend the area held or increase the damage needed to cut a pulse short.
+export const postRadius = (mask: number) =>
+  (36 + 2 * (Number(lit(mask, 1)) + Number(lit(mask, 5)) + Number(lit(mask, 9)) + Number(lit(mask, 11)))) / 10;
 function cardNodes(u: UnitDefinition): Talent[] {
+  if (isPost(u.id)) return [
+    ['夯土', '耐久 +3%'], ['传声', '光环半径 +0.2 格'], ['补强', '耐久 +3%'],
+    [SKILLS[u.id].name, '脉冲间隔缩短 22%'],
+    ['基石', '耐久 +3%'], ['回音', '光环半径 +0.2 格'], ['铆接', '耐久 +3%'], ['固守', '耐久 +3%'],
+    ['锻钢', '耐久 +3%'], ['号令', '光环半径 +0.2 格'], ['堡垒', '耐久 +3%'], ['战域', '光环半径 +0.2 格'],
+  ];
+
   const [a, b, c, d] = specialties(u);
   return [
     ['磨砺', '攻击 +5%'],
@@ -135,6 +146,17 @@ export function combatStats(
 ) {
   const levelMult = level >= MAX_LEVEL ? 1.348 : 1 + (Math.max(1, Math.min(MAX_LEVEL, level)) - 1) * 0.348 / (MAX_LEVEL - 1);
   const general = lit(command, 17) ? 0.04 : 0;
+  if (isPost(u.id)) {
+    const stats = out ?? {} as ComputedStats;
+    const durability = Math.min(1.68, levelMult * (1 + general + .03 * countLit(mask & 0x5d5)));
+    stats.levelMult = levelMult;
+    stats.finalHp = u.baseHp * durability;
+    stats.finalAtk = stats.finalAtkSpeedBoost = stats.shield = 0;
+    stats.interval = u.atkInterval * (lit(mask, 3) ? .78 : 1);
+    // Compare durability × area rather than dividing by zero attack damage.
+    stats.power = stats.withShield = durability * (postRadius(mask) / u.attackRange) ** 2;
+    return stats;
+  }
   const hp = Math.min(1.68, levelMult * (1 + general + (lit(mask, 4) ? 0.06 : 0) + (lit(mask, 8) ? 0.03 : 0)));
   const entry = (lit(mask, 7) ? 0.03 : 0) + (u.isFlying && lit(mask, 5) ? 0.04 : 0);
   const shield = Math.min(1.68 - hp, hp * Math.min(0.04, Math.max(entry, ward)));
@@ -178,7 +200,7 @@ export function verifyPowerCeiling() {
     return { id: u.id, ...s, peak: buffed.withShield, pass };
   });
   return {
-    pass: rows.length === 100 && rows.every((r) => r.pass),
+    pass: rows.length === 108 && rows.every((r) => r.pass),
     count: rows.length,
     cap: POWER_CAP,
     min: Math.min(...rows.map((r) => r.power)),

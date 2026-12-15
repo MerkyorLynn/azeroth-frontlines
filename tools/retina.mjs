@@ -29,7 +29,7 @@ const decode = (f) =>
       : execFileSync('dwebp', [f, '-quiet', '-o', '-'], { maxBuffer: 32 * 1024 * 1024 }),
   );
 const counts = {};
-const contact = process.env.RETINA_REVIEW && new PNG({ width: 12 * 128, height: 8 * 128 });
+const contact = process.env.RETINA_REVIEW && new PNG({ width: 12 * 128, height: 9 * 128 });
 const cache = new Map();
 const photo = (width, height = width) => new PNG({ width, height });
 const outputs = [];
@@ -269,6 +269,15 @@ if (!verify) mkdirSync(folder, { recursive: true });
 const authored = new Set(BONDS.flatMap(b => [...b.ids, ...b.bonus]));
 let slot = 0;
 for (const u of Object.values(UNITS)) {
+  // The two new mythics have one contemporary form. Posts have no
+  // full-height portrait. Both use the same hand-cropped square export.
+  if ([151,251,154,254].includes(u.id)) {
+    const file = folder + u.id + (u.rarity === 5 ? '-card' : '') + '.webp';
+    const tile = decode(file);
+    assert(tile.width === 384 && tile.height === 384, file);
+    outputs.push(file);
+    continue;
+  }
   if (u.rarity === 5) {
     for (const source of ['epochs/', 'ui/portraits/']) {
       const file = (source === 'epochs/' ? root + source : folder) + u.id + '-card.webp';
@@ -326,13 +335,13 @@ save(
   },
   95,
 );
-assert.equal(slot, 96);
+assert.equal(slot, 100);
 // The separately authored V26 medallion is also shipped in this directory.
 const medallion = folder + '136.webp';
 const emblem = decode(medallion);
 assert(emblem.width === 384 && emblem.height === 384, medallion);
 outputs.push(medallion);
-assert.equal(outputs.length, 106);
+assert.equal(outputs.length, 114);
 assert.deepEqual(
   readdirSync(folder)
     .filter((x) => !x.startsWith('.'))
@@ -346,7 +355,7 @@ if (contact) writeFileSync(process.env.RETINA_REVIEW, PNG.sync.write(contact));
 console.log(
   'Retina',
   slot,
-  'portraits, 1 medallion, 8 paintings, 5 frames',
+  'portraits, 4 additional square exports, 1 medallion, 8 paintings, 5 frames',
   counts,
   outputs.reduce((a, k) => a + readFileSync(k).length, 0),
   'bytes',

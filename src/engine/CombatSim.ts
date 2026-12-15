@@ -18,9 +18,10 @@ import {
   demonDuration,
   leech,
 } from '../data/skills';
-import { RAID_BOSSES, UNITS, opposite } from '../data/units';
+import { RAID_BOSSES, UNITS, opposite, isPost } from '../data/units';
+import { FrontlineMagic } from './FrontlineMagic';
 import { siegeColumn, opponent, DOCTRINES, dailyBounty, TIERS, type ArmyPlan, type BountyResult } from '../data/rivals';
-import { combatStats, lit } from '../data/talents';
+import { combatStats, lit, postRadius } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import type {
   BattleDamageEntry,
@@ -127,6 +128,7 @@ export class Actor {
   boss = false;
   reinforcement = false;
   arrowGuard = false;
+  onBridge = false;
   atk = 0;
   speed = 0;
   range = 0;
@@ -150,6 +152,17 @@ export class Actor {
   summonName = '';
   summonScale = 1;
   revived = false;
+  post = false;
+  recalled = false;
+  fallenAt = -Infinity;
+  hatchAt = 0;
+  guardUntil = 0;
+  linked?: Actor;
+  linkUntil = 0;
+  drainUntil = 0;
+  drainRate = 0;
+  morph = 0;
+  morphImmuneUntil = 0;
   invulnerable = 0;
   root = 0;
   silence = 0;
@@ -169,7 +182,7 @@ export class Actor {
   tailTime = 0;
   swingTime = 0;
   canCast(eta = 0) {
-    return !!this.unit && !this.summonName && this.strikes >= this.opener &&
+    return !!this.unit && !this.summonName && !this.post && !this.morph && this.strikes >= this.opener &&
       hasSignature(this.unit.rarity, this.has(3)) && this.skillCD <= eta && this.silence <= eta;
   }
   pivot = 0;
@@ -204,7 +217,13 @@ export class Actor {
     this.lane = laneAt(x);
   }
   get isFlying() {
-    return !!this.unit?.isFlying;
+    return !!this.unit?.isFlying || this.summonName === '烈焰凤凰';
+  }
+  get egg() {
+    return this.hatchAt > 0;
+  }
+  get fixed() {
+    return this.post || this.egg;
   }
   get charged() {
     return !!this.unit?.chargeTrait && this.run >= (this.has(1) ? 1.4 : 1.8);
@@ -280,6 +299,9 @@ export class CombatSim {
   readonly towers: Actor[] = [];
   readonly keeps: Actor[] = [];
   readonly units: Actor[] = [];
+  private readonly magic = new FrontlineMagic(this);
+  // Demonstration replays discard their actors but reuse this simulation.
+  resetStageMagic() { this.magic.reset(); }
   readonly ledger = new Map<string, BattleDamageEntry>();
   readonly deck: number[];
   readonly queues: [number[], number[]];
@@ -308,6 +330,7 @@ export class CombatSim {
   onFx?: (e: Effect) => void;
   onMetric?: (event: 'boss_spawn' | 'breach' | 'skill' | 'item' | 'deploy' | 'summon' | 'revive' | 'detonate' | 'charge' | 'dash', id: number | string, side: Side) => void;
   onWeapon?: (u: UnitDefinition | undefined, x: number, signature?: boolean) => void;
+  onRiverImpact?: (kind: 'heavy' | 'arrow', source: Point) => void;
   onFoot?: (unit: UnitDefinition, x: number, bridge: boolean) => void;
   onSound?: (
     name: 'land' | 'wing' | 'ward' | 'strike' | 'rally' | 'breach' | 'siege' | 'flare' | 'bridge' | 'legion' | 'surge',
@@ -417,6 +440,7 @@ export class CombatSim {
     if (this.sigils) for (const id of Object.values(drumRider)) ids.add(id);
     for (const id of ids) {
       const pet = summons[id];
+      if (id === 151) { ids.add(903); ids.add(904); }
       if (spiritId(id)) ids.add(spiritId(id));
       else if (pet) ids.add(pet[0]);
     }
@@ -468,10 +492,10 @@ export class CombatSim {
   private banner(text: string, color = '#ffda8a') {
     this.onFx?.({ kind: 'banner', from: this.keeps[0], text, color });
   }
-  private ring(from: Point, color: string, size = 1) {
+  ring(from: Point, color: string, size = 1) {
     this.onFx?.({ kind: 'ring', from, color, size });
   }
-  spawn(side: Side, id: number, x: number, z: number, reinforcement = false, summonName = '') {
+  spawn(side: Side, id: number, x: number, z: number, reinforcement = false, summonName = '', recalled = false) {
     const u = UNITS[id];
     if (
       this.result ||
@@ -482,6 +506,8 @@ export class CombatSim {
       return;
     const a = new Actor(side, x, z, 'unit');
     a.unit = u;
+    a.post = isPost(id);
+    a.recalled = recalled;
     a.reinforcement = reinforcement;
     a.summonName = summonName;
     a.boss = !!(this.boss && side && id === this.bossId && !reinforcement);
@@ -534,6 +560,7 @@ export class CombatSim {
     a.lungeZ = side ? 1 : -1;
     clampGroundPositionOutOfRiver(a);
     this.units.push(a);
+    if (a.post) this.magic.deployPost(a);
     const team = !reinforcement && !summonName && this.formations[side].get(id);
     if (team) {
       a.bond = team.bond;
@@ -541,7 +568,7 @@ export class CombatSim {
       this.refreshBond(a);
     }
     this.ring(a, tint(u.faction), 1.2);
-    if (!summonName) {
+    if (!summonName && !recalled) {
       if (id === 133) a.stealth = 5;
       const pet = summons[id];
       const beforeSummons = this.units.length;
@@ -562,7 +589,7 @@ export class CombatSim {
     }
     return a;
   }
-  private summon(owner: Actor, id: number, name: string, dx = owner.x > 0 ? -0.92 : 0.92, dz = 0) {
+  summon(owner: Actor, id: number, name: string, dx = owner.x > 0 ? -0.92 : 0.92, dz = 0) {
     // Auxiliaries inherit only their summoner's progression. Never recurse or refund elixir.
     // A companion near the centre line must not spawn in the still locked lane.
     if (owner.z * (owner.side ? 1 : -1) > BANK && this.canDeploy(owner.side, owner.x, owner.z)
@@ -576,6 +603,10 @@ export class CombatSim {
       owner.maxHp * (name === '米莎' ? 0.63 : name === '水元素' ? 0.72 : name === '亡灵军团' ? 0.235 : 0.36);
     pet.atk = owner.atk * (name === '亡灵军团' ? 0.26 : name === '水元素' ? 0.54 : 0.45);
     if (name === '水元素') pet.range = 3.4;
+    if (name === '烈焰凤凰') {
+      pet.range = 3.8;
+      pet.maxHp = pet.hp = owner.maxHp * .4;
+    }
     pet.summonScale = pet.atk / combatStats(pet.unit!, pet.level, 0, 0, 0, false, 0, this.computedStats).finalAtk;
     if (name === '树人') pet.range = 1.2;
     if (name === '水元素') this.onSound?.('surge', pet.x);
@@ -587,6 +618,7 @@ export class CombatSim {
         color: name === '水元素' ? '#7ff8ff' : name === '亡灵军团' ? '#e6adff' : '#fff6ab',
         text: name,
       });
+    return pet;
   }
   // Project board input only. Simulation commands still require legal coordinates.
   deploymentPoint(raw: Point): Point {
@@ -714,6 +746,7 @@ export class CombatSim {
       a.side === side &&
       a.hp > 0 &&
       !a.isFlying &&
+      !a.fixed &&
       Math.abs(a.x - lane * BRIDGE_X) <= BANNER.radius &&
       fromBank <= BANNER.approach &&
       fromBank >= -BANK
@@ -1171,7 +1204,27 @@ export class CombatSim {
     if (this.follow) return u.archetype === 'ranged' || u.archetype === 'magic' ? 9 : u.isFlying ? 7 : 1;
     return u.roleClass === 'tank' ? 8 : u.buildingOnly || u.chargeTrait ? 6 : 2;
   }
+  private trialLane = 0;
+  // These two trial hands place both core heroes in the first four. Reserve real
+  // income for the pair once, then hand control back to the normal counter AI.
+  private trialOpening(threats: Actor[]) {
+    if (this.mode !== 'campaign' || (this.stage !== 11 && this.stage !== 12)) return false;
+    const lead = this.enemy.rival?.leader;
+    if (lead !== 151 && lead !== 251) return false;
+    const partner = this.spent[1] === UNITS[lead].elixirCost;
+    if (!partner && this.spent[1] !== 0) return false;
+    const id = partner ? lead + 2 : lead;
+    const slot = this.queues[1].indexOf(id);
+    if (slot < 0 || slot > 3) return false;
+    if (this.elixir[1] < UNITS[id].elixirCost) return true;
+    if (!partner) this.trialLane = threats.length ? laneAt(threats[0].x) : this.pushLane;
+    const lane = this.trialLane || this.pushLane;
+    if (!this.play(slot, lane, partner ? -3.3 : -11.4, 'escort')) return false;
+    this.pushLane = -lane;
+    return true;
+  }
   private respond(threats: Actor[]) {
+    if (this.trialOpening(threats)) return;
     if (
       this.boss &&
       // A pending paid boss must not miss the 18 s reserve window because
@@ -1215,7 +1268,7 @@ export class CombatSim {
         DOCTRINES[this.enemy.rival!.id].interval : this.follow ? 1.1 : 2.1);
     }
   }
-  private eligible(src: Actor, dst: Actor) {
+  eligible(src: Actor, dst: Actor) {
     return (
       dst.hp > 0 &&
       dst.stealth <= 0 &&
@@ -1228,12 +1281,16 @@ export class CombatSim {
   private refreshBond(event: Actor) {
     const bond = event.bond!;
     let first: Actor | undefined, active = false, hadActive = false;
+    let pair = 0;
     for (const a of this.units) {
       if (a.side !== event.side || a.bond !== bond || a.hp <= 0) continue;
       first ??= a;
       if (a.unit !== first.unit) active = true;
+      if (a.unit!.id === bond.ids[0]) pair |= 1;
+      if (a.unit!.id === bond.ids[1]) pair |= 2;
       if (a.bondActive) hadActive = true;
     }
+    if (bond === BONDS[8] || bond === BONDS[9]) active = pair === 3;
     const newlyActive = active && !hadActive;
     for (const a of this.units) {
       if (a.side !== event.side || a.bond !== bond || a.hp <= 0) continue;
@@ -1281,9 +1338,10 @@ export class CombatSim {
     a.slow = Math.max(a.slow, by);
     a.slowTime = Math.max(a.slowTime, time * (a.bonded(4) ? .75 : 1));
   }
-  private heal(a: Actor, b: Actor, amount: number) {
-    if (b.hp <= 0 || a.side !== b.side || b.maxHp <= b.hp) return;
+  heal(a: Actor, b: Actor, amount: number) {
+    if (b.hp <= 0 || a.side !== b.side || b.maxHp <= b.hp || b.fixed) return;
     if (a.bonded(0)) amount *= 1.15;
+    if (a.bonded(9)) amount *= 1.16;
     const restored = Math.min(b.maxHp - b.hp, amount * (this.bounty?.rule.id==='spring'?1.35:1));
     b.hp += restored;
     if (a.ledger) a.ledger.healingDone += restored;
@@ -1306,14 +1364,36 @@ export class CombatSim {
     if (a.bonded(6) && (b.isFlying || a.unit!.attackRange >= 3)) raw *= 1.16;
     if (a.bonded(7) && (b.isFlying || strike === 'skill' ||
         (a.unit!.attackType === 'magic' && a.unit!.attackRange >= 3))) raw *= 1.16;
-    if (b.bonded(2) && b.bondFull) raw *= .9;
+    if ((a.bonded(8) && (a.unit!.attackType === 'magic' || a.unit!.attackType === 'pierce')) ||
+        (a.bonded(9) && a.unit!.attackType === 'magic')) raw *= 1.16;
     if (a.weaken > 0) raw *= 0.64;
+    const peer = b.linked;
+    // Split once, before target armor. receive() cannot relay this hit back through the mirror.
+    if (peer && peer.linked === b && peer.hp > 0 && b.linkUntil > this.elapsed + 1e-8) {
+      this.receive(a, b, raw * .7, label, strike);
+      if (!this.result && peer.hp > 0 && peer.invulnerable <= 0) this.receive(a, peer, raw * .3, '镜', strike);
+    } else this.receive(a, b, raw, label, strike);
+  }
+  private receive(a: Actor, b: Actor, raw: number, label: string, strike?: 'basic' | 'skill' | 'crit') {
+    if (b.bonded(2) && b.bondFull) raw *= .9;
+    if (b.morph > 0) raw *= 1.25;
+    if (this.magic.aura(b, 254)) raw *= .84;
     if (b.armorTime > 0) raw *= 0.65;
     const counter = a.unit ? getCounterMultiplier(a.unit.attackType, b.armor) : 1;
-    const amount = Math.min(b.hp + b.shield, raw * counter);
+    const pool = b.hp + b.shield;
+    if (b.unit?.id === 152 && !b.guardUntil && raw * counter >= pool) {
+      b.guardUntil = this.elapsed + 2.5;
+      this.onFx?.({ kind: 'hit', from: b, color: '#ff6241', text: '不屈狂暴' });
+      this.ring(b, '#ff633d', 1.5);
+    }
+    const guarded = b.guardUntil > this.elapsed + 1e-8;
+    const amount = Math.min(Math.max(0, pool - (guarded ? 1 : 0)), raw * counter);
+    if (amount <= 0) return;
     const blocked = Math.min(b.shield, amount);
     b.shield -= blocked;
-    b.hp = Math.max(0, b.hp - (amount - blocked));
+    b.hp = Math.max(guarded ? 1 : 0, b.hp - (amount - blocked));
+    if (a.drainUntil > this.elapsed + 1e-8 && b.unit && amount > blocked)
+      this.heal(a, a, (amount - blocked) * a.drainRate);
     if (a.demonTime > 0 && b.unit && amount > blocked) this.heal(a, a, (amount - blocked) * leech);
     if (a.bonded(3) && strike === 'basic' && amount > blocked) this.heal(a, a, (amount - blocked) * .1);
     if (b.type === 'king') b.active = true;
@@ -1335,6 +1415,10 @@ export class CombatSim {
       color: label || counter > 1 ? '#ffda65' : '#fff6e4',
     });
     if (b.hp > 0) return;
+    if (b.summonName === '烈焰凤凰' && !b.hatchAt) {
+      this.magic.incubate(b);
+      return;
+    }
     if (!b.revived && !b.summonName && (b.unit?.id === 127 || b.unit?.id === 135)) {
       b.revived = true;
       this.onMetric?.('revive', b.unit.id, b.side);
@@ -1378,7 +1462,10 @@ export class CombatSim {
       this.banner((a.side ? '敌军' : '我方') + '攻破' + (b.x < 0 ? '左' : '右') + '塔 · 跨河部署解锁');
       return;
     }
-    if (b.has(11)) this.elixir[b.side] = Math.min(10, this.elixir[b.side] + 1);
+    if (!b.summonName && !b.post && !b.recalled) {
+      if (b.has(11)) this.elixir[b.side] = Math.min(10, this.elixir[b.side] + 1);
+      if (!b.revived && !b.reinforcement) this.magic.remember(b);
+    }
     if (b.unit.deathBomb) {
       this.onMetric?.('detonate', b.unit.id, b.side);
       const radius = 2.15 + (b.has(9) ? 0.8 : 0) + (b.cmd(15) ? 0.3 : 0);
@@ -1441,10 +1528,11 @@ export class CombatSim {
     const probes = this.landingFiles(u.id, p.x, p.z, 0).map((x) => {
       const probe = new Actor(0, x, p.z, 'unit');
       probe.unit = u;
+      probe.post = isPost(u.id);
       probe.hp = probe.maxHp = hp;
       probe.mask = this.store.data[u.faction].cards[u.id].mask;
       probe.command = this.command;
-      probe.range =
+      probe.range = probe.post ? postRadius(probe.mask) :
         u.attackRange + (u.archetype === 'ranged' ? (probe.has(1) ? 0.45 : 0) + (probe.cmd(13) ? 0.25 : 0) : 0);
       if (u.id === 133) probe.stealth = 5;
       return probe;
@@ -1454,7 +1542,7 @@ export class CombatSim {
     if (valid) {
       const candidates = [...this.units, ...probes];
       for (const a of this.units) {
-        if (a.side !== 1 || a.hp <= 0 || a.stealth > 0) continue;
+        if (a.side !== 1 || a.fixed || a.hp <= 0 || a.stealth > 0) continue;
         if (probes.includes(this.target(a, candidates))) pulled.push(a);
         else if (probes.some((b) => distance(a, b) <= 4.2)) {
           const reason = this.towerOrder(a);
@@ -1480,8 +1568,18 @@ export class CombatSim {
         if (t.hp > 0 && distance(a, t) < distance(a, target)) target = t;
       }
     }
-    if (this.towerOrder(a)) return target;
     let best = Math.min(distance(a, target), Math.max(5.6, a.range + 0.45));
+    if (u.buildingOnly) {
+      if (this.magic.posts.length || candidates !== this.units) {
+        for (const b of candidates) {
+          if (!b.post || !this.eligible(a, b)) continue;
+          const d = distance(a, b);
+          if (d <= best) { best = d; target = b; }
+        }
+      }
+      return target;
+    }
+    if (this.towerOrder(a)) return target;
     for (const b of candidates) {
       if (!this.eligible(a, b)) continue;
       const d = distance(a, b);
@@ -1506,7 +1604,7 @@ export class CombatSim {
     return target;
   }
   private push(a: Actor, b: Actor, length: number) {
-    if (!b.unit || b.hp <= 0 || (b.reinforcement && b.haste > 0 && lit(b.side ? this.enemy.command : this.command, 11))) return;
+    if (!b.unit || b.fixed || b.hp <= 0 || (b.reinforcement && b.haste > 0 && lit(b.side ? this.enemy.command : this.command, 11))) return;
     const scale = (length / Math.max(0.1, distance(a, b))) * (b.unit.archetype === 'siege' && b.has(5) ? 0.5 : 1);
     displace(b, (b.x - a.x) * scale, (b.z - a.z) * scale);
   }
@@ -1551,6 +1649,7 @@ export class CombatSim {
       charge = a.charged;
     const awake = a.canCast();
     const id = u.id;
+    if (awake && id === 151) b = this.magic.cluster(a, b);
     const { interval, finalAtk } = combatStats(u, a.level, a.mask, a.command, a.buff, b.shred > 0,
       a.shield / a.maxHp, this.computedStats);
     a.stealth = 0;
@@ -1569,7 +1668,7 @@ export class CombatSim {
     a.run = 0;
     this.onWeapon?.(u, a.x, awake);
     const color = id === 240 ? '#ffda77' : (awake && spec.color) || tint(u.faction);
-    if (u.projectileKind || id === 147)
+    if ((u.projectileKind || id === 147) && !(awake && id === 152))
       this.onFx?.({ kind: 'shot', from: a, to: b, color, size: u.artillery ? 10 : u.attackType === 'pierce' ? 4 : 7 });
     const cleave =
       u.archetype === 'melee' &&
@@ -1610,12 +1709,14 @@ export class CombatSim {
           }
       }
       this.onFx?.({ kind: 'hit', from: a, to: b, color: '#ffdf78', text: spec.name, signature: id });
+      if (a.bondFull && a.bonded(9)) a.skillCD *= .9;
+      if (this.magic.cast(a, b, finalAtk)) return;
       if (spec.action === 'heal_wave') {
         let count = spec.count ?? 3;
         for (const v of this.units)
           if (v.side === a.side && v.hp > 0 && distance(v, a) < (spec.radius ?? 4)) {
             this.heal(a, v, (v.maxHp * (spec.healPct ?? 10)) / 100);
-            if (id === 142 || id === 240) {
+            if ((id === 142 || id === 240) && !v.fixed) {
               // Same small shield budget as the entry ward. Refresh, never stack.
               v.shield = Math.max(v.shield, Math.min(0.03 * v.maxHp * (a.bonded(0) ? 1.15 : 1), Math.max(0, 1.68 * v.unit!.baseHp - v.maxHp)));
             }
@@ -1695,7 +1796,7 @@ export class CombatSim {
       const radius = a.has(5) ? 5 : 4;
       let count = 0;
       for (const v of this.units) {
-        if (v === a || v.side !== a.side || v.hp <= 0 || v.hp >= v.maxHp || v.unit!.healerFollow) continue;
+        if (v === a || v.side !== a.side || v.hp <= 0 || v.fixed || v.hp >= v.maxHp || v.unit!.healerFollow) continue;
         const gap = distance(a, v);
         if (gap >= radius) continue;
         const ratio = v.hp / v.maxHp;
@@ -1724,7 +1825,7 @@ export class CombatSim {
     if (a.crossing || d <= range + 1 || a.z * target.z <= 0 || Math.abs(a.z) <= BANK) return;
     let lead: Actor | undefined, nearest = 8;
     for (const v of this.units) {
-      if (v === a || v.side !== a.side || v.hp <= 0 || v.unit!.healerFollow || v.isFlying ||
+      if (v === a || v.side !== a.side || v.hp <= 0 || v.fixed || v.unit!.healerFollow || v.isFlying ||
           v.z * a.z <= 0 || Math.abs(v.z) <= BANK || Math.abs(v.x - a.x) >= 3.5) continue;
       const gap = distance(a, v);
       if (gap > 2.25 && gap < nearest && distance(v, target) < d - 1) {
@@ -1782,7 +1883,10 @@ export class CombatSim {
       }
     }
     const u = a.unit!;
-    if (a.age < 0.14 && a.age + dt >= 0.14) this.onSound?.('land', a.x);
+    if (a.age < 0.14 && a.age + dt >= 0.14) {
+      this.onSound?.('land', a.x);
+      if (a.arrowGuard && !a.summonName) this.onRiverImpact?.('arrow', a);
+    }
     const wing = this.onSound && hasWingBeat(u.id);
     const beat = wing ? Math.floor(wingPhase(a) / (Math.PI * 2)) : 0;
     a.age += dt;
@@ -1799,9 +1903,15 @@ export class CombatSim {
     }
     a.weaken -= dt;
     a.armorTime -= dt;
+    if (a.linked && (!a.linked.hp || a.linkUntil <= this.elapsed + 1e-8)) {
+      a.linked = undefined;
+      a.linkUntil = 0;
+    }
     this.tickBurn(a, dt);
     if (a.hp <= 0 || this.result) return;
-    a.cd -= dt;
+    const pace = this.magic.aura(a, 154) ? 1.22 : 1;
+    const fury = u.id === 152 ? 1 + .6 * (1 - a.hp / a.maxHp) : 1;
+    a.cd -= dt * pace * fury;
     a.skillCD -= dt;
     a.dashCD -= dt;
     a.stepCD -= dt;
@@ -1820,13 +1930,26 @@ export class CombatSim {
     a.charging = false;
     a.facingHold = Math.max(0, a.facingHold - dt);
     const previousFacing = a.right;
-    if ((a.stun -= dt) > 0) {
+    if ((a.stun -= dt) > 0 || a.fixed) {
       a.run = 0;
       this.syncKinematics(a, dt, prevX, prevZ, previousFacing);
       return;
     }
     const b = this.target(a),
       d = distance(a, b);
+    if (a.morph > 0) {
+      // Stay on the original navigation layer. A transformed flier can be over open water.
+      if (a.root <= 0 && d > .75) {
+        const next = waypoint(a, b, 0, this.bridgeGoal), gap = distance(a, next);
+        if (gap > .001) {
+          const scale = Math.min(1, a.speed * (1 - a.slow) * pace * .5 * dt / gap);
+          displace(a, (next.x - a.x) * scale, (next.z - a.z) * scale);
+          a.moving = true;
+        }
+      }
+      this.syncKinematics(a, dt, prevX, prevZ, previousFacing);
+      return;
+    }
     const rushing = a.rushUntil > this.elapsed;
     const companion = !rushing && u.healerFollow && !a.summonName ? this.companion(a, b, a.range) : undefined;
     if (!rushing && a.root <= 0 && u.archetype === 'ranged' && a.stepCD <= 0) {
@@ -1868,8 +1991,8 @@ export class CombatSim {
     // Start the pose before the existing hit tick, including the first hit on approach.
     // A target closing on us shortens the expected time until contact.
     const approach = Math.max(0, ((a.x - b.x) * b.vx + (a.z - b.z) * b.vz) / Math.max(0.01, d));
-    const speed = a.speed * (1 - a.slow) * (a.charged ? 1.55 : 1) * (rushing ? 1.48 : a.haste > 0 ? 1.2 : 1);
-    const eta = Math.max(0, a.cd, (d - range) / Math.max(0.1, speed + approach));
+    const speed = a.speed * (1 - a.slow) * (a.charged ? 1.55 : 1) * (rushing ? 1.48 : a.haste > 0 ? 1.2 : 1) * pace;
+    const eta = Math.max(0, a.cd / (pace * fury), (d - range) / Math.max(0.1, speed + approach));
     const primed = a.canCast(eta);
     const lead = primed ? (u.rarity === 5 ? .30 : .24) : u.artillery
       ? 0.245
@@ -1941,11 +2064,20 @@ export class CombatSim {
     a.run += dt;
     const step = Math.min(
       length,
-      a.speed * (a.charged ? 1.55 : 1) * (1 - a.slow) * (rushing ? 1.48 : a.haste > 0 ? 1.2 : 1) * dt,
+      a.speed * (a.charged ? 1.55 : 1) * (1 - a.slow) * (rushing ? 1.48 : a.haste > 0 ? 1.2 : 1) * pace * dt,
     );
     a.moving = true;
     displace(a, dx * step, dz * step);
     const moved = Math.hypot(a.x - prevX, a.z - prevZ);
+    // Separation can move a soldier across the threshold between ticks.
+    // Latch until the soldier clears the bridge lip to avoid chattering.
+    if (this.onRiverImpact && !airbornePose(a) && (u.armorType === 'heavy' || u.elixirCost >= 5 || u.rarity >= 4)) {
+      if (Math.abs(a.z) > BANK+.12) a.onBridge=false;
+      else if (!a.onBridge && Math.abs(a.z)<=BANK && Math.abs(Math.abs(a.x)-BRIDGE_X)<=1.21) {
+        a.onBridge=true;
+        this.onRiverImpact('heavy',a);
+      }
+    }
     const lastFoot = Math.floor(a.stride / 2);
     a.stride += moved * a.footRate;
     if (!airbornePose(a) && Math.floor(a.stride / 2) !== lastFoot) {
@@ -1969,8 +2101,8 @@ export class CombatSim {
           dz += (i % 2 ? 1 : -1) * n * 0.35;
           dx *= 0.82;
         }
-        displace(a, dx, dz);
-        displace(b, -dx, -dz);
+        if (!a.fixed) displace(a, dx, dz);
+        if (!b.fixed) displace(b, -dx, -dz);
       }
     }
   }
@@ -1988,6 +2120,8 @@ export class CombatSim {
       this.elixir[side] = Math.min(10, this.elixir[side] + dt * this.incomeRate(side, double));
     }
     this.elapsed += dt;
+    this.magic.tick(dt);
+    if (this.result) return;
     if (!double && this.elapsed >= this.doubleAt) this.banner('⚡ 双倍圣水 2×', '#f69bff');
     // Blizzards persist at the original impact position, including after a kill.
     for (let i = this.storms.length - 1; i >= 0; i--) {

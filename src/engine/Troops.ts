@@ -1,4 +1,4 @@
-import { loaded, spriteFor } from '../data/sprites';
+import { loaded, observeArt, spriteFor } from '../data/sprites';
 import { address, layoutFor } from '../data/motionLayout';
 import * as T from 'three';
 import {
@@ -16,6 +16,7 @@ import {
   FLOW_SIDE,
 } from './motion';
 import type { Actor } from './CombatSim';
+import { UNITS } from '../data/units';
 
 export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTexture) {
   return new T.ShaderMaterial({
@@ -116,6 +117,9 @@ export class Troops {
   private readonly reserves = new Map<number, number>();
   private readonly reserveRow: number;
   private transient = 0;
+  private offReserve?: () => void;
+  private uploaded = 0;
+  private vectorVersion = 0;
   constructor(
     scene: T.Scene,
     ids: number[],
@@ -124,6 +128,7 @@ export class Troops {
   ) {
     // Reserve all plausible actors, but stream only the current decks and their companions.
     const ordered = new Set(ids);
+    if (ordered.has(151)) ordered.add(904);
     for (const id of ordered) if (spiritId(id)) ordered.add(spiritId(id));
     const possible = new Set([...roster, ...ordered]);
     this.capacity = possible.size;
@@ -152,6 +157,31 @@ export class Troops {
     this.state.setUsage(T.DynamicDrawUsage);
     scene.add(this.mesh);
     for (const id of ordered) this.ensure(id);
+    // Reuse only small crops of UI sheets that the game already requested.
+    // Decoding a full sheet on first contact can stall the first four reinforcements.
+    if (reserves && typeof createImageBitmap === 'function') {
+      const waiting = new Set<number>();
+      for (const id of possible) if (!ordered.has(id) && UNITS[id]?.rarity === 4) waiting.add(id);
+      const prime = (key?: string) => {
+        for (const id of waiting) {
+          const {sheet, row}=spriteFor(UNITS[id].kit, true);
+          if(key && key!==sheet.name) continue;
+          const image=loaded.get(sheet.name);
+          if(!image) continue;
+          waiting.delete(id);
+          const side = image.naturalWidth / sheet.cols;
+          void createImageBitmap(image,0,row*side,side,side,{resizeWidth:TILE,resizeHeight:TILE})
+            .then(tile => {
+              try {
+                if(this.alive && (this.layers.get(id) ?? -1)<0) this.stageGuard(id,tile,sheet.facesRight);
+              } finally { tile.close(); }
+            }).catch(()=>{ /* Atlas.cell remains the fallback on older WebViews. */ });
+        }
+        if(!waiting.size)this.offReserve?.();
+      };
+      prime();
+      if(waiting.size)this.offReserve=observeArt(prime);
+    }
   }
   private ensure(id: number) {
     if (this.layers.has(id) || this.layers.size >= this.capacity) return;
@@ -179,22 +209,20 @@ export class Troops {
   private dirty(texture: T.DataArrayTexture, row: number, id: number) {
     for (let j = Math.floor(row / ROWS); j < Math.ceil((row + sheetRows(id)) / ROWS); j++) texture.addLayerUpdate(j);
   }
-  has(id: number, actor: Actor) {
+  has(id: number) {
     if (this.mesh.count >= CAPACITY) return false;
-    if ((this.layers.get(id) ?? -1) >= 0 || this.reserves.has(id)) return true;
-    if (this.reserveRow < 0 || !actor.arrowGuard || !actor.unit || this.reserves.size >= 8 * ROWS) return false;
-    const { sheet, row } = spriteFor(actor.unit.kit, true);
-    const image = loaded.get(sheet.name);
-    if (!image) return false;
+    return (this.layers.get(id) ?? -1) >= 0 || this.reserves.has(id);
+  }
+  private stageGuard(id: number, image: ImageBitmap, facesRight: boolean) {
+    if(this.reserves.size>=8*ROWS || this.reserves.has(id))return;
     const c = this.scratch.getContext('2d', { willReadFrequently: true })!;
-    const side = image.naturalWidth / sheet.cols;
     c.clearRect(0, 0, TILE, TILE);
     c.save();
-    if (!sheet.facesRight) {
+    if (!facesRight) {
       c.translate(TILE, 0);
       c.scale(-1, 1);
     }
-    c.drawImage(image, 0, row * side, side, side, 0, 0, TILE, TILE);
+    c.drawImage(image, 0, 0, TILE, TILE);
     c.restore();
     const tile = this.reserves.size,
       src = c.getImageData(0, 0, TILE, TILE).data;
@@ -204,7 +232,6 @@ export class Troops {
     this.atlas.addLayerUpdate(this.reserveRow / ROWS);
     this.atlas.needsUpdate = true;
     this.reserves.set(id, tile);
-    return true;
   }
   begin() {
     this.transient = 0;
@@ -227,6 +254,7 @@ export class Troops {
     }
   }
   append(a: Actor, pose: T.Object3D, opacity: number) {
+    if (a.morph > 0) return true;
     const id = artId(a);
     const layer = this.layers.get(id);
     if (layer === undefined) this.ensure(id);
@@ -265,12 +293,25 @@ export class Troops {
       1 - progress * progress,
     );
   }
-  flush() {
+  // A count-zero mesh is culled. Flush its dirty layers as they become
+  // available, instead of uploading every deck on the first deployment.
+  flush(renderer?: T.WebGLRenderer) {
+    if (renderer && this.atlas.version !== this.uploaded) {
+      renderer.initTexture(this.atlas);
+      this.uploaded = this.atlas.version;
+    }
+    if (renderer && this.vectors.version !== this.vectorVersion && this.vectors.layerUpdates.size) {
+      renderer.initTexture(this.vectors);
+      this.vectorVersion = this.vectors.version;
+    }
     this.mesh.visible = this.mesh.count > 0;
     if (this.mesh.visible) {
       this.mesh.instanceMatrix.needsUpdate = true;
       this.state.needsUpdate = true;
     }
+  }
+  get stageReady() {
+    return this.layers.size > 0 && this.ready === this.layers.size;
   }
   get info() {
     return {
@@ -291,6 +332,7 @@ export class Troops {
   dispose() {
     if (!this.alive) return;
     this.alive = false;
+    this.offReserve?.();
     this.pending.length = 0;
     this.scratch.width = this.scratch.height = 1;
     this.mesh.geometry.dispose();

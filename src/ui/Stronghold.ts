@@ -1,5 +1,5 @@
 import { firstNode } from './FirstBattle';
-import { UNITS } from '../data/units';
+import { UNITS, isPost } from '../data/units';
 import { cardWings, commandWings, countLit, lit, tree } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import { bar, button, disabled, galleryLink, heading, portrait } from './common';
@@ -41,7 +41,7 @@ export function talents(s: PlayerStore, id: number) {
       <div>${heading(id ? UNITS[id].name + ' · Lv.' + s.level(id) : s.theme.name + '统帅 · 战争星图')}
       ${id ? `<label>切换英雄　<select id="hero">${s.owned.map((u) => `<option value="${u.id}" ${id === u.id ? 'selected' : ''}>${u.name}</option>`).join('')}</select></label>` : '<p>本阵营全军与防御塔共享加成</p>'}</div>
       <div class="meter"><b>${id ? power.toFixed(2) + '×　' : ''}战力上限 &lt; 3.0×</b>
-        ${bar((power || 2.55) / 3)}<small>有效生命 × 每秒伤害 · 封顶 2.55×</small></div>
+        ${bar((power || 2.55) / 3)}<small>${isPost(id) ? '耐久 × 光环覆盖面积' : '有效生命 × 每秒伤害 · 封顶 2.55×'}</small></div>
     </div>
     <div class="branches">${wings
       .map(

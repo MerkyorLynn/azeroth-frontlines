@@ -181,7 +181,7 @@ function budget(metrics) {
   if (metrics.hero) assert.equal(metrics.violations, 0, 'Invalid WebGPU frame ' + JSON.stringify(metrics));
 }
 
-async function campaign(p) {
+async function campaign(p,arenaId) {
   await p.goto(fixtureURL + '?hall=1');
   await p.locator('[data-action="choose-faction"][data-value="alliance"]').first().click();
   await p.locator('[data-action="guide-sortie"]').first().click();
@@ -190,7 +190,7 @@ async function campaign(p) {
   await p.waitForSelector('.outcome');
   await p.locator('[data-action="home"]').first().click();
   await p.waitForSelector('.hub');
-  await p.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'practice', ai: false, banners: false }));
+  await p.evaluate(arenaId => window.__AZEROTH_DEBUG__.startBattle({ mode: 'practice', ai: false, banners: false, arenaId }),arenaId);
   await p.waitForFunction(() => window.__AZEROTH_DEBUG__.inspect(c => {
     const m = c.field.snapshot().motion;
     return m.loaded === m.requested && m.loaded > 0;
@@ -248,6 +248,11 @@ async function crowdScript() {
     'const paint = sim.onFx;',
     'sim.onFx = e => { if (!e.signature || e.signature === focus) paint(e); };',
     'window.crowd = { field, sim, burst(id) {',
+    '  if(id<3){',
+    '    focus=id;',
+    '    sim.onRiverImpact(id===1?"heavy":"arrow",{x:-4.2,z:1.56});',
+    '    return;',
+    '  }',
     '  const from = sim.units.find(a => a.unit?.id === id && !a.summonName && a.hp > 0);',
     '  const to = sim.units.filter(a => a.side !== from.side && a.hp > 0)',
     '    .sort((a,b) => Math.hypot(a.x-from.x,a.z-from.z)-Math.hypot(b.x-from.x,b.z-from.z))[0];',
@@ -297,7 +302,7 @@ async function loadCrowd(p, src) {
       '<div id="field"></div></main></body></html>' }));
   await p.goto(fixtureURL);
   await p.addStyleTag({ path: path.resolve('dist/assets', style) });
-  await p.evaluate(() => { window.redCrowd = true; });
+  await p.evaluate(() => { window.redCrowd = true; window.sixCrowd = true; });
   await p.addScriptTag({ type: 'module', content: src });
   await p.waitForFunction(() => window.ready?.());
   await p.waitForSelector('.storm-toggle[aria-pressed=false]');
@@ -311,9 +316,14 @@ async function extreme(browser) {
   const src = await crowdScript();
   await isolated(browser, 'crowd', {}, async (p, requests) => {
     await loadCrowd(p, src);
-    for (const id of heroes) {
+    const liveHeroes=await p.evaluate(()=>window.crowd.sim.units.filter(a=>!a.summonName).map(a=>a.unit.id));
+    for(const id of [...heroes,151,251])assert(liveHeroes.includes(id),'Missing real actor '+id);
+    for (const id of [...heroes,151,251,1,2]) {
+      await p.waitForSelector('.webgpu-storm[data-active="1"]', { state:'detached' });
       await burst(p, id);
+      if (id>2) await p.evaluate(() => window.crowd.sim.onRiverImpact('heavy',{x:4.2,z:1.5}));
       await p.waitForTimeout(390);
+      assert.equal(await p.locator('.webgpu-storm').getAttribute('data-hero'), String(id));
       const gap = await p.evaluate(() => {
         const cue = document.querySelector('.myth-cue.enemy');
         const badge = document.querySelector('.battle-hud .storm-tools output');
@@ -361,7 +371,7 @@ async function extreme(browser) {
     const fallback = await p.evaluate(() => window.measure(60));
     report.fallback = fallback;
     assert.equal(await p.evaluate(() => window.gpuQA.draws), before);
-    assert.ok(fallback.minBatched === 30 && fallback.maxCalls > 0 && fallback.maxCalls <= 10);
+    assert.ok(fallback.minBatched >= 30 && fallback.maxCalls > 0 && fallback.maxCalls <= 10);
   });
 }
 
@@ -423,6 +433,187 @@ async function controls(browser) {
   }
 }
 
+async function tides(browser) {
+  report.tides=[];
+  for (const [arenaId,mode,desktopGpu] of [
+    ['durotar_elwynn',0,true],['blackrock',1,true],['icecrown',2,true],['durotar_elwynn',0,false]
+  ]) {
+    const tag='river-'+arenaId+(desktopGpu?'-gpu':'-touch');
+    const options = {inspectBattle:true,deviceScaleFactor:2,viewport:desktopGpu?{width:1360,height:920}:{width:390,height:844},
+      isMobile:!desktopGpu, hasTouch:!desktopGpu};
+    await isolated(browser,tag,options,async(p,requests)=>{
+      await campaign(p,arenaId);
+      if(desktopGpu)await toggle(p,true);
+      const state=()=>p.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(({sim,field})=>{
+        const {id,webgl2,uBiomeMode,pierWaves,crossings,volleys,drawCalls,texture,pressure}=field.snapshot();
+        return {id,webgl2,uBiomeMode,pierWaves,crossings,volleys,drawCalls,texture,pressure,time:sim.elapsed,
+          guards:sim.units.filter(u=>u.arrowGuard&&!u.summonName).length, events:window.waterLog};
+      }));
+      await p.waitForFunction(()=>window.__AZEROTH_DEBUG__.inspect(({field})=>field.snapshot().texture));
+      const before=await state();
+      assert(before.webgl2 && before.id===arenaId && before.uBiomeMode===mode,JSON.stringify(before));
+      await shot(p,tag+'-baseline');
+      await p.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(({sim})=>{
+        const receive=sim.onRiverImpact;
+        window.waterLog=[];
+        sim.onRiverImpact=(kind,a)=>{
+          window.waterLog.push({kind,t:sim.elapsed,id:a.unit.id,x:a.x,z:a.z,age:a.age});
+          receive(kind,a);
+        };
+        if(!sim.spawn(0,204,-4.2,2.55))throw Error('heavy spawn failed');
+      }));
+      await p.waitForFunction(()=>window.__AZEROTH_DEBUG__.inspect(({field})=>field.snapshot().crossings>0));
+      if(desktopGpu)await p.waitForSelector(heroActive(1));
+      await p.waitForTimeout(230);
+      await shot(p,tag+'-heavy');
+      if(desktopGpu) await p.waitForTimeout(530); // allow the screenshot's compositor work to finish
+      const heavy=await state();
+      assert.equal(heavy.crossings,1);
+      assert.deepEqual(heavy.pierWaves,[2,2,0,0]);
+      const fired=await p.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(({sim})=>{
+        const t=sim.elapsed;
+        if(!sim.fireSkyArrow())throw Error('volley rejected');
+        return t;
+      }));
+      await p.waitForFunction(()=>window.__AZEROTH_DEBUG__.inspect(({field})=>field.snapshot().volleys===1));
+      if(desktopGpu)await p.waitForSelector(heroActive(2));
+      await p.waitForTimeout(197);
+      await shot(p,tag+'-volley');
+      const volley=await state();
+      assert.equal(volley.volleys,1);
+      assert.equal(volley.guards,4);
+      assert.deepEqual(volley.pierWaves,[3,3,3,3]);
+      const hits=volley.events.filter(a=>a.kind==='arrow');
+      assert.equal(hits.length,4);
+      assert(hits.every(a=>a.t-fired>=.135 && a.t-fired<=.18),JSON.stringify({fired,hits}));
+      for(const r of [before,heavy,volley])assert(r.drawCalls>0 && r.drawCalls<=10);
+      await p.waitForTimeout(395);
+      await shot(p,tag+'-trail');
+      await p.waitForFunction(()=>window.__AZEROTH_DEBUG__.inspect(({field})=>field.snapshot().pierWaves.every(w=>w===0)));
+      const clean=await state();
+      assert.equal(clean.volleys,1);
+      const guard=desktopGpu?(await settings(p)).metrics:await noStorm(p,requests);
+      report.tides.push({tag,before,heavy,fired,volley,clean,guard});
+      console.log(tag,'landing',hits[0].t-fired,'s',volley.drawCalls,'calls');
+    });
+  }
+  report.passed=true;
+  console.log('PASS live river crossings and simultaneous four-guard landings');
+}
+
+async function live(browser) {
+  report.live=[];
+  for (const warm of [false,true]) await isolated(browser,'timed-'+warm,
+    {inspectBattle:true,deviceScaleFactor:2,viewport:{width:1360,height:920}},async(p)=>{
+    await campaign(p);
+    await toggle(p,true);
+    if(warm){
+      await p.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(({sim})=>!!sim.spawn(0,204,-4.2,2.55)));
+      await p.waitForSelector(heroActive(1));
+    }
+    const result=await p.evaluate(warm=>new Promise(resolve=>{
+      const stamps=[],fps=[],frames=[],schedule=[],g=window.gpuQA;
+      const c=window.__AZEROTH_DEBUG__.inspect(b=>b);
+      let fired=false,ok=false,last,first=-1,peak=0,seenHeavy=false;
+      const ui=document.querySelector('.storm-tools output');
+      const surface=document.querySelector('.webgpu-storm');
+      function frame(t){
+        if(last!==undefined)stamps.push(+(t-last).toFixed(2));
+        last=t;
+        const i=stamps.length;
+        if(i===14){fired=true;ok=c.sim.fireSkyArrow()}
+        if(surface.dataset.hero==='1')seenHeavy=true;
+        if(surface.dataset.hero==='2' && first===-1) first=i;
+        if(fired && ui.textContent && fps.at(-1)!==ui.textContent) fps.push(ui.textContent);
+        peak=Math.max(peak,c.field.snapshot().drawCalls);
+        schedule.push([g.draws,g.dispatch,surface.dataset.hero||'',c.field.snapshot().motion.loaded]);
+        if(i<127)return requestAnimationFrame(frame);
+        const sorted=[...stamps].sort((a,b)=>a-b);
+        const long=stamps.map((ms,j)=>ms>25?[j,ms,schedule[j],schedule[j+1]]:null).filter(Boolean);
+        const missed=schedule.slice(first+1).filter(([n,d,h],j)=>n-schedule[first+j][0]!==1 || n!==d || h!=='2').length;
+        resolve({warm,ok,seenHeavy,first,peak,ms:t,rate:+(1000*i/stamps.reduce((a,b)=>a+b,0)).toFixed(3),
+          p99:sorted[Math.ceil(.99*i)-1],max:sorted.at(-1),frames:i,missed,long,fps});
+      }
+      requestAnimationFrame(frame);
+    }),warm);
+    report.live.push(result);
+    console.log(JSON.stringify(result));
+    await settings(p);
+  });
+  for(const r of report.live){
+    assert(r.ok && r.seenHeavy===r.warm && r.first>=20 && r.first<=26 && r.peak<=10 && !r.missed);
+    assert(r.rate>=59.95 && !r.long.length);
+  }
+  report.passed=true;
+}
+
+async function studies(browser) {
+  report.previews=[];
+  for(const id of [151,251]) await isolated(browser,'preview-'+id,{},async(p,requests)=>{
+    await p.goto(fixtureURL+'?showcase='+id);
+    await p.waitForSelector('.showcase-body[data-hero="'+id+'"] .storm-toggle[aria-pressed=false]');
+    assert.equal(requests.filter(r=>chunkRE.test(r)).length,0);
+    await p.locator('.storm-test').click();
+    await p.waitForSelector(heroActive(id));
+    const metrics=await p.evaluate(()=>new Promise(resolve=>{
+      const g=window.gpuQA;
+      let prev=0,draws=0,dispatch=0,invalid=0;
+      const times=[];
+      function step(now){
+        if(prev){
+          times.push(now-prev);
+          if(g.draws!==draws+1 || g.dispatch!==dispatch+1)invalid++;
+        }
+        prev=now;draws=g.draws;dispatch=g.dispatch;
+        if(times.length<100)return requestAnimationFrame(step);
+        resolve({rate:+(100000/times.reduce((a,b)=>a+b)).toFixed(3),max:Math.max(...times),invalid,frames:times.length,spikes:times.flatMap((ms,i)=>ms>19?[[i,ms]]:[])});
+      }
+      requestAnimationFrame(step);
+    }));
+    console.log('preview',id,metrics);
+    const hw=await settings(p);
+    report.previews.push({id,metrics,hw});
+    await p.locator('.storm-test').click();
+    await p.waitForTimeout(id===151?1010:485);
+    await shot(p,'study-'+id);
+    const bounds=await p.evaluate(async()=>{
+      const root=document.querySelector('.showcase-body'), crop=root.querySelector('.show-crop');
+      const img=root.querySelector('.show-plate img');
+      await img.decode();
+      const rect=s=>root.querySelector(s).getBoundingClientRect();
+      const clip=rect('.show-crop'),gl=rect('.show-field canvas:not(.webgpu-storm)'), gpu=rect('.webgpu-storm');
+      const controls=['.storm-toggle','.storm-test'].map(rect);
+      return {drift:gpu.x+.5*gpu.width-clip.x-.5*clip.width, y:gpu.y+.578*gpu.height-clip.y-.5*clip.height,
+        stack:Math.max(...['x','y','width','height'].map(k=>Math.abs(gpu[k]-gl[k]))),
+        edges:Math.min(...controls.flatMap(el=>[el.left-clip.left,clip.right-el.right,el.top-clip.top,clip.bottom-el.bottom])),
+        scroll:Math.abs(crop.scrollLeft)+Math.abs(crop.scrollTop),
+        full:root.querySelectorAll('.show-nav button').length,
+        width:img.naturalWidth,height:img.naturalHeight};
+    });
+    console.log('bounds',bounds);
+    report.previews.at(-1).bounds=bounds;
+    assert(Math.abs(bounds.drift)<2 && Math.abs(bounds.y)<2 && bounds.stack<1 && bounds.edges>=0 && bounds.scroll===0);
+    assert.deepEqual([bounds.full,bounds.width,bounds.height],[6,1024,1536]);
+    const other=id===151?251:151;
+    await p.locator('.show-nav [data-value="'+other+'"]').click();
+    await p.waitForSelector('.showcase-body[data-hero="'+other+'"]');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.showcase-body',{state:'detached'});
+    assert.equal(await p.evaluate(()=>window.gpuQA.destroy),1);
+  });
+  for(const id of [151,251]) await isolated(browser,'touch-'+id,{viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2},async(p,requests)=>{
+    await p.goto(fixtureURL+'?showcase='+id);
+    await p.waitForSelector('.showcase-body .show-field canvas');
+    await p.waitForTimeout(990);
+    await p.locator('[data-local="replay"]').click();
+    await p.waitForTimeout(516);
+    await shot(p,'touch-'+id);
+    await noStorm(p,requests);
+  });
+  for(const {metrics:m} of report.previews)assert(m.rate>=59.95 && m.max<=25 && !m.invalid,JSON.stringify(m));
+  report.passed=true;
+}
+
 async function main() {
   console.log('WebGPU isolated QA', out);
   const code = asset(storm);
@@ -438,6 +629,9 @@ async function main() {
     args: ['--use-gl=angle', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
   });
   try {
+    if(process.argv.includes('--studies'))return await studies(browser);
+    if(process.argv.includes('--live'))return await live(browser);
+    if(process.argv.includes('--river'))return await tides(browser);
     await mobiles(browser);
     await controls(browser);
     await extreme(browser);

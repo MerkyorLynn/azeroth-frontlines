@@ -1,7 +1,8 @@
+import { isExpansion } from '../data/units';
 import { bondPortrait, isBondHero } from './BondArt';
 import type { PlayerStore } from '../state/PlayerStore';
 
-export const myths = [136, 244, 144, 145];
+export const myths = [136, 244, 144, 145, 151, 251];
 const epithets: Record<number, string> = { 136: '银月游侠', 244: '魔法学徒', 144: '圣骑王子', 145: '上古猎魔' };
 const legends: Record<number, string> = {
   136: '银月城游侠将军',
@@ -9,17 +10,21 @@ const legends: Record<number, string> = {
   144: '洛丹伦圣骑王子',
   145: '上古猎魔者',
 };
+export const hasOrigin = (id: number) => legends[id] !== undefined;
 const revision = (id: number, origin = false, small = false) =>
+  isExpansion(id) ? '?v=33' :
   id === 145 ? '?v=27' :
   id === 136 && !origin ? '?v=26' :
   small || id === 136 || id === 144 ? '?v=24' : '';
 export function art(id: number, origin: boolean, small = false) {
-  if (isBondHero(id)) return small ? bondPortrait(id) : './assets/ui/portraits/' + id + '.webp?v=29';
+  if (isBondHero(id)) return small ? bondPortrait(id) : './assets/ui/portraits/' + id + '.webp?v=' + (isExpansion(id) ? 33 : 29);
+  origin = origin && hasOrigin(id);
   if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id, origin, true);
   return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp' + revision(id, origin);
 }
-export const skinLabel = (id: number, origin: boolean) => (origin ? legends[id] : '现世');
+export const skinLabel = (id: number, origin: boolean) => (origin && hasOrigin(id) ? legends[id] : '现世');
 export function skinButton(id: number, origin: boolean) {
+  if (!hasOrigin(id)) return '';
   return (
     '<button class="epoch-switch" type="button" data-action="epoch" data-value="' +
     id +
@@ -33,7 +38,7 @@ export function skinButton(id: number, origin: boolean) {
   );
 }
 // Normalized in the original painting, independent of the viewport crop.
-// Eyes, primary light source, tint. A zero eye disables the eyelid, not the light.
+// Eyes, primary light source, tint, optional eyelid scale. A zero eye disables the eyelid, not the light.
 // Place the shimmer on the plate's light source, leaving facial features unwarped.
 const glow = (x: number, y: number, color: number) => [0, 0, 0, 0, x, y, color];
 export const rig: Record<number, number[]> = {
@@ -65,6 +70,15 @@ export const rig: Record<number, number[]> = {
   138: glow(.85, .51, 0x78fb47),
   148: glow(.64, .41, 0xa5fb57),
   128: glow(.82, .62, 0xf39073),
+  // Sunfire and dragonfire plates, calibrated in 1024 × 1536 source space.
+  151: [.456, .1445, .535, .145, .833, .215, 0xffc251, 1.16],
+  152: [.552, .1113, .615, .1198, .128, .367, 0xff743b, 1.48],
+  153: [.502, .138, .583, .1426, .451, .488, 0xff72bc, 1.06],
+  251: [.4668, .1628, .5625, .1517, .171, .298, 0x72ffac, .98],
+  252: [.488, .132, .557, .128, .469, .324, 0xb393ff, 1.35],
+  253: [.451, .149, .532, .158, .883, .156, 0xff824b, 1.11],
+  2151: [.4648, .2461, .5254, .2461, .896, .089, 0xff952a, 1.53],
+  2251: [.4492, .2487, .5176, .2422, .155, .112, 0xffc866, 1.31],
   136: [0.5175, 0.12167, 0.58, 0.12417, 0.793, 0.22, 0xb769fa],
   244: [0.382, 0.181, 0.482, 0.159, 0.956, 0.169, 0x74dcff],
   144: [0.513, 0.199, 0.597, 0.211, 0.656, 0.724, 0x63deff],

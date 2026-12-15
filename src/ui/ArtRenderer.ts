@@ -224,7 +224,7 @@ gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*o
       const a = rig[id + (form === 'ultimate' ? 2000 : form === 'origin' ? 1000 : 0)];
       uniforms.eyes.value.fromArray(a);
       // Fit the blink footprint to the more distant full-figure paintings.
-      uniforms.eyeScale.value = id === 136 ? (form === 'ultimate' ? 1.9 : 1.58) : 1;
+      uniforms.eyeScale.value = a[7] ?? (id === 136 ? (form === 'ultimate' ? 1.9 : 1.58) : 1);
       uniforms.magic.value.fromArray(a, 4);
       uniforms.tint.value.setHex(a[6]);
       uniforms.living.value = a[0] && (id !== 144 || form === 'origin') ? 1 : 0;

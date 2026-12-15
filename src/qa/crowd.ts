@@ -16,6 +16,10 @@ const squads = [
   [136, 144, 145, 103, 122, 108, 101, 107, 103, 101, 108],
   [244, 144, 145, 201, 204, 206, 207, 220, 206, 204, 201, 220, 207],
 ];
+if ((window as Window & {sixCrowd?:boolean}).sixCrowd) {
+  squads[0][3] = 151;
+  squads[1][3] = 251;
+}
 if (originCrowd) {
   // Samuro brings a mirror. Give it the reserve shaman's place so the actual formation stays 15 vs 15.
   squads[0] = [136, 144, 145, 103, 122, 108, 133, 135, 103, 101];
@@ -76,7 +80,7 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 Object.assign(window, {
-  ready: () => loaded.size >= 33 && stats().motion.batched === 30,
+  ready: () => loaded.size >= 33 && stats().motion.batched >= 30,
   select: (n: number) => {
     sim.arena = ARENAS[n];
     field.sync();

@@ -248,10 +248,11 @@
   transform: rotate(180deg);
 }
 .art-heroes {
+  --hero-gap: clamp(4px, .7vw, 8px);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--hero-gap);
 }
 .modal.gallery .art-heroes button.art-turn {
   height: 44px;
@@ -260,7 +261,7 @@
   border-radius: 6px;
 }
 .modal.gallery .art-heroes button.art-medallion {
-  width: min(17%, calc((82% - 40px) / 4));
+  width: calc((82% - 7 * var(--hero-gap)) / 6);
   aspect-ratio: 1;
   border-radius: 50%;
   border-color: #91774f;
@@ -465,8 +466,10 @@
   background: linear-gradient(#674629ad, #332523);
   box-shadow: inset 0 1px 0 #ffd68c38;
 }
+.modal.gallery .art-bonds { gap: 3px }
 .modal.gallery .art-bonds button {
-  font-size: clamp(12px, 1.02vw, 16px);
+  padding-inline: 0;
+  font-size: clamp(11px, 1.02vw, 16px);
   height: clamp(28px, 4.3vh, 44px);
   background: none;
   border-radius: 0;
@@ -483,6 +486,9 @@
 .masterwork[data-bond] .art-heroes {
   display: grid;
   grid-template-columns: 8% repeat(3, minmax(0, 1fr)) 8%;
+}
+.masterwork[data-bond] .art-heroes:has(.art-turn:nth-child(4)) {
+  grid-template-columns: 8% repeat(2, minmax(0, 1fr)) 8%;
 }
 .masterwork[data-bond] .art-heroes:has(.art-medallion:nth-child(5)) {
   grid-template-columns: 8% repeat(4, minmax(0, 1fr)) 8%;

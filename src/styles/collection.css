@@ -186,6 +186,7 @@ button.unit.hs-card,
   padding: 8px 12px;
   font-size: 13px;
 }
+.filters .new-cards { color: #ffe3a4; border-color: #b68e52 }
 .filters {
   justify-content: space-between;
   margin: 17px 0;

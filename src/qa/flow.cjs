@@ -1,4 +1,4 @@
-const { probePage } = require('./probe.cjs');
+const { probePage, fixtureURL, mountCandidate } = require('./probe.cjs');
 // Test-only bundle, never exposed to the live game or its player profile.
 const { chromium } = require('playwright');
 const { build } = require('esbuild');
@@ -7,7 +7,6 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 async function flow() {
-  const { preview } = await import('vite');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'frontlines-motion-'));
   console.log('Motion QA', dir);
   const bundle = await build({
@@ -18,7 +17,6 @@ async function flow() {
     minify: true,
     write: false,
   });
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
   const report = { actors: [], errors: [] };
   let browser;
   try {
@@ -38,36 +36,37 @@ async function flow() {
         console.log(m.text());
       }
     });
-    await page.route('**/fixture', (r) =>
+    const checkIsolation = await mountCandidate(page);
+    await page.route(fixtureURL, (r) =>
       r.fulfill({
         contentType: 'text/html',
         body: '<!doctype html><meta charset=utf-8><style>body{margin:0}#field{position:relative;width:480px;height:720px;overflow:hidden}canvas{width:100%;height:100%}.floating{color:white;position:absolute;opacity:0}.tower-life{display:none}</style><div id=field></div>',
       }),
     );
-    await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/fixture');
+    await page.goto(fixtureURL);
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
-    for (let group = 0; group < 10; group++) {
+    for (let group = 0; group < 11; group++) {
       const rows = await page.evaluate((n) => window.measure(n), group);
       report.actors.push(...rows);
-      console.log(report.actors.length, '/ 100');
+      console.log(report.actors.length, '/ 108');
     }
-    report.origins = await page.evaluate(() => window.measure(10));
+    report.origins = await page.evaluate(() => window.measure(11));
     assert.equal(report.origins.length, 4);
     assert(
       report.origins.every((r) => r.unique === 64 && r.still === 0 && r.ratio < 1),
       JSON.stringify(report.origins),
     );
     console.log('Origins 4/4 · 256 unique samples');
-    report.companions = await page.evaluate(() => window.measure(11));
+    report.companions = await page.evaluate(() => window.measure(12));
     assert.deepEqual(
       report.companions.map((r) => r.id),
-      [901, 902],
+      [901, 902, 903, 904],
     );
     assert(
       report.companions.every((r) => r.unique === 64 && r.still === 0 && r.ratio < 1),
       JSON.stringify(report.companions),
     );
-    console.log('Companions 2/2 · 128 unique samples');
+    console.log('Companions 4/4 · 256 unique samples');
     const { actors } = report;
     report.unique = actors.reduce((n, a) => n + a.unique, 0);
     report.still = actors.reduce((n, a) => n + a.still, 0);
@@ -84,15 +83,19 @@ async function flow() {
       report.meanPeakRatio,
     );
     assert.deepEqual(report.errors, []);
-    assert.equal(actors.length, 100);
+    assert.equal(actors.length, 108);
+    assert.equal(new Set(actors.map(a=>a.id)).size,108);
     assert.equal(report.still, 0);
-    assert.equal(report.unique, 6400);
-    assert.equal(report.improved, 100);
+    assert.equal(report.unique, 6912);
+    assert.equal(report.improved, 108);
+    const all = [...actors, ...report.origins, ...report.companions];
+    assert.equal(all.length,116);
+    assert.equal(all.reduce((n,row)=>n+row.unique,0),7424);
+    await checkIsolation();
     report.pass = true;
   } finally {
     await fs.writeFile(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
     await browser?.close();
-    await server.close();
   }
 }
 flow().catch((e) => {

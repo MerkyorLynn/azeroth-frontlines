@@ -16,6 +16,24 @@ for (const u of Object.values(UNITS)) {
   s.army.cards[u.id].mask=15;
   const g=new CombatSim(s,{mode:'practice',ai:false,banners:false});
   for(const t of g.towers){t.cd=90;t.hp=t.maxHp=100000;}
+  if(u.id===154 || u.id===254) {
+    const pulses=[];
+    g.onMetric=(event,id)=>{ if (event==='skill' && id===u.id) pulses.push(g.elapsed); };
+    const a=g.spawn(0,u.id,4,3);
+    assert(a.post && a.fixed);
+    for(let i=0;i<840;i++){
+      g.tick(1/60);
+      assert.equal(a.strikes,0);
+      assert.deepEqual([a.x,a.z],[4,3]);
+      if(i<839)assert(a.hp>0);
+    }
+    assert.equal(a.hp,0);
+    const period=(u.id===154?2:3)*.78;
+    assert.equal(pulses.length,Math.ceil(14/period));
+    for(const [i,t] of pulses.entries())assert(Math.abs(t-i*period)<=1/60+1e-7);
+    rows.push({id:u.id,post:true,period,pulses,bad:false});
+    continue;
+  }
   const b=g.towers[3], a=g.spawn(0,u.id,b.x,b.z+u.attackRange+2.3);
   g.units.splice(1);
   a.hp=a.maxHp=100000;
@@ -45,4 +63,4 @@ for (const u of Object.values(UNITS)) {
 console.log('kinematics',rows.length,'actors',rows.filter(x=>x.bad).length,'failed');
 if(process.env.OUT)writeFileSync(process.env.OUT,JSON.stringify(rows,null,2));
 console.log(JSON.stringify(rows.filter(x=>x.bad).slice(0,5)));
-assert.equal(rows.length,100);assert(rows.every(x=>!x.bad));
+assert.equal(rows.length,108);assert.equal(rows.filter(r=>r.post).length,2);assert(rows.every(x=>!x.bad));

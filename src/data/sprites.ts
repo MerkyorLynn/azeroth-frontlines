@@ -124,7 +124,9 @@ export const MOTION_SHEETS = [
 export const uiAsset = (name: string) => `./assets/ui/warcraft-${name}`;
 export const FX = { crimson: 0, emerald: 1, burst: 2, victory: 3, shadow: 4, arrow: 5, siege: 6, magic: 7 };
 export const PEDESTALS = { horde: 0, alliance: 1, boss: 2 };
-export const ALL_SHEETS = [...SPRITE_SHEETS, ...RANGED_SHEETS, ...MOTION_SHEETS];
+const expansion = sheet('roster-v33', 3, true, 'v33_151 v33_152 v33_153 v33_154 v33_251 v33_252 v33_253 v33_254');
+let loadingExpansion = false;
+export const ALL_SHEETS = [...SPRITE_SHEETS, ...RANGED_SHEETS, ...MOTION_SHEETS, expansion];
 
 export interface Cell {
   sheet: Sheet;
@@ -136,9 +138,14 @@ function index(sheets: Sheet[]) {
   return lookup;
 }
 const motionLookup = index(MOTION_SHEETS);
-export const portraits = { ...index(SPRITE_SHEETS), ...motionLookup };
+export const portraits = { ...index(SPRITE_SHEETS), ...index([expansion]), ...motionLookup };
 const overrides = RANGED_SHEETS.map((s) => index([s]));
 export function spriteFor(kit: string, wantRight: boolean) {
+  if (!loadingExpansion && portraits[kit]?.sheet === expansion && typeof document !== 'undefined') {
+    loadingExpansion = true;
+    void readArt(expansion.name, expansion.url, expansion.cols * 192, expansion.rows.length * 192, false)
+      .finally(() => { loadingExpansion = loaded.has(expansion.name); });
+  }
   return motionLookup[kit] ?? overrides[+wantRight][kit] ?? overrides[+!wantRight][kit] ?? portraits[kit];
 }
 
@@ -209,7 +216,8 @@ export function loadArt() {
   // HUD images are also CSS backgrounds. Decode their original URLs once so CSS can reuse them.
   for (const [key, [file, w, h]] of Object.entries(royaleArt))
     void readArt(key, (key === 'frames' ? './assets/ui/retina/' : './assets/royale/') + file + (key === 'frames' ? '?v=24' : ''), w, h, key !== 'frames' && key !== 'relics');
-  for (const sheet of ALL_SHEETS)
+  for (const sheet of ALL_SHEETS) {
+    if (sheet === expansion) continue;
     void readArt(
       sheet.name,
       sheet.url,
@@ -217,5 +225,6 @@ export function loadArt() {
       sheet.rows.length * 192,
       sheet.name === 'royale-100-expansion',
     );
+  }
   void readArt('hall', uiAsset('dual-faction-hall.jpg') + '?v=26');
 }

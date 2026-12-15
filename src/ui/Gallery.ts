@@ -3,7 +3,7 @@ import { metrics } from '../platform/analytics';
 import { BONDS, type HeroBond } from '../data/bonds';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
-import { art, mountArt, myths, painting, rig, stopArt, type Form } from './Epoch';
+import { art, hasOrigin, mountArt, myths, painting, rig, stopArt, type Form } from './Epoch';
 import { shortBondName } from './BondMedals';
 import { button } from './common';
 
@@ -16,11 +16,12 @@ export interface GallerySelection {
 export type GalleryView = ReturnType<typeof open>;
 const forms = { present: '现世纪元', origin: '起源纪元', ultimate: '奥义爆发' };
 const originTitles = ['银月城游侠将军', '达拉然魔法学徒', '洛丹伦圣骑王子', '上古猎魔者'];
-const titles = ['黑暗女王', '海潮统帅', '巫妖王', '恶魔猎手'];
-const names = ['希尔瓦娜斯', '吉安娜', '阿尔萨斯', '伊利丹'];
+const titles = ['黑暗女王', '海潮统帅', '巫妖王', '恶魔猎手', '日怒王子', '赤龙女皇'];
+const names = ['希尔瓦娜斯', '吉安娜', '阿尔萨斯', '伊利丹', '凯尔', '阿莱克丝'];
 type Collection = 'myths' | HeroBond['faction'];
-const labels = { myths: '四神统帅', alliance: '联盟羁绊', horde: '部落羁绊' };
-const crew = (b: HeroBond) => [...b.ids, ...b.bonus];
+const labels = { myths: '六神统帅', alliance: '联盟羁绊', horde: '部落羁绊' };
+// A commander can anchor a bond, but has only one catalogue entry.
+const crew = (b: HeroBond) => [...b.ids, ...b.bonus].filter(id => !myths.includes(id));
 const bonds = BONDS.slice().sort((a, b) => a.stage - b.stage);
 const series = (side: HeroBond['faction']) => bonds.filter(b => b.faction === side);
 const members = {
@@ -28,7 +29,7 @@ const members = {
   alliance: series('alliance').flatMap(crew),
   horde: series('horde').flatMap(crew),
 };
-const teamOf = (id: number) => bonds.find(b => b.ids.includes(id) || b.bonus.includes(id));
+const teamOf = (id: number) => myths.includes(id) ? undefined : bonds.find(b => b.ids.includes(id) || b.bonus.includes(id));
 const section = (id: number): Collection => teamOf(id)?.faction ?? 'myths';
 
 function medallion(id: number) {
@@ -46,9 +47,14 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
   const recalled: Record<Collection, number> = {
     myths: myths[0], alliance: members.alliance[0], horde: members.horde[0],
   };
+  function formFor(id: number, preferred?: Form): Form {
+    if (!myths.includes(id)) return 'present';
+    if (preferred === 'ultimate') return preferred;
+    return hasOrigin(id) && (preferred ? preferred === 'origin' : store.data.origins.includes(id)) ? 'origin' : 'present';
+  }
   const selection: GallerySelection = {
     id,
-    form: section(id) === 'myths' ? resume?.form ?? (store.data.origins.includes(id) ? 'origin' : 'present') : 'present',
+    form: formFor(id, resume?.form),
     motion: resume?.motion ?? (reduced.matches ? 'static' : 'live2d'),
   };
   let mythForm: Form | undefined;
@@ -115,8 +121,10 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
   function refreshEquip() {
     const { id, form } = selection;
     const worn = store.data.origins.includes(id) === (form === 'origin');
-    equip.hidden = fromResult || form === 'ultimate' || !myths.includes(id);
-    find('.art-options small').hidden = fromResult || form !== 'ultimate';
+    equip.hidden = fromResult || form === 'ultimate' || !hasOrigin(id);
+    const caption = find('.art-options small');
+    caption.hidden = fromResult || !!teamOf(id) || !equip.hidden;
+    caption.textContent = form === 'ultimate' ? '战斗释放奥义时自动破框演出' : '切换至奥义，欣赏施法瞬间';
     equip.dataset.value = String(id);
     equip.dataset.era = form;
     equip.disabled = worn || equip.hidden;
@@ -133,7 +141,7 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
     const tabs = find('.art-bonds');
     const row = find('.art-heroes');
     if (team && group !== 'myths' && fig.dataset.group !== group) {
-      tabs.innerHTML = series(group).map(b => button('art-bond', b.name, '', b.ids[0])).join('');
+      tabs.innerHTML = series(group).map(b => button('art-bond', b.name, '', crew(b)[0])).join('');
     }
     if (fig.dataset.group !== group || fig.dataset.bond !== team?.name) {
       const focus = row.contains(document.activeElement);
@@ -151,13 +159,14 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
     find('.art-caption strong').textContent = team ? UNITS[id].name : names[i];
     find('.art-caption span').textContent = team ? team.name : form === 'origin' ? originTitles[i] : titles[i];
     find('.art-forms').hidden = !!team;
+    find('[data-action=art-form][data-value=origin]').hidden = !hasOrigin(id);
     tabs.hidden = find('.art-gain').hidden = !team;
     if (team) {
       const [base, full] = team.effect.split(' · 满编并肩');
       const core = team.ids.map(shortBondName).join(' × ');
       const plus = team.bonus.map(shortBondName).join('或');
       find('.art-gain').innerHTML = `<div><b>${core}</b>　${base}</div><div><b>再上${plus}</b>　满编${full}</div>`;
-      pressed('art-bond', team.ids[0]);
+      pressed('art-bond', crew(team)[0]);
     }
     if (!fromResult) find('.play-hero').dataset.value = String(id);
     find('.art-turn:first-child').dataset.value = String(all[(i + all.length - 1) % all.length]);
@@ -244,14 +253,14 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
       return;
     }
     if (action === 'art-form' && myths.includes(selection.id) && Object.hasOwn(forms, value)) {
-      if (value === selection.form) return;
+      if (value === selection.form || (value === 'origin' && !hasOrigin(selection.id))) return;
       selection.form = value as Form;
     } else {
       const next = action === 'art-group' && Object.hasOwn(recalled, value) ? recalled[value as Collection] : +value;
       if (next === selection.id || (!myths.includes(next) && !teamOf(next))) return;
       if (action === 'art-bond' && teamOf(selection.id) === teamOf(next)) return;
       selection.id = next;
-      selection.form = myths.includes(next) ? mythForm ?? (store.data.origins.includes(next) ? 'origin' : 'present') : 'present';
+      selection.form = formFor(next, mythForm);
     }
     update();
     void show();
