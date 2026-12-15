@@ -1,0 +1,54 @@
+/* The existing frame atlas is also the engraving mask. Keep static cards idle. */
+.hs-card.unit:is(.q4, .q5) .hs-frame::before {
+  --rim-light: #fff2ae8c;
+  --rim-shade: #6e2a104d;
+  animation: none;
+  background:
+    linear-gradient(113deg, transparent 39%, #fff1bb42 45%, #fffce3ed 48%, #ccfcff60 51%, transparent 57%) 100% 0 / 305% 100%,
+    linear-gradient(152deg, var(--rim-light), transparent 27% 57%, var(--rim-shade) 71%, var(--rim-light) 92%, transparent) 0 0 / 100% 100%;
+}
+.hs-card.unit.q5 .hs-frame::before {
+  --rim-light: #ffb28b91;
+  --rim-shade: #660d4347;
+}
+/* The badge stays opposite the elixir crystal, over the rim and clear of the
+   central charge dial. This pseudo-element is absent from the dragged clone. */
+.duel .hand .hs-card[data-resonance]:not(.ghost)::before {
+  content: attr(data-resonance);
+  position: absolute;
+  pointer-events: none;
+  z-index: 6;
+  right: 3%;
+  top: 2.5%;
+  padding: .13em .29em .18em;
+  white-space: nowrap;
+  font: 800 clamp(9px, 13cqi, 14px)/1.1 var(--serif);
+  color: #fff5bf;
+  background: linear-gradient(#67461a, #2e180d);
+  border: 1px solid #ffe390;
+  border-radius: .15em .52em;
+  text-shadow: 0 1px #130906;
+  box-shadow: inset 0 0 0 1px #7b561e, 0 1px 3px #160908bd;
+}
+.duel .hand .hs-card[data-resonance]:not(.ghost) .hs-portrait-well::before {
+  content: '';
+  position: absolute;
+  inset: 1%;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.6px #ffe384, inset 0 0 10px 2px #ffb4259c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hs-card.unit:is(.q4, .q5):is([data-lit], :focus-visible, .selected, [data-resonance]):not(.ghost) .hs-frame::before {
+    animation: resonance-sheen .74s ease-out both;
+  }
+  .duel .hand .hs-card[data-resonance]:not(.ghost) .hs-portrait-well::before {
+    animation: resonance-pulse 1.2s ease-in-out 2;
+  }
+}
+@keyframes resonance-sheen {
+  to { background-position: 0 0, 0 0 }
+}
+@keyframes resonance-pulse {
+  50% { opacity: .46 }
+}

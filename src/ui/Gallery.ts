@@ -41,7 +41,7 @@ function medallion(id: number) {
   );
 }
 
-export function open(host: HTMLElement, id: number, store: PlayerStore, resume?: GallerySelection) {
+export function open(host: HTMLElement, id: number, store: PlayerStore, resume?: GallerySelection, fromResult = false) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const recalled: Record<Collection, number> = {
     myths: myths[0], alliance: members.alliance[0], horde: members.horde[0],
@@ -80,7 +80,7 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
       <div class="art-options">
         ${button('epoch', '', 'art-equip')}
         <small>战斗释放奥义时自动破框演出</small>
-        ${button('showcase', '▷ 实战演武', 'play-hero')}
+        ${fromResult ? button('close', '‹ 返回战报', 'play-hero') : button('showcase', '▷ 实战演武', 'play-hero')}
       </div>
     </figcaption>
   </figure>`;
@@ -115,8 +115,8 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
   function refreshEquip() {
     const { id, form } = selection;
     const worn = store.data.origins.includes(id) === (form === 'origin');
-    equip.hidden = form === 'ultimate' || !myths.includes(id);
-    find('.art-options small').hidden = form !== 'ultimate';
+    equip.hidden = fromResult || form === 'ultimate' || !myths.includes(id);
+    find('.art-options small').hidden = fromResult || form !== 'ultimate';
     equip.dataset.value = String(id);
     equip.dataset.era = form;
     equip.disabled = worn || equip.hidden;
@@ -159,7 +159,7 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
       find('.art-gain').innerHTML = `<div><b>${core}</b>　${base}</div><div><b>再上${plus}</b>　满编${full}</div>`;
       pressed('art-bond', team.ids[0]);
     }
-    find('.play-hero').dataset.value = String(id);
+    if (!fromResult) find('.play-hero').dataset.value = String(id);
     find('.art-turn:first-child').dataset.value = String(all[(i + all.length - 1) % all.length]);
     find('.art-turn:last-child').dataset.value = String(all[(i + 1) % all.length]);
     pressed('art-group', group);

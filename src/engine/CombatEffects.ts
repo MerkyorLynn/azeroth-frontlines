@@ -10,6 +10,13 @@ const capacity = 768,
   tau = 2 * Math.PI;
 const pool = <V>(n: number, fn: () => V) => Array.from({ length: n }, fn);
 
+// Identity travels with the existing shape attribute. No texture, geometry
+// or new render pass is needed for the legendary crests.
+const crest: Readonly<Partial<Record<number, number>>> = {
+  133: 23, 134: 24, 135: 25, 138: 26, 142: 27,
+  237: 28, 238: 29, 240: 30, 243: 31, 245: 32,
+};
+
 // One submission for tracers, rings, debris, bridge signals and footprint dust.
 // World-space arc height is projected along the camera's up vector.
 export class CombatEffects {
@@ -88,6 +95,45 @@ export class CombatEffects {
           float edge=max(1.-smoothstep(.0,.09,d),smoothstep(.41,.5,rib));
           alpha=smoothstep(-.03,.01,d)*smoothstep(.06,.35,u)*(1.-smoothstep(.95,1.,u))*(.61+.37*edge);
           col=mix(ink*.084,ink,edge);
+        } else if(vShape.x>22.5) {
+          // One world-space radius, ten heraldic silhouettes. Rotate in
+          // local coordinates to preserve the perspective of the footprint.
+          float a=atan(xy.y,xy.x)+vShape.z;
+          float seal=vShape.x;
+          float edge=abs(r-.915);
+          float notch=cos(12.*a);
+          float lip=abs(r-.815)+.24*step(notch,.35);
+          float d;
+          if(seal<23.5) {              // three wind scythes
+            d=abs(r-.545-.18*sin(3.*a+2.8*r))+.19*step(.7,cos(3.*a));
+          } else if(seal<24.5) {       // chain lightning
+            float fork=abs(fract(a*.63662+r*.53+.17*step(.46,r))-.5)*r;
+            d=min(fork,abs(r-.49)+.085*step(.0,cos(4.*a)));
+          } else if(seal<25.5) {       // jagged aftershock
+            d=abs(r-.54-.132*sin(5.*a)-.062*cos(15.*a));
+          } else if(seal<26.5) {       // meteor crater
+            float g=abs(fract(a*.95493+.5)-.5);
+            d=min(abs(r-.48-.35*g),abs(r-.62)+.19*step(.19,g));
+          } else if(seal<27.5) {       // eight sun facets
+            d=abs(abs(r-.53)+.43*abs(fract(a*1.27324+.5)-.5)-.205);
+          } else if(seal<28.5) {       // consecrated star
+            d=abs(r-.315-.385*pow(abs(cos(2.*a)),5.));
+          } else if(seal<29.5) {       // five folded leaves
+            d=abs(r-.49-.24*cos(5.*a));
+          } else if(seal<30.5) {       // double-bordered healing cross
+            vec2 q=abs(xy);
+            d=abs(max(min(q.x,q.y)-.151,max(q.x,q.y)-.605));
+          } else if(seal<31.5) {       // interlocking squared wards
+            vec2 q=abs(xy);
+            d=min(abs(max(q.x,q.y)-.50),abs((q.x+q.y)*.7071-.50));
+          } else {                      // paired spirals
+            d=abs(r-.49-.218*sin(2.*a+4.28*r));
+          }
+          float crestLine=min(min(d,lip),edge);
+          float bright=1.-smoothstep(.007,.032,crestLine);
+          float aura=1.-smoothstep(.008,.11,crestLine);
+          alpha=(.83*bright+.39*aura)*(1.-smoothstep(.94,1.,r));
+          col=mix(ink*.66,vec3(1.,.96,.83),.53*bright);
         } else if(vShape.x>21.5) {
           // The small fingers and the main arc share their two exact endpoints.
           float u=xy.x*.5+.5;
@@ -248,8 +294,10 @@ export class CombatEffects {
     zap: false,
     style: 0,
   }));
-  private bursts = pool(24, () => ({ id: 0, age: 2, x: 0, z: 0, dx: 0, dz: 0, h: 0, dh: 0, caster: null as Actor | null }));
+  private bursts = pool(24, () => ({ id: 0, age: 2, x: 0, z: 0, dx: 0, dz: 0, h: 0, dh: 0, caster: null as Actor | null,
+    seal: 0, centered: false, quiet: false, bearing: 0 }));
   private cursor = 0;
+  private crestLife = 0;
   private shake = 0;
   // The simulation decides if a strike is awake. Sampling only its rising edge
   // keeps a delayed frame, pause or repeatedly rendered snapshot from replaying the cue.
@@ -258,7 +306,8 @@ export class CombatEffects {
   private sparks = pool(48, () => ({ x: 0, z: 0, h: 0, age: 1, color: 0 }));
   private si = 0;
   get trauma() {
-    return this.shake;
+    // A quick impact with a soft tail. Repeated collapses restart, never stack.
+    return this.motion.matches ? .18 * this.shake * this.shake : 0;
   }
   private ri = 0;
   private bi = 0;
@@ -324,7 +373,7 @@ export class CombatEffects {
     this.draw(x,a.z,1.16+k,1.16+k,ink,.78,0,0,0,h);
     this.draw(x,a.z,.78+k,.96+k,0xffffec,hot,8,k*.62,0,h);
     if (!great) return;
-    this.draw(a.x,a.z,d*1.13,d*1.13*this.C,ink,.77,11,0,k*.81);
+    this.draw(a.x,a.z,d*1.13,d*1.13*this.C,ink,.77,crest[u.id] ?? 11,0,k*.81);
     for (let i=0;i<4;i++) {
       const angle=i*Math.PI*.5+k*1.38, radius=(1-k)*1.45+.09;
       this.draw(x+radius*Math.cos(angle),a.z,.13,.46,ink,hot,2,angle-1.57,0,h+radius*Math.sin(angle));
@@ -353,10 +402,21 @@ export class CombatEffects {
     }
     const collapse = e.kind === 'ring' && a instanceof Actor && !a.unit && a.hp <= 0;
     if (collapse || e.signature) {
-      if (this.motion.matches) {
+      const seal = e.signature && crest[e.signature];
+      if (this.motion.matches || seal) {
         const q = this.bursts[this.cursor++ % this.bursts.length];
         q.id = e.signature ?? 0;
         q.caster = q.id === 144 && a instanceof Actor ? a : null;
+        q.seal = seal ?? 0;
+        q.quiet = !this.motion.matches;
+        if (seal) {
+          // Whirls, stomps, heals and intrinsic cleaves originate at the
+          // caster. The ambush cleave switches to self with the cleave talent.
+          q.centered = q.id !== 134 && q.id !== 138 &&
+            (q.id !== 133 || (a instanceof Actor && a.has(9)));
+          q.bearing = Math.atan2(b.z - a.z, b.x - a.x);
+          this.crestLife = .64;
+        }
         q.age = 0;
         q.x = a.x;
         q.z = a.z;
@@ -364,7 +424,7 @@ export class CombatEffects {
         q.dz = b.z - a.z;
         q.h = height(a);
         q.dh = height(b) - q.h;
-        if (collapse) this.shake = 0.14;
+        if (collapse && this.motion.matches) this.shake = 1;
       }
       if (e.signature) return;
     }
@@ -418,7 +478,7 @@ export class CombatEffects {
     phase = 0,
     alt = 0,
   ) {
-    const behind = shape === 16 || shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
+    const behind = shape >= 23 || shape === 16 || shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
     const target = behind ? this.floor : this.mesh;
     if (target.count >= target.instanceMatrix.count || opacity <= 0) return;
     const slot = target.count++,
@@ -575,13 +635,14 @@ export class CombatEffects {
     }
   }
   private spells(dt: number) {
-    this.shake = Math.max(0, this.shake - dt * 0.52);
+    this.shake = Math.max(0, this.shake - dt / .18);
     for (const q of this.bursts) {
       if (q.age > (q.id === 244 ? 1.47 : 1.12)) {
         q.caster = null;
         continue;
       }
       q.age += dt;
+      if (q.quiet || !this.motion.matches) continue;
       const t = q.age,
         x = q.x + q.dx,
         z = q.z + q.dz;
@@ -768,6 +829,28 @@ export class CombatEffects {
           );
         }
       }
+    }
+  }
+  // Draw only into floor slots left over after all gameplay cues. Even a
+  // simultaneous volley can contribute at most one decal per pooled burst.
+  private legendCrests(dt: number) {
+    if (this.crestLife <= 0) return;
+    this.crestLife -= dt;
+    for (const q of this.bursts) {
+      if (!q.seal || q.age >= .64) continue;
+      if (this.floor.count >= this.floor.instanceMatrix.count) break;
+      const quiet = q.quiet || !this.motion.matches;
+      if (quiet && q.age > .26) continue;
+      const spec = SKILLS[q.id];
+      const x = q.centered ? q.x : q.x + q.dx;
+      const z = q.centered ? q.z : q.z + q.dz;
+      // The bright outer stroke coincides with the skill radius. A soft
+      // afterglow fades in place without implying a second damage pulse.
+      const d = (spec.radius ?? 2) * (2 / .915);
+      const power = quiet ? .50 : Math.min(1, (.64 - q.age) / .46);
+      const rotate = quiet ? 0 : .26 * Math.min(1, q.age / .22);
+      this.draw(x, z, d, d*this.C, this.element(q.id), power * (d > 10 ? .62 : .87),
+        q.seal, 0, q.bearing + rotate);
     }
   }
   render(s: CombatSim, t: number, dt: number) {
@@ -994,6 +1077,7 @@ export class CombatEffects {
           height(a) + 1.59,
         );
       }
+    this.legendCrests(dt);
     this.floor.visible = !!this.floor.count;
     if (this.floor.visible) {
       this.floorShapes.needsUpdate = true;

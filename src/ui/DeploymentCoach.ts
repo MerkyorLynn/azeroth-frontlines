@@ -171,6 +171,15 @@ export class DeploymentCoach {
     this.fee = this.charged = undefined;
     this.progress = -1;
   }
+  deselect() {
+    this.clearCharge();
+    this.queued = false;
+    this.selected = this.waiting = -1;
+    this.zoneUntil = this.readyUntil = 0;
+    this.nudged = false;
+    this.nextHint = Infinity;
+    if (this.first) this.connect(this.suggested);
+  }
   select(slot: number) {
     const s=this.sim, id=s.queue[slot];
     this.clearCharge();
@@ -252,7 +261,10 @@ export class DeploymentCoach {
     this.host.classList.remove('drop-help');
     this.prompt.hidden=this.grid.hidden=true;
   }
-  update(chosen:number, dragging:boolean, rescueActive=false) {
+  update(chosen:number, dragging:boolean, rescueActive=false, reserved=false) {
+    if (this.path && this.path.hidden !== reserved) this.path.hidden = reserved;
+    if (this.tip && this.tip.hidden !== reserved) this.tip.hidden = reserved;
+    if (this.target && this.target.hidden !== reserved) this.target.hidden = reserved;
     const s=this.sim, t=s.elapsed;
     if(this.first && !dragging) {
       if(t>=this.nextHint)this.nudged=true;
@@ -319,6 +331,7 @@ export class DeploymentCoach {
       text=s.factions[0]==='horde'?'城防怕攻城 · 让爆破工兵跟上前排':'城防怕攻城 · 让铁炉破城兵跟上前排';
     if (rescueActive && (this.queued || this.first)) text='';
     const denied=chosen>=0 && t<this.zoneUntil;
+    if(reserved)text='';
     if(denied)text=this.zoneHint;
     this.prompt.classList.toggle('blocked-note',denied);
     this.prompt.classList.toggle('fee-note', !denied && !this.first && chosen>=0);

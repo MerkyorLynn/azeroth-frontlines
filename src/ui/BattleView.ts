@@ -1,3 +1,4 @@
+import { resultSpotlight } from './ResultSpotlight';
 import { bondGuide, bondStage } from './BondLineup';
 import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
@@ -58,6 +59,9 @@ export function victoryPromotion(available: number) {
 export function settlement(r: BattleSettlementReport, ads: number, lesson = '', store?:PlayerStore, available = 0) {
   const drops = rewardDrops(r, store);
   const intel = rivalSettlement(r, store, r.victory ? 0 : available);
+  // Preserve the first victory lesson and the staggered conversion prompts.
+  const extra = store && store.faction === r.playerFaction && !lesson ? resultSpotlight(r) : '';
+  const afterRewards = !!(r.rapidOffer || available || r.bountyInvite);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome"><div class="outcome-scroll" tabindex="0" role="region" aria-label="对战结算">
     <div class="outcome-overview${r.rapidOffer && available ? ' double-offer' : ''}"><div class="outcome-summary">
@@ -75,6 +79,7 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
       <div><strong>试试疾速战役</strong><small>6.5 费开局 · 2 秒回 1 费</small></div>
       ${button('try-rapid', r.victory ? '疾速打下一关 ›' : '疾速重试 ›', '', r.rapidOffer)}
     </aside>` : ''}</div>
+    ${afterRewards ? '' : extra}
     <details><summary>碎片明细 (${drops.length})</summary><div class="drops-grid">${drops.join('')}</div></details>
     ${
       r.damageStats.length
@@ -89,6 +94,7 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
         : ''
     }
     ${button('double', r.rewards.doubled ? '本局奖励已翻倍' : (r.bounty ? '▷ 看广告双倍常规奖励 · ' : '▷ 看广告双倍本局奖励 · ') + ads + '/10', 'green', '', disabled(r.rewards.doubled || ads >= 10))}
+    ${afterRewards ? extra : ''}
     </div>
     <div class="actions">${button('home', '返回大厅')}${button('again', intel.again || (r.rapidOffer ? (r.victory?'标准下一关':'标准重试') : r.victory && r.mode === 'campaign' ? '下一关' : '再来一局'), 'primary')}</div></div>`;
 }

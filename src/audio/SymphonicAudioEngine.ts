@@ -88,6 +88,8 @@ const gaps: Partial<Record<Sound, number>> = {
   breach: 0.31,
 };
 const important = new Set<Sound>(['victory', 'loss', 'rally', 'breach', 'open', 'flare', 'reward']);
+const BASE_GAIN = 0.46;
+const CLIMAX_GAIN = 0.50;
 let activeBgmElement: HTMLAudioElement | undefined;
 
 export class SymphonicAudioEngine {
@@ -95,6 +97,11 @@ export class SymphonicAudioEngine {
   private master?: GainNode;
   private music?: GainNode;
   private player = new Audio();
+  private duck?: GainNode;
+  private tempo = 1;
+  private rampFrame = 0;
+  private rampStart = 0;
+  private rampFrom = 1;
   private buffers = new Map<Cue, AudioBuffer>();
   private pending = new Map<Cue, Promise<void>>();
   private voices: { gain: GainNode; pan: StereoPannerNode; source?: AudioBufferSourceNode }[] = [];
@@ -117,6 +124,8 @@ export class SymphonicAudioEngine {
     activeBgmElement?.pause();
     activeBgmElement = this.player;
     this.player.loop = true;
+    this.player.preservesPitch = true;
+    (this.player as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
     const notify = () => this.onPlayback?.(this.playingIndex);
     this.player.addEventListener('playing', notify);
     this.player.addEventListener('pause', notify);
@@ -147,8 +156,9 @@ export class SymphonicAudioEngine {
       this.master.gain.value = 0.83;
       this.master.connect(limiter).connect(c.destination);
       this.music = c.createGain();
-      this.music.gain.value = 0.46;
-      c.createMediaElementSource(this.player).connect(this.music).connect(this.master);
+      this.music.gain.value = this.tempo === 1.2 ? CLIMAX_GAIN : BASE_GAIN;
+      this.duck = c.createGain();
+      c.createMediaElementSource(this.player).connect(this.music).connect(this.duck).connect(this.master);
       for (let i = 0; i < 24; i++) {
         const gain = c.createGain(),
           pan = c.createStereoPanner();
@@ -196,28 +206,53 @@ export class SymphonicAudioEngine {
       })
       .catch(() => {});
   }
+  // Only an active battle calls this. The jukebox can audition the same tracks.
+  battleMusic(breached: boolean, double: boolean) {
+    const rate = double ? (breached ? 1.20 : 1.15) : (breached ? 1.08 : 1);
+    if (rate === this.tempo) return;
+    if (rate === 1) return this.resetBattleMusic();
+    this.tempo = rate;
+    this.player.defaultPlaybackRate = rate;
+    this.rampFrom = this.player.playbackRate;
+    this.rampStart = performance.now();
+    if (!this.rampFrame) this.rampFrame = requestAnimationFrame(this.rampMusic);
+    if (this.ctx && this.music) {
+      this.music.gain.setTargetAtTime(rate === 1.2 ? CLIMAX_GAIN : BASE_GAIN, this.ctx.currentTime, .075);
+    }
+  }
+  // Short smoothstep, no frame callback at steady state and no audio source reload.
+  private rampMusic = (now: number) => {
+    const progress = Math.min(1, Math.max(0, (now - this.rampStart) / 480));
+    const ease = progress * progress * (3 - 2 * progress);
+    this.player.playbackRate = progress === 1 ? this.tempo : this.rampFrom + (this.tempo - this.rampFrom) * ease;
+    this.rampFrame = progress === 1 ? 0 : requestAnimationFrame(this.rampMusic);
+  };
+  resetBattleMusic() {
+    if (this.rampFrame) cancelAnimationFrame(this.rampFrame);
+    this.rampFrame = 0;
+    this.tempo = this.player.defaultPlaybackRate = this.player.playbackRate = 1;
+    if (this.ctx && this.music && this.duck) {
+      const t = this.ctx.currentTime;
+      this.music.gain.cancelScheduledValues(t).setValueAtTime(BASE_GAIN, t);
+      this.duck.gain.cancelScheduledValues(t).setValueAtTime(1, t);
+    }
+  }
   playTrack(i: number) {
     if (!tracks[i] || i === this.selected) return;
+    this.resetBattleMusic();
     this.selected = i;
     this.playSeq++;
     this.player.pause();
     this.player.src = './assets/bgm/' + tracks[i][0] + '.mp3';
-    if (this.music && this.ctx) {
-      const p = this.music.gain,
-        t = this.ctx.currentTime;
-      p.cancelScheduledValues(t);
-      p.setValueAtTime(0, t);
-      p.linearRampToValueAtTime(0.46, t + 0.23);
-    }
     this.resume(this.playSeq);
   }
   duckBgm(volume = 0.19, ms = 1500) {
-    if (!this.music || !this.ctx) return;
-    const p = this.music.gain,
-      t = this.ctx.currentTime;
+    // Keep cue ducking on its own envelope so a stage change cannot undo it.
+    if (!this.duck || !this.ctx) return;
+    const p = this.duck.gain, t = this.ctx.currentTime;
     p.cancelScheduledValues(t);
-    p.setTargetAtTime(volume, t, 0.032);
-    p.setTargetAtTime(0.46, t + ms / 1000, 0.2);
+    p.setTargetAtTime(volume / BASE_GAIN, t, 0.032);
+    p.setTargetAtTime(1, t + ms / 1000, 0.2);
   }
   play(cue: Cue, volume = 0.31, x = 0, variation = 0.04, delay = 0) {
     const c = this.ctx;
@@ -317,6 +352,7 @@ export class SymphonicAudioEngine {
     this.play('reward', 0.32, 0, 0);
   }
   settle(win: boolean) {
+    this.resetBattleMusic();
     this.duckBgm(0.16, 1800);
     this.play(win ? 'victory' : 'loss', 0.48, 0, 0);
   }
@@ -356,6 +392,9 @@ export class SymphonicAudioEngine {
   snapshot() {
     return {
       track: tracks[this.selected]?.[0],
+      rate: this.player.playbackRate,
+      gain: this.music?.gain.value,
+      preservesPitch: this.player.preservesPitch,
       playing: !this.player.paused,
       muted: this.muted,
       loaded: this.buffers.size,

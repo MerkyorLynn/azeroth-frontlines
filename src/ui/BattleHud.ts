@@ -1,9 +1,24 @@
+import '../styles/bond-resonance.css';
+import { formation, type HeroBond } from '../data/bonds';
 import { UNITS } from '../data/units';
 import { BANNER, type CombatSim } from '../engine/CombatSim';
 import { controls } from './BattleView';
 import { formatTime } from './common';
 
 const SIDES = [0, 1] as const;
+const PAIR = 16, JOIN = 32, MISSING = 64;
+
+// Match refreshBond's identity test. Only actors accepted by CombatSim.spawn
+// carry a bond, so pets, arrow reinforcements and duplicate copies cannot light it.
+export function handBond(units: CombatSim['units'], id: number, bond: HeroBond) {
+  let cue = MISSING;
+  for (const a of units) {
+    if (a.side !== 0 || a.hp <= 0 || a.bond !== bond) continue;
+    if (a.unit!.id === id) return 0;
+    cue = a.bondActive ? JOIN : PAIR;
+  }
+  return cue;
+}
 
 // One HUD per battle. Only the hand is replaced on deployment. All other
 // nodes, including optional rally controls, live for the duration of the match.
@@ -25,6 +40,7 @@ export class BattleHud {
   hand!: HTMLElement;
   cards!: HTMLButtonElement[];
   private readonly states = new Int8Array(4);
+  private readonly teams: ReturnType<typeof formation>;
   private second = -1;
   private overtime = false;
   private home = -1;
@@ -55,6 +71,7 @@ export class BattleHud {
       button, lane: Number(button.dataset.value), count: button.querySelector('b')!, shown: -1,
     }));
     this.markers = sim.hasBanners ? [el('.lane-call.ally'), el('.lane-call.enemy')] : [];
+    this.teams = formation(sim.deck);
     this.bindHand();
   }
   private bindHand() {
@@ -137,10 +154,13 @@ export class BattleHud {
       const card = this.cards[i], id = this.sim.queue[i];
       const short = this.sim.energy < UNITS[id].elixirCost, selected = i === chosen;
       const horn = id === commander, suggested = chosen < 0 && i === suggestion && !short;
-      const state = Number(short) | (Number(selected) << 1) | (Number(horn) << 2) | (Number(suggested) << 3);
+      const bond = this.teams.get(id)?.bond;
+      const candidate = bond ? handBond(this.sim.units, id, bond) : 0;
+      const cue = candidate === MISSING && !selected ? 0 : candidate;
+      const state = cue | Number(short) | (Number(selected) << 1) | (Number(horn) << 2) | (Number(suggested) << 3);
       const previous = this.states[i];
       if (previous === state) continue;
-      const changed = previous < 0 ? 15 : previous ^ state;
+      const changed = previous < 0 ? 15 | cue : previous ^ state;
       if (changed & 1) card.classList.toggle('short', short);
       if (changed & 2) {
         card.setAttribute('aria-pressed', String(selected));
@@ -148,6 +168,19 @@ export class BattleHud {
       }
       if (changed & 4) card.classList.toggle('horn-ready', horn);
       if (changed & 8) card.classList.toggle('suggested', suggested);
+      if (changed & (PAIR | JOIN | MISSING)) {
+        if (cue) {
+          const description = '「' + bond!.name + '」羁绊 · ' +
+            (cue === MISSING ? '出兵后还缺 1 人' : cue === PAIR ? '打出即觉醒' : '出兵可并肩');
+          card.dataset.resonance = cue === MISSING ? '缺1人' : cue === PAIR ? '即觉醒' : '并肩';
+          card.setAttribute('aria-description', description);
+          card.title = description;
+        } else {
+          delete card.dataset.resonance;
+          card.removeAttribute('aria-description');
+          card.removeAttribute('title');
+        }
+      }
       this.states[i] = state;
     }
   }

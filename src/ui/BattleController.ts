@@ -1,4 +1,5 @@
 import { BONDS } from '../data/bonds';
+import { BattleOrders } from './BattleOrders';
 import { DeploymentCoach } from './DeploymentCoach';
 import { metrics } from '../platform/analytics';
 import { BattleCues } from './BattleCues';
@@ -33,6 +34,7 @@ export class BattleController {
   private readonly labelZ: number[] = [];
   private aimValid?: boolean;
   private coach: DeploymentCoach;
+  private readonly orders: BattleOrders;
   private cues: BattleCues;
   private artScheduled = false;
   private drag?: { x: number; y: number; id: number; ghost?: HTMLElement };
@@ -91,6 +93,7 @@ export class BattleController {
         '<div class="lane-call ally" hidden></div><div class="lane-call enemy" hidden></div>',
       );
     this.view = new BattleHud(root, this.sim);
+    this.orders = new BattleOrders(this.sim, this.host);
     this.coach = new DeploymentCoach(this.sim, this.host, root, this.view);
     this.sim.onWeapon = (u, x, signature) => audio.weapon(u, x, signature);
     this.sim.onFoot = (unit, x, bridge) => audio.foot(unit, x, bridge);
@@ -115,6 +118,7 @@ export class BattleController {
       if (cue === 'breach' || cue === 'rally') audio.duckBgm(0.26, 740);
       audio.play(cue, levels[cue], x, cue === 'rally' ? 0 : 0.08, cue === 'strike' ? 0.18 : 0);
     };
+    this.audio.resetBattleMusic();
     this.music();
     const options = { signal: this.input.signal };
     const touch = () => { this.lastInput = this.sim.elapsed; };
@@ -124,7 +128,8 @@ export class BattleController {
     this.host.addEventListener(
       'pointerup',
       (e) => {
-        if (!this.drag) this.place(e.clientX, e.clientY);
+        if (this.settled || (e.target as Element).closest('.order-cancel')) return;
+        if (!this.drag && e.isPrimary) this.place(e.clientX, e.clientY);
       },
       options,
     );
@@ -174,6 +179,12 @@ export class BattleController {
       options,
     );
     window.addEventListener('pointercancel', () => this.cancelDrag(), options);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !e.repeat && this.orders.order.active) {
+        e.preventDefault();
+        this.cancelOrder();
+      }
+    }, options);
     document.addEventListener(
       'visibilitychange',
       () => {
@@ -245,6 +256,7 @@ export class BattleController {
     this.preview();
   }
   private select(slot: number) {
+    if (this.orders.order.active && slot !== this.orders.order.slot) this.orders.clear('replace');
     metrics.select(this.sim.queue[slot]);
     this.audio.play('card');
     this.chosen = slot;
@@ -260,6 +272,8 @@ export class BattleController {
     this.coach.ground(valid, this.chosen, raw);
     if (this.chosen >= 0) {
       if (valid && this.sim.secondsToAfford(UNITS[this.sim.queue[this.chosen]].elixirCost)>0) {
+        if (!this.orders.reserve(this.chosen, p.x, p.z)) this.toast('差 2.5 费以内可预约出兵');
+        this.preview();
         this.hud();
         return;
       }
@@ -269,12 +283,35 @@ export class BattleController {
       }
     } else this.toast('请先选择出战卡牌');
   }
-  deploy(slot: number, x: number, z: number) {
-    if (this.settled) return false;
+  private cancelOrder() {
+    if (!this.orders.order.active) return;
+    const slot = this.chosen;
+    this.orders.clear('cancel');
+    this.cancelDrag();
+    this.chosen = -1;
+    this.coach.deselect();
+    this.hud();
+    this.view.cards[slot]?.focus({ preventScroll: true });
+  }
+  private checkOrder() {
+    const o = this.orders.order;
+    const state = o.check(this.sim);
+    if (state === 'ready' && !this.drag) {
+      if (this.deploy(o.slot, o.x, o.z, true)) return;
+    } else if (state !== 'expired') return;
+    this.orders.clear('expired');
+    this.chosen = -1;
+    this.coach.deselect();
+    this.preview();
+    this.hud();
+  }
+  deploy(slot: number, x: number, z: number, automatic = false) {
+    if (this.settled || this.sim.result) return false;
     const incoming = this.sim.units.find(a => a.side===1 && a.hp>0 && a.stealth<=0 &&
       Math.hypot(a.x-x,a.z-z)<2.8 && this.sim.towerOrder(a));
     const played = UNITS[this.sim.queue[slot]];
     if (!this.sim.deploy(slot, x, z)) return false;
+    this.orders.clear(automatic ? 'deployed' : 'replace');
     if (played?.rarity >= 5) this.lastAllyMythicAt = this.sim.elapsed;
     const reason = incoming && this.sim.towerOrder(incoming);
     if (reason && !this.explained.has(reason)) {
@@ -312,6 +349,7 @@ export class BattleController {
   }
   action(a: string, i: number) {
     if (this.settled) return;
+    if (a === 'queue-cancel') return this.cancelOrder();
     if (a === 'teach-deploy' && !this.coach.active && !this.settled) {
       this.clearArrowTip();
       this.clearReminder();
@@ -485,13 +523,16 @@ export class BattleController {
     const pair = this.lessonSlot >= 0 && s.elapsed < 24 && !this.coach.active;
     if (pair) guide = this.lessonSlot === 0 ? '首张放塔后' : '第二张跟同路';
     guide = this.cues.update(guide);
-    this.coach.update(this.chosen, !!this.drag?.ghost, rescue);
+    const pending = this.orders.order.active;
+    this.orders.refresh();
+    this.coach.update(this.chosen, !!this.drag?.ghost, rescue, pending);
     const coaching = this.coach.active;
     const suggested = this.coach.suggested;
     if (coaching) guide = this.chosen < 0 ? (this.coach.second?'② 后排掩护':'① 前排开路') : '点金圈出兵';
     else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
     if (this.reminderTimer !== undefined) guide = '无需圣水 · 四位金将即刻驰援';
-    this.view.hint(guide, coaching && this.reminderTimer === undefined);
+    if (pending) guide = '已预约 · 可改落点';
+    this.view.hint(guide, coaching && !pending && this.reminderTimer === undefined);
     this.view.highlight(this.chosen, coaching ? suggested : pair ? this.lessonSlot : -1, this.horn?.id);
   }
   private run = (now: number) => {
@@ -512,11 +553,15 @@ export class BattleController {
     while (this.accumulator >= 1 / 60) {
       this.sim.tick(1 / 60);
       this.accumulator -= 1 / 60;
+      if (this.sim.result) break;
+      if (this.orders.order.active) this.checkOrder();
     }
     if (this.sim.result) {
       this.settle(this.sim.result.victory);
       return;
     }
+    const s = this.sim;
+    this.audio.battleMusic(s.crowns[0] > 0 || s.crowns[1] > 0, s.overtime || s.elapsed >= s.doubleAt);
     this.field.render(now * 0.001, dt);
     if (!this.artScheduled) {
       this.artScheduled = true;
@@ -536,6 +581,7 @@ export class BattleController {
     this.cancelDrag();
     this.input.abort();
     this.cues.destroy();
+    this.orders.destroy();
     this.coach.destroy();
     this.horn?.banner.remove();
     this.clearReminder();
@@ -546,12 +592,14 @@ export class BattleController {
     this.finish(report);
   }
   destroy() {
+    this.audio.resetBattleMusic();
     this.settled = true;
     this.clearReminder();
     if (this.arrowTip) this.clearArrowTip();
     cancelAnimationFrame(this.frame);
     this.input.abort();
     this.cues.destroy();
+    this.orders.destroy();
     this.coach.destroy();
     this.cancelDrag();
     this.field?.dispose();

@@ -1,0 +1,59 @@
+/* One compact block inside the existing scrollport. The battle footer remains fixed. */
+.result-highlights {
+  margin: 12px auto;
+  min-width: 0;
+  max-width: 500px;
+  border-radius: 10px;
+  border: 1px solid #dcb57770;
+  background: linear-gradient(107deg,#50352265,#132338b8 62%,#1a2c40be);
+  box-shadow: inset 0 1px #f6d88d13;
+}
+.result-mvp {
+  display: flex;
+  gap: 9px;
+  text-align: left;
+  padding: 8px 10px;
+  align-items: center;
+}
+.result-mvp > .portrait, .result-mvp > .result-laurel {
+  flex: none; display: grid; width: 42px; height: 42px;
+  place-content: center;
+  border: 1px solid #ebc783;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #201a19,0 0 8px #efbd6942;
+  color: #ffd88e;
+  background-color: #251d25;
+}
+.result-mvp > span { flex: 1; min-width: 0; line-height: 1.4; overflow-wrap: anywhere }
+.result-mvp strong { font-size:14px; color: #fff1d6 }
+.result-mvp em { font: 800 12px Georgia,serif; color: #ffda79; letter-spacing:.04em }
+.result-mvp small { color:#c6d9eb; font-size:12px; display:block; font-variant-numeric:tabular-nums }
+.outcome .result-highlights button { min-height:40px; font-size:13px; padding:6px 9px; white-space:normal }
+.outcome .result-mvp .result-art, .outcome .result-bonds {
+  flex: none;
+  color:#ffdfa6;
+  background:linear-gradient(#563b28,#32251f);
+  border:1px solid #dca95896;
+}
+.outcome .result-highlights .result-scout {
+  width:100%;
+  border:0;
+  background:#1c3f534c;
+  color:#a9eafe;
+  box-shadow:none;
+}
+.outcome .result-highlights .result-mvp + .result-scout { border-radius:0 0 9px 9px; border-top:1px solid #dcb57748 }
+.result-scout::after { content:' ▾'; font-size:12px }
+.result-scout[aria-expanded=true]::after { content:' ▴' }
+#result-scout:not([hidden]) {display:grid; gap:6px; padding:8px 12px 10px; font-size:13px; line-height:1.5; color:#d1dde6; text-align:left}
+#result-scout strong {display:flex; flex-wrap:wrap; gap:0 12px; color:#ffe298}
+#result-scout strong span:last-child {color:#ffcf7c}
+#result-scout .result-bonds {justify-self:center}
+@media(max-width:365px){
+  .result-mvp {gap:7px;padding-inline:7px}
+  .result-mvp > .portrait, .result-mvp > .result-laurel {width:35px;height:35px}
+  .result-mvp strong {font-size:13px}
+  .outcome .result-mvp .result-art {padding-inline:7px;font-size:12px}
+}
+
+.modal.gallery .art-options .play-hero[data-action=close] {grid-column:1/-1}

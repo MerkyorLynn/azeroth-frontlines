@@ -225,6 +225,12 @@ export const metrics={
  forgeOffer(count:number){
   if(match&&finished)push('enter','forge-offer','',count);
  },
+ // Non-click lifecycle receipts use the existing enter protocol. Do not
+ // inflate the interactive-visitor count or record a board coordinate.
+ order(step:'reserve'|'move'|'cancel'|'replace'|'expired'|'deployed'|'far',id:number,seconds:number){
+  if(match&&!finished)push('enter','queue-'+step,id,Math.round(seconds*1000));
+ },
+ resultBridge(step:'mvp'|'back',id:number){if(match&&finished)push('enter','result-'+step,id)},
  select(id:number){if(match&&!finished)push('button','card',id)},
  preview(id:number){push('demo',id)},
  artPage(id:number){push('button','art-page',id)},

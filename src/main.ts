@@ -15,6 +15,7 @@ import './styles/progression.css';
 import './styles/bonds.css';
 import './styles/bond-art.css';
 import { isBondHero } from './ui/BondArt';
+import { focusBonds, toggleIntel } from './ui/ResultSpotlight';
 import { applyBond, undoBond, bondGuide, allowedBond, bondStage } from './ui/BondLineup';
 import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/Rivals';
 import { epochStyle, mountArt, stopArt } from './ui/Epoch';
@@ -84,8 +85,25 @@ function endStudy() {
 let gallery: GalleryView | undefined;
 let viewed: GallerySelection | undefined;
 let fromDetail = 0;
+let savedResult: { panel: Element; button: HTMLButtonElement; scroll: HTMLElement; top: number } | undefined;
+let mvpObserver: IntersectionObserver | undefined;
+const exposed = new WeakSet<BattleSettlementReport>();
+function trackMvp(r: BattleSettlementReport) {
+  mvpObserver?.disconnect();
+  mvpObserver = undefined;
+  const row = overlay.querySelector<HTMLElement>('[data-mvp]');
+  if (!row || exposed.has(r) || typeof IntersectionObserver === 'undefined') return;
+  mvpObserver = new IntersectionObserver((entries, watcher) => {
+    if (!row.isConnected || result() !== r || exposed.has(r) ||
+        !entries.some(e => e.intersectionRatio >= .75)) return;
+    exposed.add(r);
+    metrics.resultBridge('mvp', Number(row.dataset.mvp));
+    watcher.disconnect();
+  }, { threshold: .75 });
+  mvpObserver.observe(row);
+}
 async function openGallery(id: number, resume = false) {
-  if (battle || (UNITS[id]?.rarity !== 5 && !isBondHero(id))) return;
+  if ((battle && !savedResult) || (UNITS[id]?.rarity !== 5 && !isBondHero(id))) return;
   if (!resume) {
     fromDetail = dialogs.kind === 'details' ? id : 0;
     viewed = undefined;
@@ -95,7 +113,7 @@ async function openGallery(id: number, resume = false) {
   try {
     const { open } = await import('./ui/Gallery');
     if (!host.isConnected) return;
-    gallery = open(host, id, store, resume ? viewed : undefined);
+    gallery = open(host, id, store, resume ? viewed : undefined, !!savedResult);
     viewed = gallery.selection;
   } catch {
     if (!host.isConnected) return;
@@ -111,6 +129,18 @@ function releaseGallery() {
 let previewFromHall = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
+  if (dialogs.kind === 'gallery' && savedResult && result()) {
+    // Keep the same DOM tree, including details, vote, upgrades and reward state.
+    const { panel, button, scroll, top } = savedResult;
+    savedResult = viewed = undefined;
+    modal('', 'result');
+    overlay.replaceChildren(panel);
+    scroll.scrollTop = top;
+    button.focus({ preventScroll: true });
+    metrics.resultBridge('back', Number(button.dataset.value));
+    trackMvp(result()!);
+    return;
+  }
   if (dialogs.kind === 'showcase' && viewed) {
     void openGallery(viewed.id, true);
     return;
@@ -125,6 +155,9 @@ function dismissModal() {
   else closeModal();
 }
 function closeModal() {
+  savedResult = undefined;
+  mvpObserver?.disconnect();
+  mvpObserver = undefined;
   endStudy();
   releaseGallery();
   viewed = undefined;
@@ -255,6 +288,9 @@ function refreshResultBond(panel: HTMLElement, r: BattleSettlementReport) {
     recordForgeOffer(r,available);
   }
   panel.outerHTML = bondGuide(store,bondStage(r));
+  const oldIntel = overlay.querySelector<HTMLElement>('#result-scout');
+  if (oldIntel) oldIntel.hidden = true;
+  overlay.querySelector('.result-scout')?.setAttribute('aria-expanded','false');
 }
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
@@ -263,6 +299,7 @@ function finish(r: BattleSettlementReport) {
   const available = promotionCount(r);
   modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store) : '', store, available), 'result');
   recordForgeOffer(r,available);
+  trackMvp(r);
   overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
   if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
     const other = r.playerFaction === 'horde' ? '联盟' : '部落';
@@ -446,6 +483,21 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'showcase':
       showStage(n, !!btn.closest('.hall'));
       break;
+    case 'result-scout':
+    case 'result-bonds':
+    case 'result-art': {
+      const r = result();
+      if (!r?.victory || dialogs.kind !== 'result' || !overlay.contains(btn)) break;
+      if (a === 'result-scout') toggleIntel(store, r, btn);
+      else if (a === 'result-bonds') focusBonds(btn);
+      else if (r.damageStats.some(v => v.key === r.mvpKey && v.unitId === n)) {
+        const scroll = btn.closest<HTMLElement>('.outcome-scroll')!;
+        savedResult = { panel: overlay.firstElementChild!, button: btn, scroll, top: scroll.scrollTop };
+        mvpObserver?.disconnect();
+        void openGallery(n);
+      }
+      break;
+    }
     case 'art-open':
       void openGallery(n);
       break;
@@ -878,6 +930,15 @@ bindInput(root, {
 document.addEventListener('keydown', (e) => {
   if (gallery?.keydown(e)) return;
   if (dialogs.trapTab(e)) return;
+  if (e.key === 'Escape' && dialogs.kind === 'result' && !e.repeat) {
+    const trigger = overlay.querySelector<HTMLButtonElement>('.result-scout[aria-expanded="true"]');
+    if (trigger && result()) {
+      e.preventDefault();
+      toggleIntel(store, result()!, trigger);
+      trigger.focus();
+    }
+    return;
+  }
   if (e.key === 'Escape' && dialogs.kind && dialogs.kind !== 'result') {
     e.preventDefault();
     if (!e.repeat) dismissModal();
