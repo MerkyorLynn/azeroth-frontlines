@@ -221,7 +221,7 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
   finally{await p.close();}
 }
 (async()=>{
-  const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--use-gl=angle']});
+  const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,args:['--use-gl=angle']});
   try {
     await progression(b);
     const ids=[244,136,144,145,0];

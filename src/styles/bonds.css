@@ -106,9 +106,6 @@
     margin:0;
   }
 }
-
-.bond-options small.bond-roster {display:flex;flex-wrap:wrap;gap:0 6px}
-.bond-options .bond-roster span {display:inline-block;color:#f6ebd5}
 .bond-guide .bond-choice .bond-order {color:#a5f4d7}
 
 /* Keep the recovery controls in the opening viewport of compact battle reports. */
@@ -141,7 +138,7 @@
   .outcome .bond-counter .bond-choice small {font-size:11px}
   .outcome .outcome-overview:has(.bond-guide) > .rival-advice {padding:5px 7px}
   .outcome-overview:has(.bond-guide) .rival-power {font-size:12px;gap:2px 7px}
-  .home .rival-modes .bond-exam {display:grid;grid-template-columns:1fr 1.3fr;align-items:center;gap:2px 8px;padding:4px 7px}
+  .home .rival-modes .bond-exam {display:grid;align-items:center;gap:2px 8px;padding:4px 7px}
   .home .rival-modes .bond-exam .bond-matrix {grid-column:2;grid-row:1 / 4;margin:0;gap:8px}
   .home .rival-modes .bond-exam .bond-intel {margin:0}
   .home .rival-modes .bond-exam :is(.bond-intel,.bond-caption) {font-size:11px;line-height:1.15}

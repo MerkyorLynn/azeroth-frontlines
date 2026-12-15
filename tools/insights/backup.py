@@ -8,6 +8,7 @@ def run():
     store.init()
     now=dt.datetime.now(store.ZONE)
     cutoff=(now.date()-dt.timedelta(days=89)).isoformat()
+    if store.ROOT is None:raise RuntimeError('Missing AF_STATE')
     folder=store.ROOT/'backups'
     folder.mkdir(mode=0o700,exist_ok=True)
     dest=folder/(now.strftime('%Y-%m-%d')+'.sqlite3.gz')

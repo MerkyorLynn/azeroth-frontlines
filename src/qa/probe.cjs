@@ -32,8 +32,11 @@ async function probePage(browser, options = {}) {
 function fixtureBundle(url, source) {
   if (new URL(url).origin !== fixtureOrigin) throw Error('Analytics fixture requires .invalid');
   const guard = '&&!navigator.webdriver';
-  if (source.split(guard).length !== 2 || !source.includes('dl.merkyorlynn.com')) throw Error('Unknown analytics gate');
-  return source.replaceAll('dl.merkyorlynn.com', 'frontlines.invalid')
+  const hostGate = /[\w$]+\.includes\(location\.hostname\)/g;
+  if (source.split(guard).length !== 2 || source.match(hostGate)?.length !== 1)
+    throw Error('Unknown analytics gate');
+  // Compile an isolated allowlist in memory. Never change a file or contact a real host.
+  return source.replace(hostGate, '["stats.example.test","frontlines.invalid"].includes(location.hostname)')
     .replace(guard, '&&location.origin===' + JSON.stringify(fixtureOrigin));
 }
 // Serve the exact candidate from disk, never through a public or preview

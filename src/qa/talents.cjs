@@ -4,7 +4,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const out = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'frontlines-talents-'));
 console.log('QA',out);
 (async () => {
- const b = await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--use-gl=angle']});
+ const b = await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,args:['--use-gl=angle']});
  const batches=[];
  const base=fixtureOrigin+'/azeroth-frontlines/';
  try {

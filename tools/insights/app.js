@@ -168,7 +168,7 @@ async function load(){
   tables=[];
   el('tabs').innerHTML=tabs.map((n,i)=>'<button data-tab="'+i+'" class="'+(tab===i?'current':'')+'">'+n+'</button>').join('');
   el('body').innerHTML=section();
-  el('origin').textContent=(rows.host.includes('129.204')?'新机 · 应急站':'老机 · 主站')+'　'+rows.host;
+  el('origin').textContent=rows.host;
   el('note').textContent=rows.since+' — '+rows.day+'　更新于 '+stamp(rows.ts);
   el('csv').disabled=false;
  }catch(e){if(ticket!==seq)return;el('note').className='error';el('note').textContent='读取失败。请检查本机统计通道后点击刷新。'}

@@ -20,6 +20,11 @@ canvas.webgpu-storm[hidden],.storm-tools output:empty {display:none!important}
 .storm-tools button:focus-visible,.storm-tools button:hover {outline:1px solid #fff6dc;outline-offset:2px}
 .storm-tools output {position:absolute;bottom:calc(100% + 5px);pointer-events:none;font-size:11px;padding:4px 10px;color:#c1f3ff;border-color:#6cd9ff66}
 .battle-hud .storm-tools output {bottom:auto;top:calc(100% + 6px);left:0;width:100%;white-space:pre-line;text-align:center;border-radius:10px}
+/* Keep the right cut-in below the two-line meter, even in a vertically
+   centered short battlefield. Leave the playfield and its hit targets alone. */
+@media (min-width:790px) and (min-aspect-ratio:1/1) {
+  .duel:has(.storm-toggle[aria-pressed=true]) .myth-cue.enemy {top: max(30dvh, 128px)}
+}
 @media(max-width:1100px){.storm-tools button:is(.storm-toggle,.storm-test){font-size:11px;padding:6px 8px}}
 `;
 export function controls(
@@ -118,6 +123,12 @@ export function controls(
         storm.cast(e.signature,e.from,e.to??e.from);
     },
     frame(dt:number) { storm?.frame(dt); },
-    dispose() { events.abort(); stop(); tools.remove(); }
+    dispose() {
+      events.abort();
+      stop();
+      tools.onclick = toggle.onclick = null;
+      if (test) test.onclick = null;
+      tools.remove();
+    }
   };
 }

@@ -497,7 +497,7 @@ async function run(browser) {
 (async () => {
   const b = await chromium.launch({
     headless: true,
-    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath: process.env.CHROME_PATH,
     args: ['--use-gl=angle'],
   });
   try {

@@ -9,7 +9,7 @@ const fs = require('node:fs'),
   console.log('screens', dir);
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath: process.env.CHROME_PATH,
     args: ['--use-gl=angle'],
   });
   const errors = [];

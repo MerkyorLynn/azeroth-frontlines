@@ -6,7 +6,7 @@ from pathlib import Path
 import store
 
 HERE=Path(__file__).resolve().parent
-origin=os.environ.get('AF_ORIGIN','')
+origin=os.getenv('AF_STATS_ORIGIN') or os.getenv('AF_ORIGIN','')
 rates=collections.OrderedDict()
 lock=threading.Lock()
 
@@ -94,7 +94,8 @@ def serve(admin):
 
 if __name__=='__main__':
     os.umask(0o077)
-    if not origin:sys.exit('Missing AF_ORIGIN')
+    if store.ROOT is None:sys.exit('Missing AF_STATE')
+    if not origin:sys.exit('Missing AF_STATS_ORIGIN')
     store.init()
     store.RUNTIME.mkdir(exist_ok=True,parents=True)
     admin=serve(True)

@@ -14,7 +14,7 @@ async function run() {
   try {
     browser = await chromium.launch({
       headless: true,
-      executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      executablePath: process.env.CHROME_PATH,
     });
     const page = await probePage(browser, { viewport: { width: 1280, height: 810 }, deviceScaleFactor: 1 });
     page.setDefaultTimeout(7000);

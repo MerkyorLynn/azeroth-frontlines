@@ -69,7 +69,7 @@ async function checkCastArt(page) {
   const base = 'http://127.0.0.1:' + server.httpServer.address().port + '/?hall=1';
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath: process.env.CHROME_PATH,
     args: ['--use-gl=angle'],
   });
   try {

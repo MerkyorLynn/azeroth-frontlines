@@ -10,7 +10,7 @@ async function run() {
   const base = process.env.FRONTLINES_URL || 'http://127.0.0.1:' + server.httpServer.address().port + '/';
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath: process.env.CHROME_PATH,
     args: ['--use-gl=angle'],
   });
   const report = { base, factions: {}, errors: [] };

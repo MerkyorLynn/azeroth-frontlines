@@ -10,7 +10,7 @@ async function run() {
   console.log('Cards QA', dir, 'PID', process.pid);
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath: process.env.CHROME_PATH,
     args: ['--use-gl=angle'],
   });
   const report = { entries: [], errors: [] };

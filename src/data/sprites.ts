@@ -165,8 +165,8 @@ async function readArt(name: string, url: string, width = 0, height = 0, optiona
   for (let attempt = 0; ; attempt++) {
     const img = new Image();
     img.decoding = 'async';
+    const path = attempt ? url + (url.includes('?') ? '&' : '?') + 'retry=' + Date.now() : url;
     try {
-      const path = attempt ? url + (url.includes('?') ? '&' : '?') + 'retry=' + Date.now() : url;
       if (optional) {
         const res = await fetch(path, { headers: { Accept: 'image/*, text/html' } });
         if (!res.ok || !res.headers.get('Content-Type')?.startsWith('image/')) throw Error('Pending');
@@ -190,8 +190,11 @@ async function readArt(name: string, url: string, width = 0, height = 0, optiona
       await new Promise((resolve) => setTimeout(resolve, Math.min(30000, 2000 * 2 ** Math.min(attempt, 4))));
       continue;
     }
+    // Canvas consumers keep the decoded image. CSS may need the asset later,
+    // so reference its cacheable URL, never a revoked Blob URL.
+    if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
     loaded.set(name, img);
-    document.documentElement.style.setProperty('--art-' + name, 'url("' + img.src + '")');
+    document.documentElement.style.setProperty('--art-' + name, 'url("' + new URL(path, document.baseURI).href + '")');
     document.documentElement.classList.add('has-' + name);
     for (const fn of listeners) fn(name, img);
     return;
@@ -203,8 +206,9 @@ export function loadArt() {
   for (const map of ARENAS) void loadBoard(arenaKey(map.id), map.file);
   void loadBoard(arenaKey('durotar_elwynn', 'alliance'), 'elwynn-durotar');
   // The card atlas ships with the UI. Load its URL directly and check the cell grid before use.
+  // HUD images are also CSS backgrounds. Decode their original URLs once so CSS can reuse them.
   for (const [key, [file, w, h]] of Object.entries(royaleArt))
-    void readArt(key, (key === 'frames' ? './assets/ui/retina/' : './assets/royale/') + file + (key === 'frames' ? '?v=24' : ''), w, h, key !== 'frames');
+    void readArt(key, (key === 'frames' ? './assets/ui/retina/' : './assets/royale/') + file + (key === 'frames' ? '?v=24' : ''), w, h, key !== 'frames' && key !== 'relics');
   for (const sheet of ALL_SHEETS)
     void readArt(
       sheet.name,

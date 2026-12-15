@@ -2,18 +2,18 @@ import { BONDS } from '../data/bonds';
 import { DeploymentCoach } from './DeploymentCoach';
 import { metrics } from '../platform/analytics';
 import { BattleCues } from './BattleCues';
-import { WIDTH, DEPTH, BRIDGE_X, BANK, screenX, screenZ, type Point } from '../engine/geometry';
+import { WIDTH, DEPTH, BANK, screenX, screenZ, type Point } from '../engine/geometry';
 import { Battlefield } from '../engine/Battlefield';
 import { skyline } from './Expedition';
 import { ARENAS, findArena, type ArenaId } from '../data/arenas';
 import { Battlefield3D } from '../engine/Battlefield3D';
-import { BANNER, CombatSim, type BattleOptions } from '../engine/CombatSim';
+import { CombatSim, type BattleOptions } from '../engine/CombatSim';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import type { BattleSettlementReport } from '../types';
-import { battleView, controls } from './BattleView';
-import { formatTime } from './common';
+import { battleView } from './BattleView';
+import { BattleHud } from './BattleHud';
 
 export class BattleController {
   sim: CombatSim;
@@ -26,6 +26,12 @@ export class BattleController {
   private frames = 0;
   private accumulator = 0;
   private chosen = -1;
+  private view: BattleHud;
+  private aimMarkup = '';
+  private readonly distances: number[] = [];
+  private readonly labelX: number[] = [];
+  private readonly labelZ: number[] = [];
+  private aimValid?: boolean;
   private coach: DeploymentCoach;
   private cues: BattleCues;
   private artScheduled = false;
@@ -52,13 +58,12 @@ export class BattleController {
   private hudAt = 0;
   fps = 0;
   constructor(
-    private root: HTMLElement,
+    root: HTMLElement,
     store: PlayerStore,
     opts: BattleOptions,
     private audio: SymphonicAudioEngine,
     private finish: (r: BattleSettlementReport) => void,
     private toast: (msg: string) => void,
-    guided = false,
   ) {
     this.sim = new CombatSim(store, opts);
     const { mode, stage, deck } = this.sim;
@@ -66,7 +71,7 @@ export class BattleController {
         BONDS.some(b => b.stage === stage && b.ids.includes(deck[0]) && b.ids.includes(deck[1])))
       this.lessonSlot = 0;
     root.innerHTML = battleView(this.sim);
-    this.host = this.el('#field');
+    this.host = root.querySelector<HTMLElement>('#field')!;
     try {
       this.field = new Battlefield3D(this.host, this.sim, audio, toast);
     } catch (error) {
@@ -80,12 +85,13 @@ export class BattleController {
       'beforeend',
       `<svg class="aim" viewBox="0 0 ${WIDTH} ${DEPTH}" preserveAspectRatio="none" aria-hidden="true"></svg>`,
     );
-    this.coach = new DeploymentCoach(this.sim, this.host, root);
     if (this.sim.hasBanners)
       this.host.insertAdjacentHTML(
         'beforeend',
         '<div class="lane-call ally" hidden></div><div class="lane-call enemy" hidden></div>',
       );
+    this.view = new BattleHud(root, this.sim);
+    this.coach = new DeploymentCoach(this.sim, this.host, root, this.view);
     this.sim.onWeapon = (u, x, signature) => audio.weapon(u, x, signature);
     this.sim.onFoot = (unit, x, bridge) => audio.foot(unit, x, bridge);
     const levels = {
@@ -142,20 +148,19 @@ export class BattleController {
           return;
         }
         if (!d || d.id !== e.pointerId) return;
-        if (!d.ghost && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) {
-          d.ghost = this.el('.hand .selected').cloneNode(true) as HTMLElement;
+        if (this.chosen < 0 || (!d.ghost && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 8)) return;
+        const point = this.field.ground(e.clientX, e.clientY);
+        if (!d.ghost) {
+          d.ghost = this.view.cards[this.chosen].cloneNode(true) as HTMLElement;
           d.ghost.classList.add('ghost');
           d.ghost.setAttribute('aria-hidden', 'true');
           d.ghost.removeAttribute('data-action');
           d.ghost.tabIndex = -1;
-          this.el('.hand').append(d.ghost);
+          this.view.hand.append(d.ghost);
         }
-        if (d.ghost) {
-          const point = this.field.ground(e.clientX, e.clientY);
-          d.ghost.hidden = !!point;
-          d.ghost.style.transform = `translate(${e.clientX - 26}px,${e.clientY - 96}px)`;
-          this.preview(point);
-        }
+        if (d.ghost.hidden !== !!point) d.ghost.hidden = !!point;
+        if (!point) d.ghost.style.transform = `translate(${e.clientX - 26}px,${e.clientY - 96}px)`;
+        this.preview(point);
       },
       options,
     );
@@ -183,40 +188,56 @@ export class BattleController {
     const s = this.sim;
     this.audio.playTrack(s.itemUsed ? 6 : s.boss ? 5 : 4);
   }
-  private el(selector: string) {
-    return this.root.querySelector<HTMLElement>(selector)!;
-  }
   private preview(raw?: Point) {
     // Re-project the original touch if a tower falls while the card is held.
     this.aim = raw;
-    const svg = this.el('.aim');
+    const svg = this.view.aim;
     if (!raw || this.chosen < 0) {
-      if (svg.childElementCount) svg.replaceChildren();
+      if (this.aimMarkup) svg.replaceChildren();
+      this.aimMarkup = '';
       return;
     }
     const p = this.sim.deploymentPoint(raw);
     const { valid, range, pulled, bypass } = this.sim.preview(this.chosen, p);
-    const labels: Point[] = [];
-    const exceptions = bypass.sort((a,b) => Math.hypot(a.actor.x-p.x,a.actor.z-p.z) -
-      Math.hypot(b.actor.x-p.x,b.actor.z-p.z)).map(({actor,reason}) => {
-      const dx = Math.max(1.9, Math.min(WIDTH-1.9,screenX(actor.x)*WIDTH));
-      const dz = Math.max(1.05,screenZ(actor.z)*DEPTH-(actor.isFlying?4.1:2.85));
-      if (labels.some(l=>Math.abs(l.x-dx)<3.3 && Math.abs(l.z-dz)<1.45)) return '';
-      labels.push({x:dx,z:dz});
-      return `<text class="bypass" x="${dx}" y="${dz}">${reason}</text>`;
-    }).join('');
+    // Closest warning wins if actor labels overlap. Reuse scratch space
+    // while a pointer is moving, without sorting the live simulation roster.
+    for (let i = 0; i < bypass.length; i++) {
+      const entry = bypass[i], a = entry.actor;
+      const distance = Math.hypot(a.x - p.x, a.z - p.z);
+      let j = i;
+      while (j && distance < this.distances[j - 1]) {
+        this.distances[j] = this.distances[j - 1];
+        bypass[j] = bypass[j - 1];
+        j--;
+      }
+      this.distances[j] = distance;
+      bypass[j] = entry;
+    }
+    let count = 0, exceptions = '';
+    for (const {actor, reason} of bypass) {
+      const dx = Math.max(1.9, Math.min(WIDTH - 1.9, screenX(actor.x) * WIDTH));
+      const dz = Math.max(1.05, screenZ(actor.z) * DEPTH - (actor.isFlying ? 4.1 : 2.85));
+      let i = 0;
+      while (i < count && (Math.abs(this.labelX[i] - dx) >= 3.3 || Math.abs(this.labelZ[i] - dz) >= 1.45)) i++;
+      if (i < count) continue;
+      this.labelX[count] = dx;
+      this.labelZ[count++] = dz;
+      exceptions += `<text class="bypass" x="${dx}" y="${dz}">${reason}</text>`;
+    }
     const x = screenX(p.x) * WIDTH,
       z = screenZ(p.z) * DEPTH;
-    svg.style.color = valid ? '#73ffdf' : '#ff7755';
-    svg.innerHTML = `<circle cx="${x}" cy="${z}" r="${range}" stroke-dasharray=".28 .2" />
-      <rect x="${x - 0.5}" y="${z - 0.5}" width="1" height="1" rx=".12"/>
-      ${exceptions}${pulled
-        .map((a) => {
-          const dx = screenX(a.x) * WIDTH,
-            dz = screenZ(a.z) * DEPTH - (a.isFlying ? 3.9 : 2.55);
-          return `<path d="M${x} ${z}L${dx} ${dz}"/><text x="${dx}" y="${dz}">!</text>`;
-        })
-        .join('')}`;
+    if (this.aimValid !== valid) {
+      svg.style.color = valid ? '#73ffdf' : '#ff7755';
+      this.aimValid = valid;
+    }
+    let markup = `<circle cx="${x}" cy="${z}" r="${range}" stroke-dasharray=".28 .2" />
+      <rect x="${x - 0.5}" y="${z - 0.5}" width="1" height="1" rx=".12"/>${exceptions}`;
+    for (const actor of pulled) {
+      const dx = screenX(actor.x) * WIDTH;
+      const dz = screenZ(actor.z) * DEPTH - (actor.isFlying ? 3.9 : 2.55);
+      markup += `<path d="M${x} ${z}L${dx} ${dz}"/><text x="${dx}" y="${dz}">!</text>`;
+    }
+    if (markup !== this.aimMarkup) svg.innerHTML = this.aimMarkup = markup;
   }
   private cancelDrag() {
     this.drag?.ghost?.remove();
@@ -225,8 +246,6 @@ export class BattleController {
   }
   private select(slot: number) {
     metrics.select(this.sim.queue[slot]);
-    this.root.querySelectorAll('.hand .fee-clock').forEach(e => e.remove());
-    this.root.querySelectorAll('.hand .charged').forEach(e => e.classList.remove('charged'));
     this.audio.play('card');
     this.chosen = slot;
     this.coach.select(slot);
@@ -268,7 +287,7 @@ export class BattleController {
       banner.setAttribute('role','status');
       banner.className = 'horn-call';
       banner.innerHTML = '<b>✦ 统帅号角</b> · 圣水已充盈，立即召唤统帅出战！';
-      this.el('.console').append(banner);
+      this.view.console.append(banner);
       this.horn = { id: commander, until: this.sim.elapsed + 4.5, banner };
     }
     this.lessonSlot = this.lessonSlot === 0 && slot === 0 ? 1 : -1;
@@ -283,8 +302,8 @@ export class BattleController {
   }
   switchMap(id: ArenaId) {
     this.sim.arena = findArena(id);
-    this.el('#arena-title').textContent = this.sim.arena.name;
-    (this.el('.backdrop') as HTMLImageElement).src = skyline(ARENAS.indexOf(this.sim.arena));
+    this.view.title.textContent = this.sim.arena.name;
+    this.view.backdrop.src = skyline(ARENAS.indexOf(this.sim.arena));
     if (this.field instanceof Battlefield3D) this.field.sync();
     return this.graphics();
   }
@@ -313,7 +332,8 @@ export class BattleController {
     if (a === 'card' && i >= 0 && i < 4) this.select(i);
   }
   private refresh() {
-    this.el('#controls').innerHTML = controls(this.sim);
+    this.view.deal();
+    this.coach.handChanged();
     this.hud();
   }
   private clearArrowTip() {
@@ -322,10 +342,20 @@ export class BattleController {
     this.arrowTip?.remove();
     this.arrowTip = undefined;
     this.arrowTipAt = Infinity;
-    this.el('#arrow').classList.remove('learn-arrow');
+    this.view.arrow.classList.remove('learn-arrow');
   }
   private mythicInFocus() {
-    return this.sim.elapsed < this.lastAllyMythicAt + 3.6 || !!this.root.querySelector('.myth-cue.ally');
+    return this.sim.elapsed < this.lastAllyMythicAt + 3.6 || this.cues.allyCasting;
+  }
+  private towerInDanger() {
+    for (const tower of this.sim.towers)
+      if (tower.side === 0 && tower.hp > 0 && tower.hp < tower.maxHp * 0.45) return true;
+    return false;
+  }
+  private enemyAcrossBridge() {
+    for (const unit of this.sim.units)
+      if (unit.side === 1 && unit.hp > 0 && unit.z > BANK && unit.stealth <= 0) return true;
+    return false;
   }
   // Check at HUD cadence, including while the player is holding a card.
   // The normal lesson dismisses on selection; a rescue must survive it.
@@ -344,9 +374,8 @@ export class BattleController {
 
     const crisis = s.elapsed >= 35 && !this.arrowTip && s.elapsed >= this.lastArrowTipAt + 15 &&
       (s.overtime || s.crowns[1] > 0 ||
-        s.towers.some(t => t.side === 0 && t.hp > 0 && t.hp < t.maxHp * 0.45));
-    if (!crisis && (this.rescued || (!repeated && !(s.energy < 4 && s.units.some(a =>
-      a.side === 1 && a.hp > 0 && a.z > BANK && a.stealth <= 0))))) return false;
+        this.towerInDanger());
+    if (!crisis && (this.rescued || (!repeated && !(s.energy < 4 && this.enemyAcrossBridge())))) return false;
     // Re-evaluate pending conditions on the next HUD tick without consuming either reminder.
     if (!repeated && this.mythicInFocus()) return false;
     this.clearArrowTip();
@@ -361,7 +390,7 @@ export class BattleController {
     tip.className = 'arrow-lesson arrow-rescue';
     if (crisis) tip.classList.add('arrow-crisis');
     tip.textContent = crisis ? '⚠️ 塔防告急 · 免费四金援军 0 圣水救场 ›' : '免费召唤四金援军 · 0 圣水 ›';
-    this.el('.console').append(tip);
+    this.view.console.append(tip);
     this.arrowTip = tip;
     arrow.classList.add('learn-arrow');
     this.counterTimer = window.setTimeout(() => this.clearArrowTip(), crisis ? 9000 : 8000);
@@ -382,7 +411,7 @@ export class BattleController {
       tip.className = 'arrow-lesson counter-call';
       tip.setAttribute('role', 'status');
       tip.textContent = '四金援军待命 · 点击反击';
-      this.el('.console').append(tip);
+      this.view.console.append(tip);
       this.arrowTip = tip;
       arrow.classList.add('learn-arrow');
       // The simulation caps its frame delta under load. Keep the UI deadline independent.
@@ -402,15 +431,15 @@ export class BattleController {
     tip.setAttribute('role','status');
     tip.innerHTML = '<b>点穿云箭 · 四金分两路支援</b><span>不耗圣水，每局一次' +
       (s.store.unlockAll ? '，完赛送 1 支' : '') + '</span>';
-    this.el('.console').append(tip);
+    this.view.console.append(tip);
     this.arrowTip = tip;
   }
   private clearReminder() {
     if (this.reminderTimer === undefined) return;
     window.clearTimeout(this.reminderTimer);
     this.reminderTimer = undefined;
-    this.el('#arrow').classList.remove('arrow-ready');
-    this.el('#guide').classList.remove('arrow-nudge');
+    this.view.arrow.classList.remove('arrow-ready');
+    this.view.guide.classList.remove('arrow-nudge');
   }
   private remindArrow(arrow: HTMLButtonElement, short: boolean) {
     const s = this.sim;
@@ -425,7 +454,7 @@ export class BattleController {
     this.lastArrowTipAt = s.elapsed;
     this.reminderShown = true;
     arrow.classList.add('arrow-ready');
-    this.el('#guide').classList.add('arrow-nudge');
+    this.view.guide.classList.add('arrow-nudge');
     this.reminderTimer = window.setTimeout(() => {
       this.clearReminder();
       if (!this.settled) this.hud();
@@ -435,49 +464,24 @@ export class BattleController {
   private hud(short = false) {
     const s = this.sim;
     this.field.selected = this.chosen >= 0;
-    this.el('#timer').textContent = (s.overtime ? '加时 ' : '') + formatTime(Math.ceil(s.remaining));
-    this.el('#crowns').textContent = s.crowns.join(' – ');
-    this.el('#energy').textContent = s.rapid
-      ? (Math.floor(s.energy * 10) / 10).toFixed(1) + '/10' : Math.floor(s.energy) + ' / 10';
-    this.el('.energy-meter i').style.width = s.energy * 10 + '%';
-    const arrow = this.el('#arrow') as HTMLButtonElement;
-    arrow.disabled = s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount;
-    arrow.textContent = s.usedSkyArrowThisMatch ? '本局已用' : '穿云箭 · 四金 ×' + s.store.data.skyArrowCount;
+    this.view.counters();
+    const arrow = this.view.arrow;
     const rescue = this.rescue(arrow, short);
     if (this.horn) {
-      if (s.elapsed >= this.horn.until || !s.queue.slice(0,4).includes(this.horn.id)) {
+      const slot = s.queue.indexOf(this.horn.id);
+      if (s.elapsed >= this.horn.until || slot < 0 || slot >= 4) {
         this.horn.banner.remove();
         this.horn = undefined;
-      } else this.horn.banner.hidden = rescue || this.chosen >= 0 || this.coach.active || s.elapsed >= this.horn.until - 2;
+      } else {
+        const hide = rescue || this.chosen >= 0 || this.coach.active || s.elapsed >= this.horn.until - 2;
+        if (this.horn.banner.hidden !== hide) this.horn.banner.hidden = hide;
+      }
     }
     if (!this.coach.active && !rescue && (!this.horn || this.horn.banner.hidden)) {
       if (this.reminderTimer === undefined) this.arrowLesson(arrow);
       this.remindArrow(arrow, short);
     }
-    let guide = '点选或拖动卡牌';
-    if (s.hasBanners) {
-      const own = s.banners[0];
-      const wait = Math.ceil(own.ready - s.elapsed);
-      let available = 0;
-      this.root.querySelectorAll<HTMLButtonElement>('.signal').forEach((btn) => {
-        const n = s.units.filter((a) => s.rallyable(a, 0, Number(btn.dataset.value))).length;
-        available += n;
-        btn.disabled = wait > 0;
-        btn.classList.toggle('ready', n > 0 && wait <= 0);
-        btn.querySelector('b')!.textContent = wait > 0 ? '' : n ? String(n) : '';
-      });
-      guide = wait > 0 ? '冲锋旗 · ' + wait + 's' : available ? '点击亮旗冲锋' : '桥头部署地面兵';
-      for (const side of [0, 1] as const) {
-        const signal = s.banners[side],
-          marker = this.el(side ? '.lane-call.enemy' : '.lane-call.ally');
-        marker.hidden = signal.until <= s.elapsed;
-        if (!marker.hidden) {
-          marker.style.left = (signal.lane < 0 ? 10 : 90) + '%';
-          marker.textContent = (side ? '敌' : '我') + '方 ' + Math.ceil(signal.until - s.elapsed) + 's';
-        }
-      }
-      if (own.until > s.elapsed) guide = own.scored ? '已渡河' : '过桥支援 ' + BANNER.support;
-    }
+    let guide = s.hasBanners ? this.view.rally() : '点选或拖动卡牌';
     const pair = this.lessonSlot >= 0 && s.elapsed < 24 && !this.coach.active;
     if (pair) guide = this.lessonSlot === 0 ? '首张放塔后' : '第二张跟同路';
     guide = this.cues.update(guide);
@@ -486,24 +490,9 @@ export class BattleController {
     const suggested = this.coach.suggested;
     if (coaching) guide = this.chosen < 0 ? (this.coach.second?'② 后排掩护':'① 前排开路') : '点金圈出兵';
     else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
-    const label = this.el('#guide');
     if (this.reminderTimer !== undefined) guide = '无需圣水 · 四位金将即刻驰援';
-    label.classList.toggle('coaching', coaching && this.reminderTimer === undefined);
-    if (label.textContent !== guide) label.textContent = guide;
-
-    this.el('.duel').classList.toggle('double', s.elapsed >= s.doubleAt);
-    this.el('.duel').classList.toggle('overtime', s.overtime);
-    this.el('.duel').classList.toggle('full', s.energy >= 10);
-    this.root.querySelectorAll<HTMLButtonElement>('.hand button:not(.ghost)').forEach((btn, i) => {
-      btn.setAttribute('aria-pressed',String(i === this.chosen));
-      btn.classList.toggle('short', s.energy < UNITS[s.queue[i]].elixirCost);
-      btn.classList.toggle('selected', i === this.chosen);
-      btn.classList.toggle('horn-ready', s.queue[i] === this.horn?.id);
-      btn.classList.toggle(
-        'suggested',
-        this.chosen < 0 && (coaching ? i === suggested : pair && i === this.lessonSlot) && s.energy >= UNITS[s.queue[i]].elixirCost,
-      );
-    });
+    this.view.hint(guide, coaching && this.reminderTimer === undefined);
+    this.view.highlight(this.chosen, coaching ? suggested : pair ? this.lessonSlot : -1, this.horn?.id);
   }
   private run = (now: number) => {
     if (document.hidden) {
@@ -557,6 +546,7 @@ export class BattleController {
     this.finish(report);
   }
   destroy() {
+    this.settled = true;
     this.clearReminder();
     if (this.arrowTip) this.clearArrowTip();
     cancelAnimationFrame(this.frame);

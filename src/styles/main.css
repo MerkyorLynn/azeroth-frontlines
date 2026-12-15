@@ -6,15 +6,7 @@
 
 :root {
   color-scheme: dark;
-  --gold: #ffd479;
-  --cream: #fff0c0;
-  --line: #ac7c3b;
   --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif;
-  --bg-deep: #100d16;
-  --accent-primary: #a42319;
-  --text-muted: #d7c39d;
-  --text-main: #ffefd4;
-  --world: none;
   font:
     15px/1.44 'PingFang SC',
     'Noto Sans CJK SC',
@@ -110,12 +102,6 @@ button.selected {
 button.green {
   background: linear-gradient(#5abb59, #157440 47%, #105c32 50%, #094221);
 }
-button.big {
-  font: 900 21px/1.25 var(--serif);
-  letter-spacing: 0.08em;
-  padding: 15px 30px;
-  min-width: 194px;
-}
 button.round {
   padding: 0;
   border-radius: 50%;
@@ -168,7 +154,6 @@ p {
 [hidden] {
   display: none !important;
 }
-.art,
 .portrait,
 .crest {
   display: block;
@@ -254,14 +239,6 @@ p {
   position: relative;
   max-height: 94dvh;
   overflow: auto;
-  background: radial-gradient(ellipse at top, var(--accent-glow), transparent 60%), var(--bg-panel);
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  box-shadow:
-    inset 0 0 0 3px #130b0a,
-    inset 0 0 0 4px #a16f3566,
-    0 0 0 1px #ffda853d,
-    0 18px 56px #000;
   animation: enter 0.21s ease-out;
 }
 .modal:not(.result) > .heading {
@@ -287,12 +264,6 @@ p {
 .boot-splash-hide {
   opacity: 0;
 }
-.boot-emblem-row {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  font-size: 32px;
-}
 .boot-title {
   font-size: 34px;
   color: var(--gold);
@@ -303,7 +274,6 @@ p {
   background: #170e17;
 }
 #boot-bar-fill {
-  background: linear-gradient(90deg, #ad3124, #ffdb7a);
   height: 100%;
   transition: 0.2s;
 }
@@ -312,23 +282,14 @@ p {
   font-size: 12px;
 }
 :root {
-  --bg-panel: #17151f;
-  --bg-card: #313344;
   --accent-glow: #e6612745;
   --accent-primary: #ab331b;
   --metal: #a97837;
-  --text-muted: #d6c9b4;
   --body: 1180px;
 }
 :root[data-faction='alliance'] {
   --accent-primary: #19589f;
   --accent-glow: #3099ff50;
-}
-#app {
-  background:
-    linear-gradient(#09091784, #090711ee),
-    var(--art-hall, none) center/cover,
-    #0b111d;
 }
 .relic {
   width: 31px;

@@ -2,7 +2,6 @@
 .briefing,
 .modal,
 .hall {
-  --gilt: #edce8b;
   --etched: rgba(212, 165, 83, 0.45);
   --velvet: #0a101c;
   --butter: #fff0c2;
@@ -129,7 +128,7 @@
 .forge-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   justify-content: space-between;
   flex-wrap: wrap;
   margin-block: 7px 12px;
@@ -164,7 +163,6 @@
 }
 .forge-toast {
   position: fixed;
-  pointer-events: none;
   inset: auto auto 13% 50%;
   transform: translateX(-50%);
   width: max-content;
@@ -173,7 +171,6 @@
   display: grid;
   gap: 5px;
   padding: 14px 22px;
-  overflow: hidden;
   border: 1px solid #edc57e;
   border-radius: 10px;
   text-align: center;
@@ -278,7 +275,6 @@
   }
   .forge-bar {
     font-size: 10px;
-    gap: 3px;
   }
   .forge-bar button {
     padding: 6px !important;
@@ -398,6 +394,6 @@
   .home :is(.gift-box,.tree-title) button.art-avatar { width:56px }
 }
 @media(max-width:420px) {
-  .home .deck .forge-bar button { padding-inline:5px!important; font-size:10px }
+  .home .deck .forge-bar button { padding-inline:4px!important; font-size:10px }
   .home .feature .art-link { top:7px; right:7px; font-size:11px; height:26px }
 }

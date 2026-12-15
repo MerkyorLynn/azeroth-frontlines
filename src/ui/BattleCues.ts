@@ -19,7 +19,10 @@ export class BattleCues {
   private readonly images = new Map<number, HTMLImageElement>();
   private preheat = 0;
   private disposed = false;
-  private previous = '';
+  private lastRound = -1;
+  private lastWest: number | null = null;
+  private lastEast: number | null = null;
+  get allyCasting() { return !!this.panels[0]?.isConnected; }
   private awakened = false;
   private salute?: HTMLElement;
   private saluteEnds = 0;
@@ -83,6 +86,8 @@ export class BattleCues {
     });
   }
   destroy() {
+    if (this.disposed) return;
+    this.panels.fill(null);
     this.disposed = true;
     cancelAnimationFrame(this.preheat);
     this.images.clear();
@@ -122,9 +127,11 @@ export class BattleCues {
     const active = event.active(s.elapsed),
       next = event.next;
     const remaining = Math.ceil(event.until - s.elapsed);
-    const state = active ? event.round + '-' + event.claimed.join('/') : '';
-    if (this.previous !== state) {
-      this.previous = state;
+    const round = active ? event.round : -1;
+    if (this.lastRound !== round || (active && (this.lastWest !== event.claimed[0] || this.lastEast !== event.claimed[1]))) {
+      this.lastRound = round;
+      this.lastWest = event.claimed[0];
+      this.lastEast = event.claimed[1];
       this.seals.forEach((el, i) => {
         el.hidden = !active || event.claimed[i] !== null;
         if (el.hidden) return;

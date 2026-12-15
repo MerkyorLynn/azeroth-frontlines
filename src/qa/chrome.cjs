@@ -15,7 +15,7 @@ async function run() {
   try {
     browser = await chromium.launch({
       headless: true,
-      executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      executablePath: process.env.CHROME_PATH,
       args: ['--use-gl=angle', '--autoplay-policy=no-user-gesture-required'],
     });
     log.browser = browser.version();
@@ -97,11 +97,16 @@ async function run() {
     console.log('Maps verified', log.gpu);
     await page.evaluate(() => window.__AZEROTH_DEBUG__.go('battle'));
     // Serve a real truncated response on the first attempt, then the real image.
-    let attempts = 0;
+    // Release the retry after observing the fallback. The timeout is a
+    // teardown safety net, not a delay in the successful path.
+    let attempts = 0, releaseRetry;
+    const fallbackChecked = new Promise(resolve => { releaseRetry = resolve; });
+    const deadline = setTimeout(releaseRetry, 15000);
+    deadline.unref();
     await page.route('**/royale-battlefield-icecrown.jpg*', async (route) => {
       if (++attempts === 1)
         await route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from([255, 216, 255, 224]) });
-      else await route.fallback();
+      else { await fallbackChecked; await route.fallback(); }
     });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.documentElement.classList.contains('has-map-elwynn_durotar'));
@@ -111,6 +116,9 @@ async function run() {
     const first = (await state()).battle.graphics;
     assert.equal(first.texture, 'map-elwynn_durotar');
     assert.deepEqual([first.repeatY, first.offsetY], [1, 0]);
+    assert(attempts > 0);
+    clearTimeout(deadline);
+    releaseRetry();
     await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.graphics.texture === 'map-icecrown');
     log.recovery = [first, (await state()).battle.graphics];
     assert.equal(log.recovery[1].repeatY, 1);

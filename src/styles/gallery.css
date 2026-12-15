@@ -21,7 +21,6 @@
 .masterwork {
   --gold: #ecc582;
   --line: #c39c5c65;
-  --inset: clamp(13px, 3vw, 56px);
   height: 100%;
   position: relative;
   margin: 0;
@@ -112,10 +111,6 @@
 @media (min-width: 1101px) and (orientation: landscape) {
   .masterwork .art-tools {
     padding-top: max(24px, env(safe-area-inset-top));
-  }
-  .art-caption small::before,
-  .art-caption small::after {
-    width: clamp(65px, 6vw, 112px);
   }
 }
 .art-window[data-error]::after {

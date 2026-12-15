@@ -1,3 +1,4 @@
+import { drawOrder } from './DrawOrder';
 import { V24_MOTION } from '../data/motionLayout';
 import { CombatReadouts } from './CombatReadouts';
 import { artId, airbornePose, wingPhase, recovery, riderOffset, motionSample } from './motion';
@@ -95,6 +96,7 @@ export class Battlefield3D {
   private stamp = new T.Object3D();
   private color = new T.Color();
   private labels = new CombatReadouts();
+  private readonly towerState = pool(6, () => ({ hp: -1, seal: 0, dormant: false }));
   private towerHp = pool(6, () => document.createElement('b'));
   private storm?: ReturnType<typeof import('../ui/StormControls').controls>;
   private disposed = false;
@@ -130,6 +132,7 @@ export class Battlefield3D {
     this.cue.material.color.set('#500423');
     this.pointer.rotation.x = -Math.PI / 2;
     const resize = () => {
+      if (this.disposed) return;
       const w = host.clientWidth,
         h = host.clientHeight;
       this.labels.resize(w, h);
@@ -188,7 +191,9 @@ export class Battlefield3D {
     if (e.kind === 'banner') return;
     if (e.kind === 'ring' && a instanceof Actor && a.unit && a.hp <= 0 && this.motionEnabled.matches) {
       const dead = a;
-      if (!this.tails.some((t) => t.unit === dead)) {
+      let tracked = false;
+      for (const tail of this.tails) if (tail.unit === dead) { tracked = true; break; }
+      if (!tracked) {
         const fx = this.tails[this.tailCursor++ % this.tails.length];
         fx.unit = dead;
         fx.age = 0;
@@ -212,7 +217,7 @@ export class Battlefield3D {
     m.setColorAt(slot, this.color.setHex(ink));
     if (slot === m.count) m.count++;
   }
-  private body(a: Actor, i: number, t: number) {
+  private body(a: Actor, i: number) {
     if (!this.bodies[i]) this.bodies.push(this.quad(4, this.soft));
     const m = this.bodies[i],
       u = a.unit,
@@ -357,13 +362,16 @@ export class Battlefield3D {
             this.atlas.get('towers', row * 3 + (king ? 0 : 1)))
           : this.atlas.get('towers', row * 3 + (!a.hp ? 2 : king ? 0 : 1));
       w = !a.hp ? 3 : king ? 3.66 : 3.24;
-      const life = this.towerHp[i],
-        sealed = Math.ceil(a.sealedUntil - this.sim.elapsed),
-        label = (sealed > 0 ? '封 ' + sealed + 's · ' : king && !a.active ? '♛ ' : '') + Math.ceil(a.hp);
-      if (this.sim.sigils) life.classList.toggle('sealed', sealed > 0);
-      if (life.textContent !== label) {
-        life.hidden = !a.hp;
-        life.textContent = label;
+      const previous = this.towerState[i], hp = Math.ceil(a.hp);
+      const seal = Math.max(0, Math.ceil(a.sealedUntil - this.sim.elapsed)), dormant = king && !a.active;
+      if (previous.hp !== hp || previous.seal !== seal || previous.dormant !== dormant) {
+        const life = this.towerHp[i];
+        if (!!previous.seal !== !!seal) life.classList.toggle('sealed', seal > 0);
+        if (life.hidden !== !a.hp) life.hidden = !a.hp;
+        life.textContent = (seal > 0 ? '封 ' + seal + 's · ' : dormant ? '♛ ' : '') + hp;
+        previous.hp = hp;
+        previous.seal = seal;
+        previous.dormant = dormant;
       }
       if (a.swing > 0 && a.hp > 0) {
         const pulse = Math.sin((Math.PI * a.swing) / 0.2);
@@ -431,22 +439,20 @@ export class Battlefield3D {
     }
   }
   render(t: number, dt: number) {
-    this.architecture.animate(t, dt);
+    this.architecture.animate(dt);
     this.cue.visible = this.selected;
     for (const batch of this.batches) batch.count = 0;
     let index = 0;
-    for (const a of this.sim.towers) this.body(a, index++, t);
+    for (const a of this.sim.towers) this.body(a, index++);
     for (const fort of this.forts) {
       fort.mesh.visible = fort.mesh.count > 0;
       if (fort.mesh.visible) fort.rect.needsUpdate = true;
     }
     this.troops.begin();
     this.departures(dt);
-    this.sorted.length = 0;
-    for (const a of this.sim.units) if (a.hp > 0) this.sorted.push(a);
-    this.sorted.sort((a, b) => Number(a.isFlying) - Number(b.isFlying) || a.z - b.z);
+    drawOrder(this.sim.units, this.sorted, true);
     this.bars.count = Math.min(this.sorted.length, this.barUnits);
-    for (const a of this.sorted) this.body(a, index++, t);
+    for (const a of this.sorted) this.body(a, index++);
     this.troops.flush();
     for (; index < this.bodies.length; index++) this.bodies[index].visible = false;
     this.effects.render(this.sim, t, dt);
@@ -480,9 +486,15 @@ export class Battlefield3D {
     };
   }
   dispose() {
-    this.disposed=true;
+    if (this.disposed) return;
+    this.disposed = true;
     this.cancelMount?.();
     this.storm?.dispose();
+    this.storm = undefined;
+    this.cancelMount = undefined;
+    this.sorted.length = 0;
+    for (const tail of this.tails) tail.unit = undefined;
+    this.labels.dispose();
     this.sim.onFx = undefined;
     this.sim.onWeapon = undefined;
     this.sim.onSound = undefined;
@@ -501,6 +513,7 @@ export class Battlefield3D {
     this.soft.dispose();
     this.plane.dispose();
     this.ring.dispose();
+    this.scene.clear();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

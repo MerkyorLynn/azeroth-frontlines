@@ -113,6 +113,16 @@ export function tree(id: number) {
 
 // Charge, armor counters and area coverage are tactical properties of the attack.
 // Bound progression on a single target, even during temporary buffs. Count shields as HP.
+interface ComputedStats {
+  levelMult: number;
+  finalHp: number;
+  finalAtk: number;
+  interval: number;
+  shield: number;
+  finalAtkSpeedBoost: number;
+  power: number;
+  withShield: number;
+}
 export function combatStats(
   u: UnitDefinition,
   level: number,
@@ -121,6 +131,7 @@ export function combatStats(
   speedBuff = 0,
   shred = false,
   ward = 0,
+  out?: ComputedStats,
 ) {
   const levelMult = level >= MAX_LEVEL ? 1.348 : 1 + (Math.max(1, Math.min(MAX_LEVEL, level)) - 1) * 0.348 / (MAX_LEVEL - 1);
   const general = lit(command, 17) ? 0.04 : 0;
@@ -140,16 +151,16 @@ export function combatStats(
   const finalHp = u.baseHp * hp,
     finalAtk = u.baseAtk * attack,
     interval = u.atkInterval / rate;
-  return {
-    levelMult,
-    finalHp,
-    finalAtk,
-    interval,
-    shield: shield * u.baseHp,
-    finalAtkSpeedBoost: rate - 1,
-    power: ((finalHp / u.baseHp) * (finalAtk / interval)) / (u.baseAtk / u.atkInterval),
-    withShield: (hp + shield) * attack * rate,
-  };
+  const stats = out ?? {} as ComputedStats;
+  stats.levelMult = levelMult;
+  stats.finalHp = finalHp;
+  stats.finalAtk = finalAtk;
+  stats.interval = interval;
+  stats.shield = shield * u.baseHp;
+  stats.finalAtkSpeedBoost = rate - 1;
+  stats.power = ((finalHp / u.baseHp) * (finalAtk / interval)) / (u.baseAtk / u.atkInterval);
+  stats.withShield = (hp + shield) * attack * rate;
+  return stats;
 }
 export function verifyPowerCeiling() {
   const rows = Object.values(UNITS).map((u) => {

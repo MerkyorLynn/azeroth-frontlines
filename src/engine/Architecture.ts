@@ -92,7 +92,7 @@ export class Architecture {
     this.uniforms.uLightPos.value[i].set(screenX(pos.x), 1 - screenZ(pos.z), WIDTH / size, intensity);
     this.uniforms.uLightColor.value[i].set(color);
   }
-  animate(t: number, dt: number) {
+  animate(dt: number) {
     const phase = this.motion.matches ? (this.sim.overtime ? 2 : this.sim.elapsed >= this.sim.doubleAt ? 1 : 0) : 0;
     const pressure = this.uniforms.uPressure;
     pressure.value += (phase - pressure.value) * (1 - Math.exp(-dt * 2.6));

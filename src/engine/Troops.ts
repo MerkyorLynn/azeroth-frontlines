@@ -96,10 +96,10 @@ const CAPACITY = 128;
 // Upload only changed layers. Instance x is the first row of the actor.
 export class Troops {
   private readonly layers = new Map<number, number>();
-  private readonly pixels: Uint8Array;
+  private pixels: Uint8Array;
   private readonly atlas = new T.DataArrayTexture();
   private readonly vectors = new T.DataArrayTexture();
-  private readonly offsets: Uint8Array;
+  private offsets: Uint8Array;
   private readonly flowing = new Set<number>();
   private readonly scratch = document.createElement('canvas');
   private readonly state = new T.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
@@ -289,6 +289,7 @@ export class Troops {
     };
   }
   dispose() {
+    if (!this.alive) return;
     this.alive = false;
     this.pending.length = 0;
     this.scratch.width = this.scratch.height = 1;
@@ -297,5 +298,12 @@ export class Troops {
     this.mesh.dispose();
     this.atlas.dispose();
     this.vectors.dispose();
+    // Pending shared image / vector promises can retain this object until
+    // decode finishes. A departed arena must not keep either CPU atlas alive.
+    this.atlas.image.data = this.pixels = new Uint8Array(0);
+    this.vectors.image.data = this.offsets = new Uint8Array(0);
+    this.layers.clear();
+    this.reserves.clear();
+    this.flowing.clear();
   }
 }

@@ -4,9 +4,9 @@ import hashlib, json, os, re, sqlite3, time
 from contextlib import contextmanager
 from pathlib import Path
 
-ROOT = Path(os.environ.get('AF_STATE','/var/lib/azeroth-frontlines-stats'))
-RUNTIME = Path(os.environ.get('AF_RUN','/run/azeroth-frontlines-stats'))
-DB = ROOT / 'activity.sqlite3'
+ROOT = Path(os.environ['AF_STATE']) if os.getenv('AF_STATE') else None
+RUNTIME = Path(os.environ['AF_RUN']) if os.getenv('AF_RUN') else (ROOT / 'run' if ROOT else None)
+DB = ROOT / 'activity.sqlite3' if ROOT else None
 ZONE = dt.timezone(dt.timedelta(hours=8))
 DAY = 86400000
 hexid = re.compile('[0-9a-f]{32}')
@@ -26,6 +26,7 @@ def alias(s):
 
 @contextmanager
 def open_db(readonly=False):
+    if DB is None: raise RuntimeError("Missing AF_STATE")
     c=sqlite3.connect(DB.absolute().as_uri()+'?mode=ro' if readonly else DB,uri=readonly,timeout=5)
     if readonly:c.execute('PRAGMA temp_store=MEMORY')
     c.row_factory=sqlite3.Row
@@ -34,6 +35,7 @@ def open_db(readonly=False):
     finally: c.close()
 
 def init():
+    if ROOT is None: raise RuntimeError("Missing AF_STATE")
     ROOT.mkdir(exist_ok=True,parents=True)
     with open_db() as c:
         c.executescript("""

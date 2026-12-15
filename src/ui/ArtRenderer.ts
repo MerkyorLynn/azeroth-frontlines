@@ -206,12 +206,18 @@ gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*o
     const { signal } = pending;
     let bitmap: ImageBitmap | undefined;
     try {
-      let pixels: ImageBitmapSource;
-      if (image) pixels = image;
-      else {
-        const res = await fetch(painting(id, form), { signal });
-        if (!res.ok) throw Error('portrait');
-        pixels = await res.blob();
+      // Use the same image resource as the static CSS fallback, even on a cold cache.
+      const pixels = image ?? new Image();
+      if (!image) {
+        const cancel = () => pixels.removeAttribute('src');
+        signal.addEventListener('abort', cancel, { once: true });
+        pixels.src = painting(id, form);
+        try {
+          await pixels.decode();
+        } finally {
+          signal.removeEventListener('abort', cancel);
+        }
+        if (signal.aborted) return;
       }
       bitmap = await createImageBitmap(pixels, { imageOrientation: 'flipY' });
       if (signal.aborted) return;

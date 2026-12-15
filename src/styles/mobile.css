@@ -16,9 +16,6 @@
     font-size: 15px;
     gap: 6px;
   }
-  .home nav .relic {
-    width: 32px;
-  }
   .home .content {
     width: 96%;
     margin: 16px auto;
@@ -112,9 +109,6 @@
   .home {
     grid-template-rows: 56px minmax(0, 1fr) calc(62px + env(safe-area-inset-bottom));
   }
-  .home .brand strong {
-    display: none;
-  }
   .home header {
     gap: 6px;
     padding: 0 9px;
@@ -150,9 +144,6 @@
     padding: 3px 0;
     width: 20%;
     font-size: 12px;
-  }
-  .home nav .relic {
-    width: 31px;
   }
   .home .content {
     margin: 10px auto 18px;
@@ -292,9 +283,6 @@
   .branches button small {
     font-size: 11px;
   }
-  .modal {
-    padding: 18px 12px;
-  }
   .modal .panel {
     padding: 8px;
   }
@@ -333,7 +321,6 @@
     width: min(100%, 570px);
     padding: 5px 9px;
     gap: 5px;
-    border-radius: 6px;
   }
   .duel .battle-hud {
     align-self: center;
@@ -351,12 +338,10 @@
     width: 21px;
   }
   .duel #field {
-    width: min(100vw, calc((100dvh - 258px - env(safe-area-inset-bottom)) * 2 / 3));
     flex-shrink: 0;
   }
   .duel .hand {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) 9%;
-    gap: 4px;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 8%;
     margin: 6px auto;
     max-width: 370px;
   }

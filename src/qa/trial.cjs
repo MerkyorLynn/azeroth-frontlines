@@ -1,5 +1,5 @@
 const { probePage, mountCandidate, fixtureURL } = require('./probe.cjs');
-// Run after build with Playwright on NODE_PATH. No user profile or server required.
+// Run after build with the project Playwright dependency. No user profile or server required.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -17,7 +17,7 @@ async function trial() {
   try {
     browser = await chromium.launch({
       headless: true,
-      executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      executablePath: process.env.CHROME_PATH,
       args: ['--use-gl=angle', '--autoplay-policy=no-user-gesture-required'],
     });
     page = await probePage(browser, { offline: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

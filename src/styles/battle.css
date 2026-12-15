@@ -101,8 +101,8 @@
 }
 .hand {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 46px;
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 38px;
+  gap: 8px;
   margin: 4px auto 6px;
   max-width: 396px;
 }

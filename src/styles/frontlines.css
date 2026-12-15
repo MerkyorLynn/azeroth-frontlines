@@ -34,8 +34,6 @@
 }
 .home header,
 .home nav {
-  border-color: #afccff1c;
-  box-shadow: none;
   background: #0b1221c9;
 }
 .home .wallet > span {
@@ -495,7 +493,6 @@ button.unit.hs-card {
 }
 .tracks {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
 }
 .tracks button[data-action] {
   display: flex;

@@ -8,7 +8,7 @@ import { artId, battleImage, paintingKey, velocityFor } from '../engine/motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { SKILLS } from '../data/skills';
 import type { FactionId } from '../types';
-import { fieldGuide } from '../data/fieldGuide';
+import type { fieldGuide as guideFor } from '../data/fieldGuide';
 import { unitCard } from './Lineup';
 import { UNITS } from '../data/units';
 import type { ArenaId } from '../data/arenas';
@@ -32,7 +32,7 @@ export function mythicStage(id: number, enlist = false, origin=false) {
   ${enlist ? button('preview-sortie','领卡出征 ›','enlist',id,'aria-label="以'+UNITS[id].name+'为统帅，领取补给，配置推荐卡组并立即开战"') : ''}</footer>
   </div>`;
 }
-export function cardStage(s: PlayerStore, id: number, standalone = false) {
+export function cardStage(s: PlayerStore, id: number, fieldGuide: typeof guideFor, standalone = false) {
   const u = UNITS[id],
     guide = fieldGuide(id, s.army.cards[id].mask, s.faction, s.army.command);
   return `<div class="showcase-body practice-card ${u.buildingOnly ? 'tower-target' : ''} q${u.rarity}" data-hero="${id}" ${standalone ? 'data-example' : ''}>

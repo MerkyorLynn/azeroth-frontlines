@@ -201,12 +201,16 @@ export async function createStorm(
   if (!context) throw new Error('WebGPU canvas unavailable');
   const device = await adapter.requestDevice();
   let disposed = false;
+  let uniforms: GPUBuffer | undefined, storage: GPUBuffer | undefined;
   function dispose() {
     if (disposed) return;
     disposed = true;
     signal.removeEventListener('abort', dispose);
+    device.removeEventListener('uncapturederror', trip);
     canvas.remove();
     context?.unconfigure();
+    storage?.destroy();
+    uniforms?.destroy();
     device.destroy();
   }
   function trip() {
@@ -232,8 +236,8 @@ export async function createStorm(
     ]);
     signal.throwIfAborted();
     const params = new Float32Array(164);
-    const uniform = device.createBuffer({ size: params.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    const particles = device.createBuffer({ size: 50000 * 32, usage: GPUBufferUsage.STORAGE });
+    const uniform = uniforms = device.createBuffer({ size: params.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const particles = storage = device.createBuffer({ size: 50000 * 32, usage: GPUBufferUsage.STORAGE });
     function group(layout: GPUBindGroupLayout, binding: number) {
       return device.createBindGroup({ layout, entries: [
         { binding: 0, resource: { buffer: uniform } }, { binding, resource: { buffer: particles } }

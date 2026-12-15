@@ -2,11 +2,13 @@ import { Actor, type CombatSim, type Effect } from './CombatSim';
 import { clamp, screenX, screenZ, type Point } from './geometry';
 import { airbornePose } from './motion';
 
+const ROWS = [0, -0.062, 0.045, -0.111, 0.097];
+const NUMERIC = /^\+?\d+$/;
 function slot() {
   const el = document.createElement('span');
   el.className = 'floating';
   el.setAttribute('aria-hidden', 'true');
-  return { el, until: 0, started: 0, x: 0, y: 0, r: 0, h: 0, priority: 0, sum: 0, target: null as Point | null };
+  return { el, animation: undefined as Animation | undefined, until: 0, started: 0, x: 0, y: 0, r: 0, h: 0, priority: 0, sum: 0, target: null as Point | null };
 }
 const tower = (a: Point) => a instanceof Actor && !a.unit;
 const lift = (a: Point) => (a instanceof Actor && a.unit && airbornePose(a) ? 0.043 : 0);
@@ -28,7 +30,7 @@ export class CombatReadouts {
   show(sim: CombatSim, e: Effect, b: Point, motion: boolean) {
     if (!e.text) return;
     const now = sim.elapsed,
-      plain = /^\+?\d+$/.test(e.text),
+      plain = NUMERIC.test(e.text),
       healing = e.kind === 'heal';
     const impact = e.text.startsWith('破阵');
     const priority = plain ? (tower(b) ? 2 : 1) : e.signature || impact ? 4 : 3;
@@ -84,7 +86,7 @@ export class CombatReadouts {
       const dx = above ? 0 : (half + 0.046) * (row % 2 ? inward : -inward);
       const cy = above
         ? y - (impact ? 0.119 : 0.117)
-        : y - (tower(b) ? 0.059 : 0.044) + [0, -0.062, 0.045, -0.111, 0.097][row >> 1];
+        : y - (tower(b) ? 0.059 : 0.044) + ROWS[row >> 1];
       const cx = clamp(x + dx, margin, 1 - margin);
       const sy = clamp(cy, 0.036 + radiusY, 0.955 - radiusY);
       let cost = j * 0.48 + Math.abs(cx - (x + dx)) * 40;
@@ -120,20 +122,18 @@ export class CombatReadouts {
     const el = dest.el,
       duration = plain ? 440 : 850;
     this.highWater = Math.max(this.highWater, active + Number(dest.until <= now));
-    Object.assign(dest, {
-      x: px,
-      y: py,
-      r: half,
-      h: radiusY,
-      target: b,
-      sum,
-      started: now,
-      until: now + duration / 1000,
-      priority,
-    });
+    dest.x = px;
+    dest.y = py;
+    dest.r = half;
+    dest.h = radiusY;
+    dest.target = b;
+    dest.sum = sum;
+    dest.started = now;
+    dest.until = now + duration / 1000;
+    dest.priority = priority;
     el.classList.toggle('number', plain);
     el.classList.toggle('signature', !!e.signature || impact);
-    el.textContent = label;
+    if (el.textContent !== label) el.textContent = label;
     // Keep the plaque in the existing label pool. Clear overrides on slot reuse.
     if (signature || el.style.background) {
       el.style.background = signature
@@ -145,9 +145,9 @@ export class CombatReadouts {
     el.style.fontSize = size + 'px';
     el.style.left = px * 100 + '%';
     el.style.top = (py + (trail * 0.5) / h) * 100 + '%';
-    for (const animation of el.getAnimations()) animation.cancel();
+    dest.animation?.cancel();
     const point = (t: number, scale = 1) => 'translate(-50%,calc(-50% - ' + t * trail + 'px)) scale(' + scale + ')';
-    el.animate(
+    dest.animation = el.animate(
       [
         { transform: point(0, motion ? 1.1 : 1), opacity: 1, offset: 0 },
         { transform: point(0.3), opacity: 1, offset: 0.22 },
@@ -156,6 +156,13 @@ export class CombatReadouts {
       ],
       duration,
     );
+  }
+  dispose() {
+    for (const slot of this.slots) {
+      slot.animation?.cancel();
+      slot.animation = undefined;
+      slot.target = null;
+    }
   }
   get stats() {
     return { merged: this.merged, limited: this.limited, maxVisible: this.highWater };

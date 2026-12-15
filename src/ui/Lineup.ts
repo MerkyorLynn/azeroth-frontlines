@@ -9,7 +9,7 @@ import {
   formatUnitCombatBadge,
 } from '../data/counterMatrix';
 import { art, skinButton, skinLabel } from './Epoch';
-import { fieldGuide } from '../data/fieldGuide';
+import type { fieldGuide as guideFor } from '../data/fieldGuide';
 import { UNITS, rarityNames, archetypes, labels, redUnlockDay } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { WarcraftArmorType, WarcraftAttackType } from '../types';
@@ -181,7 +181,7 @@ function eraPicker(id: number, origin: boolean) {
     ${button('art-open','动态原画 ›','era-gallery',id)}
   </div>`;
 }
-export function detail(s: PlayerStore, id: number) {
+export function detail(s: PlayerStore, id: number, fieldGuide: typeof guideFor) {
   const c = s.army.cards[id],
     u = UNITS[id],
     plan = s.upgradePlan(id),

@@ -1,3 +1,6 @@
+import { dialogHost } from './ui/DialogHost';
+import { bindInput } from './ui/AppInput';
+import { launchRoute, clearHallLink, playable } from './ui/Launch';
 import { dailyBounty, TIERS } from './data/rivals';
 import {metrics,privacyEntry,privacyPanel,feedback,isMetricsKey} from './platform/analytics';
 import './styles/insights.css';
@@ -26,8 +29,8 @@ import { verifyPowerCeiling, tree } from './data/talents';
 import { UNITS, ROSTER, archetypes, opposite } from './data/units';
 import { CARD_PRICE } from './data/economy';
 import { screenX, screenZ, inRiver, clampGroundPositionOutOfRiver } from './engine/geometry';
-import { names as battleModes, type BattleOptions } from './engine/CombatSim';
-import { dismissBootSplash, reportBootProgress, triggerTactilePulse } from './platform/minigameAdapter';
+import { type BattleOptions } from './engine/CombatSim';
+import { dismissBootSplash, reportBootProgress } from './platform/minigameAdapter';
 import { playRewarded } from './platform/rewarded';
 import { memoryStore, PlayerStore, type Placement } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
@@ -43,21 +46,16 @@ import { verifyIntegration } from './qa/regression';
 const root = document.querySelector<HTMLElement>('#app')!;
 const store = new PlayerStore(),
   data = store.data;
-const params = new URLSearchParams(location.search);
-let rapid = store.unlockAll && params.get('pace') === 'quick';
-const playable = (mode: string): mode is BattleMode => Object.prototype.hasOwnProperty.call(battleModes, mode);
-const requestedMode = params.get('mode') ?? 'campaign';
-const autostart = params.get('autostart') === '1' && playable(requestedMode);
-const direct = autostart || params.has('faction') || params.has('motion');
-let inHall = !direct && (data.firstStep === 'choose' || (params.get('hall') === '1' && store.canSwitch));
+const route = launchRoute(store);
+let { rapid, inHall } = route;
 const sound = new SymphonicAudioEngine(data.muted, data.factionChosen && !inHall ? 0 : 8);
 sound.onPlayback = (playing) => reflectPlayback(root, playing);
-const overlay = document.createElement('div'),
-  message = document.createElement('div');
-overlay.id = 'overlay';
+const dialogs = dialogHost(root);
+const { overlay } = dialogs;
+const message = document.createElement('div');
 message.id = 'message';
 message.setAttribute('role', 'status');
-document.body.append(overlay, message);
+document.body.append(message);
 let tab: Tab = 'battle',
   rarity = 0,
   role = '',
@@ -71,8 +69,7 @@ let swapId = 0,
   selected = 0;
 let battle: BattleController | undefined,
   pending: BattleOptions = {};
-let messageTimer = 0,
-  modalType = '';
+let messageTimer = 0;
 function toast(text: string) {
   message.textContent = text;
   message.classList.add('show');
@@ -90,7 +87,7 @@ let fromDetail = 0;
 async function openGallery(id: number, resume = false) {
   if (battle || (UNITS[id]?.rarity !== 5 && !isBondHero(id))) return;
   if (!resume) {
-    fromDetail = modalType === 'details' ? id : 0;
+    fromDetail = dialogs.kind === 'details' ? id : 0;
     viewed = undefined;
   }
   modal('<span role="status">正在展开原画…</span>', 'gallery');
@@ -114,17 +111,17 @@ function releaseGallery() {
 let previewFromHall = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
-  if (modalType === 'showcase' && viewed) {
+  if (dialogs.kind === 'showcase' && viewed) {
     void openGallery(viewed.id, true);
     return;
   }
-  if (modalType === 'showcase' && (previewFromHall || overlay.querySelector('[data-example]'))) closeModal();
-  else if (modalType === 'showcase' && overlay.querySelector('.practice-card')) showDetail(selected);
-  else if (modalType === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
-  else if (modalType === 'showcase')
+  if (dialogs.kind === 'showcase' && (previewFromHall || overlay.querySelector('[data-example]'))) closeModal();
+  else if (dialogs.kind === 'showcase' && overlay.querySelector('.practice-card')) showDetail(selected);
+  else if (dialogs.kind === 'details' && partnerTrail.length) showDetail(partnerTrail.pop()!);
+  else if (dialogs.kind === 'showcase')
     { const hero=Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero);
       void openGallery(hero, true); }
-  else if (modalType === 'gallery' && fromDetail) showDetail(fromDetail);
+  else if (dialogs.kind === 'gallery' && fromDetail) showDetail(fromDetail);
   else closeModal();
 }
 function closeModal() {
@@ -132,23 +129,17 @@ function closeModal() {
   releaseGallery();
   viewed = undefined;
   partnerTrail.length = 0;
-  overlay.replaceChildren();
-  root.inert = false;
-  modalType = '';
+  dialogs.close();
   queueMicrotask(mountPageArt);
 }
 function modal(content: string, type = 'normal') {
   endStudy();
-  modalType = type;
   releaseGallery();
-  root.inert = true;
-  overlay.innerHTML = `<div class="scrim"><section class="modal ${type}" role="dialog" aria-modal="true">
-    ${type !== 'result' ? button('close', '×', 'close round', '', 'aria-label="关闭"') : ''}${content}</section></div>`;
-  overlay.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
+  dialogs.show(content, type);
 }
 const discovered = new Set<string>();
 function mountPageArt() {
-  if (battle || modalType || inHall || !data.factionChosen) return;
+  if (battle || dialogs.kind || inHall || !data.factionChosen) return;
   const stage = root.querySelector<HTMLElement>('[data-epoch-stage]');
   const id = Number(stage?.dataset.epochStage);
   if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -279,7 +270,8 @@ function finish(r: BattleSettlementReport) {
       '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 51 张牌</p>');
   }
 }
-function startBattle(opts: BattleOptions = {}, guided = false, invited = false, fromTalent = false) {
+function startBattle(opts: BattleOptions = {}, source?: 'invite' | 'talent') {
+  const invited = source === 'invite';
   if (opts.mode != null && !playable(opts.mode)) return;
   leaveBattle();
   if (opts.faction) switchFaction(opts.faction);
@@ -295,7 +287,7 @@ function startBattle(opts: BattleOptions = {}, guided = false, invited = false, 
         : 1);
   pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ARENAS[mapIndex].id : undefined) };
   tab = 'battle';
-  battle = new BattleController(root, store, pending, sound, finish, toast, guided);
+  battle = new BattleController(root, store, pending, sound, finish, toast);
   const sim=battle.sim;
   if(sim.enemy.rival){
     const rival=sim.enemy.rival;
@@ -303,28 +295,49 @@ function startBattle(opts: BattleOptions = {}, guided = false, invited = false, 
   }
   metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim,invited);
   if (mode === 'campaign' && stage === 2 && store.endStage2Coach())
-    metrics.talent('joined', fromTalent ? 'direct' : 'other');
+    metrics.talent('joined', source === 'talent' ? 'direct' : 'other');
   if (invited) pending = { ...pending, rapid }; // One round only. Preserve the player's default.
+}
+// The field guide is large and never needed on the welcome screen. A closed
+// or replaced loading dialog invalidates the pending continuation.
+let guide: typeof import('./data/fieldGuide').fieldGuide | undefined;
+async function loadGuide(resume: () => void) {
+  modal('<span role="status">正在载入战术手册…</span>', 'loading');
+  const token = overlay.firstElementChild!;
+  try {
+    guide = (await import('./data/fieldGuide')).fieldGuide;
+  } catch {
+    if (token.isConnected) { closeModal(); toast('手册载入失败，请重新打开'); }
+    return;
+  }
+  if (token.isConnected && !battle) resume();
 }
 function showStage(id: number, fromHall = false) {
   if (battle || !UNITS[id]) return;
   // Changing heroes keeps the original return path, even on a fresh deep link.
-  if (modalType !== 'showcase') previewFromHall = fromHall;
-  if (modalType !== 'gallery' && modalType !== 'showcase') {
+  if (dialogs.kind !== 'showcase') previewFromHall = fromHall;
+  if (dialogs.kind !== 'gallery' && dialogs.kind !== 'showcase') {
     viewed = undefined;
     fromDetail = 0;
   }
   metrics.preview(id);
   if (!heroes.includes(id)) {
-    const preview = new PlayerStore(undefined, memoryStore(), true);
-    preview.switchFaction(UNITS[id].faction);
-    modal(cardStage(preview, id, true), 'showcase');
-    stopStudy = playStage(overlay, id, sound, preview.faction, 0, 0, 1, data.origins);
+    if (!guide) { void loadGuide(() => mountExample(id)); return; }
+    mountExample(id);
     return;
   }
   const enlist = previewFromHall && store.unlockAll && data.firstStep === 'choose' && (id === 136 || id === 244);
   modal(mythicStage(id, enlist, data.origins.includes(id)), 'showcase');
   stopStudy = playStage(overlay, id, sound, undefined, 0, 0, 1, data.origins);
+}
+
+// The return route is captured once, before awaiting the guide.
+function mountExample(id: number) {
+  if (!guide) return;
+  const preview = new PlayerStore(undefined, memoryStore(), true);
+  preview.switchFaction(UNITS[id].faction);
+  modal(cardStage(preview, id, guide, true), 'showcase');
+  stopStudy = playStage(overlay, id, sound, preview.faction, 0, 0, 1, data.origins);
 }
 async function showStudy(id: number, origins = data.origins) {
   if (!UNITS[id] || battle) return;
@@ -342,11 +355,12 @@ async function showStudy(id: number, origins = data.origins) {
   stopStudy = startRehearsal(overlay, id, sound, origins);
 }
 function showDetail(id: number) {
+  if (!guide) { void loadGuide(() => showDetail(id)); return; }
   selected = id;
   modal(
     (partnerTrail.length
       ? button('pair-back', '‹ 返回' + UNITS[partnerTrail[partnerTrail.length - 1]].name, 'pair-back')
-      : '') + detail(store, id),
+      : '') + detail(store, id, guide),
     'details',
   );
 }
@@ -373,13 +387,6 @@ async function ad(p: Placement, trusted: boolean, id?: number) {
   }
   toast(status.message);
 }
-function clearHallLink() {
-  if (params.get('hall') === '1') {
-    const url = new URL(location.href);
-    url.searchParams.delete('hall');
-    history.replaceState(null, '', url);
-  }
-}
 function enterFaction(faction: typeof store.faction) {
   clearHallLink();
   store.beginGuide(faction);
@@ -401,7 +408,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (inHall) epochStyle(store);
       else render();
       gallery?.refreshEquip();
-      if (modalType === 'details') {
+      if (dialogs.kind === 'details') {
         const top = overlay.querySelector('.details')?.scrollTop ?? 0;
         showDetail(n);
         overlay.querySelector('.details')!.scrollTop = top;
@@ -419,12 +426,12 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'privacy': modal(privacyPanel(),'privacy'); break;
     case 'privacy-change': metrics.toggle(); closeModal();render();break;
     case 'feedback':
-      if(modalType==='result'){metrics.vote(value);const block=overlay.querySelector('.af-feedback');if(block)block.outerHTML=feedback()}
+      if(dialogs.kind==='result'){metrics.vote(value);const block=overlay.querySelector('.af-feedback');if(block)block.outerHTML=feedback()}
       break;
     case 'card-demo':
-      if (modalType !== 'details' || n !== selected) break;
+      if (!guide || dialogs.kind !== 'details' || n !== selected) break;
       metrics.preview(n);
-      modal(cardStage(store, n), 'showcase');
+      modal(cardStage(store, n, guide), 'showcase');
       stopStudy = playStage(
         overlay,
         n,
@@ -470,7 +477,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'guide-sortie': {
       if (!store.unlockAll || battle || (n !== 136 && n !== 244)) break;
       if (a === 'preview-sortie') {
-        if (!previewFromHall || modalType !== 'showcase' || data.firstStep !== 'choose' ||
+        if (!previewFromHall || dialogs.kind !== 'showcase' || data.firstStep !== 'choose' ||
             !btn.closest('.showcase-body[data-hero="'+n+'"]')) break;
         enterFaction(UNITS[n].faction);
       }
@@ -481,7 +488,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       store.pauseGuide();
       document.documentElement.dataset.faction=store.faction;
       if (reward) sound.coins();
-      startBattle({ mode: 'campaign', stage: 1 }, true);
+      startBattle({ mode: 'campaign', stage: 1 });
       if (reward) toast('统帅入列 · 专属碎片 +45 · 天赋点 +12');
       break;
     }
@@ -511,7 +518,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'guide-fight':
       if (data.firstStep !== 'ready') break;
       store.pauseGuide();
-      startBattle({ mode: 'campaign', stage: 1 }, true);
+      startBattle({ mode: 'campaign', stage: 1 });
       break;
     case 'guide-talents':
       heroId = store.commander.id;
@@ -520,7 +527,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     case 'talent-stage2':
       if (!battle && tab === 'talents' && store.stage2Ready)
-        startBattle({ mode: 'campaign', stage: 2 }, false, false, true);
+        startBattle({ mode: 'campaign', stage: 2 }, 'talent');
       break;
     case 'talent-study':
       if (tab === 'talents' && store.stage2Ready && store.endStage2Coach()) render();
@@ -571,7 +578,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'result-bounty':
     case 'rival-bounty': {
       const prior = result();
-      if (modalType !== 'result' || !prior || !overlay.contains(btn)) break;
+      if (dialogs.kind !== 'result' || !prior || !overlay.contains(btn)) break;
       store.refresh();
       if (bountyBridge(prior, store)?.action !== a) break;
       go('battle');
@@ -589,7 +596,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       }
       break;
     case 'bounty': {
-      if(modalType!=='bounties'||battle||!Number.isInteger(n)||!TIERS[n])break;
+      if(dialogs.kind!=='bounties'||battle||!Number.isInteger(n)||!TIERS[n])break;
       store.refresh();
       const today=dailyBounty(store);
       if (today.date!==shownDay||n>today.stars) {
@@ -601,10 +608,10 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     }
     case 'rival-deck':
-      if(modalType==='result' && offerRecovery(result())) go('deck');
+      if(dialogs.kind==='result' && offerRecovery(result())) go('deck');
       break;
     case 'rival-talents':
-      if(modalType==='result' && offerRecovery(result())) {
+      if(dialogs.kind==='result' && offerRecovery(result())) {
         const next=store.affordableTalent;
         if (!next) break;
         heroId=next.id;
@@ -619,9 +626,9 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     case 'try-rapid': {
       const prior = result();
-      if (modalType !== 'result' || !store.unlockAll || !prior?.rapidOffer || prior.rapidOffer !== n ||
+      if (dialogs.kind !== 'result' || !store.unlockAll || !prior?.rapidOffer || prior.rapidOffer !== n ||
           prior.playerFaction !== store.faction || prior.mode !== 'campaign' || n % 5 === 0) break;
-      startBattle({mode:'campaign', stage:n, rapid:true}, n===1, true);
+      startBattle({mode:'campaign', stage:n, rapid:true}, 'invite');
       break;
     }
     case 'again':
@@ -682,7 +689,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       const panel = btn.closest<HTMLElement>('.bond-guide,.bond-rack');
       if (!panel || panel.dataset.faction !== store.faction) break;
       const rack = panel.classList.contains('bond-rack');
-      const post = modalType === 'result';
+      const post = dialogs.kind === 'result';
       const report = post ? result() : undefined;
       const stage = report ? bondStage(report) : store.army.stage;
       const choose = a === 'bond';
@@ -690,7 +697,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (post) {
         if (rack || !overlay.contains(panel) || !report || report.playerFaction !== store.faction ||
             report.mode !== 'campaign' || !panel.closest('.outcome-overview')) break;
-      } else if (modalType || battle || inHall || !root.contains(panel) ||
+      } else if (dialogs.kind || battle || inHall || !root.contains(panel) ||
           (rack ? tab !== 'deck' : tab !== 'battle' || !store.introduced)) break;
       if (!rack && (Number(panel.dataset.stage) !== stage || !allowedBond(stage, choose ? n : undefined))) break;
       if (!(choose ? applyBond(store,n) : undoBond(store))) break;
@@ -721,7 +728,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       }
       break;
     case 'autoDeck': {
-      if (tab !== 'deck' || battle || modalType || inHall) break;
+      if (tab !== 'deck' || battle || dialogs.kind || inHall) break;
       cycleUndo = undefined;
       const plan = store.autoDeck();
       render();
@@ -741,7 +748,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       showStudy(n);
       break;
     case 'guide-pair':
-      if (modalType !== 'details' || !store.army.cards[n]) break;
+      if (dialogs.kind !== 'details' || !store.army.cards[n]) break;
       if (partnerTrail.includes(n)) partnerTrail.length = partnerTrail.indexOf(n);
       else partnerTrail.push(selected);
       showDetail(n);
@@ -760,8 +767,8 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       const post = a === 'forge-result', all = post || a === 'forge-deck';
       const report = post ? result() : undefined;
       if (post) {
-        if (!report || modalType !== 'result' || !forgeOffered.has(report) || !promotionCount(report)) break;
-      } else if (battle || (all ? tab !== 'deck' : modalType !== 'details' || selected !== n)) break;
+        if (!report || dialogs.kind !== 'result' || !forgeOffered.has(report) || !promotionCount(report)) break;
+      } else if (battle || (all ? tab !== 'deck' : dialogs.kind !== 'details' || selected !== n)) break;
       const changes = store.forge(all ? store.deck : [n], a === 'upgrade');
       if (!changes.length) break;
       if (report) forged.add(report);
@@ -848,7 +855,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (store.redeem(a === 'shards' ? 'shards' : a === 'redeem' ? 'card' : 'talent', n, quantity)) {
         sound.coins();
         render();
-        if (modalType === 'details') showDetail(n);
+        if (dialogs.kind === 'details') showDetail(n);
         const grant = a === 'shards' ? UNITS[n].name + '碎片 +' + 15 * quantity : '天赋点 +' + 6 * quantity;
         toast(a === 'redeem' ? UNITS[n].name + ' 已加入军团' : grant + ' · 消耗 ' + (before - data.arenaPoints) + ' 竞技点');
       } else toast('未能兑换，请检查余额和卡牌状态');
@@ -861,29 +868,23 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       battle?.action(a, n);
   }
 }
-document.addEventListener('pointerdown', (e) => {
-  const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-action]');
-  if (!btn || btn.disabled) return;
-  triggerTactilePulse();
-  sound.ui(btn.dataset.action!);
-});
-document.addEventListener('click', (e) => {
-  const el = e.target as HTMLElement,
-    btn = el.closest<HTMLButtonElement>('button[data-action]');
-  if (btn && !btn.disabled) action(btn, e);
-  else if (el.classList.contains('scrim') && modalType !== 'result') dismissModal();
-});
-document.addEventListener('change', (e) => {
-  if (e.target instanceof HTMLSelectElement && e.target.id === 'hero') {
-    heroId = Number(e.target.value);
-    render();
-  }
+bindInput(root, {
+  ui: name => sound.ui(name),
+  action,
+  canDismiss: () => !!dialogs.kind && dialogs.kind !== 'result',
+  dismissModal,
+  selectHero(id) { heroId = id; render(); },
 });
 document.addEventListener('keydown', (e) => {
   if (gallery?.keydown(e)) return;
-  if (e.key === 'Escape' && modalType !== 'result') dismissModal();
+  if (dialogs.trapTab(e)) return;
+  if (e.key === 'Escape' && dialogs.kind && dialogs.kind !== 'result') {
+    e.preventDefault();
+    if (!e.repeat) dismissModal();
+    return;
+  }
   if (
-    modalType === 'showcase' &&
+    dialogs.kind === 'showcase' &&
     !overlay.querySelector('.practice-card') &&
     ['ArrowLeft', 'ArrowRight'].includes(e.key)
   ) {
@@ -970,7 +971,7 @@ function getState() {
     currentTab: tab,
     tab,
     deck: store.deck,
-    modal: modalType,
+    modal: dialogs.kind,
     firstStep: data.firstStep,
     canSwitch: store.canSwitch,
     arenaPoints: data.arenaPoints,
@@ -1030,26 +1031,21 @@ declare global {
 window.__AZEROTH_DEBUG__ = debug;
 reportBootProgress(60, '集结远征军团');
 loadArt();
-const faction = params.get('faction');
+const { faction } = route;
 if (
   (faction === 'horde' || faction === 'alliance') &&
   (store.canSwitch || data.firstStep === 'choose' || faction === store.faction)
 )
   store.switchFaction(faction);
-else if (autostart) store.switchFaction(store.faction);
+else if (route.battle) store.switchFaction(store.faction);
 heroId = store.deck[0];
-metrics.init(()=>modalType||(battle?'field':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
+metrics.init(()=>dialogs.kind||(battle?'field':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
  ()=>data.factionChosen?store.faction:'');
 render();
-if (autostart)
-  startBattle({
-    mode: requestedMode,
-    stage: Number(params.get('stage') || 1),
-    arenaId: params.has('arena') ? findArena(params.get('arena')!).id : undefined,
-  });
-if (params.has('showcase')) showStage(Number(params.get('showcase')));
-else if (params.has('motion') && !battle) {
-  const key = Number(params.get('motion'));
+if (route.battle) startBattle(route.battle);
+if (route.showcase !== null) showStage(Number(route.showcase));
+else if (route.motion !== null && !battle) {
+  const key = Number(route.motion);
   if ([1136, 1144, 1145, 1244].includes(key)) showStudy(key - 1000, [key - 1000]);
   else showStudy(key);
 }
@@ -1059,7 +1055,7 @@ setInterval(() => {
   shownDay=next;
   if ((store.daily()||changed) && !battle){
     render();
-    if(modalType==='bounties')modal(bountyPanel(store),'bounties');
+    if(dialogs.kind==='bounties')modal(bountyPanel(store),'bounties');
   }
 }, 1000);
 const cover = new Image();
@@ -1072,40 +1068,3 @@ Promise.race([cover.decode().catch(() => {}), new Promise((done) => setTimeout(d
   dismissBootSplash();
   mountPageArt();
 });
-
-// Delegate to the root since both a deck edit and a play replace the hand.
-let tilted: HTMLElement | undefined;
-const motionAllowed = matchMedia('(prefers-reduced-motion:no-preference)');
-function clearTilt() {
-  if (!tilted) return;
-  for(const property of ['--tilt-x','--tilt-y','--raise','--foil-x','--foil-y','--shift-x','--shift-y'])
-    tilted.style.removeProperty(property);
-  tilted.removeAttribute('data-lit');
-  tilted = undefined;
-}
-function lightCard(e:PointerEvent){
-  if(!motionAllowed.matches || !e.isPrimary)return clearTilt();
-  const card=(e.target as Element).closest<HTMLElement>('button.hs-card:not(.ghost):not(.locked)');
-  if(card!==tilted)clearTilt();
-  if(!card)return;
-  const r=card.getBoundingClientRect();
-  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-  if(Math.min(x,y)<0||Math.max(x,y)>1)return clearTilt();
-  tilted=card;
-  const style=card.style;
-  style.setProperty('--tilt-x',(x-0.5)*16+'deg');
-  style.setProperty('--tilt-y',(0.5-y)*14+'deg');
-  if(!card.closest('.hand'))style.setProperty('--raise','-4px');
-  card.dataset.lit='';
-  style.setProperty('--foil-x',100*x+'%');
-  style.setProperty('--foil-y',100*y+'%');
-  style.setProperty('--shift-x',(x-0.5)*5+'%');
-  style.setProperty('--shift-y',(y-0.5)*4+'%');
-}
-root.addEventListener('pointermove', e=>{ if(!e.buttons || !e.target || !(e.target as Element).closest('.hand'))lightCard(e);else clearTilt() },{passive:true});
-root.addEventListener('pointerdown', lightCard, {passive:true});
-root.addEventListener('pointerleave', clearTilt);
-window.addEventListener('pointerup',clearTilt);
-window.addEventListener('pointercancel',clearTilt);
-window.addEventListener('blur',clearTilt);
-motionAllowed.addEventListener?.('change',clearTilt);

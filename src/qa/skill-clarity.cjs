@@ -128,7 +128,7 @@ async function main() {
     platform:'browser',bundle:true,write:false,target:'es2022',
   });
   const browser = await chromium.launch({
-    executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath:process.env.CHROME_PATH,
     headless:true,args:['--use-gl=angle','--mute-audio'],
   });
   const report={shots:[], errors:[]};

@@ -9,8 +9,6 @@
   align-items: center;
   gap: 20px;
   padding: 0 max(4vw, (100vw - var(--body))/2);
-  background: linear-gradient(#252837fa, #10111cf7);
-  box-shadow: 0 3px 16px #0009;
   z-index: 1;
   border-bottom: 1px solid #aa793a;
 }
@@ -54,8 +52,6 @@
   border-top: 2px solid #a7793e;
   justify-content: center;
   gap: 0;
-  background: linear-gradient(#222432, #0b0a12);
-  box-shadow: 0 -4px 22px #000a;
 }
 .home nav button {
   font-size: 17px;
@@ -71,16 +67,6 @@
   background: none;
   color: #dbd0bb;
   white-space: nowrap;
-}
-.home nav .relic {
-  width: 41px;
-}
-.home nav button.current {
-  color: #ffdf87;
-  background: radial-gradient(ellipse at 50% 100%, #995a24c4, transparent 79%), linear-gradient(#ffbc360d, #f5932030);
-  box-shadow:
-    inset 0 -4px #fbb743,
-    inset 0 1px #ffc158;
 }
 .home nav .current .relic {
   filter: drop-shadow(0 0 8px #ef9e4e80);
@@ -217,9 +203,6 @@
 }
 .modes .ranked {
   --bg-card: #254d83;
-}
-.modes small {
-  color: #ffe9be;
 }
 .modes .relic {
   width: 42px;

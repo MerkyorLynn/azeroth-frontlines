@@ -17,7 +17,7 @@ async function main() {
   try {
     browser = await chromium.launch({
       headless: true,
-      executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      executablePath: process.env.CHROME_PATH,
       args: ['--use-gl=angle'],
     });
     const page = await probePage(browser, { viewport: { width: 1440, height: 900 } });

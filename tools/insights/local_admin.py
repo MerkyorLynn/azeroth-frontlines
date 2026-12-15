@@ -4,6 +4,7 @@ from http.server import HTTPServer
 from pathlib import Path
 import json
 import re
+import os
 import subprocess
 import server
 
@@ -11,13 +12,17 @@ def remote_report(span,user,offset):
     if user and not re.fullmatch('[0-9a-f]{20}',user):raise ValueError
     if not (1<=span<=90 and 0<=offset<=10000000):raise ValueError
     # No shell interpolation of request data. Only a bounded report may be requested.
-    source=Path(__file__).with_name('store.py').read_text(encoding='utf-8')
-    source+="\nDB=Path('/var/lib/azeroth-frontlines-stats/activity.sqlite3')\n"
+    host=os.environ['AF_SSH_HOST']
+    state=os.environ['AF_STATE']
+    if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*',host) or not Path(state).is_absolute():
+        raise ValueError("Invalid AF_SSH_HOST or AF_STATE")
+    source="import os\nos.environ['AF_STATE']=%r\n" % state
+    source+=Path(__file__).with_name('store.py').read_text(encoding='utf-8')
+    source+="\n"
     source+="print(json.dumps(report(*%r)))\n" % ([span,user,offset],)
     try:
-        output=subprocess.run(['/usr/bin/ssh','-T','-oBatchMode=yes','-oConnectTimeout=5',
-            '-oClearAllForwardings=yes','tencent',
-             "sudo -n -u afstats /bin/sh -c 'cd /var/lib/azeroth-frontlines-stats && exec /usr/bin/python3 -IB -'" ],
+        output=subprocess.run(['ssh','-T','-oBatchMode=yes','-oConnectTimeout=5',
+            '-oClearAllForwardings=yes',host,'sudo -n -u afstats python3 -IB -'],
             input=source.encode(),stdout=subprocess.PIPE,timeout=15,check=True).stdout
         return json.loads(output)
     except (subprocess.SubprocessError, OSError, ValueError) as exc:
@@ -30,7 +35,8 @@ class LocalAdmin(server.Handler):
         super().do_GET()
 
 if __name__=='__main__':
-    server.origin='https://dl.merkyorlynn.com'
+    if not server.origin or not all(os.getenv(key) for key in ('AF_SSH_HOST','AF_STATE')):
+        raise SystemExit('Set AF_SSH_HOST, AF_STATE and AF_STATS_ORIGIN')
     with HTTPServer(('127.0.0.1',4176),LocalAdmin) as http:
         http.admin=True
         http.serve_forever()

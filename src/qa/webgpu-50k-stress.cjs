@@ -314,6 +314,15 @@ async function extreme(browser) {
     for (const id of heroes) {
       await burst(p, id);
       await p.waitForTimeout(390);
+      const gap = await p.evaluate(() => {
+        const cue = document.querySelector('.myth-cue.enemy');
+        const badge = document.querySelector('.battle-hud .storm-tools output');
+        if (!cue || !badge?.textContent) return null;
+        const a = cue.getBoundingClientRect(), b = badge.getBoundingClientRect();
+        return Math.max(a.top - b.bottom, a.left - b.right, b.left - a.right, b.top - a.bottom);
+      });
+      (report.clearance ??= []).push({ id, gap });
+      if (gap != null) assert(gap >= 12, 'Enemy art overlaps the GPU readout: ' + gap);
       await shot(p, 'crowd-' + id);
       await p.waitForSelector(heroActive(id), { state: 'detached' });
       await burst(p, id);
@@ -321,6 +330,7 @@ async function extreme(browser) {
       report.desktop.push(metrics);
       budget(metrics);
     }
+    assert(report.clearance.some(row => row.id === 244 && row.gap >= 12), 'No enemy 244 with an active FPS readout');
     report.hardware = await settings(p);
     assert.equal(requests.filter(r => chunkRE.test(r)).length, 1);
     // Separate overload drill. Render ten real, deliberately long intervals,
@@ -424,7 +434,7 @@ async function main() {
   assert.ok(!entry.includes('@workgroup_size') && !html.includes(storm), 'Shader bundled into initial load');
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath: process.env.CHROME_PATH,
     args: ['--use-gl=angle', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'],
   });
   try {

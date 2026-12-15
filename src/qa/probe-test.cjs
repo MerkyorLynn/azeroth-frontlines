@@ -59,7 +59,7 @@ async function run() {
     await browser.close(); browser=null;
     await new Promise(resolve => setTimeout(resolve,350));
     assert.equal(hits.length,count);
-    for(const site of ['dl.merkyorlynn.com','129.204.3.47','frontlines.invalid.example'])
+    for(const site of ['stats.example.test','192.0.2.1','frontlines.invalid.example'])
       assert.throws(()=>fixtureBundle('https://'+site+'/azeroth-frontlines/', ''),/requires/);
     console.log('PASS loopback control',count,'guarded requests received',hits.length-count);
   } finally {

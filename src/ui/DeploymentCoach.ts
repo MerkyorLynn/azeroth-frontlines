@@ -1,3 +1,4 @@
+import type { BattleHud } from './BattleHud';
 import type { CombatSim } from '../engine/CombatSim';
 import { UNITS } from '../data/units';
 import { BANK, BRIDGE_X, POCKET_DEPTH, screenX, clamp, EDGE_X, EDGE_Z, screenZ, type Point } from '../engine/geometry';
@@ -20,7 +21,17 @@ export class DeploymentCoach {
   private anchor?: Point;
   private target?: HTMLElement;
   private tip?: HTMLElement;
-  private reflow?: () => void;
+  private track?: SVGPathElement;
+  private stroke?: SVGPathElement;
+  private head?: SVGPathElement;
+  private fee?: HTMLElement;
+  private progress = -1;
+  private charged?: HTMLElement;
+  private readonly lines: HTMLElement[];
+  private connected = -1;
+  private curve = '';
+  private rescue = false;
+  private ready = false;
   private alignId = 0;
   private step = 0;
   suggested = -1;
@@ -34,7 +45,12 @@ export class DeploymentCoach {
   private handReported = false;
   private lastCard = 0;
   private arrow = false;
-  constructor(private sim: CombatSim, private host: HTMLElement, private root: HTMLElement) {
+  constructor(
+    private sim: CombatSim,
+    private host: HTMLElement,
+    private root: HTMLElement,
+    private view: BattleHud,
+  ) {
     this.first = false;
     this.grid = document.createElement('div');
     this.grid.className = 'drop-grid';
@@ -44,6 +60,7 @@ export class DeploymentCoach {
     this.grid.style.setProperty('--pocket-height',(screenZ(-BANK)/screenZ(-POCKET_DEPTH)-1)*100+'%');
     this.grid.style.setProperty('--push', screenZ(-POCKET_DEPTH)*100+'%');
     this.grid.innerHTML='<div class="enemy-line left"></div><div class="enemy-line right"></div><div class="allied-grass"></div>';
+    this.lines = Array.from(this.grid.querySelectorAll<HTMLElement>('.enemy-line'));
     host.append(this.grid);
     this.prompt = document.createElement('div');
     this.prompt.className = 'drop-note';
@@ -65,14 +82,18 @@ export class DeploymentCoach {
     this.tip.className='territories';
     this.tip.innerHTML='<span class="territory-home">我方出兵区（点按或拖入草地）</span><span class="territory-away">敌方领地（破塔前不可落子）</span>';
     host.append(this.target, this.tip);
-      const path = this.path = document.createElement('div');
-      path.className = 'drop-path';
-      path.setAttribute('aria-hidden','true');
-      path.innerHTML = `<svg width="100%" height="100%"><path class="track"/><path class="stroke"/><path class="head"/></svg>
+    const path = this.path = document.createElement('div');
+    path.className = 'drop-path';
+    path.setAttribute('aria-hidden','true');
+    path.innerHTML = `<svg width="100%" height="100%"><path class="track"/><path class="stroke"/><path class="head"/></svg>
         <svg class="finger" viewBox="0 0 40 44"><path d="M11 25V7a3.5 3.5 0 0 1 7 0v12-3a3 3 0 0 1 6 0v3-1a3 3 0 0 1 6 0v3a3 3 0 0 1 6 0v8c0 6-5 8-6 12H14C13 35 5 30 3 25q-1-6 5-4Z"/></svg>`;
-      root.append(path);
-    this.observer=new ResizeObserver(()=>this.reflow?.());
+    root.append(path);
+    this.track = path.querySelector<SVGPathElement>('.track')!;
+    this.stroke = path.querySelector<SVGPathElement>('.stroke')!;
+    this.head = path.querySelector<SVGPathElement>('.head')!;
+    this.observer = new ResizeObserver(this.reflow);
     this.plan();
+    this.handChanged();
   }
   private plan() {
     const s=this.sim;
@@ -81,52 +102,78 @@ export class DeploymentCoach {
     this.nudged=false;
     this.pointed=false;
     this.nextHint=this.handSince=Infinity;
-    const scores=s.queue.slice(0,4).map(id=>{
-      const u=UNITS[id];
-      return (u.elixirCost>s.energy?20:0)+((u.attackRange>=3)===this.second?0:8)+u.elixirCost;
-    });
-    this.suggested=scores.indexOf(Math.min(...scores));
+    let lowest = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const u = UNITS[s.queue[i]];
+      const score = (u.elixirCost > s.energy ? 20 : 0) + ((u.attackRange >= 3) === this.second ? 0 : 8) + u.elixirCost;
+      if (score < lowest) {
+        this.suggested = i;
+        lowest = score;
+      }
+    }
     this.connect(this.suggested);
   }
-  private connect(slot:number) {
-    const {path, target, root, host}=this;
-    if(!path || !target)return;
-    this.reflow=()=>{
-      const btn=root.querySelector<HTMLElement>('.hand [data-value="'+slot+'"]');
-      if(!btn || !path.isConnected)return;
-      const b=btn.getBoundingClientRect(), f=host.getBoundingClientRect();
-      const x=b.left+b.width/2, y=b.top+b.height*.36;
-      // On very short landscape boards there is room beside the board but not inside it.
-      const outside=f.width<270 && f.left>122;
-      const container=outside?root:host;
-      for(const node of [this.tip!,this.prompt]) {
-        if(node.parentNode!==container)container.append(node);
-        node.classList.toggle('board-rail',outside);
-        node.style.setProperty('--gutter', f.left+'px');
-        node.style.setProperty('--mid', (f.top+f.height/2)+'px');
-        node.style.setProperty('--base', (f.bottom-30)+'px');
-      }
-      const lane=this.anchor?.x ?? (slot<2?-BRIDGE_X:BRIDGE_X);
-      const z=clamp((this.anchor?.z??3.12)+(this.second?1.5:0),BANK+.85,EDGE_Z-1.6);
-      const tx=clamp(screenX(clamp(lane,-EDGE_X,EDGE_X))*f.width,Math.min(43,.24*f.width),Math.max(f.width-43,.76*f.width))+f.left;
-      const ty=f.top+f.height*screenZ(z);
-      target.classList.toggle('left-target',tx<f.left+f.width/2);
-      target.style.left=(tx-f.left)+'px';
-      target.style.top=(ty-f.top)+'px';
-      const bend=tx+(tx<f.left+f.width/2?-1:1)*f.width*.13;
-      const curve=`M ${x} ${y} C ${x} ${y-38} ${bend} ${Math.max(ty+26,f.bottom)} ${tx} ${ty+12}`;
-      path.querySelectorAll('.track,.stroke').forEach(p=>p.setAttribute('d',curve));
-      path.querySelector('.head')!.setAttribute('d',`M ${tx-7} ${ty+20} l7 -9 7 9`);
-      path.style.setProperty('--route',`path("${curve}")`);
-    };
-    this.observer?.disconnect();
-    for(const el of [root,host,root.querySelector('.hand')])if(el)this.observer?.observe(el);
-    this.reflow();
+  // A deployment replaces the entire hand. Drop all references to detached
+  // buttons, then follow the current hand through rotation and viewport changes.
+  handChanged() {
+    this.clearCharge();
+    if (!this.first || !this.observer) return;
+    this.observer.disconnect();
+    this.observer.observe(this.root);
+    this.observer.observe(this.host);
+    this.observer.observe(this.view.hand);
+    this.curve = '';
+    this.connect(this.connected);
+  }
+  private connect(slot: number) {
+    this.connected = slot;
+    if (!this.alignId) this.alignId = requestAnimationFrame(this.reflow);
+  }
+  private reflow = () => {
     cancelAnimationFrame(this.alignId);
-    this.alignId=requestAnimationFrame(()=>this.reflow?.());
+    this.alignId = 0;
+    const { path, target, root, host, connected: slot } = this;
+    const btn = this.view.cards[slot];
+    if (!btn || !target || !path?.isConnected) return;
+    const b = btn.getBoundingClientRect(), f = host.getBoundingClientRect();
+    const x = b.left + b.width / 2, y = b.top + b.height * .36;
+    const lane = this.anchor?.x ?? (slot < 2 ? -BRIDGE_X : BRIDGE_X);
+    const z = clamp((this.anchor?.z ?? 3.12) + (this.second ? 1.5 : 0), BANK + .85, EDGE_Z - 1.6);
+    const tx = clamp(screenX(clamp(lane, -EDGE_X, EDGE_X)) * f.width,
+      Math.min(43, .24 * f.width), Math.max(f.width - 43, .76 * f.width)) + f.left;
+    const ty = f.top + f.height * screenZ(z);
+    const left = tx < f.left + f.width / 2;
+    const bend = tx + (left ? -1 : 1) * f.width * .13;
+    const curve = `M ${x} ${y} C ${x} ${y-38} ${bend} ${Math.max(ty+26,f.bottom)} ${tx} ${ty+12}`;
+    if (curve === this.curve) return;
+    this.curve = curve;
+    // On very short landscape boards there is room beside the board but not inside it.
+    const outside = f.width < 270 && f.left > 122;
+    const container = outside ? root : host;
+    for (const node of [this.tip!, this.prompt]) {
+      if (node.parentNode !== container) container.append(node);
+      node.classList.toggle('board-rail', outside);
+      node.style.setProperty('--gutter', f.left + 'px');
+      node.style.setProperty('--mid', (f.top + f.height / 2) + 'px');
+      node.style.setProperty('--base', (f.bottom - 30) + 'px');
+    }
+    target.classList.toggle('left-target', left);
+    target.style.left = (tx - f.left) + 'px';
+    target.style.top = (ty - f.top) + 'px';
+    this.track!.setAttribute('d', curve);
+    this.stroke!.setAttribute('d', curve);
+    this.head!.setAttribute('d', `M ${tx-7} ${ty+20} l7 -9 7 9`);
+    path.style.setProperty('--route', `path("${curve}")`);
+  };
+  private clearCharge() {
+    this.fee?.remove();
+    this.charged?.classList.remove('charged');
+    this.fee = this.charged = undefined;
+    this.progress = -1;
   }
   select(slot: number) {
     const s=this.sim, id=s.queue[slot];
+    this.clearCharge();
     this.zoneUntil=0;
     this.lastCard=id;
     this.queued=s.energy<UNITS[id].elixirCost;
@@ -139,7 +186,10 @@ export class DeploymentCoach {
     if(!this.pointed)this.handSince=Math.min(this.handSince,s.elapsed);
     this.nudged=repeat&&!this.queued;
     this.nextHint=this.queued?Infinity:s.elapsed+2.2;
-    this.connect(slot);
+    // Move the guide before revealing the target. A second tap may arrive
+    // before the next animation frame, especially during initial asset decode.
+    this.connected = slot;
+    this.reflow();
   }
   // Tapping the label should lead to precisely the same lane as tapping the ring.
   tapLabel(x:number,y:number) {
@@ -167,7 +217,7 @@ export class DeploymentCoach {
     this.zoneUntil=this.sim.elapsed+1.8;
     this.grid.dataset.denied=left?'left':'right';
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.grid.querySelector('.enemy-line.'+this.grid.dataset.denied)?.animate(
+      this.lines[left ? 0 : 1].animate(
         [{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:380});
     }
   }
@@ -185,12 +235,17 @@ export class DeploymentCoach {
   destroy() {
     this.first=false;
     this.suggested=this.selected=-1;
-    this.reflow=undefined;
+    this.ready = this.rescue = false;
+    this.connected = -1;
     cancelAnimationFrame(this.alignId);
+    this.alignId = 0;
     this.observer?.disconnect();
     this.path?.remove();
     this.target?.remove();
     this.tip?.remove();
+    this.observer = undefined;
+    this.path = this.tip = this.target = undefined;
+    this.track = this.stroke = this.head = undefined;
     if(this.prompt.parentNode!==this.host)this.host.append(this.prompt);
     this.prompt.classList.remove('board-rail');
     delete this.host.dataset.deployStep;
@@ -219,23 +274,29 @@ export class DeploymentCoach {
     let text='';
     if(chosen>=0) {
       const cost=UNITS[s.queue[chosen]].elixirCost;
-      const due=cost-s.energy, eta=s.secondsToAfford(cost);
-      const btn=this.root.querySelector<HTMLElement>(`.hand [data-value="${chosen}"]`)!;
+      const due=cost-s.energy;
+      const btn = this.view.cards[chosen];
       if(due>0) {
-        let ring=btn.querySelector<HTMLElement>('.fee-clock');
+        let ring = this.fee;
         if(!ring){
-          ring=document.createElement('span');ring.className='fee-clock';
+          ring = this.fee = document.createElement('span'); ring.className='fee-clock';
           ring.setAttribute('aria-hidden','true');btn.append(ring);
         }
-        const seconds=(Math.ceil(eta*10)/10).toFixed(1);
-        ring.textContent=seconds+'s';
-        ring.style.setProperty('--charged',s.energy/cost*100+'%');
+        const seconds=(Math.ceil(s.secondsToAfford(cost)*10)/10).toFixed(1);
+        if (ring.textContent !== seconds+'s') ring.textContent=seconds+'s';
+        const tenths = Math.floor(s.energy * 10);
+        if (this.progress !== tenths) {
+          this.progress = tenths;
+          ring.style.setProperty('--charged', tenths * 10 / cost + '%');
+        }
         text='还差 '+(Math.ceil(due*10)/10).toFixed(1)+' 圣水 · 约 '+seconds+' 秒';
       } else if(this.queued && chosen===this.waiting) {
         this.queued=false;
         this.nextHint=t+2.2;
         this.readyUntil=t+1.2;
-        btn.querySelector('.fee-clock')?.remove();
+        this.fee?.remove();
+        this.fee = undefined;
+        this.charged = btn;
         btn.classList.add('charged');
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches)triggerTactilePulse();
       }
@@ -243,9 +304,13 @@ export class DeploymentCoach {
     }
     if(this.first) {
       const rescue=this.nudged && chosen>=0 && !this.queued;
-      this.target!.classList.toggle('nudged',rescue);
-      this.target!.classList.toggle('ready',chosen>=0&&!this.queued);
-      this.path!.classList.toggle('rescue',rescue);
+      if (this.rescue !== rescue) {
+        this.rescue = rescue;
+        this.target!.classList.toggle('nudged', rescue);
+        this.path!.classList.toggle('rescue', rescue);
+      }
+      const ready = chosen >= 0 && !this.queued;
+      if (this.ready !== ready) this.target!.classList.toggle('ready', this.ready = ready);
       if(!text || rescue)text=chosen>=0 ? (rescue?'已选好卡牌 · 请点上方绿色草地出兵 ↑':'② 点金圈，或点绿色草地出兵')
         : this.second ? '漂亮！再选一张后排卡，落在前排身后掩护 ↑'
         : this.arrow?'援军已到 · 选手牌再点草地':'① 点选发光卡牌，或直接拖向草地';

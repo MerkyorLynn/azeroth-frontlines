@@ -5,3 +5,14 @@ dist
 *.log
 
 .motion-cache/
+
+# Machine configuration and generated results
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.sqlite*
+coverage/
+playwright-report/
+test-results/

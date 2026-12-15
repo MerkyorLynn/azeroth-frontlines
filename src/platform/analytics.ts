@@ -4,7 +4,9 @@ import type { CombatSim } from '../engine/CombatSim';
 
 // The game owns no accounts. An opaque first-party browser ID is the only visitor key.
 // No URLs, free text, input values, device identifiers or precise pointer coordinates.
-const hosts = ['dl.merkyorlynn.com','129.204.3.47'];
+// An absent or empty allowlist is an offline build. Never infer permission from the current host.
+const hosts = (import.meta.env.VITE_STATS_HOSTS ?? '').split(',')
+  .map((host: string) => host.trim().toLowerCase()).filter(Boolean);
 const supported = location.protocol==='https:' && hosts.includes(location.hostname) &&
  location.pathname.startsWith('/azeroth-frontlines/') && !navigator.webdriver;
 const privacyLock = navigator.doNotTrack==='1' || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl;

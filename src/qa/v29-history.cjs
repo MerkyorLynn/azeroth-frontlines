@@ -33,7 +33,7 @@ async function main() {
   await fs.mkdir(out, {recursive:true});
   const audit = { errors:[], boardRequests:[], views:[] };
   const browser = await chromium.launch({
-    headless:true, executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    headless:true, executablePath:process.env.CHROME_PATH,
     args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--use-gl=angle'],
   });
   try {

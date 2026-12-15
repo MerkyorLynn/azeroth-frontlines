@@ -1,3 +1,4 @@
+import { drawOrder } from './DrawOrder';
 import { V24_MOTION } from '../data/motionLayout';
 import { artId, paintingKey, motionSample, riderOffset, battleImage, TILE, airbornePose, wingPhase, recovery } from './motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
@@ -15,13 +16,15 @@ const air = (a: Point) => ('isFlying' in a && a.isFlying ? 1.18 : 0);
 const launchHeight = (a: Point) => ('type' in a && a.type !== 'unit' ? 63 : 25 + air(a) * 35);
 export class Battlefield {
   private c: CanvasRenderingContext2D;
+  private disposed = false;
+  private readonly sorted: Actor[] = [];
   private effects: Spark[] = [];
   private sheets = new Map<number, CanvasImageSource | null>();
   private prepare(id: number) {
     if (this.sheets.has(id)) return;
     this.sheets.set(id, null);
     void battleImage(id,paintingKey(id,this.sim.store.data.origins))
-      .then((img) => this.sheets.set(id, img))
+      .then((img) => { if (!this.disposed) this.sheets.set(id, img); })
       .catch(() => {});
   }
   private mouse?: Point;
@@ -30,7 +33,7 @@ export class Battlefield {
   constructor(
     private host: HTMLCanvasElement,
     private sim: CombatSim,
-    private audio: SymphonicAudioEngine,
+    audio: SymphonicAudioEngine,
     announce: (text: string, color: string) => void,
   ) {
     host.width = 1024;
@@ -58,6 +61,11 @@ export class Battlefield {
     };
   }
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.sorted.length = this.effects.length = 0;
+    this.sheets.clear();
+    this.scenery.width = this.scenery.height = 1;
     this.sim.onFx = undefined;
     this.sim.onWeapon = undefined;
     this.sim.onSound = undefined;
@@ -189,7 +197,7 @@ export class Battlefield {
     if (king && !a.active) this.text('💤 未激活', x, y + 61, 17, gold);
     if (a.shred > 0) this.text('破甲', x, y + 33, 17, gold);
   }
-  private troop(a: Actor, time: number) {
+  private troop(a: Actor) {
     const c = this.c,
       u = a.unit!,
       x = X(a.x),
@@ -310,7 +318,7 @@ export class Battlefield {
     }
     c.restore();
   }
-  render(now: number, dt: number) {
+  render(_now: number, dt: number) {
     const c = this.c,
       s = this.sim;
     const key = boardKey(s.arena.id, s.factions[0]);
@@ -337,8 +345,14 @@ export class Battlefield {
       if (p) this.oval(X(p.x), Y(p.z), 43, 28, '#fff3', s.canDeploy(0, p.x, p.z) ? '#8bffbd' : '#ff624a');
     }
     for (const t of s.towers) this.tower(t);
-    for (const a of [...s.units].sort((a, b) => a.z - b.z)) if (a.hp > 0) this.troop(a, now);
-    this.effects = this.effects.filter((e) => (e.age += dt) < e.life);
-    for (const e of this.effects) this.effect(e);
+    drawOrder(s.units, this.sorted, false);
+    for (const actor of this.sorted) this.troop(actor);
+    let live = 0;
+    for (const effect of this.effects) {
+      if ((effect.age += dt) >= effect.life) continue;
+      this.effects[live++] = effect;
+      this.effect(effect);
+    }
+    this.effects.length = live;
   }
 }

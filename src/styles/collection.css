@@ -321,8 +321,9 @@ button.unit.hs-card,
   grid-template-columns: 1.55fr 1fr;
   gap: 17px;
 }
+.record + .record {margin-top:8px}
 .record {
-  padding: 16px 0;
+  padding: 12px 0;
   border-bottom: 1px solid #fff2;
 }
 .income {

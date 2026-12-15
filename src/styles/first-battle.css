@@ -248,9 +248,6 @@
   border-width: 2px 2px 0 0;
   transform: rotate(45deg);
 }
-.brief-primary:active {
-  transform: translateY(2px);
-}
 @keyframes brief-reveal {
   from {
     opacity: 0.45;
@@ -569,39 +566,9 @@
   clip-path: polygon(50% 100%, 0 0, 50% 24%, 100% 0);
   pointer-events: none;
 }
-.opening-mark {
-  position: absolute;
-  width: 12%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border: 2px solid #fffcd4;
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffffed 0 9%, #08583866 14% 48%, #a2ffcc99 65%, #0e724b99);
-  box-shadow:
-    0 0 0 2px #0743369e,
-    0 0 18px #08211aaa;
-  pointer-events: none;
-  z-index: 4;
-}
-.opening-mark::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 2px solid #fffbe0;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .opening-mark::before {
-    animation: mark-spread 1.6s infinite ease-out;
-  }
   .duel .hand button.suggested::after {
     animation: mark-pick 0.86s infinite alternate ease-in-out;
-  }
-}
-@keyframes mark-spread {
-  to {
-    transform: scale(1.52);
-    opacity: 0;
   }
 }
 @keyframes mark-pick {

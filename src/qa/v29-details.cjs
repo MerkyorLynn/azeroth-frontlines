@@ -6,7 +6,7 @@ const output = process.env.AF_DETAILS_OUT || fs.mkdtempSync(path.join(require('n
 const sizes = [[390,844],[360,640],[320,568],[568,320],[1280,800]];
 const bondIds = new Set([245,240,226,238,242,227,236,243,237,229,235,234,233,134,135,143,125,133,142,139,127,140,126,138,148,128]);
 (async () => {
-  const browser = await chromium.launch({ headless:true, executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args:['--use-gl=angle'] });
+  const browser = await chromium.launch({ headless:true, executablePath:process.env.CHROME_PATH, args:['--use-gl=angle'] });
   const results = [];
   try {
     fs.mkdirSync(output,{recursive:true});

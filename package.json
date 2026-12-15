@@ -5,6 +5,7 @@
   "description": "艾泽拉斯战线：部落与联盟 — Pure WebGL (Three.js + TypeScript) Dual-Faction Strategy Game",
   "type": "module",
   "scripts": {
+    "test": "node src/qa/stats-hosts.cjs && node src/qa/formation.mjs && node src/qa/kinematics.mjs && node src/qa/tempo.mjs && node src/qa/v28-stage5-and-autodeck.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
@@ -51,7 +52,9 @@
     "verify:epochs": "node tools/epochs.mjs --verify",
     "qa:stress:origin": "node src/qa/stress.cjs --mythic --origin",
     "qa:heroic": "node src/qa/heroic.mjs",
-    "qa:heroic-ui": "node src/qa/heroic-ui.cjs"
+    "qa:heroic-ui": "node src/qa/heroic-ui.cjs",
+    "qa:lifecycle": "node src/qa/lifecycle.cjs",
+    "qa:ui": "node src/qa/ui-sweep.cjs"
   },
   "dependencies": {
     "three": "^0.172.0"
@@ -59,6 +62,7 @@
   "devDependencies": {
     "@types/three": "^0.172.0",
     "esbuild": "0.25.12",
+    "playwright": "1.65.1",
     "pngjs": "^7.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
