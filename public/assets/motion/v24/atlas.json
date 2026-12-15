@@ -650,17 +650,17 @@
     "battleBytes": 178203
   },
   "151": {
-    "version": "v33",
+    "version": "v34",
     "frames": 64,
     "rows": 8,
     "layers": 4,
     "grid": "69cc32d374b3b39783c14b369513307c028dc79954267fbe0b9a6d1bbf32c60a",
-    "master": "8dcc626dc880195777e2e53a28a5d7afc9685dca3c420c811811c17d36754764",
-    "art": "e1b325c0ebcc40b4a3494e95838fb87dbc6398715ef83d4434a22425ee1c422d",
-    "vectors": "91d7a5cceb1aa08cba05a66a5419c1b2929557efa3b3f4daae1a570edd281be7",
-    "study": "91d7a5cceb1aa08cba05a66a5419c1b2929557efa3b3f4daae1a570edd281be7",
-    "studyArt": "49ea2fe7bec169ce2aabf37011c01b6a4c407383d0537084b51163d15c249076",
-    "battleBytes": 200278
+    "master": "c006355157773d4a886e8aaaf15047f143976a66cc035196030cbad334078376",
+    "art": "8175ccc3c1f78beba0b5c35fbfa88a7ee3dba2289e2a57b6b3d09b7bc034d7ef",
+    "vectors": "075b42b473d1aadd94c01c2873013280652ee3f3eeb8deeb8a02704cd7f6adba",
+    "study": "075b42b473d1aadd94c01c2873013280652ee3f3eeb8deeb8a02704cd7f6adba",
+    "studyArt": "7a1d997538a841f6c997e2f6915060bb56d237aa0b86d6ee15c6b06c85e06e76",
+    "battleBytes": 199438
   },
   "152": {
     "version": "v33",
@@ -1378,17 +1378,17 @@
     "battleBytes": 180286
   },
   "253": {
-    "version": "v33",
+    "version": "v34",
     "frames": 48,
     "rows": 6,
     "layers": 3,
     "grid": "76cf674dea09f983e69aa31c403c4fe5a57dfee867dac017d3b4a24f862ed7d5",
-    "master": "5eace2399ec0b043a1da883f3686ce223274d47bf26847c9de62d0852bba52e2",
-    "art": "87c7ad71a45fc088347cf64a35c960a056c7ee5f8e4600b274df82cd9d5e2005",
-    "vectors": "9a648427574378b2e0d2641a90ed62b9dd19ddc444ab1abe885d025dd689b55f",
-    "study": "9a648427574378b2e0d2641a90ed62b9dd19ddc444ab1abe885d025dd689b55f",
-    "studyArt": "06c9409938d70cb0544c058a4b3a097f72f93a02dd1051a3dc888b09790edc58",
-    "battleBytes": 179922
+    "master": "13176a9362f89182b4bc2cdaa792681594035e4326342efeb87ab35058389070",
+    "art": "32914ce830e43b31609c64184571b6b587e0aaaf34a74d59293efff8cdd1c2d9",
+    "vectors": "24a202848ab5a2e7786c0e1aeeee5c3156e443d63d39b87be3922313c52b6f05",
+    "study": "24a202848ab5a2e7786c0e1aeeee5c3156e443d63d39b87be3922313c52b6f05",
+    "studyArt": "143493cc9cb4a3f51ff66b00906d596337890f7f5b195b3f563ebe6c5c40f6ae",
+    "battleBytes": 180251
   },
   "254": {
     "version": "v33",

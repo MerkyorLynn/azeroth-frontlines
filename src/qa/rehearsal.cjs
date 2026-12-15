@@ -142,7 +142,7 @@ async function run() {
         const hero = rarities[id] === 5;
         const thumb = await btn.evaluate((el, hero) =>
           getComputedStyle(el, hero ? '::before' : '::after').backgroundImage,hero);
-        assert(thumb.includes('/retina/' + id + (hero ? '-card' : '') + '.webp?v=33'),thumb);
+        assert(thumb.includes('/retina/' + id + (hero ? '-card' : '') + '.webp?v=' + ([151,253].includes(+id) ? 34 : 33)),thumb);
         await shot('new-' + id);
       }
       report.cells += count;

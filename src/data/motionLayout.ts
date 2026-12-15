@@ -6,7 +6,8 @@ export const V24_MOTION: ReadonlySet<number> = new Set([
   226, 227, 229, 236, 237, 238, 240, 242, 243, 244, 245, 1136, 1244,
 ]);
 export const V33_MOTION: ReadonlySet<number> = new Set([151,152,153,154,251,252,253,254,903,904]);
-export const motionVersion = (key: number) => V33_MOTION.has(key) ? 'v33' : V24_MOTION.has(key) ? 'v24' : 'v18';
+export const motionVersion = (key: number) =>
+  key === 151 || key === 253 ? 'v34' : V33_MOTION.has(key) ? 'v33' : V24_MOTION.has(key) ? 'v24' : 'v18';
 
 function layout(mythic: boolean) {
   const skill = mythic ? 28 : 26,

@@ -1,5 +1,5 @@
 import { isExpansion } from '../data/units';
-import { bondPortrait, isBondHero } from './BondArt';
+import { bondArtVersion, bondPortrait, isBondHero } from './BondArt';
 import type { PlayerStore } from '../state/PlayerStore';
 
 export const myths = [136, 244, 144, 145, 151, 251];
@@ -12,12 +12,12 @@ const legends: Record<number, string> = {
 };
 export const hasOrigin = (id: number) => legends[id] !== undefined;
 const revision = (id: number, origin = false, small = false) =>
-  isExpansion(id) ? '?v=33' :
+  isExpansion(id) ? '?v=' + bondArtVersion(id) :
   id === 145 ? '?v=27' :
   id === 136 && !origin ? '?v=26' :
   small || id === 136 || id === 144 ? '?v=24' : '';
 export function art(id: number, origin: boolean, small = false) {
-  if (isBondHero(id)) return small ? bondPortrait(id) : './assets/ui/portraits/' + id + '.webp?v=' + (isExpansion(id) ? 33 : 29);
+  if (isBondHero(id)) return small ? bondPortrait(id) : './assets/ui/portraits/' + id + '.webp?v=' + bondArtVersion(id);
   origin = origin && hasOrigin(id);
   if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id, origin, true);
   return (origin ? './assets/epochs/' : './assets/ui/portraits/') + id + '.webp' + revision(id, origin);
@@ -71,13 +71,13 @@ export const rig: Record<number, number[]> = {
   148: glow(.64, .41, 0xa5fb57),
   128: glow(.82, .62, 0xf39073),
   // Sunfire and dragonfire plates, calibrated in 1024 × 1536 source space.
-  151: [.456, .1445, .535, .145, .833, .215, 0xffc251, 1.16],
+  151: [.458, .139, .536, .14, .823, .213, 0xffc251, 1.16],
   152: [.552, .1113, .615, .1198, .128, .367, 0xff743b, 1.48],
   153: [.502, .138, .583, .1426, .451, .488, 0xff72bc, 1.06],
   251: [.4668, .1628, .5625, .1517, .171, .298, 0x72ffac, .98],
   252: [.488, .132, .557, .128, .469, .324, 0xb393ff, 1.35],
-  253: [.451, .149, .532, .158, .883, .156, 0xff824b, 1.11],
-  2151: [.4648, .2461, .5254, .2461, .896, .089, 0xff952a, 1.53],
+  253: [.468, .149, .522, .149, .785, .159, 0xff824b, 1.11],
+  2151: [.4424, .198, .514, .198, .916, .083, 0xff952a, 1.53],
   2251: [.4492, .2487, .5176, .2422, .155, .112, 0xffc866, 1.31],
   136: [0.5175, 0.12167, 0.58, 0.12417, 0.793, 0.22, 0xb769fa],
   244: [0.382, 0.181, 0.482, 0.159, 0.956, 0.169, 0x74dcff],

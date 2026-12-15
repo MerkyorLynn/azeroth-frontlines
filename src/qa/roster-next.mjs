@@ -29,6 +29,7 @@ for(const id of [151,152,153,154,251,252,253,254]){
   if(c.rarity===5)assert.deepEqual(dimensions(readFileSync(root+'ui/ultimates/'+id+'.webp')),[1024,1536]);
 }
 assert.deepEqual(dimensions(readFileSync(root+'sprites/roster-v33.webp')),[576,1536]);
+assert.deepEqual(dimensions(readFileSync(root+'sprites/roster-v34.webp')),[576,384]);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 function dimensions(data) {
   assert.equal(data.toString('ascii',0,4),'RIFF');
@@ -45,6 +46,7 @@ function verifyMotion(key, rarity) {
   const entry = atlas[key], layout = layoutFor(rarity);
   assert(entry,'Missing atlas key '+key);
   assert.equal(entry.version,motionVersion(key));
+  assert.equal(entry.version==='v34', key===151 || key===253);
   assert.deepEqual([entry.frames, entry.rows, entry.layers],[layout.count,layout.count/8,layout.count/16]);
   assert.equal(entry.grid,digest(JSON.stringify(layout.next)));
   const base = root+'motion/'+entry.version+'/'+key;

@@ -125,8 +125,10 @@ export const uiAsset = (name: string) => `./assets/ui/warcraft-${name}`;
 export const FX = { crimson: 0, emerald: 1, burst: 2, victory: 3, shadow: 4, arrow: 5, siege: 6, magic: 7 };
 export const PEDESTALS = { horde: 0, alliance: 1, boss: 2 };
 const expansion = sheet('roster-v33', 3, true, 'v33_151 v33_152 v33_153 v33_154 v33_251 v33_252 v33_253 v33_254');
-let loadingExpansion = false;
-export const ALL_SHEETS = [...SPRITE_SHEETS, ...RANGED_SHEETS, ...MOTION_SHEETS, expansion];
+// Override only the repainted actors. Older deployments keep the original sheet.
+const repainted = sheet('roster-v34', 3, true, 'v33_151 v33_253');
+const loading = new Set<Sheet>();
+export const ALL_SHEETS = [...SPRITE_SHEETS, ...RANGED_SHEETS, ...MOTION_SHEETS, expansion, repainted];
 
 export interface Cell {
   sheet: Sheet;
@@ -138,13 +140,15 @@ function index(sheets: Sheet[]) {
   return lookup;
 }
 const motionLookup = index(MOTION_SHEETS);
-export const portraits = { ...index(SPRITE_SHEETS), ...index([expansion]), ...motionLookup };
+export const portraits = { ...index(SPRITE_SHEETS), ...index([expansion, repainted]), ...motionLookup };
 const overrides = RANGED_SHEETS.map((s) => index([s]));
 export function spriteFor(kit: string, wantRight: boolean) {
-  if (!loadingExpansion && portraits[kit]?.sheet === expansion && typeof document !== 'undefined') {
-    loadingExpansion = true;
-    void readArt(expansion.name, expansion.url, expansion.cols * 192, expansion.rows.length * 192, false)
-      .finally(() => { loadingExpansion = loaded.has(expansion.name); });
+  const atlas = portraits[kit]?.sheet;
+  if ((atlas === expansion || atlas === repainted) && typeof document !== 'undefined' &&
+      !loaded.has(atlas.name) && !loading.has(atlas)) {
+    loading.add(atlas);
+    void readArt(atlas.name, atlas.url, atlas.cols * 192, atlas.rows.length * 192, false)
+      .finally(() => loading.delete(atlas));
   }
   return motionLookup[kit] ?? overrides[+wantRight][kit] ?? overrides[+!wantRight][kit] ?? portraits[kit];
 }
@@ -217,7 +221,7 @@ export function loadArt() {
   for (const [key, [file, w, h]] of Object.entries(royaleArt))
     void readArt(key, (key === 'frames' ? './assets/ui/retina/' : './assets/royale/') + file + (key === 'frames' ? '?v=24' : ''), w, h, key !== 'frames' && key !== 'relics');
   for (const sheet of ALL_SHEETS) {
-    if (sheet === expansion) continue;
+    if (sheet === expansion || sheet === repainted) continue;
     void readArt(
       sheet.name,
       sheet.url,

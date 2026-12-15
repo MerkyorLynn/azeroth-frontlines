@@ -24,7 +24,7 @@ const folder = process.env.MOTION_OUT || '.motion-cache/v24',
   root = 'public/assets/motion/', dest = root + 'v24';
 const ids = [...Object.keys(UNITS).map(Number), 901, 902, 903, 904, 1136, 1144, 1145, 1244];
 const selected = process.env.MOTION_IDS?.split(',').map(Number);
-const expansion = process.argv.includes('--v33');
+const expansion = process.argv.includes('--v34') ? 'v34' : process.argv.includes('--v33') ? 'v33' : '';
 const incremental = expansion || process.argv.includes('--v24');
 assert(!selected || !incremental, 'Choose either MOTION_IDS for a partial pass or --v24 for a complete release');
 const file = dest + '/atlas.json',
@@ -119,10 +119,10 @@ for (const id of ids) {
   const l = layoutFor(id >= 901 && id <= 904 ? 1 : UNITS[id % 1000].rarity);
   const source = folder + '/' + id + '.png',
     base = root + motionVersion(id) + '/' + id;
-  const cap = motionVersion(id) === 'v33'
+  const cap = motionVersion(id) === 'v33' || motionVersion(id) === 'v34'
     ? (id >= 903 ? 135000 : l.count === 64 ? 201000 : 181000)
     : (id === 901 || id === 902 ? 139000 : l.count === 64 ? 211000 : 185000);
-  if (incremental && (expansion ? motionVersion(id) !== 'v33' : motionVersion(id) === 'v18')) {
+  if (incremental && (expansion ? motionVersion(id) !== expansion : motionVersion(id) === 'v18')) {
     manifest[id] = reuse(id, base, l);
     continue;
   }

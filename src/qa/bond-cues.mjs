@@ -47,7 +47,7 @@ for (const bond of BONDS) for (const mate of [bond.ids[1], ...bond.bonus]) {
   assert(shot.innerHTML.includes('✦ 羁绊觉醒 · ' + bond.name));
   const medals = trio ? [...bond.ids,mate] : [lead,mate];
   assert.deepEqual([...shot.innerHTML.matchAll(/data-medal="(\d+)"/g)].map(m=>+m[1]),medals);
-  const files=medals.map(id=>id===151||id===251 ? id+'-card.webp?v=33':id+'.webp?v='+(trio?33:bond.stage===11?33:29));
+  const files=medals.map(id=>id+([151,251].includes(id)?'-card':'')+'.webp?v='+([151,253].includes(id)?34:trio||bond.stage===11?33:29));
   assert.deepEqual([...shot.innerHTML.matchAll(/\/retina\/([^"]+)/g)].map(m=>m[1]),files);
   assert(!shot.innerHTML.includes('/portraits/'));
   sim.elapsed=2.18; cues.update(''); assert(!shot.removed);

@@ -136,7 +136,7 @@ async function run(browser) {
   };
   const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('azeroth.frontlines.v4'))?.origins || []);
   const ready = async (id, form = 'present', mode = 'live2d') => {
-    const source = './assets/' + forms[form] + '/' + id + '.webp' + (expansion.has(Number(id)) ? '?v=33' : bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
+    const source = './assets/' + forms[form] + '/' + id + '.webp' + ([151,253].includes(+id) ? '?v=34' : expansion.has(Number(id)) ? '?v=33' : bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
     await p.waitForFunction(
       ({ source, mode }) => {
         const f = document.querySelector('.masterwork'),
@@ -281,7 +281,7 @@ async function run(browser) {
           assert.deepEqual(await p.locator('.art-window > img').evaluate(img => [img.naturalWidth, img.naturalHeight]), [1024, 1536]);
           assert.equal(await p.locator('.art-equip:visible').count(), 0);
           const thumb = await p.locator('.art-medallion[aria-pressed=true] i').evaluate(el => getComputedStyle(el).backgroundImage);
-          assert(thumb.includes('/' + id + '-card.webp?v=33'));
+          assert(thumb.includes('/' + id + '-card.webp?v=' + (+id===151 ? 34 : 33)));
           await fit('.masterwork button', 'myth-' + id + '-' + f);
         }
         await snap(id + '-' + f);
@@ -347,7 +347,7 @@ async function run(browser) {
             assert.equal(fullDownloads(), ++count);
           }
           const selected = p.locator('.art-medallion[aria-pressed=true] i');
-          assert((await selected.evaluate(el => getComputedStyle(el).backgroundImage)).includes('/' + id + '.webp?v=' + (expansion.has(id) ? 33 : 29)));
+          assert((await selected.evaluate(el => getComputedStyle(el).backgroundImage)).includes('/' + id + '.webp?v=' + ([151,253].includes(+id) ? 34 : expansion.has(id) ? 33 : 29)));
           assert.deepEqual(await p.locator('.art-window > img').evaluate(img => [img.naturalWidth, img.naturalHeight]), [1024, 1536]);
           await fit('.masterwork button', 'bond-' + id);
           await tap('art-motion', 'static');

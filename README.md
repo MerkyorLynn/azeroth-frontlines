@@ -71,7 +71,7 @@ flowchart TD
 
 `npm run qa:roster` 校验生产卡池、动作文件、光流摘要与战斗规则。构建后用 `npm run qa:roster-ui` 检查双阵营终章和六种视口，用 `npm run qa:tides` 检查河道、演武与移动隔离。验收过程使用本地文件和隔离域名。
 
-`tools/art/v33` 保留 160 个独立关键姿态。安装 WebP 命令行工具后，运行 `node tools/motion.mjs --v33` 再运行 `node tools/motion-flow.mjs --v33`，只重建本次扩展的十张动作图集。旧图集会逐一核对摘要。演武检视使用每格 192 像素的版本，战斗按需加载每格 128 像素的版本。两者共用同一套动作相位和光流。
+`tools/art/v33` 保留 160 个独立关键姿态。安装 WebP 命令行工具后，可按版本分别重建动作。运行 `node tools/motion.mjs --v34 && node tools/motion-flow.mjs --v34 && node tools/roster-fallback.mjs` 重建凯尔、怀特和流式加载期间的备用图。其余八套扩展动作沿用 `--v33`。旧图集会逐一核对摘要。演武检视使用每格 192 像素的版本，战斗按需加载每格 128 像素的版本。两者共用同一套动作相位和光流。
 
 ## 加载与性能预算
 

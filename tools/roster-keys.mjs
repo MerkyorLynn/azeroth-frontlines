@@ -5,7 +5,10 @@ import { PNG } from 'pngjs';
 import { cleanEdges, checkContours } from './contours.mjs';
 const dir=process.argv[2];
 if(!dir) throw Error('Pass the transparent key-painting directory');
-for(const id of [151,152,153,154,251,252,253,254,903,904]) {
+const ids = [151,152,153,154,251,252,253,254,903,904];
+const selected = process.argv.slice(3).map(Number);
+if (selected.some(id => !ids.includes(id))) throw Error('Unknown key painting');
+for(const id of selected.length ? selected : ids) {
  const {width:w,height:h,data}=PNG.sync.read(readFileSync(dir+'/keys-'+id+'.png'));
  const out=new PNG({width:1536,height:384});
  const alpha=(x,y)=>data[4*(y*w+x)+3];
@@ -39,9 +42,19 @@ for(const id of [151,152,153,154,251,252,253,254,903,904]) {
  const scale=Math.min(...boxes.slice(0,8).map(({l,r,t,b})=>Math.min(166/(r-l+1),151/(b-t+1))));
  for(const [k,{l,r,t,b,x0,x1,y0,y1}] of boxes.entries()){
    const ratio=Math.min(scale,166/(r-l+1),151/(b-t+1));
+   // During travel a leading toe can project well beyond the staff. Register
+   // against its upright finial instead of recentering on the moving toe.
+   let centerX=(l+r)/2;
+   if ((id===151 || id===253) && k<8) {
+     let finial=l;
+     for (let y=t; y<=t+(b-t)*.18; ++y)
+       for (let x=r; x>finial; --x) if (alpha(x,y)>140) {finial=x;break}
+     centerX=finial-(150-95.5)/ratio;
+     if ((r-centerX)*ratio>87 || (centerX-l)*ratio>87) throw Error('Walk margin '+id+' / '+k);
+   }
    const tile=Buffer.alloc(192*192*4);
    for(let y=8;y<182;y++)for(let x=6;x<186;x++){
-     const sy=b+(y-174)/ratio,sx=(l+r)/2+(x-95.5)/ratio;
+     const sy=b+(y-174)/ratio,sx=centerX+(x-95.5)/ratio;
      let sum=0,red=0,green=0,blue=0;
      for(let j=Math.ceil(sy-1/ratio);j<=sy+1/ratio;j++)for(let i=Math.ceil(sx-1/ratio);i<=sx+1/ratio;i++){
        if(i<x0||i>=x1||j<y0||j>=y1)continue;

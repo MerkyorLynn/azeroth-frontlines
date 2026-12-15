@@ -63,7 +63,7 @@ async function showcases(browser, touch) {
           await img.decode();
           return [img.getAttribute('src'), img.naturalWidth, img.naturalHeight];
         });
-        assert.deepEqual(source, ['./assets/ui/portraits/' + id + '.webp?v=33', 1024, 1536]);
+        assert.deepEqual(source, ['./assets/ui/portraits/' + id + '.webp?v=' + ([151,253].includes(+id) ? 34 : 33), 1024, 1536]);
         assert.deepEqual(await stage.locator('.show-nav button').evaluateAll(nodes =>
           nodes.map(node => +node.dataset.value)), [244,136,144,145,151,251]);
         if (!touch && await page.evaluate(() => !!navigator.gpu)) {
