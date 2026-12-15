@@ -72,7 +72,7 @@ function choice(s: PlayerStore, slot: number, mode: 'rack' | 'counter' | 'exam')
     'title="' + names + ' · ' + b.counterTip + '" aria-pressed="' + applied + '" ' + disabled(!plan || applied));
   if (mode !== 'rack') return equip;
   const inspect = button('art-open','✦ 赏画','bond-art-open',b.ids[0],
-    'aria-label="欣赏' + b.name + '英雄原画，打开' + UNITS[b.ids[0]].name + '"');
+    'data-art-bond="' + b.name + '" aria-label="欣赏' + b.name + '英雄原画，打开' + UNITS[b.ids[0]].name + '"');
   return '<div class="bond-preset">' + equip + inspect + '</div>';
 }
 

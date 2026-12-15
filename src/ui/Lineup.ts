@@ -169,7 +169,7 @@ function bondDetail(id: number) {
           'bond-partner', other, `aria-label="查看搭档${name}" title="${name}"`);
       }).join('')}</div>
     </div>
-    ${button('art-open', '✦ 高清动态立绘 ›', 'bond-portrait-open', id)}
+    ${button('art-open', '✦ 高清动态立绘 ›', 'bond-portrait-open', id, `data-art-bond="${bond.name}"`)}
   </section>`;
 }
 

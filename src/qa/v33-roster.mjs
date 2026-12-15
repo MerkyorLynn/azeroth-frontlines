@@ -75,6 +75,7 @@ for(;login<=5;login++){
   for(const f of factions)assert.equal(collection.data[f].cards[FACTION_TRIAL_RED[f]].owned,login>=4);
 }
 const trialAudit=[];
+let overlaps=0;
 for(const f of factions){
   const s=player(api,f),foe=opposite(f);
   const roster=ROSTER[f].map(u=>u.id);
@@ -92,6 +93,23 @@ for(const f of factions){
   const fresh=bondPlan(s,4);
   assert(healthy(fresh));
   assert(ROSTER[f].filter(u=>isExpansion(u.id)).every(u=>fresh.includes(u.id)));
+  // Future modes can appoint a bond member as commander, including either optional third.
+  for(const [slot,bond] of choices(s).entries()){
+    for(const id of [...bond.ids,...bond.bonus]){
+      const leader=player(api,f);
+      leader.army.stage=bond.stage;
+      Object.defineProperty(leader,'commander',{value:UNITS[id]});
+      if(bond.bonus.includes(id))
+        for(const candidate of bond.bonus) leader.army.cards[candidate].owned=candidate===id;
+      const deck=bondPlan(leader,slot);
+      assert(deck && healthy(deck),bond.name+' commander '+id);
+      assert.equal(deck.length,8);
+      assert.equal(new Set(deck).size,8);
+      assert(deck.includes(id) && bond.ids.every(k=>deck.includes(k)) && bond.bonus.some(k=>deck.includes(k)));
+      assert(deck.every(k=>leader.army.cards[k].owned));
+      overlaps++;
+    }
+  }
   for(let stage=1;stage<=10;stage++){
     s.army.stage=stage;
     const picks=deckPlans(s);
@@ -132,7 +150,8 @@ for(const f of factions){
     trialAudit.push({f,stage,variants:variants.size,styles:styles.size,warnings:warnings.size});
   }
 }
-console.log('Roster PASS', {cards:units.length,bonds:BONDS.length,postMasks:8192,trials:trialAudit});
+assert.equal(overlaps,32);
+console.log('Roster PASS', {cards:units.length,bonds:BONDS.length,overlaps,postMasks:8192,trials:trialAudit});
 
 if(process.env.AF_ROSTER_BASE) {
   const baseline=await load(process.env.AF_ROSTER_BASE);

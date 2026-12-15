@@ -1,4 +1,4 @@
-const { probePage, fixtureBundle, fixtureOrigin, fixtureURL } = require('./probe.cjs');
+const { probePage, mountCandidate, fixtureBundle, fixtureOrigin, fixtureURL } = require('./probe.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -6,15 +6,28 @@ const assert = require('node:assert/strict'),
 const out = process.env.AF_GALLERY_OUT || fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'af-gallery-'));
 const base = fixtureOrigin + '/';
 const collections = {
-  alliance: [[245, 240, 226], [238, 242, 227, 236], [243, 237, 229], [235, 234, 233], [253, 252]],
-  horde: [[134, 135, 143, 125], [133, 142, 139], [127, 140, 126], [138, 148, 128], [153, 152]],
+  alliance: [[245, 240, 226], [238, 242, 227, 236], [243, 237, 229], [235, 234, 233], [251, 253, 252]],
+  horde: [[134, 135, 143, 125], [133, 142, 139], [127, 140, 126], [138, 148, 128], [151, 153, 152]],
+};
+const captions = {
+  245: ['暴风父子', '瓦里安', '安度因', '格雷迈恩'],
+  238: ['暗夜眷侣', '玛法里奥', '泰兰德', '珊蒂斯', '玛维'],
+  243: ['白银三杰', '乌瑟尔', '弗丁', '图拉扬'],
+  235: ['洛萨之子', '奥蕾莉亚', '卡德加', '洛萨'],
+  251: ['龙火圣契', '阿莱克丝', '怀特', '麦迪'],
+  134: ['血契兄弟', '萨尔', '格罗玛什', '雷克萨', '杜隆坦'],
+  133: ['银月剑星', '萨穆罗', '索兰莉安', '洛瑟玛'],
+  127: ['雷霆血蹄', '凯恩', '贝恩', '沃金'],
+  138: ['邪能之血', '古尔丹', '玛诺洛斯', '卡加斯'],
+  151: ['日怒鲜血', '凯尔', '兰娜', '祖尔'],
 };
 const bondIds = Object.values(collections).flat(2);
 const leaders = [136, 244, 144, 145, 151, 251];
 const expansion = new Set([151, 152, 153, 251, 252, 253]);
-assert.equal(new Set(bondIds).size, 30);
+assert.equal(new Set(bondIds).size, 32);
 assert.equal(new Set([...leaders, ...bondIds]).size, 36);
 const coverage = [];
+const screenshots = [];
 const sizes = [
   [320, 568],
   [390, 844],
@@ -30,9 +43,144 @@ const errors = [],
   rows = [],
   assets = [],
   evidence = [];
+const thumbFor = id => '/retina/' + id + (leaders.includes(id) ? '-card' : '') + '.webp?v=' +
+  ([151, 253].includes(id) ? 34 : expansion.has(id) ? 33 : 29);
+
+async function checkBond(page, group, team, id, checkImages = false) {
+  const [bond, ...names] = captions[team[0]];
+  const groupIds = collections[group].flat();
+  const index = groupIds.indexOf(id);
+  const details = await page.locator(gallery).evaluate(async (fig, checkImages) => {
+    const find = selector => fig.querySelector(selector);
+    const all = selector => [...fig.querySelectorAll(selector)];
+    const pressed = action => all('[data-action="art-' + action + '"][aria-pressed=true]').map(b => b.dataset.value);
+    const medals = all('.art-medallion');
+    const thumbs = medals.map(b => getComputedStyle(b.querySelector('i')).backgroundImage.slice(5, -2));
+    const decoded = checkImages && await Promise.all(thumbs.map(async url => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }));
+    const clipped = all('figcaption, .art-gain, .art-gain div, .art-medallion').some(el =>
+      el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    return {
+      group: fig.dataset.group, bond: fig.dataset.bond,
+      selected: [pressed('group'), pressed('bond'), pressed('hero')],
+      ids: medals.map(b => Number(b.dataset.value)),
+      names: medals.map(b => b.querySelector('span')?.innerText),
+      labels: all('.art-gain b').map(b => b.textContent),
+      gain: find('.art-gain').innerText,
+      counter: find('.art-caption small').textContent.replace(/\s/g, ''),
+      arrows: all('.art-turn').map(b => Number(b.dataset.value)),
+      forms: find('.art-forms').hidden, clipped, thumbs, decoded,
+    };
+  }, checkImages);
+  assert.equal(details.group, group);
+  assert.equal(details.bond, bond);
+  assert.deepEqual(details.selected, [[group], [String(team[0])], [String(id)]]);
+  assert.deepEqual(details.ids, team);
+  assert.deepEqual(details.names, names);
+  assert.deepEqual(details.labels, [
+    '核心　' + names.slice(0, 2).join(' × '),
+    names.length === 4 ? '任上其一（' + names.slice(2).join(' / ') + '）' : '再上' + names[2],
+  ]);
+  assert.match(details.gain, /满编3人.+/);
+  assert(!details.gain.includes('undefined'));
+  assert.equal(details.counter, String(index + 1).padStart(2, '0') + '/' + groupIds.length);
+  assert.deepEqual(details.arrows, [groupIds.at(index - 1), groupIds[(index + 1) % groupIds.length]]);
+  assert(details.forms && !details.clipped, JSON.stringify(details));
+  assert(details.thumbs.every((url, i) => url.endsWith(thumbFor(team[i]))));
+  if (checkImages) assert.deepEqual(details.decoded, team.map(() => [384, 384]));
+  return details;
+}
+
+// Follow real rack and detail links in fresh saves, separately from the analytics fixture.
+async function checkDeckRoutes(browser) {
+  const routes = [];
+  for (const [group, teams] of Object.entries(collections)) {
+    const page = await probePage(browser, {
+      viewport: { width: 390, height: 844 }, hasTouch: true, offline: true, reducedMotion: 'reduce',
+    });
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
+    const isolated = await mountCandidate(page);
+    const tap = (action, value, scope = '') => page.locator(scope + ' [data-action="' + action + '"]' +
+      (value ? '[data-value="' + value + '"]' : '')).first().tap();
+    const portrait = async id => {
+      await page.locator('.masterwork[data-motion="static"]:not([aria-busy]) .art-window > img[data-source*="/' +
+        id + '.webp"]').waitFor();
+      assert.equal(await page.locator('.masterwork canvas').count(), 0);
+    };
+    try {
+      await page.goto(fixtureURL + '?hall=1');
+      await tap('choose-faction', group);
+      await tap('skip-guide');
+      await tap('tab', 'deck');
+      for (const team of teams) {
+        const id = team[0];
+        await tap('art-open', id, '.bond-rack');
+        await portrait(id);
+        await checkBond(page, group, team, id);
+        if (leaders.includes(id)) {
+          // The same ID can remain selected while its available forms and tabs change.
+          await tap('art-group', 'myths');
+          await tap('art-hero', id);
+          await portrait(id);
+          assert.deepEqual(await page.locator('.art-forms button:visible').evaluateAll(bs =>
+            bs.map(b => b.dataset.value)), ['present', 'ultimate']);
+          await tap('art-group', group);
+          await portrait(id);
+          await checkBond(page, group, team, id);
+          await tap('art-hero', team[1]);
+          await portrait(team[1]);
+          await page.keyboard.press('ArrowLeft');
+          await portrait(id);
+          await checkBond(page, group, team, id);
+          await tap('showcase', id, gallery);
+          await page.waitForSelector('.show-field canvas');
+          await tap('art-page', id, '.showcase-body');
+          await portrait(id);
+          await checkBond(page, group, team, id);
+          assert(await page.locator('.play-hero').evaluate(b => b === document.activeElement));
+        }
+        await tap('close');
+        await tap('detail', id, '.grid-cards');
+        await tap('art-open', id, '.bond-detail');
+        await portrait(id);
+        await checkBond(page, group, team, id);
+        if (leaders.includes(id)) {
+          await tap('showcase', id, gallery);
+          await page.waitForSelector('.show-field canvas');
+          await tap('close');
+          await portrait(id);
+          await checkBond(page, group, team, id);
+        }
+        await tap('close');
+        await page.waitForSelector('[data-guide="' + id + '"]');
+        assert(await page.locator('.bond-portrait-open').evaluate(b => b === document.activeElement));
+        await tap('close');
+        routes.push({ group, id, bond: captions[id][0], rack: true, detail: true, demoReturn: leaders.includes(id) });
+      }
+      await isolated();
+    } catch (error) {
+      await page.screenshot({ timeout: 30000, path: path.join(out, 'failed-' + group + '-route.png') });
+      throw error;
+    } finally {
+      await page.context().close();
+    }
+  }
+  assert.equal(routes.length, 10);
+  assert.deepEqual(errors, []);
+  console.log('PASS 10 rack + 10 detail routes, both shared commanders');
+  return routes;
+}
+
 async function run(browser) {
   fs.mkdirSync(out, { recursive: true });
   console.log('QA', out);
+  const routes = await checkDeckRoutes(browser);
   const p = await probePage(browser, {
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -128,7 +276,7 @@ async function run(browser) {
   const tap = (key, value = '', scope = '') => pick(key, value, scope).first().tap();
   const snap = async (tag) => {
     await p.waitForTimeout(215);
-    await p.screenshot({ path: path.join(out, tag + '.png') });
+    await p.screenshot({ timeout: 30000, path: path.join(out, tag + '.png') });
   };
   const resize = async (width, height) => {
     await p.setViewportSize({ width, height });
@@ -269,7 +417,7 @@ async function run(browser) {
     }
     await resize(390, 844);
     assert.deepEqual(await p.locator('.art-medallion').evaluateAll(bs => bs.map(b => +b.dataset.value)), leaders);
-    assert.deepEqual(await p.locator('.art-groups em').allTextContents(), ['6', '15', '15']);
+    assert.deepEqual(await p.locator('.art-groups em').allTextContents(), ['6', '16', '16']);
     for (const id of leaders) {
       await tap('art-hero', id);
       const available = expansion.has(id) ? ['present', 'ultimate'] : Object.keys(forms);
@@ -340,6 +488,15 @@ async function run(browser) {
         );
         assert.equal(await p.locator('.art-equip:visible, .art-forms:visible').count(), 0);
         assert.match(await p.locator('.art-gain').innerText(), /满编/);
+        for (const [width, height] of [[390, 844], [1280, 800]]) {
+          await resize(width, height);
+          const tag = 'bond-' + group + '-' + team[0] + '-' + width + 'x' + height;
+          const details = await checkBond(p, group, team, team[0], true);
+          await fit('.masterwork button', tag);
+          await snap(tag);
+          screenshots.push({ file: tag + '.png', width, height, ...details });
+        }
+        await resize(390, 844);
         for (const id of team) {
           if (id !== team[0]) {
             await tap('art-hero', id);
@@ -347,7 +504,8 @@ async function run(browser) {
             assert.equal(fullDownloads(), ++count);
           }
           const selected = p.locator('.art-medallion[aria-pressed=true] i');
-          assert((await selected.evaluate(el => getComputedStyle(el).backgroundImage)).includes('/' + id + '.webp?v=' + ([151,253].includes(+id) ? 34 : expansion.has(id) ? 33 : 29)));
+          assert((await selected.evaluate(el => getComputedStyle(el).backgroundImage)).includes(thumbFor(id)));
+          await checkBond(p, group, team, id);
           assert.deepEqual(await p.locator('.art-window > img').evaluate(img => [img.naturalWidth, img.naturalHeight]), [1024, 1536]);
           await fit('.masterwork button', 'bond-' + id);
           await tap('art-motion', 'static');
@@ -387,7 +545,9 @@ async function run(browser) {
       await tap('close');
       await ready(last);
     }
-    assert.equal(coverage.length, 46);
+    assert.equal(screenshots.length, 20);
+    assert.equal(coverage.length, 48);
+    assert.equal(new Set(coverage.map(([id, form]) => id + '-' + form)).size, 46);
     assert.equal(new Set(coverage.map(([id]) => id)).size, 36);
     await tap('art-group', 'myths');
     await ready(136); // A new gallery after practice starts with the equipped form.
@@ -503,9 +663,9 @@ async function run(browser) {
     assert.deepEqual(errors, []);
     fs.writeFileSync(
       path.join(out, 'measurements.json'),
-      JSON.stringify({ sizes, coverage, evidence, balances, events, errors }, null, 2),
+      JSON.stringify({ sizes, coverage, screenshots, routes, evidence, balances, events, errors }, null, 2),
     );
-    console.log('PASS gallery', coverage.length, 'paintings', evidence.length, 'layouts', events.length, 'actions');
+    console.log('PASS gallery', coverage.length, 'selections, 46 paintings', evidence.length, 'layouts', events.length, 'actions');
   } catch (e) {
     console.log('fixture', errors, await p.evaluate(() => window.audit));
     await snap('failure');

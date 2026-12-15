@@ -487,9 +487,6 @@
   display: grid;
   grid-template-columns: 8% repeat(3, minmax(0, 1fr)) 8%;
 }
-.masterwork[data-bond] .art-heroes:has(.art-turn:nth-child(4)) {
-  grid-template-columns: 8% repeat(2, minmax(0, 1fr)) 8%;
-}
 .masterwork[data-bond] .art-heroes:has(.art-medallion:nth-child(5)) {
   grid-template-columns: 8% repeat(4, minmax(0, 1fr)) 8%;
 }
@@ -538,6 +535,7 @@
 .art-gain b {
   color: #efd8aa;
   font-weight: 550;
+  white-space: nowrap;
 }
 @media (orientation: landscape) and (max-height: 780px) {
   .masterwork figcaption {
@@ -613,5 +611,15 @@
   .masterwork .art-tools,
   .masterwork figcaption {
     transition: none;
+  }
+}
+
+/* Keep the title and name together on portrait-sized gallery panels. */
+.art-caption strong { text-wrap: balance; }
+@media (orientation:landscape) and (min-width:536px) and (min-height:521px) {
+  .masterwork .art-caption strong {
+    font-size:clamp(18px,min(2.67vw,5vh),50px);
+    letter-spacing:.055em;
+    padding-left:.055em;
   }
 }

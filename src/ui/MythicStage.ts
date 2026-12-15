@@ -1,8 +1,10 @@
 import { PlayerStore, memoryStore } from '../state/PlayerStore';
-import { CombatSim, type Actor } from '../engine/CombatSim';
+import { CombatSim } from '../engine/CombatSim';
 import { Battlefield3D } from '../engine/Battlefield3D';
 import { Battlefield } from '../engine/Battlefield';
-import {art} from './Epoch';
+import { art } from './Epoch';
+import { StageDrill } from './StageDrill';
+import { isBondHero } from './BondArt';
 import { artId, battleImage, paintingKey, velocityFor } from '../engine/motion';
 
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
@@ -23,6 +25,10 @@ const cast: Record<number, [ArenaId, string, string]> = {
   251: ['ashenvale', '生命缚誓', '女皇掠过战线，龙焰灼烧沿途敌人，为友军疗伤并覆上龙鳞盾。盾值上限为各自生命的 15%。'],
 };
 export const heroes = [244, 136, 144, 145, 151, 251];
+const transport = `<button type="button" data-local="cast">✦ 释放大招</button>
+    <button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button>
+    <button type="button" data-local="replay">重播</button>`;
+
 export function mythicStage(id: number, enlist = false, origin=false) {
   if (!heroes.includes(id)) return '';
   return `<div class="showcase-body" data-hero="${id}">
@@ -30,7 +36,7 @@ export function mythicStage(id: number, enlist = false, origin=false) {
   <div class="show-nav">${heroes.map((other) => button('showcase', portrait(other), '', other, 'aria-label="' + UNITS[other].name + '" aria-pressed="' + (other === id) + '"')).join('')}</div></header>
   <div class="show-plate"><img src="${art(id,origin)}" alt=""><div><h3>${SKILLS[id].name}</h3><p>${cast[id][2]}</p></div></div>
   <div class="show-crop"><div class="show-field"></div><span class="show-beat" role="status">集结中</span></div>
-  <footer><button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button><button type="button" data-local="replay">重播</button>${button('art-page', '立绘', '', id)}
+  <footer>${transport}${button('art-page', '立绘', '', id)}
   ${enlist ? button('preview-sortie','领卡出征 ›','enlist',id,'aria-label="以'+UNITS[id].name+'为统帅，领取补给，配置推荐卡组并立即开战"') : ''}</footer>
   </div>`;
 }
@@ -39,9 +45,9 @@ export function cardStage(s: PlayerStore, id: number, fieldGuide: typeof guideFo
     guide = fieldGuide(id, s.army.cards[id].mask, s.faction, s.army.command);
   return `<div class="showcase-body practice-card ${u.buildingOnly ? 'tower-target' : ''} q${u.rarity}" data-hero="${id}" ${standalone ? 'data-example' : ''}>
  <header><span class="demo-bust" aria-hidden="true">${portrait(id)}</span><small>${u.rarity === 1 ? '战技四阶演示' : '战技演示'} · ${guide.role}</small><h2>${u.name}</h2></header>
- <div class="show-plate">${unitCard(s, id, 'display')}<div><h3>${guide.name}</h3><p>${guide.effect}</p></div></div>
+ <div class="show-plate">${isBondHero(id) ? '<img class="demo-portrait" src="'+art(id,false)+'" alt="">' : ''}${unitCard(s, id, 'display')}<div><h3>${guide.name}</h3><p>${guide.effect}</p></div></div>
  <div class="show-crop"><div class="show-field"></div><span class="show-beat" role="status">准备</span></div>
- <footer><button type="button" data-local="pause">暂停</button><button type="button" data-local="speed">1× 速度</button><button type="button" data-local="replay">重播</button>${button('close', standalone ? '退出演示' : '返回卡牌')}</footer></div>`;
+ <footer>${transport}${isBondHero(id) || heroes.includes(id) ? button('art-page','立绘','',id) : ''}${button('close', standalone ? '退出演示' : '返回卡牌')}</footer></div>`;
 }
 
 export function playStage(
@@ -62,7 +68,7 @@ export function playStage(
     side = training ?? (u.isNeutral ? 'horde' : u.faction);
   store.switchFaction(side);
   store.data.origins = [...origins];
-  if (training) {
+  {
     const card = store.army.cards[id];
     card.mask = mask | (u.rarity === 1 ? 8 : 0);
     card.level = level;
@@ -74,17 +80,8 @@ export function playStage(
     arenaId: cast[id]?.[0] ?? 'durotar_elwynn',
     banners: false,
   });
-  const guard = side === 'alliance' ? 103 : 204,
-    support = id === 252 ? 135 : side === 'alliance' ? 104 : id === 145 ? 247 : 206;
-  const ally = side === 'alliance' ? 201 : 101;
-  // In the stage only, the rear marksman demonstrates death-triggered powers.
-  // Resolve the strike through the same defense and resurrection rules as live combat.
-  const loop = id === 151 ? 10.8 : 6.6;
-  let subject: Actor | undefined, marksman: Actor | undefined;
-  let impactAt = Infinity;
-  // Only these actors appear on stage. No external profile reads, settlement or rewards.
-  sim.queues[0].splice(0, 8, id, ...(training || id === 251 ? [ally] : []));
-  sim.queues[1].splice(0, 8, guard, support);
+  const drill = new StageDrill(sim, id, kind => { stage.dataset.reaction = kind; });
+  const loop = id === 151 ? 8.8 : 5.7;
   let field: Battlefield3D | Battlefield;
   try {
     field = new Battlefield3D(host, sim, audio, () => {});
@@ -95,19 +92,25 @@ export function playStage(
   }
   let raf = 0,
     last = 0,
-    time = 0,
     speed = 1,
     paused = false,
     done = false,
     ready = false;
-  for (const tower of sim.towers) tower.cd = 1000;
+  let serial = 0;
+  let observed = 0;
+  const castNow = stage.querySelector<HTMLButtonElement>('[data-local=cast]')!;
+  castNow.disabled = true;
   const paint = sim.onFx;
   sim.onFx = (e) => {
     paint?.(e);
     if (id === 252 && 'morph' in e.from && Number(e.from.morph) > 0) stage.dataset.reaction = 'morph';
     if (e.signature === id) {
       stage.dataset.phase = 'cast';
-      note.textContent = SKILLS[id].name;
+      stage.dataset.signature = String(e.signature);
+      stage.dataset.castAt = String(sim.elapsed);
+      stage.dataset.casts = String(++serial);
+      observed = 0;
+      note.textContent = '大招 · ' + SKILLS[id].name;
     }
   };
   sim.onMetric = (event, unit, side) => {
@@ -116,154 +119,30 @@ export function playStage(
   sim.onSound = (cue, x) => {
     if (cue === 'legion' || cue === 'surge') audio.play(cue, 0.32, x);
   };
-  let basics=0;
-  sim.onWeapon = (u,x,signature) => {
-    if(u?.id===id && !signature && basics<2){
-      note.textContent='普攻 · '+(++basics)+' / 2';
-      stage.dataset.phase='basic';
+  sim.onWeapon = (unit, x, signature) => {
+    if (!signature && stage.dataset.phase === 'entry' && unit?.id === (isPost(id) ? drill.ally : id)) {
+      note.textContent = isPost(id) ? '友军普攻对照' : '普攻对照';
+      stage.dataset.phase = 'basic';
+      stage.dataset.basicAt = String(sim.elapsed);
+      observed = 0;
     }
-    audio.weapon(u,x,signature);
+    audio.weapon(unit, x, signature);
   };
-  // On the isolated demonstration stage, approach the mark before taking aim.
-  // Restore the real range before the first strike, including after replay.
-  // Demo actors only. Finish the .26 s landing, walk for 1.22 s, then
-  // restore full range in time for the actual windup. Starting farther back
-  // leaves enough room that an archer won't dodge away from the mark.
-  const walkIn = u.rarity >= 4 && u.attackRange >= 3 && !u.buildingOnly;
-  const landed = .26, aimed = landed + 1.22;
-  const approaches = new Map<(typeof sim.units)[number], { range:number; speed:number }>();
   stage.dataset.sheet = String(paintingKey(id, origins));
-  function sequence() {
-    approaches.clear();
-    for (const a of sim.units) if (!a.side && a.unit?.id===id && !a.summonName && !a.post) {
-      a.opener=2;
-      if (a.range >= 3) {
-        approaches.set(a, { range:a.range, speed:a.speed });
-        a.range = 1.1;
-        if (walkIn) {
-          a.speed = 0;
-          a.cd = aimed + .22;
-          a.stepCD = 6.6;
-          stage.dataset.approach = 'land';
-        }
-      }
-    }
-    return sim.units.map(artId);
-  }
-  function begin() {
-    time = basics = 0;
-    last = 0;
-    subject = marksman = undefined;
-    impactAt = Infinity;
+  stage.dataset.formation = drill.line ? 'column' : SKILLS[id].action === 'chain' ? 'chain' : 'group';
+  function begin(instant = false) {
+    last = observed = 0;
     delete stage.dataset.reaction;
-    sim.resetStageMagic();
-    sim.units.length = 0;
-    // Let ongoing ground effects finish before a manual replay.
-    if (sim.elapsed) {
-      sim.tick(1.6);
-      field.render(sim.elapsed, 1.6);
-      sim.elapsed = 0;
-    }
+    delete stage.dataset.signature;
+    delete stage.dataset.basicAt;
+    delete stage.dataset.castAt;
+    delete stage.dataset.basicFx;
+    delete stage.dataset.castFx;
+    if (field instanceof Battlefield3D) field.resetStage();
     stage.dataset.phase = 'entry';
-    note.textContent = cast[id]?.[1] ?? (u.buildingOnly ? '瞄准防御塔' : u.chargeTrait ? '助跑冲锋' : '接近目标');
-    if (training && !cast[id]) {
-      for (const tower of sim.towers) {
-        tower.hp = tower.maxHp;
-        tower.burn = undefined;
-        tower.shred = 0;
-        tower.cd = 1000;
-      }
-      if (isPost(id)) {
-        // The pulse is cast on placement. Put a pair of footmen inside the aura first.
-        for (const z of [2.45, 4.38]) {
-          const target = sim.spawn(1, guard, 1.1, z)!;
-          target.hp = target.maxHp = 3000;
-          target.speed = 0;
-          const soldier = sim.spawn(0, ally, -.75, z)!;
-          if (id === 254) soldier.silence = soldier.slowTime = 4;
-        }
-        sim.spawn(0, id, -2.05, 3.4);
-      } else if (u.buildingOnly) {
-        const tower = sim.towers[4];
-        const shooter = sim.spawn(0, id, tower.x, tower.z + Math.min(5.2, u.attackRange + 1.5))!;
-        shooter.cd = id === 246 ? 1.4 : 1;
-      } else {
-        const healing = SKILLS[id].action === 'heal_wave';
-        const hero = sim.spawn(0, id, walkIn ? -3.32 : -2.4, 3.4)!;
-        hero.cd = 1.08;
-        if (u.spawnCount === 2) sim.spawn(0, id, -2.6, 4.25)!.cd = 1.28;
-        if (healing)
-          for (const z of [2.2, 4.6]) {
-            const patient = sim.spawn(0, ally, -0.6, z)!;
-            patient.hp *= 0.36;
-            patient.speed = 0;
-            patient.cd = 30;
-          }
-        if (SKILLS[id].selfHealPct || id === 243) hero.hp *= 0.6;
-        if (id === 253) {
-          subject = sim.spawn(0, ally, -.4, 4.55)!;
-          subject.hp *= .27;
-          subject.speed = 0;
-        } else if (id === 152) {
-          subject = hero;
-        }
-        if (id === 153) {
-          const partner = sim.spawn(0, ally, -.24, 4.55)!;
-          partner.hp *= .55;
-        }
-        for (const [x, z, unit] of [
-          [0.9, 3.38, guard],
-          [1.58, 2.23, guard],
-          [1.55, 4.58, guard],
-          [id === 252 ? 1.8 : 2.86, 3.45, support],
-        ]) {
-          const enemy = sim.spawn(1, unit, x, z)!;
-          if ((id === 253 || id === 152) && unit === support) marksman = enemy;
-          enemy.hp = enemy.maxHp = 3000;
-          enemy.speed = 0;
-          enemy.cd = 30;
-        }
-      }
-      return sequence();
-    }
-    const actor = sim.spawn(0, id, walkIn ? -3.32 : -2.62, 3.38)!;
-    for (const pet of sim.units)
-      if (pet.summonName) {
-        if (pet.summonName === '水元素') {
-          pet.x = -2;
-          pet.z = 5.14;
-        }
-        if (pet.summonName === '亡灵军团') {
-          if (pet.unit?.id === 104) {
-            pet.x = -3.86;
-            pet.z = 4.96;
-          } else {
-            pet.z = pet.x < -2.6 ? 1.82 : 5.03;
-            pet.x = -1.5;
-          }
-        }
-      }
-    if (id === 251) {
-      const allyInPath = sim.spawn(0, ally, -.06, 4.22)!;
-      allyInPath.hp *= .32;
-      allyInPath.speed = 0;
-      allyInPath.cd = 30;
-    }
-    actor.cd = 1.13;
-    if (id === 144 || id === 145) actor.hp *= 0.68;
-    for (const [dx, z, troop] of [
-      [0.85, 3.44, guard],
-      [2.12, 1.94, guard],
-      [3.45, 3.5, support],
-      [2.15, 4.96, guard],
-    ]) {
-      const enemy = sim.spawn(1, troop, dx, z)!;
-      if (id === 151 && troop === support) marksman = enemy;
-      enemy.speed = 0;
-      enemy.cd = 30;
-      enemy.hp = enemy.maxHp = 2400;
-    }
-    return sequence();
+    note.textContent = cast[id]?.[1] ?? (u.buildingOnly ? '瞄准防御塔' : '准备演示');
+    drill.begin(instant);
+    if (instant) drill.step(1 / 60);
   }
   let repaint = true;
   const resize = new ResizeObserver(() => {
@@ -275,37 +154,17 @@ export function playStage(
     const delta = !last || document.hidden || paused ? 0 : Math.min((now - last) / 1000, 0.06) * speed;
     last = now;
     if (delta > 0) {
-      time += delta;
-      if (walkIn && time >= landed && time - delta < landed) {
-        for (const [actor, stats] of approaches) actor.speed = stats.speed;
-        stage.dataset.approach = 'walk';
-      }
-      if (time >= (walkIn ? aimed : .64) && approaches.size) {
-        for (const [actor, stats] of approaches) actor.range = stats.range;
-        if (walkIn) stage.dataset.approach = 'aim';
-        approaches.clear();
-      }
-      if (marksman) {
-        if (id === 151 && !subject) {
-          for (const a of sim.units) if (a.summonName === '烈焰凤凰') subject = a;
-        }
-        if (subject && subject.age >= (id === 151 ? 1.18 : 1.65)) {
-          if (!Number.isFinite(impactAt)) {
-            sim.onFx?.({ kind: 'shot', from: marksman, to: subject, color: '#ffba68', sourceId: support });
-            impactAt = time + .24;
-          } else if (time >= impactAt) {
-            sim.damage(marksman, subject, (subject.maxHp + subject.shield) * 2);
-            if (subject.egg) stage.dataset.reaction = 'egg';
-            if (subject.guardUntil > sim.elapsed) stage.dataset.reaction = 'guard';
-            marksman = subject = undefined;
-          }
-        }
-      }
-      sim.tick(delta);
-      if (time > loop) begin();
+      drill.step(delta);
+      if (sim.elapsed > loop) begin();
     }
     if (!paused || repaint) {
       field.render(sim.elapsed, delta);
+      // Peak submitted instances for the two visible phases, not a timer-based estimate.
+      if (field instanceof Battlefield3D && field.effectInstances > observed) {
+        const phase = stage.dataset.phase;
+        observed = field.effectInstances;
+        if (phase === 'basic' || phase === 'cast') stage.dataset[phase + 'Fx'] = String(observed);
+      }
       repaint = false;
     }
     raf = requestAnimationFrame(frame);
@@ -326,13 +185,22 @@ export function playStage(
     if (!ready) return;
     if (paused) pause.click();
     begin();
+    repaint = true;
   };
-  const preload = begin();
+  castNow.onclick = () => {
+    if (!ready || done) return;
+    if (paused) pause.click();
+    begin(true);
+    repaint = true;
+  };
+  begin();
+  const preload = [...sim.units.map(artId), id, drill.guard, drill.support];
   if (id === 151) preload.push(903, 904);
   Promise.allSettled([...new Set(preload)].flatMap(id=>{const key=paintingKey(id,origins);return [battleImage(id,key),velocityFor(id,false,key)]})).then(() => {
     if (done) return;
     field.render(sim.elapsed, 0);
     ready = true;
+    castNow.disabled = false;
     raf = requestAnimationFrame(frame);
   });
   return () => {

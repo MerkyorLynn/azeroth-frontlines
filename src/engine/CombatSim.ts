@@ -301,7 +301,7 @@ export class CombatSim {
   readonly units: Actor[] = [];
   private readonly magic = new FrontlineMagic(this);
   // Demonstration replays discard their actors but reuse this simulation.
-  resetStageMagic() { this.magic.reset(); }
+  resetStageMagic() { this.magic.reset(); this.storms.length = 0; }
   readonly ledger = new Map<string, BattleDamageEntry>();
   readonly deck: number[];
   readonly queues: [number[], number[]];
@@ -1411,6 +1411,7 @@ export class CombatSim {
     this.onFx?.({
       kind: 'hit',
       from: b,
+      sourceId: strike === 'skill' ? a.unit?.id : undefined,
       text: label + Math.ceil(amount),
       color: label || counter > 1 ? '#ffda65' : '#fff6e4',
     });

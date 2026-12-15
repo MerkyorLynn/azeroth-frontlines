@@ -8,6 +8,15 @@ import { BANK, BRIDGE_X, clamp, type Point } from './geometry';
 const height = (p: Point) => (p instanceof Actor ? (!p.unit ? 1.85 : p.isFlying ? 1.93 : 0.78) : 0);
 const capacity = 768,
   tau = 2 * Math.PI;
+// Compile the fixed palette once. Parsing CSS on every active impact creates
+// avoidable strings and regex captures during large volleys.
+const palette: Record<number, number> = {};
+for (const [id, spec] of Object.entries(SKILLS)) {
+  if (spec.color) palette[+id] = Number.parseInt(spec.color.slice(1), 16);
+}
+const arcChain = (id: number) =>
+  id === 134 || id === 220 || id === 241 || id === 232 || id === 146 || id === 115 || id === 207;
+const corridor = (id: number) => id === 235 || id === 234 || id === 221 || id === 250;
 const pool = <V>(n: number, fn: () => V) => Array.from({ length: n }, fn);
 
 // Identity travels with the existing shape attribute. No texture, geometry
@@ -161,6 +170,18 @@ export class CombatEffects {
           float pulse=pow(.5+.5*cos(xy.x*9.-vShape.z),4.);
           alpha=(.81*ray+.39*(1.-smoothstep(.0,.35,strand)))*(1.-smoothstep(.83,1.,abs(xy.x)));
           col=mix(ink,vec3(1.,.94,.77),pulse*ray);
+        } else if(vShape.x>41.5) {
+          // Spinning basalt facets with incandescent seams. The existing ink
+          // controls both infernal green and the hot orange of volcanic rock.
+          float a=atan(xy.y,xy.x)+vShape.z;
+          float rim=.77+.054*cos(7.*a)+.027*cos(13.*a)-r;
+          float cut=abs(fract(a*.955+.1*sin(r*14.)+.28*r)-.5)*r;
+          float seam=min(cut,abs(r-.49-.081*cos(6.*a)));
+          float bright=1.-smoothstep(.008,.074,min(seam,abs(rim)));
+          vec3 rock=ink*(.029+.19*max(.0,xy.y-xy.x));
+          col=mix(rock,ink,bright);
+          col+=vec3(.99,.95,.51)*(1.-smoothstep(.0,.027,abs(rim)));
+          alpha=1.-smoothstep(.0,.11,-rim);
         } else if(vShape.x>22.5) {
           // One world-space radius, fourteen heraldic silhouettes. Rotate in
           // local coordinates to preserve the perspective of the footprint.
@@ -358,6 +379,7 @@ export class CombatEffects {
   // Put persistent fields and wings under the cast, leaving actors and impacts legible.
   private floor = new T.InstancedMesh(new T.PlaneGeometry(), this.mesh.material, 128);
   private floorShapes = new T.InstancedBufferAttribute(new Float32Array(128 * 3), 3);
+  private frontLimit = capacity;
   private stamp = new T.Object3D();
   private color = new T.Color();
   private rings = pool(40, () => ({ x: 0, z: 0, age: 1, r: 0, ink: 0 }));
@@ -378,7 +400,7 @@ export class CombatEffects {
     style: 0,
   }));
   private bursts = pool(24, () => ({ id: 0, age: 2, x: 0, z: 0, dx: 0, dz: 0, h: 0, dh: 0, caster: null as Actor | null,
-    seal: 0, centered: false, quiet: false, bearing: 0, radius: 0 }));
+    seal: 0, centered: false, quiet: false, bearing: 0, radius: 0, jumps: 0 }));
   private cursor = 0;
   private crestLife = 0;
   private shake = 0;
@@ -386,8 +408,22 @@ export class CombatEffects {
   // keeps a delayed frame, pause or repeatedly rendered snapshot from replaying the cue.
   private charging = new WeakSet<Actor>();
   private footprints = new WeakMap<Actor, number>();
-  private sparks = pool(48, () => ({ x: 0, z: 0, h: 0, age: 1, color: 0 }));
+  private sparks = pool(64, () => ({ id: 0, x: 0, z: 0, h: 0, age: 1, color: 0 }));
   private si = 0;
+  get activeInstances() {
+    return this.mesh.count + this.floor.count;
+  }
+  // Stage replay resets the presentation only. No simulation tick or new GPU allocations.
+  resetStage() {
+    for (const q of this.bursts) { q.age = 2; q.caster = null; }
+    for (const p of this.bolts) p.age = 3;
+    for (const p of this.rings) p.age = 1;
+    for (const p of this.sparks) p.age = 1;
+    this.charging = new WeakSet();
+    this.footprints = new WeakMap();
+    this.mesh.count = this.floor.count = this.crestLife = this.shake = 0;
+    this.mesh.visible = this.floor.visible = false;
+  }
   get trauma() {
     // A quick impact with a soft tail. Repeated collapses restart, never stack.
     return this.motion.matches ? .18 * this.shake * this.shake : 0;
@@ -433,32 +469,41 @@ export class CombatEffects {
       case 145: return 0x85ff35;
       case 240: return 0xffc236;
       case 206: return 0x81aaff;
+      case 204: case 214: case 221: return 0xffdc6e;
+      case 222: return 0xb172ff;
+      case 220: case 241: return 0x77ceff;
+      case 209: case 211: return 0x8bf5ea;
+      case 235: return 0x43ffc0;
       case 107: case 208: return 0xff8332;
     }
     const skill = SKILLS[id];
-    return skill?.color ? this.color.set(skill.color).getHex()
+    return skill?.color ? palette[id]
       : skill?.action === 'heal_wave' ? 0x65ffbb
       : skill?.action === 'chain' ? 0xb58aff
       : skill?.action === 'bombard' ? 0xff8638 : 0xffbe55;
   }
   private gathering(a: Actor) {
     const u = a.unit!;
-    const great = u.rarity >= 4;
+    const grade = u.rarity;
+    const great = grade >= 4;
     const k = this.motion.matches ? a.windup : .68;
     if (!this.charging.has(a)) {
       this.charging.add(a);
       this.audio?.charge(u, a.x, (u.isApex ? .30 : .24) * (1 - a.windup));
     }
     const ink = this.element(u.id);
-    const d = (great ? 4.36 : 3.54) * (1 - .43 * k);
+    const d = (3.22 + grade * .27) * (1 - .31 * k);
     const h = height(a) + (great ? .48 : .31);
     const x = a.x + (a.right ? 1 : -1) * (great ? .71 : .53);
-    const hot = .73 + .27 * k;
+    const hot = .57 + grade * .04 + .23 * k;
     this.draw(a.x,a.z,d,d*this.C,ink,hot,16,0,-.65*k);
     this.draw(x,a.z,1.16+k,1.16+k,ink,.78,0,0,0,h);
     this.draw(x,a.z,.78+k,.96+k,0xffffec,hot,8,k*.62,0,h);
-    if (!great) return;
-    this.draw(a.x,a.z,d*1.13,d*1.13*this.C,ink,.77,crest[u.id] ?? 11,0,k*.81);
+    const action = SKILLS[u.id].action;
+    const rune = crest[u.id] ?? (u.id === 234 || u.id === 228 || u.id === 244 ? 6
+      : action === 'stomp' ? 12 : action === 'whirlwind' ? 32
+      : action === 'cleave_wave' ? 23 : action === 'chain' && arcChain(u.id) ? 24 : 11);
+    this.draw(a.x,a.z,d*1.16,d*1.16*this.C,ink,.88*hot,rune,0,k*1.31);
     for (let i=0;i<4;i++) {
       const angle=i*Math.PI*.5+k*1.38, radius=(1-k)*1.45+.09;
       this.draw(x+radius*Math.cos(angle),a.z,.13,.46,ink,hot,2,angle-1.57,0,h+radius*Math.sin(angle));
@@ -467,6 +512,22 @@ export class CombatEffects {
   emit(e: Effect) {
     const a = e.from,
       b = e.to ?? a;
+    // Anchor recipient effects to the simulation's actual heal/damage events. No
+    // second area query or stale target references when a unit dies or moves.
+    if (e.kind === 'heal' && a instanceof Actor && a.casting && a.unit &&
+        SKILLS[a.unit.id].action === 'heal_wave' && this.motion.matches) {
+      // Tranquility can restore health twice to the same ally in one tick.
+      for (const hit of this.sparks)
+        if (hit.age === 0 && hit.id === a.unit.id && hit.x === b.x && hit.z === b.z) return;
+      const hit = this.sparks[this.si++ % this.sparks.length];
+      hit.age = 0;
+      hit.id = a.unit.id;
+      hit.color = this.element(hit.id);
+      hit.x = b.x;
+      hit.z = b.z;
+      hit.h = height(b);
+      return;
+    }
     if (e.kind === 'hit') {
       if (e.signature) {
         const color = this.element(e.signature);
@@ -479,7 +540,9 @@ export class CombatEffects {
           spark.z = b.z;
           spark.h = height(b);
           spark.age = 0;
-          spark.color = this.color.set(e.color).getHex();
+          const id = e.sourceId;
+          spark.id = id && (corridor(id) || id === 152 || SKILLS[id]?.action === 'chain') ? id : 0;
+          spark.color = spark.id ? this.element(spark.id) : this.color.set(e.color).getHex();
           this.light.ripple(b.x, b.z, 0xaff1ff, 0.41);
         }
         return;
@@ -494,7 +557,10 @@ export class CombatEffects {
         q.caster = q.id === 144 && a instanceof Actor ? a : null;
         q.seal = seal ?? 0;
         q.quiet = !this.motion.matches;
-        q.radius = a instanceof Actor && a.post ? a.range : 0;
+        q.jumps = 0;
+        q.radius = a instanceof Actor
+          ? (a.post ? a.range : q.id === 251 ? a.range + .8 : Math.max(5, a.range + 1))
+          : 0;
         if (seal) {
           // Whirls, stomps, heals and intrinsic cleaves originate at the
           // caster. The ambush cleave switches to self with the cleave talent.
@@ -554,6 +620,19 @@ export class CombatEffects {
       if (p.style === 38) { p.dh = 0; p.life = .4; }
     }
     p.age = 0;
+    if (e.chain && e.sourceId && e.sourceId !== 252) {
+      const cast = this.bursts[(this.cursor + this.bursts.length - 1) % this.bursts.length];
+      if (cast.id === e.sourceId && cast.age === 0) p.age = -.07 * ++cast.jumps;
+      if (arcChain(e.sourceId)) {
+        p.style = 22;
+        p.zap = true;
+        p.life = .34;
+      } else {
+        p.zap = false;
+        p.style = e.sourceId === 206 || e.sourceId === 116 ? 19 : 17;
+        p.life = .25;
+      }
+    }
     this.light.flash(b, e.color, p.flare ? 6 : p.style ? 2.7 : 1.68, p.flare ? 1.6 : p.style ? .7 : .39);
   }
   private draw(
@@ -570,7 +649,7 @@ export class CombatEffects {
   ) {
     const behind = (shape >= 23 && shape <= 36) || shape === 16 || shape === 9 || shape === 12 || (shape === 11 && alt === 0) || (alt === 0 && w > 1.85 && (shape === 6 || shape === 4 || shape === 1));
     const target = behind ? this.floor : this.mesh;
-    if (target.count >= target.instanceMatrix.count || opacity <= 0) return;
+    if (target.count >= (behind ? target.instanceMatrix.count : this.frontLimit) || opacity <= 0) return;
     const slot = target.count++,
       o = this.stamp;
     o.position.set(x, alt * this.C, z - alt * Math.sin(this.tilt));
@@ -659,6 +738,7 @@ export class CombatEffects {
         this.light.ripple(p.x + p.dx, p.z + p.dz, p.ink, p.ice || p.zap ? 1 : 0.62);
       }
       p.age += dt;
+      if (p.age < 0) continue;
       const t = clamp(p.age / p.life, 0, 1),
         path = p.style === 38 ? 1 - Math.abs(2 * t - 1) : t,
         x = p.x + p.dx * path,
@@ -754,11 +834,323 @@ export class CombatEffects {
       if(!up)this.draw(px,pz,.42,.59,i%2?0xfff3b7:0xffffff,opacity,arrow?3:8,arrow?2.72:t*3,0,alt-.43);
     }
   }
+  private contact(p: (typeof this.sparks)[number]) {
+    const { x, z, h, id, color: hue, age } = p;
+    const heal = SKILLS[id].action === 'heal_wave';
+    const k = age / (heal ? .86 : .58);
+    if (k >= 1) return;
+    const power = Math.min(1, .55 + k*5, (1-k)*2.3);
+    const d = .74 + 1.59*Math.sqrt(k);
+    if (heal) {
+      const high = Math.max(3.2, h+1.86) * Math.min(1, .46+k*3);
+      this.draw(x,z,1.86,high,hue,power*.61,15,0,k*10,high*.5);
+      this.draw(x,z,d,d*this.C,hue,power*.89,1,0,-k*6);
+      for (let i=0; i<5; i++) {
+        const angle = i*tau/5 + k*2.3;
+        const px = x+.61*Math.cos(angle), pz = z+.61*Math.sin(angle);
+        const lift = k*(1.48+.27*i)+.17;
+        this.draw(px,pz,.29,.72,i%2 ? hue : 0xfffee2,power, i%2 ? 17 : 8,
+          1.57+.57*Math.sin(angle),0,lift);
+      }
+      return;
+    }
+    if (arcChain(id)) this.draw(x,z,1.82,1.8,hue,power*.83,15,0,k*9,h+.52);
+    if (id === 221) this.draw(x,z,1.63,4.9,hue,power*.89,15,0,k*11,2.45);
+    this.draw(x,z,d,d,hue,power*.85,1,0,k*7,h);
+    this.draw(x,z,d*1.08,d*1.36,hue,power,8,k*.32,0,h);
+    this.draw(x,z,d*.67,d*.79,0xfffff4,power,8,.78+k*.32,0,h);
+    for (let i=0; i<4; i++) {
+      const angle = i*1.57 + x, r = .35 + k*.96;
+      this.draw(x+Math.cos(angle)*r,z,.53,.13,hue,power,2,angle,0,h+Math.sin(angle)*r);
+    }
+  }
+
+  private sanctuary(q: (typeof this.bursts)[number], hue: number, radius: number) {
+    const k = q.age/.94;
+    if (k >= 1) return;
+    const { x, z, h, id } = q;
+    const power = Math.min(1, .36+k*6, (1-k)*3.3);
+    const d = radius * 2, wave = d*(1-(1-k)**3);
+    this.draw(x,z,d,d*this.C,hue,power*.72,11,0,-k*.79);
+    this.draw(x,z,wave,wave*this.C,0xfff4b7,power*.91,1,0,k*7);
+    this.draw(x,z,1.84,3.95,hue,.52*power,15,0,k*9,1.97);
+    this.draw(x,z,1.47,2.34,0xfffae3,power,8,0,0,h+.37+k*.96);
+    // Druid rain falls at the outer ring while the recipient plumes rise.
+    const rain = id === 238 || id === 239;
+    for (let i=0;i<14;i++) {
+      const a = i*2.4+k*.48, r = radius*(.41+.48*((i*5)%14)/14);
+      const f = (k+i/14)%1, glow = power*Math.sin(Math.PI*f);
+      const px = x+Math.cos(a)*r, pz = z+Math.sin(a)*r;
+      const lift = rain ? 3.35*(1-f) : .24+1.9*f;
+      this.draw(px,pz,rain ? .21 : .52,rain ? 1.22 : .86,i%3 ? hue : 0xfff7b7,glow,
+        rain ? 2 : 8,rain ? -.17 : k*.43,0,lift);
+      if (rain) this.draw(px,pz,.44,.56,0xc6ffdd,glow,8,0,0,lift);
+    }
+  }
+
+  // Work in the camera plane for the spread so a vertical lane reads as
+  // clearly as a horizontal shot. The centerline itself stays in world space.
+  private corridorCast(q: (typeof this.bursts)[number], hue: number) {
+    const { x, z, h, age: t, id } = q;
+    const k = t/.82;
+    if (k >= 1) return;
+    const dist = Math.hypot(q.dx,q.dz);
+    if (dist < .01) return;
+    const scale = Math.max(1, q.radius/dist);
+    const dx = q.dx*scale, dz = q.dz*scale, rise = q.dh-dz*this.C;
+    const length = Math.hypot(dx,rise), aim = Math.atan2(rise,dx);
+    const nx = -Math.sin(aim), ny = Math.cos(aim);
+    const power = Math.min(1,.5+k*7,(1-k)*3);
+    const d = 2.36 + 2.35*Math.sqrt(k);
+    this.draw(x,z,d,d*this.C,hue,power,16,0,k*3);
+    this.draw(x,z,d*.83,d*.83*this.C,0xfaffdc,power*.81,11,0,-k*3);
+    if (id === 235) {
+      // Two braided winds. Each crest and trough is a curved ribbon.
+      const head = Math.min(1,k*3.8+.16);
+      for (let j=0; j<5; j++) {
+        const f = (j+.5)*head/5;
+        const turn = Math.cos(k*7+j*Math.PI);
+        for (let side=-1; side<=1; side+=2) {
+          const off = .44*side*turn;
+          this.draw(x+dx*f+nx*off,z+dz*f,length*head*.25,1.44,hue,power*.76,7,
+            aim+(off < 0 ? Math.PI : 0),0,h+q.dh*f+ny*off);
+        }
+      }
+      for (let j=-4; j<=4; j++) {
+        const f = (k-.038*((j+4)*5%9))/.68;
+        if (f <= 0 || f >= 1) continue;
+        const hot = power*Math.min(1,f*12,(1-f)*8);
+        const off = j*.30*(.45+.55*Math.sin(Math.PI*f));
+        const px = x+dx*f+nx*off, pz = z+dz*f, lift = h+q.dh*f+ny*off;
+        const angle = aim + j*.038*Math.cos(Math.PI*f);
+        this.draw(px,pz,2.6,.41,hue,hot*.72,0,angle,0,lift);
+        this.draw(px,pz,2.12,.31,j%2 ? hue : 0x25dfa1,hot,17,angle,0,lift);
+        this.draw(px+.49*Math.cos(angle),pz,1.24,.09,0xf2fff4,hot,2,angle,0,lift+.49*Math.sin(angle));
+      }
+    } else if (id === 250) {
+      for (let j=0; j<3; j++) {
+        const f = (k-j*.19)/.62;
+        if (f<=0 || f>=1) continue;
+        const px=x+dx*f, pz=z+dz*f, lift=h+q.dh*f;
+        const turn=aim+f*9.4+j, hot=Math.min(1,.26+f*5,(1-f)*6);
+        this.draw(px,pz,2.63,2.63,hue,.53*hot,1,0,turn,lift);
+        this.draw(px,pz,2.44,2.44,hue,hot,19,turn,0,lift);
+        this.draw(px,pz,2.19,2.19,0xeaffff,hot,19,turn+Math.PI,0,lift);
+        this.draw(px,pz,2.84,1.6,hue,hot,7,aim-1.57,0,lift);
+        this.draw(px,pz,1.17,1.17,0xffffff,hot,8,turn,0,lift);
+      }
+    } else {
+      const ice = id === 234, tip = Math.min(1,.12+k*5);
+      const f = tip*.5;
+      this.draw(x+dx*f,z+dz*f,length*tip,1.46,hue,power,13,aim,k*19,h+q.dh*f);
+      this.draw(x+dx*f,z+dz*f,length*tip,.13,0xfffff3,power*.87,2,aim,0,h+q.dh*f);
+      for (let j=0; j<12; j++) {
+        const u = ((k*1.24+j/12)%1)*tip;
+        const off = Math.sin(j*2.4+k*8)*.56;
+        const px = x+dx*u+nx*off, pz = z+dz*u, lift = h+q.dh*u+ny*off;
+        this.draw(px,pz,ice ? .9 : .65,ice ? .31 : .94,j%3 ? hue : 0xfffeee,
+          Math.sin(u*Math.PI)*power,ice ? 17 : 8,ice ? aim+off : k,0,lift);
+      }
+    }
+  }
+
+  private bombard(q: (typeof this.bursts)[number], hue: number, radius: number) {
+    const t = q.age, k = t/1.05;
+    if (k >= 1) return;
+    const x = q.x+q.dx, z = q.z+q.dz, d = radius*2;
+    const power = Math.min(1,.36+k*6,(1-k)*4);
+    if (q.id === 234 || q.id === 228) {
+      this.draw(x,z,d,d*this.C,hue,power*.84,6,0,k*.95);
+      this.draw(x,z,d,d*this.C,0xc1f6ff,power*.85,11,0,-k*.52);
+      const wave = d*Math.min(1,k*1.7);
+      this.draw(x,z,wave,wave*this.C,0x77ecff,power*.93,1,0,k*10);
+      for (let i=0; i<3; i++) {
+        const angle = i*tau/3-k*3.5;
+        this.draw(x+radius*.36*Math.sin(angle),z,d*.84,d*.37,hue,power*.56,7,
+          angle,0,.66+.42*i);
+      }
+      for (let i=0; i<24; i++) {
+        const f = (t-i*.021)/.43;
+        if (f <= 0 || f >= 1.27) continue;
+        const a = i*2.4, r = radius*Math.sqrt((i+.35)/24)*.91;
+        const high = Math.max(0, 4.2*(1-f*f));
+        const px = x+Math.cos(a)*r+high*.32, pz = z+Math.sin(a)*r;
+        if (f < 1) {
+          const hot = power*Math.min(1,f*6), len = 1.17 + .21*(i%4);
+          this.draw(px+.13,pz,.31,len*1.75,0x89eaff,hot*.69,2,-.31,0,high+.46);
+          this.draw(px,pz,len,.38,i%3 ? hue : 0x9aeaff,hot,17,-1.88,0,high);
+        } else {
+          this.draw(px,pz,1.06,1.23,0xd5ffff,power*(1.27-f)*3.7,8,a,0,.19);
+        }
+      }
+    } else if (q.id === 242 || q.id === 222 || q.id === 221 || q.id === 253) {
+      const voidRift = q.id === 222;
+      this.draw(x,z,d,d*this.C,hue,power,11,0,-k*.89);
+      this.draw(x,z,d*.92,d*.92*this.C,hue,power*.81,voidRift ? 12 : 16,0,k*1.25);
+      for (let i=0; i<11; i++) {
+        const f = (t-i*.059)/.45;
+        if (f <= 0 || f >= 1) continue;
+        const a = i*2.4, r = radius*.86*Math.sqrt(((i*7)%11)/11);
+        const px=x+r*Math.cos(a), pz=z+r*Math.sin(a);
+        const high = (4.3+i%3*.57)*(1-Math.min(1,f*2.9)**2);
+        const hot = power*Math.min(1, f*8, (1-f)*1.88);
+        this.draw(px,pz,1.38,5.25,hue,hot*.76,15,0,k*12+i,2.62+high);
+        this.draw(px,pz,1.42,2.32,voidRift ? 0xe9acff : 0xfffdeb,hot,8,f*.18,0,high+.34);
+        this.draw(px,pz,1.66,1.72,hue,hot,8,f*.21+.78,0,high+.34);
+        if (f>.34) {
+          const rim = .86+1.59*(f-.34);
+          this.draw(px,pz,rim,rim*this.C,hue,hot*.83,1,0,f*8);
+        }
+      }
+    } else {
+      this.meteors(q.id,x,z,t,hue,radius,power);
+    }
+  }
+
+  private meteors(id: number, x: number, z: number, t: number, hue: number, r: number, power: number) {
+    const fel = id === 138;
+    const rock = fel || id === 150 || id === 129 || id === 132 || id === 119 || id === 210 || id === 149;
+    const flame = fel ? 0xbfff45 : 0xffb932;
+    const d = r*2;
+    this.draw(x,z,d,d*this.C,hue,.74*power,16,0,-t*1.75);
+    for (let i=0; i<5; i++) {
+      const a=i*2.4, off=i ? r*.69 : 0;
+      const px=x+Math.cos(a)*off, pz=z+Math.sin(a)*off;
+      const f=(t-.076*i)/.396;
+      if (f<0 || f>1.75) continue;
+      const size=i ? .84 : fel ? 2.21 : 1.72;
+      if (f<1) {
+        const high=4.4*(1-f*f), cx=px+high*.37;
+        const hot=power*Math.min(1,.33+f*5);
+        this.draw(cx+.62,pz,size*1.84,3.84,hue,hot*.9,15,-.35,t*19,high+1.66);
+        this.draw(cx,pz,size*1.78,size*1.78,flame,hot*.83,0,0,0,high);
+        this.draw(cx,pz,size*(rock ? 1 : 1.49),size,hue,hot,rock ? 42 : 18,-1.92,t*7+i,high);
+        for (let j=1; j<=3; j++) {
+          const shift = Math.sin(j*2.4+t*5)*size*.46;
+          this.draw(cx+shift+.27*j,pz,.23,1.27,j%2 ? flame : hue,.82*hot,2,-.35,0,high+j*.67);
+        }
+      } else {
+        const hot=power*(1.75-f)*1.31;
+        this.draw(px,pz,size*1.61,size*1.25,flame,hot,8,0,0,.36);
+        if (i) this.draw(px,pz,1.2,2.73,hue,.82*hot,15,0,f*8,1.35);
+      }
+    }
+    if (t < .396) return;
+    const k=(t-.396)/.654, wave=d*Math.min(1,Math.sqrt(k*2.31));
+    this.draw(x,z,d,d*this.C,hue,power,12,0,.24);
+    this.draw(x,z,wave,wave*this.C,flame,power,1,0,k*10);
+    this.draw(x,z,3.28,5.16,hue,power*.9,15,0,k*15,2.58);
+    this.draw(x,z,1.46,4.12,flame,power*.83,15,0,-k*14,2.06);
+    for (let i=0; i<16; i++) {
+      const a=i*2.4, reach=r*(.28+.68*Math.sqrt(k));
+      const lift=(1-k)*(.32+k*(3.88+i%5));
+      this.draw(x+Math.cos(a)*reach,z+Math.sin(a)*reach,.24,.78,i%2 ? flame : hue,power,
+        17,Math.atan2(1-2*k,Math.cos(a))-1.57,0,lift);
+    }
+  }
+
+  private chainCast(q: (typeof this.bursts)[number], hue: number) {
+    const { x, z, h, dx, dz, dh, id } = q;
+    const k = q.age/.74;
+    if (k >= 1) return;
+    const power = Math.min(1,.48+k*6,(1-k)*2.48);
+    const aim = Math.atan2(dh-dz*this.C,dx);
+    const d = 2.3 + 1.98*Math.sqrt(k);
+    this.draw(x,z,d,d*this.C,hue,power,16,0,-k*2);
+    this.draw(x,z,d*.82,d*.82*this.C,hue,power*.85,11,0,k*3);
+    this.draw(x,z,2.37,2.37,hue,power,8,k*.63,0,h);
+    if (arcChain(id)) {
+      const length = Math.hypot(dx,dh-dz*this.C);
+      const phase = Math.floor(8*k)*1.63;
+      this.draw(x+.5*dx,z+.5*dz,length,1.92,hue,power,22,aim,phase,h+.5*dh);
+      this.draw(x+.5*dx,z+.5*dz,length,.85,hue,power*.72,22,aim,-phase,h+.5*dh);
+      for (let j=0;j<9;j++) {
+        const f=(j/9+k*1.7)%1;
+        const offset=Math.sin(j*2.4+phase)*.61*Math.sin(Math.PI*f);
+        this.draw(x+f*dx-Math.sin(aim)*offset,z+f*dz,.74,.47,
+          j%2 ? hue : 0xfffcd9,power,8,aim,0,h+f*dh+Math.cos(aim)*offset);
+      }
+    } else {
+      const blade=id===206 || id===116;
+      for (let j=-2;j<=2;j++) {
+        const f=(k-.084*Math.abs(j))/.78;
+        if (f<=0 || f>=1) continue;
+        const hot=power*Math.min(1,f*9,(1-f)*6);
+        const off=j*.66*Math.sin(f*2.24);
+        const px=x+dx*f-Math.sin(aim)*off, pz=z+dz*f, lift=h+dh*f+Math.cos(aim)*off;
+        const dir=aim+j*.21*Math.cos(f*2.24);
+        this.draw(px,pz,2.45,.49,hue,.78*hot,0,dir,0,lift);
+        this.draw(px,pz,blade ? 1.32 : 1.91,blade ? 1.32 : .41,hue,hot,
+          blade ? 19 : 17,blade ? aim+f*10 : dir,0,lift);
+        this.draw(px,pz,1.03,.12,0xeaffff,hot,2,dir,0,lift);
+      }
+    }
+  }
+
+  private melee(q: (typeof this.bursts)[number], hue: number, radius: number) {
+    const k=q.age/.78;
+    if (k>=1) return;
+    const { x, z, h, id } = q;
+    const kind=SKILLS[id].action;
+    const spin=kind==='whirlwind', stomp=kind==='stomp';
+    const power=Math.min(1,(1-k)*2.56);
+    const aim=Math.atan2(q.dh-q.dz*this.C,q.dx);
+    const progress=1-(1-k)**3;
+    const d=radius*2*(.43+.57*progress);
+    if (stomp) {
+      this.draw(x,z,d,d*this.C,hue,power,12,0,.61);
+      this.draw(x,z,d,d*this.C,0xffe5a6,power,1,0,k*9);
+      this.draw(x,z,d*.75,d*.75*this.C,hue,power*.8,16,0,k*.33);
+      this.draw(x,z,1.98,3.14,hue,power*.78,15,0,k*10,1.56);
+    } else {
+      const angle=aim + (spin ? k*tau*1.27 : (progress-.59)*1.78);
+      const reach=d*1.19;
+      this.draw(x,z,reach,reach,hue,power,21,angle,0,h);
+      this.draw(x,z,reach*.86,reach*.86,hue,power*.88,21,angle+(spin ? Math.PI : -.48),0,h+.24);
+      this.draw(x,z,reach*.96,reach*.96,0xfff8d4,power*.71,21,angle-.16,0,h+.05);
+      this.draw(x,z,d,d*this.C,hue,power*.85,spin ? 1 : 12,0,spin ? k*9 : .52);
+      if (id === 133) {
+        const tx=x+q.dx, tz=z+q.dz, high=h+q.dh;
+        // Paired wind cuts converge on the revealed target.
+        for (let side=-1;side<=1;side+=2) {
+          const dir=aim+side*.84;
+          this.draw(tx,tz,4.55,1.3,hue,power,7,dir,0,high);
+          this.draw(tx,tz,3.92,.98,0xfff2bc,power*.82,7,dir+.08,0,high);
+          for (let i=0;i<9;i++) {
+            const offset=(i-4)*.46*progress;
+            this.draw(tx+offset*Math.cos(dir),tz,.66,.18,i%2 ? hue : 0xffdd9a,
+              power,2,dir+.22,0,high+offset*Math.sin(dir)+.37*Math.sin(i*2.4));
+          }
+        }
+      }
+      if (id === 124) {
+        // The rotating saw has a solid orange hub and discrete swept teeth.
+        this.draw(x,z,d*.89,d*.89,hue,power,1,0,k*14,h);
+        for (let j=0;j<12;j++) {
+          const turn=j*tau/12+k*8;
+          this.draw(x+Math.cos(turn)*d*.4,z,.82,.32,j%2 ? hue : 0xffedd1,
+            power,17,turn+.91,0,h+Math.sin(turn)*d*.4);
+        }
+      }
+    }
+    for(let i=0; i<12; i++) {
+      const a=stomp || spin ? i*tau/12+(spin ? k*5 : .26) : aim+(i-5.5)*.18;
+      const distance=d*(.27+.07*(i%4));
+      const lift=Math.sin(k*Math.PI)*(.47+.32*(i%4)) + (stomp ? .13 : h*.76);
+      const px=x+Math.cos(a)*distance, pz=z-Math.sin(a)*distance;
+      this.draw(px,pz,.23,.69,i%3 ? hue : 0xfff3c9,power,stomp ? 17 : 2,a+k*3,0,lift);
+      this.draw(px,pz,.67,.82,hue,power*.49,0,0,0,lift);
+    }
+  }
+
   private technique(q: (typeof this.bursts)[number]) {
-    const k = q.age / .67;
+    const k = q.age / .78;
     if (k >= 1) return;
     const x = q.x + q.dx, z = q.z + q.dz, h = q.h + q.dh;
     const hue = this.element(q.id), hot = Math.sin(k*Math.PI);
+    const halo = 2.1+1.88*Math.sqrt(k);
+    this.draw(q.x,q.z,halo,halo*this.C,hue,hot*.93,16,0,-k*2);
+    this.draw(q.x,q.z,halo*.83,halo*.83*this.C,hue,hot*.85,11,0,k*2);
     switch (q.id) {
       case 152: {
         const turn = Math.atan2(-q.dz*this.C,q.dx);
@@ -778,6 +1170,13 @@ export class CombatEffects {
             i%2?0xff5d9d:hue,hot,40,-.48*Math.sin(angle),0,lift);
         }
         this.draw(x,z,1.2+1.66*k,1.54+1.87*k,hue,.91*hot,1,0,-5*k,h);
+        const direction = Math.atan2(q.dh-q.dz*this.C,q.dx)-1.57;
+        for (let i=0;i<12;i++) {
+          const f=(k+i/12)%1, side=i%2 ? 1 : -1;
+          const lift=h-f*q.dh+.58*side*Math.sin(Math.PI*f);
+          this.draw(x-q.dx*f,z-q.dz*f,.25,.48,i%3 ? hue : 0xffcdb5,
+            hot*Math.sin(Math.PI*f),40,direction,0,lift);
+        }
         break;
       }
       case 252: {
@@ -804,11 +1203,15 @@ export class CombatEffects {
       case 254: {
         const war = q.id === 154;
         const d = q.radius * (1 - (1-k)**3);
+        this.draw(x,z,q.radius*2,q.radius*2*this.C,hue,hot,war ? 12 : 11,0,war ? .58 : -k);
+        this.draw(x,z,d*2,d*2*this.C,hue,hot,1,0,k*8);
+        this.draw(x,z,2.47,4.57,hue,hot*.72,15,0,k*12,2.27);
         for (let i=0;i<8;i++) {
           const angle=i*tau/8;
           const px=x+d*Math.cos(angle), pz=z+d*Math.sin(angle);
           const lift=war?.15+.32*hot:.24+.95*k;
           this.draw(px,pz,.59,.75,war?0xff6834:0xffec99,.86*hot,war?3:8,0,0,lift);
+          this.draw(px,pz,.88,2.24,hue,hot*.61,15,0,i+k*8,1.1);
         }
         break;
       }
@@ -828,6 +1231,7 @@ export class CombatEffects {
         z = q.z + q.dz;
       if ((q.id >= 152 && q.id <= 154) || (q.id >= 252 && q.id <= 254)) {
         this.technique(q);
+        if (q.id === 253) this.bombard(q,0xff6861,SKILLS[253].radius!);
         continue;
       }
       if (q.id===151 || q.id===251) {
@@ -846,12 +1250,13 @@ export class CombatEffects {
           }
         }else{
           const length=Math.hypot(q.dx,q.dz)||1;
+          const scale=Math.max(1,q.radius/length);
           const angle=Math.atan2(-q.dz*this.C,q.dx);
           for(let j=0;j<42;j++){
             const home=j%2===0, f=(j/42+k*1.16)%1, path=home?1-f:f;
             const spread=(.42+path*1.28)*Math.sin(j*2.46);
-            const px=q.x+path*q.dx-q.dz*spread/length;
-            const pz=q.z+path*q.dz+q.dx*spread/length;
+            const px=q.x+scale*path*q.dx-q.dz*spread/length;
+            const pz=q.z+scale*path*q.dz+q.dx*spread/length;
             this.draw(px,pz,.94,.13,home?0x4dffbd:j%3?0xff9746:0xff4a1d,
               fade*Math.sin(Math.PI*f),2,angle,0,.45+.96*Math.sin(Math.PI*path)+.25*Math.cos(j));
           }
@@ -860,73 +1265,16 @@ export class CombatEffects {
         continue;
       }
       if (q.id && q.id !== 244 && q.id !== 144 && q.id !== 136 && q.id !== 145) {
-        if (t > 0.58) continue;
-        const spec = SKILLS[q.id],
-          kind = spec.action,
-          k = t / 0.58,
-          intensity = Math.sin(k * Math.PI);
+        const spec = SKILLS[q.id];
         const hue = this.element(q.id);
-        if (q.id === 240) {
-          // A low halo marks the caster, a short gold star rises above his blade.
-          const width = 2.45 + 1.55 * k;
-          this.draw(q.x, q.z, width, width * 0.55, 0xffce55, 0.84 * intensity, 1);
-          this.draw(q.x, q.z, width * 0.87, width * 0.47, 0xfff5c4, 0.6 * intensity, 1);
-          this.draw(q.x, q.z, 0.92, 1.62, 0xffe795, intensity, 8, 0, 0, q.h + 0.25 + 0.92 * k);
-          for (let j = 0; j < 6; j++) {
-            const angle = (tau * j) / 6 + k * 0.6;
-            this.draw(q.x + Math.cos(angle) * 1.11, q.z + Math.sin(angle) * 0.83,
-              0.25, 0.44, 0xffdb79, intensity, 8, k, 0, 0.15 + k * (0.9 + 0.45 * (j % 2)));
-          }
-        } else if (kind === 'heal_wave') {
-          for (let j = 0; j < 5; j++)
-            this.draw(
-              q.x + Math.sin(j * 2.4) * 1.5,
-              q.z + Math.cos(j * 2.4),
-              0.57,
-              0.84,
-              hue,
-              intensity,
-              8,
-              0.16,
-              0,
-              k * 1.8,
-            );
-        } else if (kind === 'whirlwind' || kind === 'cleave_wave') {
-          const spin = kind === 'whirlwind';
-          const progress = 1-(1-k)*(1-k);
-          const aim = Math.atan2(q.dh-q.dz*this.C, q.dx);
-          const a = aim + (spin ? k*tau*1.25 : (progress-.59)*1.68);
-          const d = (spin ? 5.36 : 4.66)*(.74+.26*progress);
-          const power = Math.min(1,(1-k)*2.3);
-          this.draw(q.x,q.z,d,d,hue,power,21,a,0,q.h);
-          this.draw(q.x,q.z,d*.88,d*.88,hue,power*(spin ? .9 : .43),21,a+(spin?Math.PI:-.56),0,q.h+.17);
-          if (spin) this.draw(q.x,q.z,d,d*this.C,hue,.8*power,1,0,k*tau);
-        } else if (kind === 'stomp') {
-          const d = 1.27 + 4.45*Math.sqrt(k);
-          const power = Math.min(1,(1-k)*2);
-          this.draw(q.x,q.z,d,d*this.C,hue,power,12,0,.61);
-          this.draw(q.x,q.z,d*.9,d*.9*this.C,0xffdf89,power,1,0,k*9);
-          for(let j=0;j<6;j++) {
-            const angle=j*tau/6+.29;
-            this.draw(q.x+Math.cos(angle)*d*.32,q.z+Math.sin(angle)*d*.32,.19,.42,hue,
-              power,2,angle+4*k,0,Math.sin(k*Math.PI)*(.45+.38*(j%2)));
-          }
-        } else if (kind === 'chain') {
-          this.draw(x, z, 1.33, 1.52, hue, intensity, 8, k * 3.15, 0, q.h + q.dh);
-        } else {
-          for (let i = 0; i < 4; i++)
-            this.draw(
-              x + Math.cos(i * 2) * k,
-              z,
-              0.15,
-              0.65,
-              hue,
-              intensity,
-              2,
-              (i - 2) * 0.5,
-              0,
-              2.7 * k * (1 - k) + 0.35,
-            );
+        // The frost line's slow has its own 2.8-cell footprint in CombatSim.
+        const radius = q.id === 234 ? 2.8 : spec.radius ?? 2;
+        if (corridor(q.id)) this.corridorCast(q,hue);
+        if (spec.action === 'bombard') this.bombard(q,hue,radius);
+        else if (spec.action === 'heal_wave') this.sanctuary(q,hue,radius);
+        else if (!corridor(q.id)) {
+          if (spec.action === 'chain') this.chainCast(q,hue);
+          else this.melee(q,hue,radius);
         }
         continue;
       }
@@ -983,11 +1331,14 @@ export class CombatEffects {
         }
       } else if (q.id === 136 || q.id === 145) {
         const volley = q.id === 136,
-          h = q.dh - q.dz * this.C,
-          angle = Math.atan2(h, q.dx);
-        const length = Math.hypot(h, q.dx);
+          scale = Math.max(1, q.radius/(Math.hypot(q.dx,q.dz)||1)),
+          dx = q.dx*scale, dz = q.dz*scale,
+          h = q.dh - dz*this.C,
+          angle = Math.atan2(h,dx);
+        const length = Math.hypot(h,dx);
         const hue = tint || (volley ? 0xbe48ff : 0x83ff1c);
         if (volley) {
+          this.chainCast(q,hue);
           if (t > .21) {
             const k = clamp((t-.21)/.87,0,1);
             const d = 1.32 + 4.39 * Math.sqrt(k);
@@ -1000,17 +1351,24 @@ export class CombatEffects {
           const tail = Math.max(0,(k-.46)*2.1);
           const f = (tip+tail)*.5;
           const strength = Math.min(1,t*19,(1-k)*2.5);
+          for (let i=0;i<8;i++) {
+            const u=(i+.5)/8;
+            const spread=(i%2 ? 1 : -1)*(.38+.57*k);
+            this.draw(q.x+dx*u-Math.sin(angle)*spread,q.z+dz*u,.82,.21,hue,
+              strength*.87,17,angle+spread*.74,0,q.h+q.dh*u+Math.cos(angle)*spread);
+          }
           for (let j=-1;j<=1;j+=2) {
             const offset = j*.6*Math.sin(k*Math.PI);
-            this.draw(q.x+q.dx*f-Math.sin(angle)*offset,q.z+q.dz*f,2.22,.27,hue,strength*.83,2,angle,0,
+            this.draw(q.x+dx*f-Math.sin(angle)*offset,q.z+dz*f,2.22,.35,hue,strength*.9,14,angle,k*9,
               q.h+q.dh*f+Math.cos(angle)*offset);
           }
         } else {
+          this.melee(q,hue,SKILLS[145].radius!);
           const fade = Math.min(1,t*10,(1.1-t)*2.4);
           this.draw(x,z,4.26,4.26*this.C,hue,.86*fade,12,0,.16);
           if (t >= .82) continue;
           const power = Math.min(1,t*15,(.82-t)*4);
-          const reach = Math.max(length+.6,2.84)*Math.min(1,t*8);
+          const reach = length*Math.min(1,t*8);
           const ax = Math.cos(angle), ay = Math.sin(angle);
           const mid = reach*.5;
           this.draw(q.x+ax*mid,q.z,reach,.82,hue,power,13,angle,t*20,q.h+.14+ay*mid);
@@ -1018,7 +1376,7 @@ export class CombatEffects {
           for (let j=0;j<3;j++) {
             const step = (t*1.75-j*.094);
             if (step < 0 || step >= 1) continue;
-            this.draw(q.x+q.dx*step,q.z+q.dz*step,2.9-j*.48,1.24,hue,power*(.88-.24*j),
+            this.draw(q.x+dx*step,q.z+dz*step,2.9-j*.48,1.24,hue,power*(.88-.24*j),
               7,angle-1.57,0,q.h+q.dh*step);
           }
         }
@@ -1161,6 +1519,8 @@ export class CombatEffects {
         this.draw(a.x,a.z,1.95,1.95*this.C,0xffcd58,a.bondActive ? .74 : .34,16,0,.55*phase);
         if (a.bondActive) this.draw(a.x,a.z,1.52,1.52*this.C,0x55efbc,.75,1,0,-2.25*phase);
       }
+      // Keep the last overlay slots free even when many signatures overlap.
+      if (a.silence > 0 || a.stun > 0) this.frontLimit--;
       if (a.charging && a.hp > 0 && a.unit && a.windup > 0) this.gathering(a);
       else this.charging.delete(a);
     }
@@ -1168,6 +1528,11 @@ export class CombatEffects {
     this.spells(dt);
     if (this.motion.matches) {
       for (const p of this.sparks) {
+        if (p.id && p.age < .86) {
+          p.age += dt;
+          this.contact(p);
+          continue;
+        }
         if (p.age > 0.19) continue;
         p.age += dt;
         const progress = p.age / 0.19;
@@ -1336,6 +1701,7 @@ export class CombatEffects {
           }
         }
     }
+    this.frontLimit = capacity;
     // Status markers stay readable with particle motion disabled.
     for (const a of s.units)
       if (a.silence > 0 || a.stun > 0) {

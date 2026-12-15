@@ -103,7 +103,7 @@ function trackMvp(r: BattleSettlementReport) {
   }, { threshold: .75 });
   mvpObserver.observe(row);
 }
-async function openGallery(id: number, resume = false) {
+async function openGallery(id: number, resume = false, bondName?: string) {
   if ((battle && !savedResult) || (UNITS[id]?.rarity !== 5 && !isBondHero(id))) return;
   if (!resume) {
     fromDetail = dialogs.kind === 'details' ? id : 0;
@@ -114,7 +114,7 @@ async function openGallery(id: number, resume = false) {
   try {
     const { open } = await import('./ui/Gallery');
     if (!host.isConnected) return;
-    gallery = open(host, id, store, resume ? viewed : undefined, !!savedResult);
+    gallery = open(host, id, store, { resume: resume ? viewed : undefined, fromResult: !!savedResult, bondName });
     viewed = gallery.selection;
   } catch {
     if (!host.isConnected) return;
@@ -152,7 +152,11 @@ function dismissModal() {
   else if (dialogs.kind === 'showcase')
     { const hero=Number(overlay.querySelector<HTMLElement>('.showcase-body')!.dataset.hero);
       void openGallery(hero, true); }
-  else if (dialogs.kind === 'gallery' && fromDetail) showDetail(fromDetail);
+  else if (dialogs.kind === 'gallery' && fromDetail) {
+    viewed = undefined;
+    showDetail(fromDetail);
+    overlay.querySelector<HTMLButtonElement>('.bond-portrait-open,.era-gallery')?.focus();
+  }
   else closeModal();
 }
 function closeModal() {
@@ -500,10 +504,13 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     }
     case 'art-page':
-      if (dialogs.kind === 'showcase' && heroes.includes(n)) void openGallery(n, true);
+      if (dialogs.kind === 'showcase' && (heroes.includes(n) || isBondHero(n))) {
+        if (!viewed && btn.closest('.practice-card:not([data-example])')) fromDetail = n;
+        void openGallery(n, true);
+      }
       break;
     case 'art-open':
-      void openGallery(n);
+      void openGallery(n, false, btn.dataset.artBond);
       break;
     case 'close':
       dismissModal();

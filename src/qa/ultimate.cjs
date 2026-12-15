@@ -190,10 +190,10 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
       report.casts.push(metrics);
       console.log('cast',JSON.stringify(metrics));
       await shot(p,'cast-'+width+'-'+id);
-      assert(metrics.calls<=11, 'HUD and cast draw calls exceeded 11: '+JSON.stringify(metrics));
+      assert(metrics.calls<=10, 'HUD and cast draw calls exceeded 10: '+JSON.stringify(metrics));
       if(!id){
         assert.equal(metrics.batched,4,'All four reinforcements must be batched while streaming');
-        assert(metrics.calls<=12,'Cold reinforcements exceeded the draw budget');
+        assert(metrics.calls<=10,'Cold reinforcements exceeded the draw budget');
       }
       if(!id)continue;
       assert(metrics.art>40&&metrics.ignores&&metrics.composited);

@@ -476,6 +476,12 @@ export class Battlefield3D {
   sync() {
     this.architecture.sync();
   }
+  get effectInstances() { return this.effects.activeInstances; }
+  resetStage() {
+    this.effects.resetStage();
+    this.labels.dispose();
+    for (const fx of this.tails) fx.unit = undefined;
+  }
   snapshot() {
     const gl = this.renderer.getContext();
     return {

@@ -1,4 +1,4 @@
-import { loaded, observeArt, spriteFor } from '../data/sprites';
+import { loaded, observeArt, spriteCell } from '../data/sprites';
 import { address, layoutFor } from '../data/motionLayout';
 import * as T from 'three';
 import {
@@ -162,9 +162,16 @@ export class Troops {
     if (reserves && typeof createImageBitmap === 'function') {
       const waiting = new Set<number>();
       for (const id of possible) if (!ordered.has(id) && UNITS[id]?.rarity === 4) waiting.add(id);
+      // A scripted commander may join outside either deck. Stage its first
+      // pose from the resident UI atlas in the same reserve as reinforcements.
+      // This neither requests full tracks nor adds a texture-array layer.
+      for (const key in UNITS) {
+        const id = Number(key);
+        if (UNITS[id].rarity === 5 && !ordered.has(id)) waiting.add(id);
+      }
       const prime = (key?: string) => {
         for (const id of waiting) {
-          const {sheet, row}=spriteFor(UNITS[id].kit, true);
+          const {sheet, row}=spriteCell(UNITS[id].kit, true);
           if(key && key!==sheet.name) continue;
           const image=loaded.get(sheet.name);
           if(!image) continue;

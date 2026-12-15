@@ -26,7 +26,7 @@ async function run(){
    const card=i=>'.hand [data-action="card"][data-value="'+i+'"]';
    const tapCard=i=>button(card(i));
    const state=()=>page.locator('.order-seal').isVisible();
-   const shot=label=>page.screenshot({path:path.join(out,label+'-'+width+'x'+height+'.png')});
+   const shot=label=>page.screenshot({timeout:30000,path:path.join(out,label+'-'+width+'x'+height+'.png')});
    await page.evaluate(()=>window.__AZEROTH_DEBUG__.startBattle({mode:'campaign',stage:1,ai:false,rapid:false}));
    await page.locator('#field canvas').waitFor();
    const f=await page.locator('#field').boundingBox();

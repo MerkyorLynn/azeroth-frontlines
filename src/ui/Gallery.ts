@@ -8,32 +8,42 @@ import { shortBondName } from './BondMedals';
 import { button } from './common';
 
 type Motion = 'live2d' | 'static';
-export interface GallerySelection {
+type Collection = 'myths' | HeroBond['faction'];
+interface Seat {
   id: number;
+  group: Collection;
+  bond?: HeroBond;
+}
+export interface GallerySelection extends Seat {
   form: Form;
   motion: Motion;
+}
+interface GalleryOptions {
+  resume?: GallerySelection;
+  fromResult?: boolean;
+  bondName?: string;
 }
 export type GalleryView = ReturnType<typeof open>;
 const forms = { present: '现世纪元', origin: '起源纪元', ultimate: '奥义爆发' };
 const originTitles = ['银月城游侠将军', '达拉然魔法学徒', '洛丹伦圣骑王子', '上古猎魔者'];
 const titles = ['黑暗女王', '海潮统帅', '巫妖王', '恶魔猎手', '日怒王子', '赤龙女皇'];
 const names = ['希尔瓦娜斯', '吉安娜', '阿尔萨斯', '伊利丹', '凯尔', '阿莱克丝'];
-type Collection = 'myths' | HeroBond['faction'];
 const labels = { myths: '六神统帅', alliance: '联盟羁绊', horde: '部落羁绊' };
-// A commander can anchor a bond, but has only one catalogue entry.
-const crew = (b: HeroBond) => [...b.ids, ...b.bonus].filter(id => !myths.includes(id));
+// A commander has a separate seat in each collection, sharing the same portrait.
+const bondMembers = (b: HeroBond) => [...b.ids, ...b.bonus];
 const bonds = BONDS.slice().sort((a, b) => a.stage - b.stage);
 const series = (side: HeroBond['faction']) => bonds.filter(b => b.faction === side);
-const members = {
-  myths,
-  alliance: series('alliance').flatMap(crew),
-  horde: series('horde').flatMap(crew),
+const seats = (group: HeroBond['faction']) =>
+  series(group).flatMap(bond => bondMembers(bond).map(id => ({ id, group, bond })));
+const members: Record<Collection, Seat[]> = {
+  myths: myths.map(id => ({ id, group: 'myths' })),
+  alliance: seats('alliance'),
+  horde: seats('horde'),
 };
-const teamOf = (id: number) => myths.includes(id) ? undefined : bonds.find(b => b.ids.includes(id) || b.bonus.includes(id));
-const section = (id: number): Collection => teamOf(id)?.faction ?? 'myths';
+const catalogue = Object.values(members).flat();
 
-function medallion(id: number) {
-  const i = myths.indexOf(id);
+function medallion(id: number, group: Collection) {
+  const i = group === 'myths' ? myths.indexOf(id) : -1;
   const name = i < 0 ? UNITS[id].name : titles[i] + '·' + names[i];
   const thumb = new URL(art(id, false, true), document.baseURI).href;
   return button(
@@ -42,19 +52,23 @@ function medallion(id: number) {
   );
 }
 
-export function open(host: HTMLElement, id: number, store: PlayerStore, resume?: GallerySelection, fromResult = false) {
+export function open(host: HTMLElement, id: number, store: PlayerStore, options: GalleryOptions = {}) {
+  const { resume, fromResult, bondName } = options;
+  const initial = resume?.id === id ? resume :
+    catalogue.find(seat => seat.id === id && (!bondName || seat.bond?.name === bondName));
+  if (!initial) throw Error('Unknown gallery selection');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const recalled: Record<Collection, number> = {
-    myths: myths[0], alliance: members.alliance[0], horde: members.horde[0],
+  const recalled: Record<Collection, Seat> = {
+    myths: members.myths[0], alliance: members.alliance[0], horde: members.horde[0],
   };
-  function formFor(id: number, preferred?: Form): Form {
-    if (!myths.includes(id)) return 'present';
+  function formFor({ id, group }: Seat, preferred?: Form): Form {
+    if (group !== 'myths') return 'present';
     if (preferred === 'ultimate') return preferred;
     return hasOrigin(id) && (preferred ? preferred === 'origin' : store.data.origins.includes(id)) ? 'origin' : 'present';
   }
   const selection: GallerySelection = {
-    id,
-    form: formFor(id, resume?.form),
+    ...initial,
+    form: formFor(initial, resume?.form),
     motion: resume?.motion ?? (reduced.matches ? 'static' : 'live2d'),
   };
   let mythForm: Form | undefined;
@@ -121,9 +135,9 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
   function refreshEquip() {
     const { id, form } = selection;
     const worn = store.data.origins.includes(id) === (form === 'origin');
-    equip.hidden = fromResult || form === 'ultimate' || !hasOrigin(id);
+    equip.hidden = !!fromResult || !!selection.bond || form === 'ultimate' || !hasOrigin(id);
     const caption = find('.art-options small');
-    caption.hidden = fromResult || !!teamOf(id) || !equip.hidden;
+    caption.hidden = !!fromResult || !!selection.bond || !equip.hidden;
     caption.textContent = form === 'ultimate' ? '战斗释放奥义时自动破框演出' : '切换至奥义，欣赏施法瞬间';
     equip.dataset.value = String(id);
     equip.dataset.era = form;
@@ -131,21 +145,20 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
     equip.textContent = worn ? '✓ 当前出战立绘' : '设为出战立绘';
   }
   function update() {
-    const { id, form } = selection;
-    const team = teamOf(id);
-    const group = section(id);
-    const all = members[group], i = all.indexOf(id);
+    const { id, form, group, bond: team } = selection;
+    const all = members[group], i = all.findIndex(seat => seat.id === id && seat.bond === team);
     const palette = rig[id + (form === 'origin' ? 1000 : form === 'ultimate' ? 2000 : 0)];
-    recalled[group] = id;
+    recalled[group] = all[i];
     if (!team) mythForm = form;
     const tabs = find('.art-bonds');
     const row = find('.art-heroes');
     if (team && group !== 'myths' && fig.dataset.group !== group) {
-      tabs.innerHTML = series(group).map(b => button('art-bond', b.name, '', crew(b)[0])).join('');
+      tabs.innerHTML = series(group).map(b => button('art-bond', b.name, '', b.ids[0])).join('');
     }
     if (fig.dataset.group !== group || fig.dataset.bond !== team?.name) {
       const focus = row.contains(document.activeElement);
-      row.innerHTML = arrow(true) + (team ? crew(team) : myths).map(medallion).join('') + arrow(false);
+      const ids = team ? bondMembers(team) : myths;
+      row.innerHTML = arrow(true) + ids.map(id => medallion(id, group)).join('') + arrow(false);
       if (focus) find('.art-medallion[data-value="' + id + '"]').focus({ preventScroll: true });
     }
     if (team) fig.dataset.bond = team.name;
@@ -164,13 +177,14 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
     if (team) {
       const [base, full] = team.effect.split(' · 满编并肩');
       const core = team.ids.map(shortBondName).join(' × ');
-      const plus = team.bonus.map(shortBondName).join('或');
-      find('.art-gain').innerHTML = `<div><b>${core}</b>　${base}</div><div><b>再上${plus}</b>　满编${full}</div>`;
-      pressed('art-bond', crew(team)[0]);
+      const choices = team.bonus.map(shortBondName).join(' / ');
+      const plus = team.bonus.length > 1 ? `任上其一（${choices}）` : `再上${choices}`;
+      find('.art-gain').innerHTML = `<div><b>核心　${core}</b>　${base}</div><div><b>${plus}</b>　满编3人${full}</div>`;
+      pressed('art-bond', team.ids[0]);
     }
     if (!fromResult) find('.play-hero').dataset.value = String(id);
-    find('.art-turn:first-child').dataset.value = String(all[(i + all.length - 1) % all.length]);
-    find('.art-turn:last-child').dataset.value = String(all[(i + 1) % all.length]);
+    find('.art-turn:first-child').dataset.value = String(all[(i + all.length - 1) % all.length].id);
+    find('.art-turn:last-child').dataset.value = String(all[(i + 1) % all.length].id);
     pressed('art-group', group);
     pressed('art-hero', id);
     pressed('art-form', form);
@@ -252,15 +266,22 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
       if (value !== selection.motion && (value === 'static' || value === 'live2d')) motion(value);
       return;
     }
-    if (action === 'art-form' && myths.includes(selection.id) && Object.hasOwn(forms, value)) {
+    if (action === 'art-form' && selection.group === 'myths' && Object.hasOwn(forms, value)) {
       if (value === selection.form || (value === 'origin' && !hasOrigin(selection.id))) return;
       selection.form = value as Form;
     } else {
-      const next = action === 'art-group' && Object.hasOwn(recalled, value) ? recalled[value as Collection] : +value;
-      if (next === selection.id || (!myths.includes(next) && !teamOf(next))) return;
-      if (action === 'art-bond' && teamOf(selection.id) === teamOf(next)) return;
-      selection.id = next;
-      selection.form = formFor(next, mythForm);
+      const next = action === 'art-group' && Object.hasOwn(recalled, value)
+        ? recalled[value as Collection]
+        : members[selection.group].find(seat => seat.id === +value);
+      if (!next || (action === 'art-bond' && selection.bond === next.bond)) return;
+      if (next.id === selection.id && next.group === selection.group) return;
+      const form = formFor(next, mythForm);
+      const reuse = next.id === selection.id && form === selection.form && !pane.dataset.error;
+      selection.id = next.id;
+      selection.group = next.group;
+      selection.bond = next.bond;
+      selection.form = form;
+      if (reuse) return update();
     }
     update();
     void show();
@@ -289,6 +310,6 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, resume?:
   update();
   motion(selection.motion);
   void show();
-  find('.close').focus({ preventScroll: true });
+  find(resume ? '.play-hero' : '.close').focus({ preventScroll: true });
   return { select, selection, keydown, refreshEquip, dispose };
 }

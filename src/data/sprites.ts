@@ -142,6 +142,10 @@ function index(sheets: Sheet[]) {
 const motionLookup = index(MOTION_SHEETS);
 export const portraits = { ...index(SPRITE_SHEETS), ...index([expansion, repainted]), ...motionLookup };
 const overrides = RANGED_SHEETS.map((s) => index([s]));
+// A reserve can inspect an existing sheet, but must not request an off-deck atlas.
+export function spriteCell(kit: string, wantRight: boolean) {
+  return motionLookup[kit] ?? overrides[+wantRight][kit] ?? overrides[+!wantRight][kit] ?? portraits[kit];
+}
 export function spriteFor(kit: string, wantRight: boolean) {
   const atlas = portraits[kit]?.sheet;
   if ((atlas === expansion || atlas === repainted) && typeof document !== 'undefined' &&
@@ -150,7 +154,7 @@ export function spriteFor(kit: string, wantRight: boolean) {
     void readArt(atlas.name, atlas.url, atlas.cols * 192, atlas.rows.length * 192, false)
       .finally(() => loading.delete(atlas));
   }
-  return motionLookup[kit] ?? overrides[+wantRight][kit] ?? overrides[+!wantRight][kit] ?? portraits[kit];
+  return spriteCell(kit, wantRight);
 }
 
 export const royaleArt = {

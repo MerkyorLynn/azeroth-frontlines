@@ -162,6 +162,7 @@ export class CombatReadouts {
       slot.animation?.cancel();
       slot.animation = undefined;
       slot.target = null;
+      slot.until = slot.started = slot.priority = slot.sum = 0;
     }
   }
   get stats() {

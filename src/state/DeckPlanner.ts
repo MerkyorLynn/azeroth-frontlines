@@ -66,11 +66,14 @@ export function bondPlan(s: PlayerStore, slot: number) {
     : horde ? [103,b.stage === 6 ? 115 : 105,114,b.stage === 7 ? 122 : 150,104,108,107,101,105]
     : [201,b.stage === 6 ? 207 : 206,203,b.stage === 7 ? 247 : 246,206,207,208,201,202];
   const cheap = s.owned.filter(u => u.elixirCost <= 3 && (trial || s.army.stage >= 11 || !isExpansion(u.id))).map(u => u.id);
-  const pool = [...new Set([...supports, ...cheap])]
-    .filter(id => has(id) && id !== third && !b.ids.includes(id));
-  if (pool.length < (third ? 4 : 5)) return;
   const core = s.commander.id;
-  const deck = [first,second,pool[0],pool[1],fastWing ? core : pool[3],pool[2],third ?? pool[4],fastWing ? pool[3] : core];
+  const pool = [...new Set([...supports, ...cheap])]
+    .filter(id => has(id) && id !== core && id !== third && !b.ids.includes(id));
+  const supportsNeeded = third ? 4 : 5;
+  const overlap = core === first || core === second || core === third;
+  if (pool.length < supportsNeeded + Number(overlap)) return;
+  const anchor = overlap ? pool[supportsNeeded] : core;
+  const deck = [first,second,pool[0],pool[1],fastWing ? anchor : pool[3],pool[2],third ?? pool[4],fastWing ? pool[3] : anchor];
   // A partially collected roster can be missing the usual tank or air support.
   if (!healthy(deck)) {
     const tank = cheap.find(id => UNITS[id].roleClass === 'tank' && !deck.includes(id));

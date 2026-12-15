@@ -18,7 +18,7 @@ async function run() {
   });
   const report = { entries: [], errors: [] };
   try {
-    for (const side of ['horde', 'alliance']) {
+    for (const side of ['alliance', 'horde']) {
       const page = await probePage(browser, { offline: true, viewport: { width: 390, height: 844 } });
       page.setDefaultTimeout(7200);
       page.on('pageerror', (e) => report.errors.push(e.message));
@@ -75,7 +75,7 @@ async function run() {
           return {
             role: el.querySelector('.bio b').textContent,
             ally: +el.querySelector('.ally').dataset.value,
-            skill: el.querySelector('.signature h3').textContent,
+            skill: el.querySelector('.signature h3').firstChild.textContent.trim(),
             effect: el.querySelector('.signature p').textContent,
             tip: el.querySelector('.tactic p').textContent,
             risk: el.querySelector('.tactic p+p').textContent,
@@ -127,7 +127,7 @@ async function run() {
         await click('card-demo');
         await page.waitForSelector('.practice-card[data-phase=cast]');
         assert.equal(await page.locator('.practice-card').getAttribute('data-hero'), String(id));
-        assert(info.skill.startsWith(await page.locator('.show-beat').textContent()));
+        assert.equal(await page.locator('.show-beat').textContent(), '大招 · ' + info.skill);
         assert(await page.locator('.show-field canvas').isVisible());
         const compact = width <= height || height <= 480;
         const demoArt = page.locator('.practice-card ' + (compact ? '.demo-bust' : '.hs-portrait-well') + ' .portrait');
