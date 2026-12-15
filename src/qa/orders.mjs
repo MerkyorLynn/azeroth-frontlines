@@ -21,13 +21,13 @@ for (const side of ['horde','alliance']) for(const rapid of [true,false]){
   const s=game(side,1,false,rapid),o=new DeploymentOrder();
   const id=side==='alliance'?244:136;
   s.queue[3]=id;
-  for (const gap of [2.500001,2.5,1.4,0.001,0,-0.001]) {
+  for (const gap of [3.500001,3.5,3.4,2.6,2.500001,2.5,1.4,0.001,0,-0.001]) {
     s.elixir[0]=6-gap;
-    assert.equal(o.reserve(s,3,-5,3),gap>0&&gap<=2.5);
+    assert.equal(o.reserve(s,3,-5,3),gap>0&&gap<=3.5);
     assert.equal(s.energy,6-gap);
     o.clear();
   }
-  s.elixir[0]=3.5;
+  s.elixir[0]=2.5;
   for (const args of [[3,0,0],[3,4,-3],[3,0,NaN],[3,Infinity,5],[-1,4,3],[0.5,4,3],[4,4,3]])
     assert.equal(o.reserve(s,...args),false);
   assert(o.reserve(s,3,5,4));assert(o.reserve(s,3,-3,6));
@@ -38,7 +38,7 @@ for (const side of ['horde','alliance']) for(const rapid of [true,false]){
   assert.equal(o.check(s),'expired');o.clear();
   assert(o.reserve(s,3,3,4));assert.equal(o.check(s),'waiting');
   const previous=s.queue.slice(),seconds=s.secondsToAfford(6);
-  for(let i=0;i<400 && o.check(s)==='waiting';i++)s.tick(TICK_SECONDS);
+  for(let i=0;i<Math.ceil(seconds/TICK_SECONDS)+1 && o.check(s)==='waiting';i++)s.tick(TICK_SECONDS);
   assert.equal(o.check(s),'ready');assert.equal(s.queue[3],id);
   assert(Math.abs(s.elapsed-seconds)<.018);
   assert(s.deploy(o.slot,o.x,o.z));assert.equal(o.check(s),'expired');

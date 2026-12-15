@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import datetime as dt
+import unittest
+from unittest.mock import patch
 import gzip,json,os,sqlite3,tempfile,time
 from pathlib import Path
 with tempfile.TemporaryDirectory() as tmp:
@@ -343,3 +345,34 @@ with tempfile.TemporaryDirectory() as tmp:
     assert f['result']['mean']==10.375 and f['result']['paid']==1 and f['upgrade']['mean']==4
     assert len(store.report(1,clock=midnight+900)['progression']['arrows'])==1
     print('PASS first-stage arrows, cross-midnight, receipt validation, exact deck mean, deduplication')
+
+
+class BountyReportTest(unittest.TestCase):
+    def test_bounty_once_with_unanchored_finish(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                store, ROOT=Path(tmp), DB=Path(tmp)/'activity.sqlite3'):
+            store.init()
+            clock = int(dt.datetime(2026, 12, 16, 12, tzinfo=store.ZONE).timestamp()*1000)
+            # A late receipt without its start must remain raw, even for the same user.
+            orphan = batch(6, clock-60000, [['finish','win','3-0',58]], 2)
+            orphan['rows'][0][6] = 'e'*32
+            store.ingest(orphan, clock)
+            before = store.report(1, clock=clock)['quality']['net']
+            self.assertEqual((before['starts'], before['games'], before['events']), (0, 0, 0))
+            game = batch(6, clock-58000, [
+                ['start','bounty','durotar_elwynn',1],
+                ['deploy','136','ally',1200],
+                ['finish','win','3-0',58]], 3)
+            for _ in range(2):
+                store.ingest(game, clock)
+            report = store.report(1, clock=clock)
+            after = report['quality']['net']
+            self.assertEqual([after[k]-before[k] for k in ('starts','games','events')], [1, 1, 3])
+            self.assertEqual(report['quality']['raw']['games'], 2)
+            mode, = report['modes']
+            self.assertEqual((mode['v'], mode['starts'], mode['games'], mode['wins'], mode['duration']),
+                             ('bounty', 1, 1, 1, 58))
+
+
+if __name__ == '__main__':
+    unittest.main()

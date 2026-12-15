@@ -36,11 +36,22 @@ async function run(){
    assert.equal(await page.locator('.battle-hud button:not([data-action="exit"],.storm-toggle)').count(),0);
    await tapCard(0);await land(.3,.72);
    await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle.hand[0]===144);
+   // First miss: a six-cost card is immediately reservable after the opener.
    await tapCard(3);
    assert(!await state());
+   assert(await page.locator('.fee-clock.reservable').isVisible());
+   assert.match(await page.locator('.drop-note').textContent(),/点草地预约出兵/);
+   assert.match(await page.locator('#guide').textContent(),/点草地预约/);
+   // A second miss triggers the existing first-battle rescue. Do not stack prompts.
+   await tapCard(0);
+   assert((await sim()).energy<3.5);
+   assert(await page.locator('.fee-clock:not(.reservable)').isVisible());
+   assert(await page.locator('.arrow-rescue').isVisible());
+   assert(!await page.locator('.drop-note').isVisible());
+   await land(.72,.79);assert(!await state(),'far deficit');
+   await tapCard(3);
+   assert(await page.locator('.fee-clock.reservable').isVisible());
    await land(.34,.28);assert(!await state(),'enemy zone');
-   if((await sim()).energy<3.34){await land(.72,.79);assert(!await state(),'far deficit');}
-   await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle.energy>=3.55);
    if(!mobile){
      const rect=await page.locator(card(3)).boundingBox();
      await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);

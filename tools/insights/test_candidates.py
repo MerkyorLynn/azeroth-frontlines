@@ -1,6 +1,8 @@
 """Protect whole-event batches when the next chapter is enabled."""
 import os
 import tempfile
+import unittest
+from unittest.mock import patch
 import time
 with tempfile.TemporaryDirectory() as scratch:
     os.environ['AF_STATE'] = scratch
@@ -45,3 +47,44 @@ with tempfile.TemporaryDirectory() as scratch:
             assert db.execute('SELECT COUNT(*) FROM net_events WHERE k=?',(kind,)).fetchone()[0]==16
         assert db.execute("SELECT count(*) FROM events WHERE v LIKE 'unit:%'").fetchone()[0]==16
     print('PASS 8 candidate IDs, duplicate receipts, 9 invalid IDs rejected')
+
+
+class BountyPacketTest(unittest.TestCase):
+    def test_split_batches_and_invalid_mode(self):
+        import json
+        from email.message import Message
+        from io import BytesIO
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import server
+
+        origin = 'https://frontlines.invalid'
+        def post(rows):
+            data = json.dumps(dict(u='c'*32, s='d'*32, rows=rows)).encode()
+            headers = Message()
+            headers['Origin'] = origin
+            headers['Content-Type'] = 'application/json'
+            headers['Content-Length'] = str(len(data))
+            request = SimpleNamespace(server=SimpleNamespace(admin=False), path='/events',
+                                      headers=headers, rfile=BytesIO(data), reply=Mock())
+            server.Handler.do_POST(request)
+            return request.reply.call_args.args[0]
+
+        with tempfile.TemporaryDirectory() as tmp, patch.multiple(
+                store, ROOT=Path(tmp), DB=Path(tmp)/'activity.sqlite3'), patch.multiple(
+                server, store=store, origin=origin, rates=server.collections.OrderedDict()):
+            store.init()
+            t, match = store.now()-58000, 'b'*32
+            first = [[1,t,'start','bounty','durotar_elwynn','field',match,1,'horde'],
+                     [2,t+1200,'deploy','136','ally','field',match,1200,'horde']]
+            self.assertEqual(post([first[1], [3,t,'start','unknown','','field',match,1,'horde']]), 400)
+            self.assertEqual(store.report(2)['quality']['raw']['events'], 0)
+            self.assertEqual(post(first), 204)
+            self.assertEqual(store.report(2)['quality']['net']['starts'], 1)
+            self.assertEqual(post([[3,t+58000,'finish','win','3-0','field',match,58,'horde']]), 204)
+            net = store.report(2)['quality']['net']
+            self.assertEqual((net['starts'], net['games'], net['events']), (1, 1, 3))
+
+
+if __name__ == '__main__':
+    unittest.main()

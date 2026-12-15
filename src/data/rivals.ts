@@ -142,7 +142,8 @@ function mirror(s:PlayerStore, base:number, cmdBase:number, margin:number, lead:
   const n=Math.min(band(base,core,12),Math.floor(core+cardLead)), stars=band(cmdBase,cmd,18);
   const refund=echo || veteran;
   // An unlocked capstone must keep every prerequisite in its branch.
-  const cardOrder=echo && n>=4?[8,9,10,11,0,4,1,2,3,5,6,7]:[0,4,1,2,3,5,6,7,8,9,10,11];
+  // One specialist with Echo does not imply the entire deck can refund.
+  const cardOrder=echo && n>=4 && (veteran || core>=8)?[8,9,10,11,0,4,1,2,3,5,6,7]:[0,4,1,2,3,5,6,7,8,9,10,11];
   const commandOrder=spring?[6,12,13,14,15,16,17,7,8,9,10,11,0,1,2,3,4,5]
     :[12,13,14,15,16,17,6,7,8,9,10,11,0,1,2,3,4,5];
   return {
@@ -155,7 +156,9 @@ function mirror(s:PlayerStore, base:number, cmdBase:number, margin:number, lead:
 // card displacing a counter or giving a master a third mythic by accident.
 function mixedCounter(stage:number, horde:boolean) {
   if(stage===9)return horde?[136,144,102,108,150,114,122,129]:[219,201,244,246,202,235,203,144];
-  if(stage<=12)return horde?[129,122,136,119,145,108,110,115]:[217,236,245,237,228,244,144,226];
+  // In the graduation raid, Varian already escorts the two mythics.
+  // Offer a three-cost caster instead of a second legendary frontliner.
+  if(stage<=12)return horde?[129,122,136,119,145,108,110,115]:[217,236,245,210,228,244,144,226];
   return horde?[116,141,144,132,136,139,128,101]:[217,236,243,237,228,244,144,226];
 }
 export type ArmyPlan={deck:number[];level:number;mask:number;command:number;rival?:Rival;counter:boolean};
@@ -214,8 +217,9 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
     const options = master?[...core,...assault,...response,h?110:215]:[...response,h?103:204,h?110:215,...deck];
     deck=Array.from(new Set([...options,...deck])).slice(0,8);
   }
-  if(mode==='campaign' && !counter)deck=h?[127,101,105,104,114,109,103,134]:[217,201,205,206,245,203,204,247];
-  if(counter && (!chapter || stage>=9) && talents.mask&(1<<11))deck=h?[102,108,stage===10?145:144,136,101,114,110,104]:[201,206,244,207,202,144,203,205];
+  if(mode==='campaign' && !counter)deck=h?[127,101,105,104,114,109,103,134]:[217,201,205,206,245,203,204,210];
+  if(counter && (!chapter || stage>=9) && (master || (talents.mask & (1<<11))))
+    deck=h?[102,108,stage===10?145:144,136,101,114,110,117]:[201,206,244,207,202,144,203,217];
   return {deck,rival,counter,level,...talents};
 }
 
@@ -368,7 +372,8 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     if(reds>2 || (twins&&reds!==2) || (master && (reds<1||(!twins&&reds<2&&d.filter(k=>UNITS[k].rarity===4).length<2))))return false;
     if(!required(roles.leader,d))return false;
     if(schoolId!=null && (!d.some(k=>signature(schoolId,k)) || (schoolId===4 && reds!==2)))return false;
-    if(school && (!d.some(k=>UNITS[k].roleClass==='tank' && UNITS[k].elixirCost>=4 && UNITS[k].elixirCost<=5) ||
+    if(school && (d.some(k=>UNITS[k].isFlying) ||
+       !d.some(k=>UNITS[k].roleClass==='tank' && UNITS[k].elixirCost>=4 && UNITS[k].elixirCost<=5) ||
        !d.some(k=>UNITS[k].canTargetAir && UNITS[k].attackRange>=3 && UNITS[k].elixirCost<=3)))return false;
     if(plan.counter&&opts.caster&&!required(roles.dive,d))return false;
     if(plan.counter&&opts.armor&&!required(roles.caster,d))return false;
@@ -415,7 +420,7 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     if(school)add(f==='horde'?134:245);
     else if(!d.some(k=>UNITS[k].rarity===5))add(god);
     if((master||twins||dual)&&d.filter(k=>UNITS[k].rarity===5).length<2)add(d.includes(god)?144:god);
-    for(const k of (f==='horde'?[117,102,108,104,101,122,110,105]:[217,202,207,206,201,247,215,205]))add(k);
+    for(const k of (f==='horde'?[117,102,108,104,101,school?109:122,110,105]:[217,202,207,206,201,school?210:247,215,205]))add(k);
     deck=d;
   }
   if(campaign && stage>=3 && stage<=10 && !match(deck))throw new Error('Illegal campaign roster '+stage+' '+deck);

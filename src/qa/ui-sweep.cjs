@@ -5,12 +5,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const out = process.env.AF_UI_OUT || fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'frontlines-ui-'));
-const sizes = [[390,844],[360,640],[320,568],[568,320],[1280,800],[1920,1080]];
+const sizes = [[390,844],[360,640],[320,568],[568,320],[1280,800],[1920,1080],[430,932],[844,390],[1440,900]];
 const runs = [];
 const save = () => fs.writeFileSync(path.join(out, 'ui-sweep.json'), JSON.stringify(runs, null, 2));
 
 async function run(browser, width, height, index) {
-  const mobile = width < 790, faction = index % 2 ? 'alliance' : 'horde';
+  const mobile = width < 790 || height <= 390, faction = index % 2 ? 'alliance' : 'horde';
   const hero = faction === 'alliance' ? 244 : 136, stage = 5 + index % 4;
   const report = { width, height, faction, stage, frames: [], focus: [], escape: [], errors: [], isolated: false };
   runs.push(report);
@@ -263,7 +263,7 @@ async function run(browser, width, height, index) {
   });
   try {
     for (const [i,[w,h]] of sizes.entries()) await run(browser,w,h,i);
-    console.log('PASS six isolated views',runs.reduce((n,r)=>n+r.frames.length,0),'frames',out);
+    console.log('PASS',runs.length,'isolated views',runs.reduce((n,r)=>n+r.frames.length,0),'frames',out);
   } finally {
     await browser.close();
   }

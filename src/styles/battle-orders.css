@@ -5,6 +5,7 @@
   z-index:12;
   pointer-events:none;
   --diameter:clamp(38px,12%,58px);
+  --label-offset:calc(29px + 8px); /* maximum seal radius + clearance */
 }
 #field .order-seal[hidden] {display:none}
 .order-seal>i {
@@ -26,15 +27,15 @@
 .order-seal>i::after {transform:none}
 #field .order-cancel {
   position:absolute;
-  --half:54px;
-  --edge:calc(var(--half) + 5px);
+  --half:min(54px, 50% - 8px);
+  --edge:calc(var(--half) + 8px);
   left:clamp(var(--edge),var(--landing-x),calc(100% - var(--edge)));
-  top:calc(var(--landing-z) - 29px);
+  top:calc(var(--landing-z) - var(--label-offset));
   transform:translate(-50%,-100%);
   box-sizing:border-box;
   width:calc(var(--half) * 2);
   min-height:41px;
-  padding:4px 5px;
+  padding:4px 2px;
   color:#fff6df;
   background:linear-gradient(145deg,#372213f5,#151422f7);
   border:1px solid #edc476;
@@ -47,7 +48,7 @@
   touch-action:manipulation;
 }
 #field .order-cancel b {display:block;color:#ffdf8f;font-size:11px}
-#field .order-seal.under .order-cancel {top:calc(var(--landing-z) + 29px);transform:translateX(-50%)}
+#field .order-seal.under .order-cancel {top:calc(var(--landing-z) + var(--label-offset));transform:translateX(-50%)}
 @media (prefers-reduced-motion:no-preference) {
   .order-seal>i::before {animation:order-orbit 5s linear infinite}
   @keyframes order-orbit {to{transform:rotate(405deg)}}

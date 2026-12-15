@@ -17,7 +17,7 @@ ATTEMPTS = {'no_elixir','bad_zone','hand_only'}
 EXTRA = ATTEMPTS | {'pace_offer','pace_join','breach','opening','checkpoint','reward'}
 KINDS = EXTRA | COMBAT | set('enter exit hide resume button start finish demo item vote leave time'.split())
 VOTES = set('close fun stuck easy hard lag'.split())
-MODES = set('campaign rapid practice sigils banners arena boss chess'.split())
+MODES = set('campaign rapid practice sigils banners arena boss bounty chess'.split())
 def day(ms):
     return dt.datetime.fromtimestamp(ms/1000, ZONE).date().isoformat()
 def now():

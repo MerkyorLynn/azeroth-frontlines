@@ -1,4 +1,5 @@
 import { BONDS } from '../data/bonds';
+import { canReserve, MAX_RESERVE } from '../engine/DeploymentOrder';
 import { BattleOrders } from './BattleOrders';
 import { DeploymentCoach } from './DeploymentCoach';
 import { metrics } from '../platform/analytics';
@@ -272,7 +273,7 @@ export class BattleController {
     this.coach.ground(valid, this.chosen, raw);
     if (this.chosen >= 0) {
       if (valid && this.sim.secondsToAfford(UNITS[this.sim.queue[this.chosen]].elixirCost)>0) {
-        if (!this.orders.reserve(this.chosen, p.x, p.z)) this.toast('差 2.5 费以内可预约出兵');
+        if (!this.orders.reserve(this.chosen, p.x, p.z)) this.toast(`差 ${MAX_RESERVE} 费以内可预约出兵`);
         this.preview();
         this.hud();
         return;
@@ -529,7 +530,11 @@ export class BattleController {
     const coaching = this.coach.active;
     const suggested = this.coach.suggested;
     if (coaching) guide = this.chosen < 0 ? (this.coach.second?'② 后排掩护':'① 前排开路') : '点金圈出兵';
-    else if (this.chosen >= 0) guide = UNITS[s.queue[this.chosen]].name + ' · 落点';
+    if (this.chosen >= 0) {
+      const card = UNITS[s.queue[this.chosen]];
+      if (canReserve(card.elixirCost - s.energy)) guide = card.name + ' · 点草地预约';
+      else if (!coaching) guide = card.name + ' · 落点';
+    }
     if (this.reminderTimer !== undefined) guide = '无需圣水 · 四位金将即刻驰援';
     if (pending) guide = '已预约 · 可改落点';
     this.view.hint(guide, coaching && !pending && this.reminderTimer === undefined);

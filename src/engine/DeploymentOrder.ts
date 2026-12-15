@@ -1,7 +1,8 @@
 import { UNITS } from '../data/units';
 import type { CombatSim } from './CombatSim';
 
-export const MAX_RESERVE = 2.5;
+export const MAX_RESERVE = 3.5;
+export const canReserve = (gap: number) => gap > 0 && gap <= MAX_RESERVE;
 type Position = Pick<CombatSim, 'canDeploy' | 'queue' | 'energy' | 'phase' | 'result'>;
 export type OrderEnd = 'cancel' | 'replace' | 'expired' | 'deployed';
 
@@ -21,7 +22,7 @@ export class DeploymentOrder {
         !Number.isFinite(x) || !Number.isFinite(z) || !s.canDeploy(0, x, z)) return false;
     const id = s.queue[slot], cost = UNITS[id]?.elixirCost;
     const gap = cost - s.energy;
-    if (!(gap > 0 && gap <= MAX_RESERVE)) return false;
+    if (!canReserve(gap)) return false;
     if (slot !== this.slot || id !== this.id) this.initialGap = gap;
     this.slot = slot;
     this.id = id;

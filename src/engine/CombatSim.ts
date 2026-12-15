@@ -1156,7 +1156,13 @@ export class CombatSim {
         (keep.hp <= keep.maxHp * .6 || this.enemyTowerLow(.55, 5) ||
           this.elapsed >= 52);
     }
-    if (lit(this.enemy.mask, 11)) return this.elapsed >= 18;
+    // A paid boss always gets a separate response window in the exam.
+    if (this.stage <= 12 && this.boss &&
+        (this.bossSpawnAt === undefined || this.elapsed < this.bossSpawnAt + 14)) return false;
+    if (lit(this.enemy.mask, 11)) {
+      if (this.stage >= 13) return this.elapsed >= 18;
+      return keep.hp <= keep.maxHp * .55 || this.enemyTowerLow(.5, 5) || this.elapsed >= 68;
+    }
     if (keep.hp <= keep.maxHp * (this.stage===10 ? .34 : this.stage===15 ? .45 : .6)) return true;
     return this.stage === 10 && this.elapsed >= 105;
   }
@@ -1255,7 +1261,7 @@ export class CombatSim {
       lane = threat ? laneAt(threat.x) : this.pushLane;
     const advance=this.mode==='campaign' && this.stage>=5 && this.stage<=12 &&
       (this.stage>=11 || this.matchVariant%5 < (this.stage === 5 ? 2 : 3)) &&
-      (this.stage<=9 || this.factions[1]==="horde") && !lit(this.enemy.mask,11) && !threat &&
+      (this.stage<=9 || this.stage>=11) && !lit(this.enemy.mask,11) && !threat &&
       (u.buildingOnly || u.chargeTrait || u.assassinDash || u.isFlying);
     const x = threat ? clamp(threat.x + (u.attackRange > 3 ? 0.95 : 0.1), -7, 7)
       : advance && this.stage>=9 && threats.length ? -laneAt(threats[0].x) : lane + (this.follow ? 0.65 : 0);

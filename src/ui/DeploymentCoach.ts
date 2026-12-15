@@ -1,3 +1,4 @@
+import { canReserve } from '../engine/DeploymentOrder';
 import type { BattleHud } from './BattleHud';
 import type { CombatSim } from '../engine/CombatSim';
 import { UNITS } from '../data/units';
@@ -301,7 +302,12 @@ export class DeploymentCoach {
           this.progress = tenths;
           ring.style.setProperty('--charged', tenths * 10 / cost + '%');
         }
-        text='还差 '+(Math.ceil(due*10)/10).toFixed(1)+' 圣水 · 约 '+seconds+' 秒';
+        const gap = (Math.ceil(due * 10) / 10).toFixed(1);
+        const reservable = canReserve(due);
+        ring.classList.toggle('reservable', reservable);
+        text = reservable
+          ? `差 ${gap} 费 · 点草地预约出兵（约 ${seconds} 秒）`
+          : `还差 ${gap} 圣水 · 约 ${seconds} 秒`;
       } else if(this.queued && chosen===this.waiting) {
         this.queued=false;
         this.nextHint=t+2.2;

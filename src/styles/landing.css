@@ -40,14 +40,24 @@
 .drop-path .finger{width:30px;height:33px;offset-path:var(--route);offset-rotate:0deg;offset-distance:44%;offset-anchor:35% 13%;filter:drop-shadow(0 2px 4px #0009)}
 .drop-path .finger path{fill:#fff8e6e6;stroke:#855424;stroke-width:1.7}
 .hand .fee-clock{
-  position:absolute;inset:14% auto auto 50%;transform:translateX(-50%);z-index:12;
-  width:66%;aspect-ratio:1;display:grid;place-items:center;
-  border-radius:50%;color:#fff;font:700 clamp(11px,1.55dvh,15px)/1 system-ui;
-  background:radial-gradient(circle,#181436eb 58%,transparent 61%),
-    conic-gradient(#bafaff var(--charged),#282b4bce var(--charged));
-  border:1px solid #ffeab7;box-shadow:0 0 9px #5cc7ff9c
+  position:absolute;inset:20.5% auto auto 56%;transform:translateX(-50%);z-index:12;
+  width:52%;aspect-ratio:1;display:grid;place-items:center;
+  border-radius:50%;color:#fff;font:700 clamp(9px,18cqi,15px)/1 system-ui;
+  border:1px solid; font-variant-numeric:tabular-nums
 }
-.duel .hand button.short.selected:not(.ghost){filter:drop-shadow(0 0 7px #86cfff)}
+.hand .fee-clock:not(.reservable){
+  color:#ffded4;border-color:#ba958a;box-shadow:0 0 6px #893c3780;
+  background:radial-gradient(circle,#321e29f5 58%,transparent 61%),
+    conic-gradient(#dc9781 var(--charged),#36313aeb var(--charged))
+}
+.hand .fee-clock.reservable{
+  color:#fff4c0;border-color:#ffda84;box-shadow:0 0 0 1px #193c3a,0 0 9px #43ffd582;
+  background:radial-gradient(circle,#082922f5 58%,transparent 61%),
+    conic-gradient(#ffda81,#6fffd4 var(--charged),#155751ed var(--charged))
+}
+.duel .hand button.short.selected:not(.ghost):has(> .fee-clock.reservable){
+  filter:drop-shadow(0 0 3px #ffd880) drop-shadow(0 0 6px #28d9af)
+}
 .duel .hand button.short.selected .hs-frame{filter:none}
 .hand .ghost .fee-clock{display:none}
 .hall .oath{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:8px;width:clamp(172px,24vw,371px);--fire:#ff7768}
@@ -65,7 +75,7 @@
 .hall .leader-skill:hover{border-color:var(--fire);background:#141d32}
 .duel:has(+ .drop-path:not([hidden])) #guide{padding-left:min(22vw,100px)}
 @media(max-width:365px){.duel:has(+ .drop-path:not([hidden])) #guide{font-size:10px;padding-left:18vw}}
-.drop-note.fee-note{top:96%;font-size:clamp(10px,1.4dvh,13px)}
+.drop-note.fee-note{font-size:clamp(10px,1.4dvh,13px)}
 .leader-skill svg{width:1.25em;height:1.25em;color:var(--fire);filter:drop-shadow(0 0 5px currentColor)}
 .try-seals .enter-arena{outline:1px solid #ffe09c;outline-offset:3px}
 .outcome .switch-tip{color:#ffdf9f;margin:.55em 0 0;font-size:12px}
