@@ -58,6 +58,8 @@ export class BattleHud {
   private charge = -1;
   private energyUnits = -1;
   private arrows = -2;
+  private arrowWait = -1;
+  private emergency = false;
   private full = false;
   private double = false;
   private coaching = false;
@@ -120,10 +122,18 @@ export class BattleHud {
     const double = s.elapsed >= s.doubleAt;
     if (this.double !== double) this.duel.classList.toggle('double', this.double = double);
     const arrows = s.usedSkyArrowThisMatch ? -1 : s.store.data.skyArrowCount;
-    if (this.arrows !== arrows) {
+    const wait = arrows > 0 ? s.skyArrowWait : 0;
+    const emergency = arrows > 0 && !wait && s.skyArrowEmergency;
+    if (this.arrows !== arrows || this.arrowWait !== wait || this.emergency !== emergency) {
       this.arrows = arrows;
-      this.arrow.disabled = arrows <= 0;
-      this.arrow.textContent = arrows < 0 ? '本局已用' : '穿云箭 · 四金 ×' + arrows;
+      this.arrowWait = wait;
+      this.emergency = emergency;
+      this.arrow.disabled = arrows <= 0 || wait > 0;
+      this.arrow.classList.toggle('charging', wait > 0);
+      this.arrow.classList.toggle('emergency', emergency);
+      this.arrow.title = wait ? '我方任一塔生命低于 72% 或 3 名敌军深入时立即就绪' : '';
+      this.arrow.textContent = arrows < 0 ? '本局已用' : wait ? '穿云箭 · ' + wait + 's'
+        : (emergency ? '绝境穿云箭 · ×' : '穿云箭 · 四金 ×') + arrows;
     }
   }
   rally() {

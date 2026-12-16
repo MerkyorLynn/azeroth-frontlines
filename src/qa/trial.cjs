@@ -187,9 +187,12 @@ async function trial() {
     await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'boss_raid', ai: false }));
     await verify('getReward');
     const bossStart = (await starts()).length;
+    assert(await page.locator('#arrow').isDisabled());
+    await page.locator('#arrow:enabled').waitFor({timeout:45000});
+    assert((await state()).battle.elapsed >= 28 - 1e-8);
     await click('arrow');
     await verify('xiu3');
-    await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.elapsed > 9.5);
+    await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().audio.time > 9.5);
     assert.equal((await state()).audio.track, 'xiu3');
     report.bossMusic = { changes: (await starts()).slice(bossStart), time: (await state()).audio.time };
     assert(report.bossMusic.time > 8.5);

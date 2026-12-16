@@ -349,9 +349,20 @@ for (const faction of ['horde', 'alliance']) {
       assert.ok(roster.includes(enemy) && roster.includes(enemy + 2));
       if (stage === 11) assert.ok(roster.includes(enemy + 1) && roster.includes(enemy + 3));
       else assert.ok(roster.includes(enemy === 251 ? 244 : 136) && (roster.includes(144) || roster.includes(145)));
+      // Without pressure both commanders still open together. A real push can
+      // redirect the reserve into an affordable defense on the threatened lane.
+      const calm = new CombatSim(store, { mode:'campaign', stage, seed });
+      const pair = [];
+      calm.onMetric = (kind,id,side) => { if (side && kind==='deploy') pair.push(id); };
+      while (pair.length < 2 && calm.elapsed < 20) calm.tick(1/30);
+      assert.deepEqual(pair,[enemy,enemy+2]);
       const opening = [];
       game.onMetric = (kind, id, side) => {
-        if (kind === 'deploy' && side && opening.length < 2) opening.push(id);
+        if (kind === 'deploy' && side && opening.length < 2) {
+          if (id !== enemy + 2 * opening.length && (!opening.length || opening[0] === enemy))
+            assert(game.units.some(a => !a.side && a.hp > 0 && a.stealth <= 0 && a.z < 1.5));
+          opening.push(id);
+        }
         if (!expected.includes(id)) return;
         if (kind === 'deploy') played[side].add(id);
         if (kind === 'skill') triggered[side].add(id);
@@ -368,7 +379,7 @@ for (const faction of ['horde', 'alliance']) {
         for (const e of game.elixir) assert.ok(e >= 0 && e <= 10);
       }
       assert.ok(game.result, 'unsettled ' + faction + ' ' + stage + ' ' + seed);
-      assert.deepEqual(opening, [enemy, enemy + 2]);
+      assert.equal(opening.length, 2);
       realBattles++;
     }
   }

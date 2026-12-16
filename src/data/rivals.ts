@@ -1,5 +1,5 @@
 import { SKILLS } from './skills';
-import { countLit } from './talents';
+import { countLit, strongholdStats } from './talents';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { FactionId } from '../types';
 import { FACTION_STARTER_RED, FACTION_TRIAL_RED, GOLDEN_DECK, isExpansion, UNITS, opposite, ROSTER, RAID_BOSSES } from './units';
@@ -134,9 +134,17 @@ export function playerTalents(s:PlayerStore) {
   return {playerCoreNodes:(mean+cores)/2,playerCmdNodes:countLit(s.army.command&0x3ffff),
     spring:!!(s.army.command&(1<<6)),echo:cards.some(m=>!!(m&(1<<11)))};
 }
+function deckPowerLevel(s: PlayerStore) {
+  return s.deck.reduce((sum, id) => sum + s.powerLevel(id), 0) / s.deck.length;
+}
+export function alliedStronghold(s: PlayerStore) {
+  const level = deckPowerLevel(s);
+  const { playerCoreNodes } = playerTalents(s);
+  return { level, playerCoreNodes, ...strongholdStats(level, playerCoreNodes, s.army.command) };
+}
 // Freeze at entry. The AI never reads unspent currency, the next draw or future upgrades.
-function mirror(s:PlayerStore, base:number, cmdBase:number, margin:number, lead:number, veteran=false, cardLead=lead) {
-  const {playerCoreNodes:core,playerCmdNodes:cmd,spring,echo}=playerTalents(s);
+function mirror(player:ReturnType<typeof playerTalents>, base:number, cmdBase:number, margin:number, lead:number, veteran=false, cardLead=lead) {
+  const {playerCoreNodes:core,playerCmdNodes:cmd,spring,echo}=player;
   const band=(baseline:number,actual:number,cap:number)=>
     Math.min(cap,Math.floor(actual+lead+Number(cap===18)),Math.max(baseline,Math.round(actual-margin)));
   const n=Math.min(band(base,core,12),Math.floor(core+cardLead)), stars=band(cmdBase,cmd,18);
@@ -163,20 +171,23 @@ function mixedCounter(stage:number, horde:boolean) {
 }
 export type ArmyPlan={deck:number[];level:number;mask:number;command:number;rival?:Rival;counter:boolean};
 function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:number,daily?:ReturnType<typeof dailyBounty>): ArmyPlan {
-  const mean=s.deck.reduce((v,id)=>v+s.powerLevel(id),0)/s.deck.length;
+  const mean=deckPowerLevel(s), player=playerTalents(s);
   const clampLevel=(lv:number)=>Math.min(15,Math.max(1,lv));
   if(mode==='arena' || daily){
     const rival = daily?.rival ?? arenaTheme(s);
     const band=Math.min(14,Math.floor(s.army.rating/150));
     const n=daily?[2,6,10][tier]:Math.min(12,band);
-    const level=daily?[Math.max(1,mean-1),Math.max(4,mean),Math.max(7,mean+1)][tier]:1+band;
+    // A veteran entering the ladder for the first time still faces trained towers.
+    const level=daily?[Math.max(1,mean-1),Math.max(4,mean),Math.max(7,mean+1)][tier]:Math.max(1+Math.min(band,13), mean-1);
     const deck:number[]=[...DOCTRINES[rival.id][foe]];
     if(daily?.rule.id==='bridges'){
       const gods = foe==='horde'?[136,145]:[244,144];
       deck.splice(0,8,...Array.from(new Set([deck[0],...gods,...deck])).slice(0,8));
     }
     const legend=!!daily && tier===2;
-    const talents=mirror(s,n,n>=10?18:n,daily && tier===0?1:0,legend?6:daily?tier+2:band>=10?4:2,legend);
+    const ladder = !daily;
+    const talents=mirror(player, ladder ? Math.min(n,11) : n, n>=10 ? (ladder ? 17 : 18) : n,
+      ladder || tier===0 ? 1 : 0,legend?6:daily?tier+2:band>=10?4:2,legend);
     return {rival,deck,level:clampLevel(level),...talents,counter:!!daily || band>=3};
   }
   const campaign=mode==='campaign'||mode==='boss_raid';
@@ -186,25 +197,28 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   const {caster,armor}=counter?threats(s):{caster:false,armor:false};
   const h=foe==='horde';
   const chapter=mode==='campaign' && stage<=10;
-  const curve=chapter?[1.3,1.6,1.9,3,3,3,4,4][stage-3]
+  const curve=chapter?[1.3,1.6,3,3,3,3,4,4][stage-3]
     :stage<=10?3+Math.min(2,(stage-5)*.58):stage<13?5+(stage-10)/3:6+(stage-13)*.4;
-  const level=clampLevel(chapter && stage<=8
+  const level=clampLevel(chapter && stage===5 ? Math.max(curve,Math.round(mean-.5)) : chapter && stage<=8
     ? Math.round(Math.min(mean+(stage===8?2:stage>=6?1:.4),Math.max(curve,mean-.5)))
     : Math.max(curve,mean-(master?0:.5)));
   const nodes=chapter?[1,2,2,2,3,4,5,6][stage-3]:
     master?Math.min(12,8+Math.floor((stage-13)/4)):Math.min(9,5+Math.floor(Math.max(0,stage-5)*.63));
   const cmdBase=chapter?[0,0,1,2,3,4,5,7][stage-3]:master?18:Math.min(8,stage-2);
-  // The finale now always funds its two heroes. Avoid a simultaneous
-  // jump to the sixth command node against untrained or newly drawn cards.
-  if(mode==='campaign' && (stage===11 || stage===12)){
-    const exam=stage===12;
-    const ceiling=Math.max(4,mean+2.5)+(exam?.5:0);
-    return {deck:[], rival, counter, level:Math.min(level,ceiling), ...mirror(s,nodes,cmdBase,0,exam?4:3)};
-  }
+  // Leave first-clear decks a training lead. At full investment the boss
+  // mirrors the entire tree, while the two trial commanders trail by one.
+  const bastion = mode === 'campaign' && stage >= 10 && stage <= 12;
+  const missing = (12 - player.playerCoreNodes) / 3;
+  const margin = bastion ? Math.min(3, Number(stage > 10) + missing)
+    : chapter && stage===5 ? Math.min(1,missing)
+    : chapter && stage<=8 ? (stage===3 ? 2 : 1) : 0;
+  // Above level six the extra guard HP, king HP and counter-flare already
+  // stack with the mirrored talents. Slow the level ramp through the finale.
+  const examLevel = Math.max(stage === 12 ? 4.5 : 4, Math.min(mean - Math.min(.5, margin), 5.5 + (mean - 6) / 6));
   const lead=master?18:stage>10?5:chapter && stage<=7?1:2;
-  const margin=chapter && stage<=8?(stage===3?2:1):0;
   const cardLead=mode==='campaign' && master && stage<20?0:lead;
-  const talents=mirror(s,nodes,cmdBase,margin,lead,master,cardLead);
+  const talents=mirror(player,bastion ? 2 : nodes,bastion ? 2 : cmdBase,margin,lead,master,cardLead);
+  if (bastion && stage >= 11) return {deck:[],rival,counter,level:examLevel,...talents};
   let deck:number[]=[...DOCTRINES[rival.id][foe]];
   if(mode==='campaign' && counter && stage<20 && caster && armor){
     deck=mixedCounter(stage,h);
@@ -220,7 +234,7 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   if(mode==='campaign' && !counter)deck=h?[127,101,105,104,114,109,103,134]:[217,201,205,206,245,203,204,210];
   if(counter && (!chapter || stage>=9) && (master || (talents.mask & (1<<11))))
     deck=h?[102,108,stage===10?145:144,136,101,114,110,117]:[201,206,244,207,202,144,203,217];
-  return {deck,rival,counter,level,...talents};
+  return {deck,rival,counter,level:bastion ? examLevel : level,...talents};
 }
 
 // Six overlapping tactical pools. Keep specialists eligible even if their primary

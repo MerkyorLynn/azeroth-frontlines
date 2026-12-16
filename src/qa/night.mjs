@@ -132,6 +132,7 @@ for (const faction of ['horde', 'alliance'])
               s.army.cards[id].level = MAX_LEVEL;
             }
           }
+          s.save(); // Inventory debits refresh the deck from storage.
           const g = new CombatSim(s, { mode, stage, seed, ...(mode === 'boss_raid' ? { bossId } : {}) });
           assert.equal(g.bossId, bossId);
           assert(g.advanced);assert.equal(g.enemy.counter,mode==='boss_raid'||stage>=9);

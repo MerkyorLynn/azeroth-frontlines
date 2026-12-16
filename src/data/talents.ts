@@ -10,6 +10,33 @@ export const countLit = (mask: number) => mask.toString(2).split('1').length - 1
 export const FULL_CARD = 0xfff,
   FULL_COMMAND = 0x3ffff,
   POWER_CAP = 2.55;
+
+// Multiply independent progression tracks before the six garrison upgrades.
+// Keep fractional deck levels and talent counts until the final displayed stats.
+export function strongholdStats(
+  level: number, coreNodes: number, command: number,
+  opts: { bastion?: boolean; fortifiedGuards?: boolean } = {},
+) {
+  const rank = (Math.min(MAX_LEVEL, Math.max(1, level)) - 1) / (MAX_LEVEL - 1);
+  const core = Math.min(12, Math.max(0, coreNodes)) / 12;
+  const stars = countLit(command & FULL_COMMAND) / 18;
+  const hpMult = (1 + .64 * rank) * (1 + .46 * core) * (1 + .12 * stars);
+  const atkMult = (1 + .45 * rank) * (1 + .25 * core);
+  return {
+    hpMult, atkMult,
+    guard: {
+      hp: Math.round(2100 * hpMult * (lit(command, 0) ? 1.12 : 1) * (opts.fortifiedGuards ? 1.10 : 1)),
+      atk: Math.round(74 * atkMult),
+      interval: .96 / (lit(command, 1) ? 1.10 : 1),
+    },
+    king: {
+      hp: Math.round(3600 * hpMult * (lit(command, 4) ? 1.15 : 1) * (opts.bastion ? 1.18 : 1)),
+      atk: Math.round(104 * atkMult * (lit(command, 5) ? 1.10 : 1)),
+      interval: 1.1,
+    },
+  };
+}
+
 export const xpAt = (level: number) => 80 * (level - 1) + 5 * (level - 1) * (level - 2);
 export function levelAt(xp: number) {
   let level = 1;
@@ -19,12 +46,12 @@ export function levelAt(xp: number) {
 
 type Talent = [string, string];
 const command: Talent[] = [
-  ['石垒', '左右守卫塔生命 +4%'],
-  ['连弩', '守卫塔射速 +5%'],
-  ['霜箭', '守卫塔减速 12%，持续 1 秒'],
-  ['灼羽', '守卫塔造成 15% 范围伤害'],
-  ['铁门', '主堡生命 +5%'],
-  ['重炮', '主堡炮击溅射半径 +0.6 格'],
+  ['石垒', '左右守卫塔生命 +12%'],
+  ['连弩', '守卫塔射速 +10%'],
+  ['霜箭', '守卫塔减速 16%，持续 1.3 秒'],
+  ['灼羽', '守卫塔造成 22% 范围伤害'],
+  ['铁门', '主堡生命 +15%，任一守卫塔生命低于 65% 时提前协防'],
+  ['重炮', '主堡攻击 +10%，炮击溅射半径 +0.6 格'],
   ['泉源', '初始圣水 +1'],
   ['回流', '圣水回复 +2%'],
   ['蓄能', '加时开始时补充 1 圣水'],

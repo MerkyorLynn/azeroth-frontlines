@@ -124,7 +124,14 @@ console.log('QA',out);
    assert.equal(await tip.count(),0);
    for(const [stage,n,used] of [[5,0,false],[10,2,true],[4,2,false]]){
      await start(stage,n);
-     if(used)await tap('arrow');
+     if(used){
+       assert(await page.locator('#arrow').isDisabled());
+       assert.equal(await tip.count(),0);
+       await page.locator('#arrow:enabled').waitFor({timeout:45000});
+       assert((await state()).battle.elapsed>=28-1e-8);
+       await tap('arrow');
+       assert((await state()).battle.usedSkyArrowThisMatch);
+     }
      assert.equal(await cast(),stage!==4);
      await page.waitForTimeout(420);
      assert.equal(await tip.count(),0);

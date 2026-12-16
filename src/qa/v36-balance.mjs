@@ -62,7 +62,13 @@ function simulate(seed,faction,stage,profile) {
     if(side && event==='item' && id==='arrow') {
       assert.equal(flare,undefined);
       flare=game.elapsed;
-      assert(game.bossSpawnAt!==undefined && flare-game.bossSpawnAt>=14);
+      assert(game.bossSpawnAt!==undefined && flare-game.bossSpawnAt>=6.5);
+      // Only the V37 tactical answer can preempt the ordinary 14 s respite.
+      if (flare-game.bossSpawnAt<14) {
+        assert(flare>=24 && game.usedArrow[0]);
+        assert(game.towers.some(t=>t.side && t.hp>0 && t.hp<t.maxHp*.55) ||
+          (game.crowns[0] && game.units.some(a=>!a.side && a.hp>0 && a.stealth<=0)));
+      }
     }
   };
   while(!game.result && game.elapsed<181) {

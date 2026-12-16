@@ -350,6 +350,19 @@ button.unit.hs-card {
   border-color: #ecc17840;
   padding: 7px;
 }
+.duel .console #arrow.charging {
+  opacity: 1;
+  filter: none;
+  color: #c9dfed;
+  background: #112234;
+  border-color: #7494ae80;
+  font-variant-numeric: tabular-nums;
+}
+.duel .console #arrow.emergency {
+  color: #ffe4a4;
+  background: linear-gradient(#80382b, #411620);
+  border-color: #ffc677;
+}
 .duel #guide {
   color: #adc0d7;
   font-size: 11px;

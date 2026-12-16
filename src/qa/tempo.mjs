@@ -225,6 +225,12 @@ for (const faction of ['horde', 'alliance']) {
   for(let i=0;i<8;i++){
     const mode=['campaign','practice','arena','boss_raid'][i%4];
     const s=new CombatSim(store,{mode,stage:1,ai:false,rapid:!!(i%2)});
+    if (mode !== 'campaign') {
+      assert.equal(s.skyArrowWait,28);
+      assert(!s.fireSkyArrow());
+      assert.equal(store.data.skyArrowCount,1);
+      s.tick(28);
+    }
     assert(s.fireSkyArrow());assert(!s.fireSkyArrow());assert.equal(store.data.skyArrowCount,0);
     const report=s.settle(i%2===0,i===3?'平局':'对战结束');
     assert.equal(report.rewards.skyArrow,1);

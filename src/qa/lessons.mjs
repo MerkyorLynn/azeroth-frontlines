@@ -55,6 +55,10 @@ for (const f of ['alliance','horde']) {
         assert(game.deploy(2,4.2,-6,1));
         assert(!game.fireSkyArrow(1));
         game.elapsed=52;
+      } else {
+        assert.equal(game.skyArrowWait,28);
+        assert(!game.fireSkyArrow());
+        game.elapsed=28;
       }
       for(const side of [0,1]){assert(game.fireSkyArrow(side));assert(!game.fireSkyArrow(side));}
       store.credit(game.settle(true));

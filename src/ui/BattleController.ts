@@ -440,7 +440,7 @@ export class BattleController {
     const s = this.sim;
     // Enemy casts persist in the simulation. Consume the edge once per controller,
     // independently of the first-battle lesson and without stopping the clock.
-    if (s.boss && s.usedArrow[1]) {
+    if (s.usedArrow[1]) {
       if (arrow.disabled && this.arrowTip) this.clearArrowTip();
       if (this.counterShown) return;
       this.counterShown = true;
@@ -516,7 +516,7 @@ export class BattleController {
         if (this.horn.banner.hidden !== hide) this.horn.banner.hidden = hide;
       }
     }
-    if (!this.coach.active && !rescue && (!this.horn || this.horn.banner.hidden)) {
+    if (s.skyArrowWait <= 0 && !this.coach.active && !rescue && (!this.horn || this.horn.banner.hidden)) {
       if (this.reminderTimer === undefined) this.arrowLesson(arrow);
       this.remindArrow(arrow, short);
     }

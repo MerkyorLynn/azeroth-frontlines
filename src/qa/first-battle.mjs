@@ -6,6 +6,7 @@ const mod = (
   await build({
     stdin: {
       contents: `export { CombatSim } from './src/engine/CombatSim';
+    export { strongholdStats, countLit } from './src/data/talents';
     export { PlayerStore, memoryStore } from './src/state/PlayerStore';`,
       resolveDir: process.cwd(),
     },
@@ -15,7 +16,7 @@ const mod = (
     format: 'esm',
   })
 ).outputFiles[0].text;
-const { CombatSim, PlayerStore, memoryStore } = await import(
+const { CombatSim, PlayerStore, memoryStore, strongholdStats, countLit } = await import(
   'data:text/javascript;base64,' + Buffer.from(mod).toString('base64')
 );
 
@@ -24,13 +25,16 @@ for(const unlock of [true,false]) for(const faction of ['horde','alliance']){
   store.switchFaction(faction);
   for(const mode of ['campaign','practice','arena','boss_raid'])for(const stage of [1,2,3,4,5,8,9,10,21]){
     const sim=new CombatSim(store,{mode,stage,ai:false});
-    const hp=(mode==='campaign' && [0,1155,1470][stage])||2100;
-    const castle=!!(sim.enemy.command & 1), keep=!!(sim.enemy.command & 16);
-    assert.deepEqual(sim.towers.map(t=>t.hp),[2100,2100,3600,castle?2184:hp,castle?2184:hp,keep?3780:3600]);
+    const stats=strongholdStats(sim.enemy.level,countLit(sim.enemy.mask),sim.enemy.command,{
+      bastion:sim.boss || (mode==='campaign' && stage>=11),
+      fortifiedGuards:stage>=10 && (mode==='campaign' || sim.boss),
+    });
+    const hp=(mode==='campaign' && [0,1155,1470][stage]) || stats.guard.hp;
+    assert.deepEqual(sim.towers.map(t=>t.hp),[2100,2100,3600,hp,hp,stats.king.hp]);
     if(mode==='campaign') {
       assert.equal(sim.advanced,stage>=3);
       assert.equal(sim.enemy.counter,stage>=9);
-      if(stage===3)assert.equal(sim.towers[3].hp,2100);
+      if(stage===3)assert.equal(sim.towers[3].hp,2181);
     }
     assert(sim.towers.every(t=>t.hp===t.maxHp));
     assert.equal(sim.energy,5);

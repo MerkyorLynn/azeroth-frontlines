@@ -1,5 +1,6 @@
 import { isBondHero } from './BondArt';
 import { firstNode } from './FirstBattle';
+import { alliedStronghold } from '../data/rivals';
 import { UNITS, isPost } from '../data/units';
 import { POWER_CAP, cardWings, commandWings, countLit, lit, tree } from '../data/talents';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -28,6 +29,16 @@ function teachingCard(s: PlayerStore, next: ReturnType<typeof firstNode>) {
     </div></div>`;
 }
 
+function garrison(s: PlayerStore) {
+  const { level, playerCoreNodes, guard, king, hpMult, atkMult } = alliedStronghold(s);
+  return `<div class="garrison">
+    <small>卡组均级 ${+level.toFixed(2)} · 核心天赋 ${+playerCoreNodes.toFixed(2)} · 统帅 ${countLit(s.army.command)}</small>
+    <div><b>守卫塔</b> 生命 ${guard.hp}　攻击 ${guard.atk}</div>
+    <div><b>主堡</b> 生命 ${king.hp}　攻击 ${king.atk}</div>
+    <small>基础成长　生命 ×${hpMult.toFixed(2)}　攻击 ×${atkMult.toFixed(2)}</small>
+  </div>`;
+}
+
 export function talents(s: PlayerStore, id: number) {
   const mask = s.mask(id),
     nodes = tree(id),
@@ -41,9 +52,10 @@ export function talents(s: PlayerStore, id: number) {
     <div class="tree-title">${id ? (UNITS[id].rarity === 5 || isBondHero(id)) ? galleryLink(id, true) : portrait(id) : '<span>✧</span>'}
       <div>${heading(id ? UNITS[id].name + ' · Lv.' + s.level(id) : s.theme.name + '统帅 · 战争星图')}
       ${id ? `<label>切换英雄　<select id="hero">${s.owned.map((u) => `<option value="${u.id}" ${id === u.id ? 'selected' : ''}>${u.name}</option>`).join('')}</select></label>
-        ${button('showcase', '▷ 战技演示', 'talent-demo', id)}` : '<p>本阵营全军与防御塔共享加成</p>'}</div>
-      <div class="meter"><b>${id ? power.toFixed(2) + '×　' : ''}战力上限 ${POWER_CAP.toFixed(2)}×</b>
-        ${bar((power || POWER_CAP) / POWER_CAP)}<small>${isPost(id) ? '耐久 × 光环覆盖面积' : '有效生命 × 普攻每秒伤害'}</small></div>
+        ${button('showcase', '▷ 战技演示', 'talent-demo', id)}` : '<p>卡组升级与天赋强化王城驻防</p>'}</div>
+      ${id ? `<div class="meter"><b>${power.toFixed(2)}×　战力上限 ${POWER_CAP.toFixed(2)}×</b>
+        ${bar(power / POWER_CAP)}<small>${isPost(id) ? '耐久 × 光环覆盖面积' : '有效生命 × 普攻每秒伤害'}</small></div>`
+        : garrison(s)}
     </div>
     <div class="branches">${wings
       .map(

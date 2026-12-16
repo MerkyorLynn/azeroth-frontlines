@@ -227,6 +227,32 @@ button.unit.hs-card,
   gap: 20px;
   margin: 18px auto;
 }
+.garrison {
+  margin-inline-start: auto;
+  padding: 8px 18px;
+  border-block: 1px solid #bd955973;
+  background: linear-gradient(90deg, transparent, #130e1acc 15% 85%, transparent);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.garrison b { display: inline-block; width: 3em; color: var(--gold); margin-right: .5em; }
+.garrison small { display: block; color: #ded1be; font-size: 12px; }
+@media (max-width: 760px) {
+  .tree-title:has(.garrison) { gap: 6px; margin-block: 6px; flex-wrap: wrap; }
+  .tree-title:has(.garrison) > span { display: none; }
+  .garrison { margin: auto; padding: 4px; width: 100%; line-height: 1.4; }
+  .tree-title:has(.garrison) p { margin: 2px auto; }
+  .tree-title:has(.garrison) + .branches article { gap: 6px; }
+  .home .tree-title:has(.garrison) + .branches button {
+    min-height: 60px;
+    padding: 4px;
+    line-height: 1.22;
+    gap: 2px;
+    flex: auto;
+  }
+}
 .tree-title > .portrait,
 .tree-title > span {
   width: 100px;

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `src/ui/Launch.ts`、`AppInput.ts`、`DialogHost.ts` | 分别解析深链、委托输入和管理焦点，页面状态由 `src/main.ts` 协调 | `npm run qa:ui` |
 | `src/state/PlayerStore.ts` | 迁移旧数据，检查碎片、荣誉、天赋和激励到账 | `npm run qa:progression` |
-| `src/engine/CombatSim.ts`、`geometry.ts` | 在世界坐标中推进，固定种子回放 | `npm test` 与 `npm run qa:balance` |
+| `src/engine/CombatSim.ts`、`geometry.ts` | 在世界坐标中推进，固定种子回放 | `npm test`、`npm run qa:balance`（历史策略对照）和构建后的 `npm run qa:v37`（驻防、首通与老兵验收） |
 | `src/ui/BattleHud.ts` | 切牌后重新绑定手牌，计时、圣水与血量按显示值刷新 | `npm run qa:landing` 与 `npm run qa:deployment` |
 | `src/engine/Battlefield3D.ts`、`Troops.ts` | 检查实例排序、场景释放和纹理缓存 | `npm run qa:stress:ultimate` |
 | `src/ui/Gallery.ts`、`ArtRenderer.ts` | 切换时取消旧解码，静态模式释放画布 | `npm run qa:gallery` 与 `npm run qa:lifecycle` |

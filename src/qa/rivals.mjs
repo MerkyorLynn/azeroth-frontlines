@@ -67,7 +67,7 @@ for(const f of ['horde','alliance']){
     assert.equal(new Set(g.queues[1]).size,8);
     const nodes=enemy.mask.toString(2).replaceAll('0','').length;
     if(stage<=2){assert.equal(nodes,0);assert.equal(enemy.command,0);}
-    else if(stage<5){assert.equal(g.towers[3].maxHp,2100);assert.equal(nodes,1);}
+    else if(stage<5){assert.equal(g.towers[3].maxHp,2181);assert.equal(nodes,1);}
     else if(stage<13){assert(nodes>=1 && nodes<=(stage<=7?1:stage<=10?2:5));assert(enemy.command>0);}
     else{assert(enemy.level>=6);assert.equal(enemy.command,0x3ffff);}
     if(stage===10)assert.equal(enemy.level,4);

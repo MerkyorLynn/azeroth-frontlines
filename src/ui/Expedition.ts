@@ -159,7 +159,7 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
       ${redGiftBox(s)}
       <div class="supply"><h3>一支穿云箭 <b>× ${d.skyArrowCount}</b></h3>
         <p class="arrow-roll">${ARROW_GUARD[f].map(id=>UNITS[id].name).join(' · ')}</p>
-        <p>四金分推 · 每局限一次 · 对塔伤害 35%<br>${s.unlockAll?'正常完赛送 1 支，可累计':'每日免费 1 支，每天限用 2 支'}</p>
+        <p>四金驰援 · 每局一次 · 对塔伤害 25%<br>${s.unlockAll?'正常完赛送 1 支，可累计':'每日免费 1 支，每天限用 2 支'}</p>
         ${button('ad-arrow', s.day.arrow ? '今日补给已领' : '▷　看广告再领 1 支', '', 0, disabled(!ad.canClaimArrow))}</div>
       <div class="split"><b>今日激励</b><strong>${d.adsWatchedToday} / 10</strong></div>${bar(d.adsWatchedToday / 10)}
       ${button('tab', '<span>军需荣誉商店<small>' + (d.introMatches < 2 ? '前两战保底 220 点，任选金卡' : '指定兑换 · 金卡 220 点') + '</small></span> ›', 'store-link', 'honorShop')}
