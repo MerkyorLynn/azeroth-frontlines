@@ -103,7 +103,7 @@ class Peer {
   events=[]; syncTicks=[]; frames=[]; side=-1;
   constructor(label) {
     this.label=label;
-    this.ws=new WebSocket(url,{origin});
+    this.ws=new WebSocket(url,{origin,headers:{'User-Agent':'node'}});
     peers.add(this);
     this.ws.on('close',code=>{this.closed=code;peers.delete(this)});
     this.ws.on('error',e=>{failure??=e});
@@ -209,7 +209,7 @@ async function transport(){
       assert.equal(res.headers.get('content-type'),'application/json; charset=utf-8');
       assert(+res.headers.get('content-length')<120);
       if(method==='HEAD')assert.equal(await res.text(),'');
-      else assert.deepEqual(await res.json(),{online:0,waiting:0,playing:0});
+      else assert.deepEqual(await res.json(),{online:1,waiting:0,playing:0});
     }
     assert.equal((await fetch(u,{method:'POST'})).status,405);
     assert.equal((await fetch(u,{headers:{'x-af-probe':'bad'}})).status,403);

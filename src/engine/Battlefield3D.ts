@@ -119,7 +119,7 @@ export class Battlefield3D {
     this.host.append(this.renderer.domElement, ...this.towerHp, ...this.labels.elements);
     this.towerHp.forEach((el, i) => {
       const tower = sim.towers[i];
-      el.className = 'tower-life ' + (tower.side ? 'foe' : '');
+      el.className = 'tower-life' + (tower.side ? ' foe' : '') + (tower.type === 'king' ? ' keep' : '');
       el.style.left = screenX(tower.x) * 100 + '%';
       el.style.top = (screenZ(tower.z) - (tower.type === 'king' ? 0.101 : 0.083)) * 100 + '%';
     });

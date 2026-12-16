@@ -710,6 +710,15 @@ export class PlayerStore {
     this.save();
     return true;
   }
+  returnInterruptedArrow(date:string){
+    this.refresh();
+    const spent=this.data.days.find(d=>d.date===date);
+    if(!spent?.arrowsUsed)return;
+    spent.arrowsUsed--;
+    // Collection-mode allowances reset overnight; never credit a second daily arrow.
+    if(this.unlockAll||date===this.day.date)this.data.skyArrowCount++;
+    this.save();
+  }
   private grant(r: MatchRewards) {
     const d = this.data;
     for (const [id, n] of Object.entries(r.drops)) {

@@ -139,6 +139,7 @@ function dismissModal() {
     savedResult = viewed = undefined;
     modal('', 'result');
     overlay.replaceChildren(panel);
+    resultNetwork(result()!);
     scroll.scrollTop = top;
     button.focus({ preventScroll: true });
     metrics.resultBridge('back', Number(button.dataset.value));
@@ -178,7 +179,6 @@ function closeModal() {
 function modal(content: string, type = 'normal') {
   endStudy();
   releaseGallery();
-  if(type==='showcase'||type==='study')net?.cancelBackground();
   dialogs.show(content, type);
   queueMicrotask(()=>beacon.refresh());
 }
@@ -200,7 +200,7 @@ function mountPageArt() {
   }
 }
 function render(reset = false, receipt = '') {
-  queueMicrotask(()=>beacon.refresh());
+  queueMicrotask(()=>{net?.placeFlag();beacon.refresh()});
   epochStyle(store);
   document.documentElement.dataset.faction = store.faction;
   if (inHall || !data.factionChosen) {
@@ -336,10 +336,7 @@ function finish(r: BattleSettlementReport) {
   metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
   const available = promotionCount(r);
   modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store, learned.get(r)) : '', store, available), 'result');
-  if(r.mode==='campaign'&&r.stageNumber>=2){
-    overlay.querySelector('.outcome > .actions')?.insertAdjacentHTML('beforebegin',
-      '<button type="button" class="net-answer" data-action="network" data-value="match" data-pvp="match-now" hidden></button>');
-  }
+  resultNetwork(r);
   placeRecovery(r);
   const receipt = forged.get(r);
   if (receipt && r.victory) {
@@ -356,11 +353,30 @@ function finish(r: BattleSettlementReport) {
       '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 ' + ROSTER[opposite(store.faction)].length + ' 张牌</p>');
   }
 }
+function resultNetwork(r:BattleSettlementReport){
+  const actions=overlay.querySelector('.outcome > .actions');
+  if(!actions)return;
+  actions.parentElement!.querySelectorAll('.net-answer,.net-icebreaker,.net-flag-status').forEach(el=>el.remove());
+  if(net?.background){
+    actions.insertAdjacentHTML('beforebegin',`<div class="net-flag-status">
+      <span>● 求战旗已挂起<small>继续单机，匹配成功自动切入</small></span>
+      <button type="button" data-action="withdraw-flag">撤旗</button></div>`);
+    return;
+  }
+  const campaign=r.mode==='campaign';
+  if(campaign&&r.stageNumber<2)return;
+  actions.insertAdjacentHTML('beforebegin',
+    '<button type="button" class="net-answer" data-action="network" data-value="match" data-pvp="match-now" hidden></button>');
+  if(campaign&&r.stageNumber<3)return;
+  const next=campaign?(r.victory?'下一关':'本关'):'下一局';
+  actions.insertAdjacentHTML('beforebegin',`<div class="net-icebreaker" hidden>
+    <button type="button" data-action="network" data-pvp="queue-next" title="匹配成功时自动切入真人对决，未结束的单机局不计负并返还用箭">⚔ 挂旗求战 · 边打${next}</button>
+    <button type="button" data-action="network" data-pvp="friend-now" data-value="create">好友约战 ↗</button></div>`);
+}
 function startBattle(opts: BattleOptions = {}, source?: 'invite' | 'talent') {
   const invited = source === 'invite';
   if (opts.mode != null && !playable(opts.mode)) return;
-  net?.cancelBackground();
-  if(net||netOpening)return;
+  if((net&&!net.background)||netOpening)return;
   beacon.stop();
   leaveBattle();
   if (opts.faction) switchFaction(opts.faction);
@@ -377,6 +393,7 @@ function startBattle(opts: BattleOptions = {}, source?: 'invite' | 'talent') {
   pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ARENAS[mapIndex].id : undefined) };
   tab = 'battle';
   battle = new BattleController(root, store, pending, sound, finish, toast);
+  net?.placeFlag();
   const sim=battle.sim;
   if(sim.enemy.rival){
     const rival=sim.enemy.rival;
@@ -485,6 +502,17 @@ function enterFaction(faction: typeof store.faction) {
   mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
   heroId = store.commander.id;
 }
+function nextBattle(){
+  if (pending.mode === 'bounty' && result()?.bounty) {
+    const b=result()!.bounty!;
+    if(b.date!==store.bountyDate()){
+      go('battle');shownDay=store.bountyDate();modal(bountyPanel(store),'bounties');
+    } else startBattle({...pending,tier:b.reward&&TIERS[b.tier+1]?b.tier+1:b.tier});
+  } else if (pending.mode === 'arena') startBattle({ mode: 'arena' });
+  else if (result()?.victory && pending.mode === 'campaign')
+    startBattle({ mode: 'campaign', stage: result()!.stageNumber + 1 });
+  else startBattle(pending);
+}
 function action(btn: HTMLButtonElement, click: MouseEvent) {
   const a = btn.dataset.action!,
     value = btn.dataset.value ?? '',
@@ -493,9 +521,18 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   if (gallery && a.startsWith('art-')) return gallery.select(a, value);
   store.daily();
   switch (a) {
+    case 'withdraw-flag':
+      if(dialogs.kind==='result'&&overlay.contains(btn))net?.cancelBackground();
+      break;
     case 'network':
-      if(btn.dataset.pvp==='match-now'){
-        if(dialogs.kind!=='result'||!result()||btn.hidden)return;
+      if(btn.dataset.pvp && btn.dataset.pvp!=='open'){
+        if(dialogs.kind!=='result'||!result()||!overlay.contains(btn)||btn.closest('[hidden]')||net||netOpening)return;
+        if(btn.dataset.pvp==='queue-next'){
+          metrics.pvp('queue-next');
+          nextBattle();
+          void network('queue-next');
+          break;
+        }
         go('battle');
       }
       void network(btn.classList.contains('net-demand')?'match':value);
@@ -775,17 +812,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       startBattle({mode:'campaign', stage:n, rapid:true}, 'invite');
       break;
     }
-    case 'again':
-      if (pending.mode === 'bounty' && result()?.bounty) {
-        const b=result()!.bounty!;
-        if(b.date!==store.bountyDate()){
-          go('battle');shownDay=store.bountyDate();modal(bountyPanel(store),'bounties');
-        } else startBattle({...pending,tier:b.reward&&TIERS[b.tier+1]?b.tier+1:b.tier});
-      } else if (pending.mode === 'arena') startBattle({ mode: 'arena' });
-      else if (result()?.victory && pending.mode === 'campaign')
-        startBattle({ mode: 'campaign', stage: result()!.stageNumber + 1 });
-      else startBattle(pending);
-      break;
+    case 'again': nextBattle();break;
     case 'other-red': {
       if (!store.canSwitch) break;
       const msg = store.claimOtherStarterRed();
@@ -1180,21 +1207,34 @@ const beacon=new PvpBeacon(()=>{
 });
 async function network(initial=''){
   if(net?.background){net.expand();return}
-  if(net||netOpening||battle)return;
+  const flag=initial==='queue-next';
+  if(net||netOpening||(battle&&!flag))return;
   netOpening=true;beacon.stop();
   try{
     const {PvpLobby}=await import('./ui/PvpLobby');
-    if(battle)return;
-    closeModal();stopArt();
+    if(battle&&!flag)return;
+    if(!flag){closeModal();stopArt()}
     net=new PvpLobby(store,sound,background=>{
       net=undefined;
       if(!background)render();
-      else {beacon.refresh();mountPageArt()}
-    },initial,active=>{
-      if(active){closeModal();stopArt()}
+      else {
+        const r=result();if(r&&dialogs.kind==='result')resultNetwork(r);
+        beacon.refresh();mountPageArt();
+      }
+    },initial,(active,matched)=>{
+      if(active){
+        if(matched&&battle){
+          battle.sim.releaseForMatch();
+          leaveBattle();
+          root.replaceChildren();
+          sound.playTrack(0);
+        }else closeModal();
+        stopArt();
+      }
       else mountPageArt();
       beacon.refresh();
     });
+    if(flag&&result()&&dialogs.kind==='result')resultNetwork(result()!);
   }catch{toast('暂时无法打开联机，请稍后重试')}
   finally{netOpening=false;beacon.refresh()}
 }

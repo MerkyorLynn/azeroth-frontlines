@@ -84,24 +84,35 @@ export class PvpLobby {
       if(action==='cancel')this.cancelBackground();
     };
     document.body.append(pill);
+    this.placeFlag();
     document.documentElement.classList.add('net-queued');
     this.lastSecond=-1;this.updatePill(performance.now());
     this.onLayer(false);metrics.pvp('bg');
+  }
+  placeFlag(){
+    if(!this.pill)return;
+    const field=!!document.querySelector('#app .duel');
+    this.pill.classList.toggle('in-field',field);
+    document.documentElement.classList.toggle('net-field',field);
+    this.pill.querySelector<HTMLButtonElement>('[data-pvp=expand]')!.hidden=field;
+    this.pill.querySelector('button[data-pvp=cancel]')!.textContent=field?'撤旗':'取消';
+    this.lastSecond=-1;this.updatePill(performance.now());
   }
   private updatePill(now:number){
     const t=Math.max(0,Math.floor((now-this.queueAt)/1000));
     if(this.lastSecond===t||!this.pill)return;
     this.lastSecond=t;
-    this.pill.querySelector('span')!.textContent=(this.connected?'● 排位寻敌中 ':'正在重连 ')+
+    this.pill.querySelector('span')!.textContent=(this.connected?(this.pill.classList.contains('in-field')?'⚑ 求战中 ':'● 排位寻敌中 '):'正在连接 ')+
       Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   }
   private unpin(){
     this.pill?.remove();this.pill=undefined;
-    document.documentElement.classList.remove('net-queued');
+    document.documentElement.classList.remove('net-queued','net-field');
   }
-  expand(){
+  expand(matched=false){
     if(!this.pill)return;
-    this.unpin();this.onLayer(true);
+    if(!matched&&document.querySelector('#app .duel'))return;
+    this.unpin();this.onLayer(true,matched);
     this.root.showModal();
   }
   cancelBackground(){
@@ -111,7 +122,7 @@ export class PvpLobby {
   }
   private pending=0;
   private get connected(){return this.socket?.readyState===WebSocket.OPEN}
-  constructor(private store:PlayerStore,private sound:SymphonicAudioEngine,private exit:(background:boolean)=>void,initial:string,private onLayer:(active:boolean)=>void){
+  constructor(private store:PlayerStore,private sound:SymphonicAudioEngine,private exit:(background:boolean)=>void,initial:string,private onLayer:(active:boolean,matched?:boolean)=>void){
     this.wsUrl.protocol=location.protocol==='https:'?'wss:':'ws:';
     const q=new URL(location.href).searchParams;
     this.room=q.get('room')||'';
@@ -125,13 +136,13 @@ export class PvpLobby {
     }catch{}
     if(!store.data.factionChosen)this.preset=0;
     this.intent=initial;
-    if(!this.replay&&!this.room)metrics.pvp('open');
+    if(!this.replay&&!this.room&&initial!=='queue-next')metrics.pvp('open');
     this.root.className='pvp';this.root.setAttribute('aria-label','真人联机');
     this.alert.className='net-alert';this.alert.role='status';this.alert.hidden=true;
     this.body.className='net-body';
     this.root.append(this.body,this.alert);
     document.body.append(this.root);
-    this.root.showModal();
+    if(initial!=='queue-next')this.root.showModal();
     this.root.oncancel=e=>{e.preventDefault();this.closeOrAsk()};
     this.root.onkeydown=e=>e.stopPropagation();
     this.root.onclick=e=>{
@@ -153,7 +164,13 @@ export class PvpLobby {
         try{localStorage.setItem('af.pvp.name',this.name)}catch{}
       }
     };
-    this.lobby();this.connect();this.frame=requestAnimationFrame(this.loop);
+    this.lobby();
+    if(initial==='queue-next'){
+      this.queuedArmy=this.selection();
+      this.queueAt=performance.now();
+      this.search();this.minimize();
+    }
+    this.connect();this.frame=requestAnimationFrame(this.loop);
   }
   private selection():PvpArmy{
     const faction=this.temp.faction,save=this.store.data[faction];
@@ -166,8 +183,15 @@ export class PvpLobby {
     else this.warn('正在连接战场…');
   }
   private connect(){
-    const ws=this.socket=new WebSocket(this.wsUrl);
+    let ws:WebSocket;
+    try{ws=this.socket=new WebSocket(this.wsUrl)}
+    catch{
+      // Let the owner finish installing this lobby before disposing its flag.
+      queueMicrotask(()=>this.fail('浏览器无法连接联机服务'));
+      return;
+    }
     ws.onopen=()=>{
+      if(this.socket!==ws)return;
       this.nextPing=0;this.offline=0;
       this.root.querySelector('.net-connection')?.remove();
       if(this.replay&&!this.room)this.send({type:'replay',id:this.replay});
@@ -204,7 +228,8 @@ export class PvpLobby {
     this.send({type:'resync'});
   }
   private fail(message:string){
-    this.expand();this.clearArena();this.socket?.close();this.socket=undefined;
+    if(this.background){this.closeOrAsk();return}
+    this.clearArena();this.socket?.close();this.socket=undefined;
     this.phase='closed';this.root.querySelector('.net-connection')?.remove();
     this.panel('未能继续',`<p>${message}</p>${key('close','返回大厅')}`);
   }
@@ -227,7 +252,7 @@ export class PvpLobby {
         if(warm)this.warmup();else this.lobby();break;
       }
       case 'seat':
-        this.expand();
+        this.expand(true);
         this.side=Number(m.side);this.room=m.room;this.token=m.token||'';
         if(this.token)try{sessionStorage.setItem('af.net.'+this.room,this.token)}catch{}
         this.link('room',this.room,true);
@@ -283,6 +308,7 @@ export class PvpLobby {
         this.game=new Lockstep(m.data.match);this.fight();break;
       case 'gone':this.fail(m.reason||'房间已关闭');break;
       case 'reject':
+        if(this.background)return this.closeOrAsk();
         this.pending=0;
         if(m.reason==='expired'||m.reason==='missing'||m.reason==='replay'){
           this.fail(m.reason==='replay'?'战报不存在或已过期':'房间已关闭或席位已过期');
@@ -359,11 +385,16 @@ export class PvpLobby {
       this.arena?.render(Math.min(.05,(now-this.last)/1000));
     }else{
       const elapsed=Math.floor((now-this.queueAt)/1000);
-      if(this.pill)this.updatePill(now);
+      if(this.pill){
+        this.updatePill(now);
+        if(!this.waiting&&elapsed>=8){this.waiting=true;this.search()}
+        this.last=now;
+        return;
+      }
       if(this.staged)this.arena?.render(0);
       const line=this.body.querySelector('.net-ping');
       if(line)line.textContent=this.connected?
-        '● '+this.online+' 人在线　'+this.rtt+' ms'+(this.phase==='queue'?'　已等待 '+elapsed+' 秒':''):'正在连接…';
+        '● '+this.online+' 位统帅在线　'+this.rtt+' ms'+(this.phase==='queue'?'　已等待 '+elapsed+' 秒':''):'正在连接…';
       if(this.phase==='queue'&&elapsed>=8&&!this.waiting){this.waiting=true;this.search()}
       const timer=this.body.querySelector('.net-count');
       if(this.phase==='countdown'&&timer){
@@ -400,8 +431,8 @@ export class PvpLobby {
   private search(){
     this.phase='queue';
     this.panel('公平匹配',`<div class="radar">✦</div><div class="net-ping"></div>
-      ${this.waiting?'<p>当前暂无其他真人同时排位，可收起窗口边逛边等。有人入列即刻开战。</p>':'<strong>正在寻找真人对手…</strong>'}
-      ${key('minimize',this.waiting?'收起窗口 · 后台挂机等真人':'收起窗口 · 后台排位（可逛原画 / 配卡）','','gold')}
+      ${this.waiting?'<p>当前暂无其他真人同时排位，可收起窗口继续打战役。有人入列即刻开战。</p>':'<strong>正在寻找真人对手…</strong>'}
+      ${key('minimize','收起窗口 · 边打战役 / 逛原画边排','','gold')}
       ${this.waiting?key('continue','继续在此等待')+key('warmup','先打一局锦标赛镜像热身 · AI'):''}
       ${key('cancel','取消匹配')}`);
   }

@@ -218,3 +218,35 @@ html.net-queued{--queue-space:calc(52px + env(safe-area-inset-bottom))}
   .net-panel:has(.radar) button[data-pvp]{min-height:32px;padding:4px 2px;font-size:12px}
   .net-panel:has(.radar) p{margin:0}
 }
+
+/* One dedicated strip outside the controls. A settled game uses its own row. */
+html.net-queued.net-field{--queue-space:calc(46px + env(safe-area-inset-bottom))}
+.net-field .net-bg-queue.in-field{
+  font-size:12px;min-height:34px;bottom:calc(4px + env(safe-area-inset-bottom));
+  padding:2px 3px 2px 12px;gap:12px;border-color:#bfa975;
+}
+.net-bg-queue.in-field button{min-height:28px;padding:4px 14px}
+.net-field #app .duel #field{
+  width:min(96vw,calc((100dvh - 264px - var(--queue-space) - env(safe-area-inset-bottom)) * 2 / 3));
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:530px){
+  .net-field #app .duel{--field-width:calc((100dvh - 148px - var(--queue-space) - env(safe-area-inset-bottom)) * 2 / 3)}
+  .net-field #app .duel #field{width:var(--field-width)}
+}
+/* The narrow landscape cut-in runs above the board. Keep its flank free
+   of controls on wider screens, where the cut-in moves to the side. */
+@media (orientation:landscape) and (min-width:530px) and (max-width:789px) and (max-height:410px){
+  html.net-queued.net-field{--queue-space:0px}
+  .net-field .net-bg-queue.in-field{
+    left:calc(25vw - (100dvh - 148px) / 6);bottom:calc(104px + env(safe-area-inset-bottom));
+    gap:6px;padding-left:8px;
+  }
+  .net-field .net-bg-queue.in-field button{padding-inline:10px}
+}
+@media (orientation:landscape) and (max-height:410px){
+  .net-field .duel .tower-life{padding:0 3px;font-size:10px}
+  .net-field .duel .tower-life.keep:not(.foe){margin-top:7px}
+}
+html.net-queued:has(.net-flag-status) .net-bg-queue{display:none}
+html.net-queued:has(.net-flag-status) #overlay .scrim{bottom:0}
+html.net-queued:has(.net-flag-status) #overlay .modal.result{max-height:calc(100dvh - 24px)}

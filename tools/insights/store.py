@@ -463,6 +463,7 @@ def report(span=7, uid='', offset=0, clock=None):
             count(CASE WHEN v='pvp-open' THEN 1 END) lobby_opens,
             count(CASE WHEN v='pvp-room' THEN 1 END) room_clicks,
             count(CASE WHEN v='pvp-match' THEN 1 END) match_clicks,
+            count(CASE WHEN v='pvp-queue-next' THEN 1 END) queue_next_clicks,
             count(CASE WHEN v='pvp-bg' THEN 1 END) bg_clicks,
             count(CASE WHEN v='pvp-warmup' THEN 1 END) warmup_clicks,
             count(CASE WHEN v='pvp-replay' THEN 1 END) replay_opens

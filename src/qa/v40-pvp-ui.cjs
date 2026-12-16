@@ -282,7 +282,11 @@ async function cancelForSolo(c,view,index) {
   await minimize(c);
   await c.touch(action(c,'launch','campaign'));
   await c.page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle?.phase==='combat');
-  await until(()=>c.stats.opened===c.stats.closed,'single-player WebSocket cancellation');
+  assert.equal(c.stats.closed,0);
+  assert.equal((await c.state()).background,true);
+  await c.press('cancel');
+  await until(()=>c.stats.opened===c.stats.closed,'explicit in-game flag withdrawal');
+  assert(await c.page.evaluate(()=>window.__AZEROTH_DEBUG__.getState().battle?.phase==='combat'));
   assert(c.sent.includes('cancel'),'missing queue withdrawal');
   assert.equal(await c.page.locator('.net-bg-queue:visible,dialog.pvp:visible').count(),0);
   const count=c.requests.length;
@@ -408,7 +412,8 @@ async function run(browsers,home,size,index){
   }
 }
 
-withServer(async home=>{
+module.exports={track,action,clearance,beginWarm,monitorFrame,handGap,firstFrame,verifyBeacon,veteran};
+if(require.main===module)withServer(async home=>{
   const browsers=[];
   try{
     for(let i=0;i<2;i++)browsers.push(await chromium.launch({

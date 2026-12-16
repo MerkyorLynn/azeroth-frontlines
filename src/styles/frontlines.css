@@ -736,3 +736,33 @@ button.unit.hs-card {
   .home .net-demand small{animation:net-beacon 1.8s ease-in-out infinite alternate}
 }
 @keyframes net-beacon{to{color:#acffda;text-shadow:0 0 7px #46fcdc}}
+
+/* Keep the network row outside the scrollable results and above both exits. */
+.outcome:has(>.net-icebreaker:not([hidden]),>.net-flag-status){
+  grid-template-rows:minmax(0,1fr) auto auto;
+}
+.net-icebreaker:not([hidden]),.net-flag-status{
+  display:flex;gap:9px;align-items:stretch;min-width:0;margin:9px 10px;
+}
+.net-icebreaker button,.net-flag-status button{
+  min-width:0;white-space:nowrap;padding:6px 7px;font-size:clamp(12px,2vw,15px);
+  line-height:1.28;letter-spacing:0;min-height:39px;color:#f2dbad;
+  border:1px solid #99805d;border-radius:10px;background:linear-gradient(#263650,#121e32);
+}
+.net-icebreaker button:first-child{
+  flex:1;color:#ffedc5;border-color:#e0b66d;
+  background:linear-gradient(120deg,#174247,#19574d 56%,#133841);
+  box-shadow:inset 0 1px #fff2b540,inset 0 -2px #02172470;
+}
+.net-flag-status{align-items:center;justify-content:center;color:#8af1cf;font-weight:650;line-height:1.35}
+.net-flag-status small{display:block;color:#bed4cf;font-size:11px;font-weight:400}
+.net-flag-status button{padding-inline:16px}
+.net-icebreaker button:hover,.net-flag-status button:hover{border-color:#ffe19e;filter:brightness(1.12)}
+@media(max-width:355px),(max-height:420px){
+  .net-icebreaker:not([hidden]),.net-flag-status{margin:8px;gap:8px;font-size:12px}
+  .net-icebreaker button,.net-flag-status button{font-size:12px;min-height:33px;padding:5px}
+}
+@media(max-height:540px){
+  .home .net-entry button[data-pvp=open]:not(.net-demand) small.network-state{display:block;font-size:10px;white-space:nowrap}
+  .home .net-entry button[data-pvp=open]{padding-block:1px;font-size:11px}
+}

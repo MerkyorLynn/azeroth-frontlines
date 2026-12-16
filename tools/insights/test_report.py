@@ -386,13 +386,13 @@ class BountyReportTest(unittest.TestCase):
             self.assertEqual(store.report(1,clock=clock)['pvp'],
                 dict(players=1,seats=1,finished=1,wins=1,losses=0,draws=0,rtt=52,
                      lobby_users=0,lobby_opens=0,room_clicks=0,match_clicks=0,
-                     bg_clicks=0,warmup_clicks=0,replay_opens=0))
+                     bg_clicks=0,queue_next_clicks=0,warmup_clicks=0,replay_opens=0))
 
     def test_intent_before_any_pvp_match(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(store,'ROOT',Path(tmp)), patch.object(store,'DB',Path(tmp)/'queue.sqlite3'):
             store.init()
             clock=store.now()
-            for n,actions in enumerate([['room','match'],['open','match','bg','open','warmup','replay'],['open']]):
+            for n,actions in enumerate([['room','match'],['open','match','bg','open','warmup','replay','queue-next','queue-next'],['open']]):
                 sample={'u':str(n+1)*32,'s':str(n+4)*32,'rows':[
                     [i+1,clock,'button','pvp-'+a,'','battle','',0,'alliance'] for i,a in enumerate(actions)]}
                 store.ingest(sample,clock)
@@ -400,7 +400,7 @@ class BountyReportTest(unittest.TestCase):
             self.assertEqual(store.report(1,clock=clock)['pvp'],
                 dict(players=0,seats=0,finished=0,wins=0,losses=0,draws=0,rtt=None,
                      lobby_users=2,lobby_opens=3,room_clicks=1,match_clicks=2,
-                     bg_clicks=1,warmup_clicks=1,replay_opens=1))
+                     bg_clicks=1,queue_next_clicks=2,warmup_clicks=1,replay_opens=1))
 
 if __name__ == '__main__':
     unittest.main()

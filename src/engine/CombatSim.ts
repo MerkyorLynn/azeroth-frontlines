@@ -771,6 +771,13 @@ export class CombatSim {
     }
     return true;
   }
+  private arrowDay?:string;
+  /** Only the accepted seat handoff can release a spent, unsettled solo arrow. */
+  releaseForMatch(){
+    const day=this.arrowDay;
+    this.arrowDay=undefined;
+    if(day&&!this.result)this.store.returnInterruptedArrow(day);
+  }
   fireSkyArrow(side: Side = 0) {
     if (this.result || this.usedArrow[side]) return false;
     if (this.opts.pvp) {
@@ -787,6 +794,7 @@ export class CombatSim {
       this.chapterRecovery = Math.max(this.chapterRecovery, this.elapsed + pause);
       this.nextAI = Math.max(this.nextAI, this.chapterRecovery);
     }
+    if(!side&&!this.opts.pvp)this.arrowDay=this.store.day.date;
     this.usedArrow[side] = true;
     this.onMetric?.('item', 'arrow', side);
     this.onSound?.('flare', 0);

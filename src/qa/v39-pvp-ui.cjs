@@ -26,7 +26,8 @@ const dist = path.resolve('dist');
 if(!live&&!fs.existsSync(path.join(dist,'index.html')))
   require('node:child_process').execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});
 fs.mkdirSync(out, { recursive:true });
-const write = () => fs.writeFileSync(path.join(out,beaconSuite?'v40-ui.json':'v39-ui.json'), JSON.stringify(report,null,2));
+const flagSuite=process.argv[1]?.endsWith('v41-pvp-ui.cjs');
+const write = () => fs.writeFileSync(path.join(out,flagSuite?'v41-ui.json':beaconSuite?'v40-ui.json':'v39-ui.json'), JSON.stringify(report,null,2));
 
 async function until(check, label, timeout=15000) {
   const start = Date.now();
@@ -590,6 +591,9 @@ async function playThrough(a,b,view) {
     samples[i].push(s.rtt);
     const arrow=c.control('arrow');
     try{
+      // V41 measures at least 200 paired syncs. Open defensively in one lane
+      // before playing the full hand in the final minute.
+      if(flagSuite&&s.tick<4200)return;
       if(await arrow.isEnabled({timeout:1500}))await c.press('arrow');
       else{
         const {cards,energy}=await hand(c);

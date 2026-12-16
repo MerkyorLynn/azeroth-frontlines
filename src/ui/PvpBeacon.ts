@@ -12,11 +12,14 @@ export class PvpBeacon {
   private paint(el:HTMLElement,c?:Counts){
     const n=c?.waiting??0;
     if(el.dataset.pvp==='match-now'){
+      const idle=el.parentElement?.querySelector<HTMLElement>('.net-icebreaker');
+      if(idle)idle.hidden=!c||n>0;
       el.hidden=!n;
       el.textContent=n?'⚔ 恰有 '+n+' 位真人统帅正在求战 · 立即应战 ›':'';
     }else{
       el.classList.toggle('net-demand',n>0);
-      el.querySelector('small')!.textContent=n?'● '+n+' 人求战秒开':c?.online?'● '+c.online+' 人在线':
+      el.querySelector('small')!.textContent=n?'● '+n+' 人求战秒开':c?.playing?'● '+c.playing+' 人激战中':
+        c&&c.online>=2?'● '+c.online+' 位统帅在线':c?'● 联机就绪':
         navigator.onLine?'● 网络在线':'网络离线';
     }
   }
@@ -46,8 +49,8 @@ export class PvpBeacon {
       }
       if(!res.ok)throw Error();
       const values:Counts=await res.json();
-      if(![values.waiting,values.playing,values.online].every(n=>Number.isInteger(n)&&n>=0&&n<=512)||
-        values.waiting+values.playing>values.online)throw Error();
+      if(![values.waiting,values.playing,values.online].every(n=>Number.isInteger(n)&&n>=0&&n<=2048)||
+        values.waiting+values.playing>512||values.waiting+values.playing>values.online)throw Error();
       if(this.request===controller&&this.target()===el)this.paint(el,values);
     }catch{
       if(this.request===controller)this.paint(el);

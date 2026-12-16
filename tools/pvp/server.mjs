@@ -4,6 +4,7 @@ import { randomInt, randomBytes, createHash } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Lockstep, army } from '../../src/engine/PvpMatch.ts';
 import { ARENAS } from '../../src/data/arenas.ts';
+import { Presence } from './presence.mjs';
 import { archive } from './replays.mjs';
 
 const env=process.env, socket=env.PVP_SOCKET;
@@ -15,6 +16,8 @@ const rooms=new Map(), waiting=new Set(), counts=new Map(), clients=new Set();
 // The optional, short-lived smoke lane has no access to the public queue.
 // Its digest lives beside the runtime socket, never in a URL or web bundle.
 const testWaiting=new Set();
+const activity=new Presence();
+setInterval(()=>activity.prune(),30000).unref();
 function lane(req,ws=false){
   const protocol=req.headers['sec-websocket-protocol'];
   const token=ws ? protocol?.slice(3) : req.headers['x-af-probe'];
@@ -34,7 +37,8 @@ function beacon(probe){
     online++;
     if(w.side<2&&(w.room?.phase==='battle'||w.room?.phase==='countdown'))playing++;
   }
-  return {online,waiting:line(probe).size,playing};
+  const queued=line(probe).size;
+  return {online:Math.max(online,queued+playing,probe?0:activity.size),waiting:queued,playing};
 }
 const clock=()=>performance.now(), secret=()=>randomBytes(18).toString('base64url');
 const send=(w,m)=>{
@@ -213,6 +217,13 @@ const web=createServer((req,res)=>{
   if(req.method!=='GET'&&req.method!=='HEAD')return res.writeHead(405,{Allow:'GET, HEAD'}).end();
   const probe=lane(req);
   if(probe===null)return res.writeHead(403).end();
+  const source=req.headers.origin,site=req.headers['sec-fetch-site'];
+  if((source&&!origins.has(source))||(site&&site!=='same-origin'&&site!=='none'))
+    return res.writeHead(403).end();
+  if(!probe&&req.method==='GET'){
+    const ip=socket?req.headers['x-real-ip']:req.socket.remoteAddress;
+    if(ip)activity.touch(activity.key(ip,req.headers['user-agent']));
+  }
   const body=JSON.stringify(beacon(probe));
   res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
     'Content-Length':Buffer.byteLength(body)});
@@ -221,15 +232,17 @@ const web=createServer((req,res)=>{
 const ws=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
 web.on('upgrade',(req,s,head)=>{
   const ip=socket?req.headers['x-real-ip']:s.remoteAddress;
+  const address=activity.key(ip),peer=activity.key(ip,req.headers['user-agent']);
   const probe=lane(req,true);
   if(probe===null || !ip || !origins.has(req.headers.origin) || !paths.has(req.url) ||
-    (counts.get(ip)||0)>=12 || clients.size>=512) return s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    (counts.get(address)||0)>=12 || clients.size>=512) return s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
   ws.handleUpgrade(req,s,head,w=>{
-    counts.set(ip,1+(counts.get(ip)||0));clients.add(w);
+    counts.set(address,1+(counts.get(address)||0));clients.add(w);
     let budget=24,last=clock();
     Object.assign(w,{probe,lastSync:-Infinity,readAt:-Infinity,alive:true});
     w.on('error',()=>w.terminate());
-    w.on('pong',()=>w.alive=true);
+    if(!probe)activity.touch(peer);
+    w.on('pong',()=>{w.alive=true;if(!probe)activity.touch(peer)});
     w.on('message',(raw,binary)=>{
       const now=clock();
       budget=Math.min(24,budget+(now-last)*.012)-1;last=now;
@@ -238,7 +251,8 @@ web.on('upgrade',(req,s,head)=>{
       catch{reject(w,'invalid')}
     });
     w.on('close',()=>{
-      if(counts.get(ip)===1)counts.delete(ip);else counts.set(ip,counts.get(ip)-1);
+      if(!probe)activity.touch(peer);
+      if(counts.get(address)===1)counts.delete(address);else counts.set(address,counts.get(address)-1);
       clients.delete(w);line(probe).delete(w);
       const r=w.room;if(!r)return;
       r.watch.delete(w);
