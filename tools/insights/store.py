@@ -17,7 +17,7 @@ ATTEMPTS = {'no_elixir','bad_zone','hand_only'}
 EXTRA = ATTEMPTS | {'pace_offer','pace_join','breach','opening','checkpoint','reward'}
 KINDS = EXTRA | COMBAT | set('enter exit hide resume button start finish demo item vote leave time'.split())
 VOTES = set('close fun stuck easy hard lag'.split())
-MODES = set('campaign rapid practice sigils banners arena boss bounty chess'.split())
+MODES = set('campaign rapid practice sigils banners arena boss bounty chess pvp'.split())
 def day(ms):
     return dt.datetime.fromtimestamp(ms/1000, ZONE).date().isoformat()
 def now():
@@ -446,7 +446,17 @@ def report(span=7, uid='', offset=0, clock=None):
         keys=('offers','clicks','starts','finishes')
         invites={k:sum(g[k] for g in groups) for k in keys}
         current={k:sum(g[k] for g in groups if g['current']) for k in keys}
-        return dict(bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
+        pvp=get("""WITH seats AS (
+            SELECT u,m,max(CASE WHEN k='start' AND v='pvp' THEN 1 ELSE 0 END) joined,
+              max(CASE WHEN k='button' AND v='pvp-rtt' AND n>0 THEN n END) rtt,
+              max(CASE WHEN k='finish' THEN v END) result
+            FROM net_events WHERE d BETWEEN ? AND ? AND m<>'' GROUP BY u,m
+          ) SELECT count(DISTINCT u) players,count(*) seats,count(result) finished,
+            count(CASE WHEN result='win' THEN 1 END) wins,
+            count(CASE WHEN result IN ('loss','surrender') THEN 1 END) losses,
+            count(CASE WHEN result='draw' THEN 1 END) draws,round(avg(rtt),1) rtt
+            FROM seats WHERE joined=1""",limits)[0]
+        return dict(pvp=pvp,bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
           incentives=incentive_funnel(c,limits),progression=progression(c,limits),
           invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=totals,quality=quality_counts(c,limits),

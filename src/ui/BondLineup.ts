@@ -123,6 +123,7 @@ export function bondRack(s: PlayerStore) {
 export function bondGuide(s: PlayerStore, stage: number, intel?: Rival, where: Surface = 'hub') {
   if (!allowedBond(stage) || (stage === 1 && !s.pastIntro)) return '';
   const alert = bondAlert(s), tools = prepare(s,where,stage);
+  if (stage > 12 && where === 'result' && !alert && !restorePoint(s)) return '';
   if (stage === 1 && !alert && !restorePoint(s) && !tools) return '';
   const attrs = ' data-stage="' + stage + '" data-faction="' + s.faction + '"';
   const options = choices(s);

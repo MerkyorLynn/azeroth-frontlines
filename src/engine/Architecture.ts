@@ -1,11 +1,12 @@
 import * as T from 'three';
 import { ARENAS, arenaKey } from '../data/arenas';
-import { boardKey, loaded, observeArt } from '../data/sprites';
+import { boardKey, BoardArt, observeArt } from '../data/sprites';
 import { WIDTH, DEPTH, BRIDGE_X, screenX, screenZ, type Point } from './geometry';
 import { boardVertex, boardFragment, motesVertex, motesFragment } from './arenaShaders';
 import type { CombatSim } from './CombatSim';
 
 export class Architecture {
+  private readonly boardArt = new BoardArt();
   private boardTex = new T.Texture();
   private time = { value: 0 };
   private motion = matchMedia('(prefers-reduced-motion:no-preference)');
@@ -64,7 +65,8 @@ export class Architecture {
     this.motes.renderOrder = 12;
     scene.add(this.board, this.motes);
     this.stop = observeArt((name) => {
-      if (name === boardKey(sim.arena.id, sim.factions[0])) this.sync();
+      if (name === boardKey(sim.arena.id, sim.bannerFaction(0)) ||
+        (sim.opts.pvp && sim.factions[0] === sim.factions[1] && name.startsWith('map-'))) this.sync();
     });
     this.sync();
   }
@@ -72,9 +74,9 @@ export class Architecture {
     const arena = this.sim.arena,
       tex = this.boardTex,
       u = this.uniforms;
-    const faction = this.sim.factions[0],
+    const faction = this.sim.bannerFaction(0),
       key = boardKey(arena.id, faction),
-      image = loaded.get(key);
+      image = this.boardArt.image(key, faction, this.sim.bannerFaction(1));
     const first = key === arenaKey('durotar_elwynn', faction);
     u.uCalibrate.value = Number(first || key === arenaKey('blackrock'));
     u.uBiomeMode.value = arena.mode;

@@ -361,7 +361,7 @@ export class Battlefield3D {
           this.imprint(this.glows, px + j * 0.29, pz + (a.side ? -1 : 1) * 0.69, 0.14, 2.85, 0xffd986);
       }
     } else {
-      const row = this.sim.factions[a.side] === 'horde' ? 0 : 1;
+      const row = this.sim.bannerFaction(a.side) === 'horde' ? 0 : 1;
       cell =
         a.side === 0 && a.hp > 0
           ? (this.atlas.get('towersNorth', row * 2 + (king ? 0 : 1)) ??
@@ -397,7 +397,7 @@ export class Battlefield3D {
     m.visible = true;
     m.material.map = cell?.texture ?? this.soft;
     m.geometry = cell?.geometry ?? this.plane;
-    if (!cell) m.material.color.set(tint(this.sim.factions[a.side]));
+    if (!cell) m.material.color.set(tint(this.sim.bannerFaction(a.side)));
     else m.material.color.setRGB(a.flash > 0 ? 2.5 : 1, a.flash > 0 ? 2 : 1, a.flash > 0 ? 1.65 : 1);
     m.material.opacity = a.stealth > 0 ? 0.3 : a.summonName === '镜像' ? 0.58 : a.summonName ? 0.82 : 1;
     m.quaternion.copy(this.camera.quaternion);
@@ -493,7 +493,7 @@ export class Battlefield3D {
       drawCalls: this.renderer.info.render.calls,
       points: this.renderer.info.render.points,
       towerCells: this.sim.towers.map(
-        (a) => (this.sim.factions[a.side] === 'horde' ? 0 : 3) + (!a.hp ? 2 : a.type === 'king' ? 0 : 1),
+        (a) => (this.sim.bannerFaction(a.side) === 'horde' ? 0 : 3) + (!a.hp ? 2 : a.type === 'king' ? 0 : 1),
       ),
     };
   }

@@ -2,7 +2,7 @@ import { drawOrder } from './DrawOrder';
 import { motionVersion } from '../data/motionLayout';
 import { artId, paintingKey, motionSample, riderOffset, battleImage, TILE, airbornePose, wingPhase, recovery } from './motion';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
-import { boardKey, loaded, portraits, spriteFor } from '../data/sprites';
+import { BoardArt, boardKey, loaded, portraits, spriteFor } from '../data/sprites';
 import { type Actor, type CombatSim, type Effect, tint } from './CombatSim';
 import { ground, screenX, screenZ, type Point } from './geometry';
 
@@ -28,6 +28,7 @@ export class Battlefield {
       .catch(() => {});
   }
   private mouse?: Point;
+  private readonly boardArt = new BoardArt();
   private scenery = document.createElement('canvas');
   selected = false;
   constructor(
@@ -163,7 +164,7 @@ export class Battlefield {
   private tower(a: Actor) {
     const c = this.c,
       img = loaded.get('towers'),
-      f = this.sim.factions[a.side],
+      f = this.sim.bannerFaction(a.side),
       king = a.type === 'king';
     const size = !a.hp ? 103 : king ? 152 : 126,
       x = X(a.x),
@@ -329,8 +330,8 @@ export class Battlefield {
   render(_now: number, dt: number) {
     const c = this.c,
       s = this.sim;
-    const key = boardKey(s.arena.id, s.factions[0]);
-    c.drawImage(loaded.get(key) ?? this.scenery, 0, 0, W, H);
+    const key = boardKey(s.arena.id, s.bannerFaction(0));
+    c.drawImage(this.boardArt.image(key, s.factions[0], s.factions[1]) ?? this.scenery, 0, 0, W, H);
     if (this.selected) {
       c.fillStyle = '#360b1f72';
       c.fillRect(0, 0, W, Y(-4.2));

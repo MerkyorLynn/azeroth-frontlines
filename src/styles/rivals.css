@@ -457,3 +457,7 @@
   }
   .outcome-scroll:has(.bounty-supply,.bounty-invite) .green {margin-top: 5px}
 }
+/* Keep the bounty receipt beside its score even with the returning-player guide. */
+@media (orientation:landscape) and (max-height:520px) {
+  .outcome .outcome-overview:has(.bounty-result) > .bond-guide {grid-column:1/-1;order:2}
+}

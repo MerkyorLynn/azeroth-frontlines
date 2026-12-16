@@ -133,6 +133,11 @@ export function hub(s: PlayerStore, i: number, rapid = false) {
           ${button('preview', '查看战场', 'scout', i)}
         </div>
       </div>
+      <div class="net-entry">
+        <button type="button" data-action="network" data-pvp="open"><span>⚔ 真人实时联机</span><small class="network-state">${typeof navigator!=='undefined' && navigator.onLine===false?'网络离线':'● 网络在线'}</small></button>
+        <button type="button" data-action="network" data-value="match">快速匹配</button>
+        <button type="button" data-action="network" data-value="create">好友开房</button>
+      </div>
       <div class="thumbs" aria-label="切换战场">${ARENAS.map((map, j) =>
         button(
           'map',

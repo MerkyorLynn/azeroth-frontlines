@@ -1,5 +1,9 @@
 # 维护指南
 
+## V39 / v0.05 联机
+
+按 README 自建。运行 `npm run build && npm run qa:v39`，由独立本地服务、临时 SQLite 与两套无头浏览器验证。浏览器需预装 Playwright Chromium 或通过 CHROME_PATH 指定。修改指令格式或引擎时同步核对旧回放兼容。服务只接受已校验的指令，模拟逻辑只维护在 CombatSim。PvpView 只负责显示和输入映射。
+
 从 [快速开始](README.md) 安装依赖。修改前用 `git status` 核对自己的变更范围。测试使用独立存档。
 
 | 入口 | 维护原则 | 最小回归 |

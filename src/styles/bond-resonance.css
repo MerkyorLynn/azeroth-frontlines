@@ -13,7 +13,7 @@
 }
 /* The badge stays opposite the elixir crystal, over the rim and clear of the
    central charge dial. This pseudo-element is absent from the dragged clone. */
-.duel .hand .hs-card[data-resonance]:not(.ghost)::before {
+:is(.duel,.net-duel) .hand .hs-card[data-resonance]:not(.ghost)::before {
   content: attr(data-resonance);
   position: absolute;
   pointer-events: none;
@@ -30,7 +30,7 @@
   text-shadow: 0 1px #130906;
   box-shadow: inset 0 0 0 1px #7b561e, 0 1px 3px #160908bd;
 }
-.duel .hand .hs-card[data-resonance]:not(.ghost) .hs-portrait-well::before {
+:is(.duel,.net-duel) .hand .hs-card[data-resonance]:not(.ghost) .hs-portrait-well::before {
   content: '';
   position: absolute;
   inset: 1%;
@@ -42,7 +42,7 @@
   .hs-card.unit:is(.q4, .q5):is([data-lit], :focus-visible, .selected, [data-resonance]):not(.ghost) .hs-frame::before {
     animation: resonance-sheen .74s ease-out both;
   }
-  .duel .hand .hs-card[data-resonance]:not(.ghost) .hs-portrait-well::before {
+  :is(.duel,.net-duel) .hand .hs-card[data-resonance]:not(.ghost) .hs-portrait-well::before {
     animation: resonance-pulse 1.2s ease-in-out 2;
   }
 }

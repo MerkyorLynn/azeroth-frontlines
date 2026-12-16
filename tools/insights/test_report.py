@@ -373,6 +373,18 @@ class BountyReportTest(unittest.TestCase):
             self.assertEqual((mode['v'], mode['starts'], mode['games'], mode['wins'], mode['duration']),
                              ('bounty', 1, 1, 1, 58))
 
+    def test_pvp_seats(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(store,'ROOT',Path(tmp)), patch.object(store,'DB',Path(tmp)/'pvp.sqlite3'):
+            store.init()
+            clock=store.now()
+            rows=[['enter','hub','',0],['start','pvp','durotar_elwynn',1],
+                  ['button','pvp-rtt','',52],['finish','win','3-0',75]]
+            sample={'u':'a'*32,'s':'b'*32,'rows':[
+                [i+1,clock,*r[:3],'field','c'*32 if i else '',r[3],'horde'] for i,r in enumerate(rows)]}
+            store.ingest(sample,clock)
+            store.ingest(sample,clock)
+            self.assertEqual(store.report(1,clock=clock)['pvp'],
+                dict(players=1,seats=1,finished=1,wins=1,losses=0,draws=0,rtt=52))
 
 if __name__ == '__main__':
     unittest.main()

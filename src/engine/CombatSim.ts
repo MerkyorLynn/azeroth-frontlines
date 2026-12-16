@@ -51,7 +51,16 @@ import {
 } from './geometry';
 
 export type Side = 0 | 1;
+export interface PvpArmy {
+  name: string;
+  faction: FactionId;
+  deck: number[];
+  levels: number[];
+  masks: number[];
+  command: number;
+}
 export interface BattleOptions {
+  pvp?: { players:[PvpArmy,PvpArmy]; rule:'fair'|'free'; arenaId:ArenaId; seed:number };
   seed?: number;
   mode?: BattleMode;
   tier?: number;
@@ -303,6 +312,7 @@ export class CombatSim {
   // Demonstration replays discard their actors but reuse this simulation.
   resetStageMagic() { this.magic.reset(); this.storms.length = 0; }
   readonly ledger = new Map<string, BattleDamageEntry>();
+  readonly awayLedger?: Map<string, BattleDamageEntry>;
   readonly deck: number[];
   readonly queues: [number[], number[]];
   readonly rapid: boolean;
@@ -318,6 +328,7 @@ export class CombatSim {
   readonly usedArrow = [false, false];
   private readonly arrowReadyAt: number;
   private emergencyUnlocked = false;
+  private opposingEmergency = false;
   readonly matchVariant: number;
   readonly bossId: number;
   readonly boss: boolean;
@@ -340,6 +351,10 @@ export class CombatSim {
     x: number,
   ) => void;
   // Successful uses persist until settlement, independent of active effect timers.
+  // PvpView has already rotated factions into local order. Health bars still use side.
+  bannerFaction(side:Side):FactionId {
+    return this.factions[side];
+  }
   get itemUsed() {
     return (
       !!this.sigils?.counts.some(Boolean) ||
@@ -359,16 +374,17 @@ export class CombatSim {
     readonly store: PlayerStore,
     readonly opts: BattleOptions = {},
   ) {
-    this.mode = opts.mode ?? 'campaign';
+    this.mode = opts.pvp ? 'practice' : opts.mode ?? 'campaign';
     this.stage = clamp(
       Math.trunc(opts.stage ?? opts.stageNumber ?? store.army.stage) || 1,
       1,
       Number.MAX_SAFE_INTEGER - 1,
     );
     // Teaching the button writes arrowTaught during the match. Keep this lesson playable.
-    this.arrowReadyAt = !store.data.arrowTaught || (this.mode === 'campaign' && this.stage <= 2) ? 0 : 28;
+    this.arrowReadyAt = opts.pvp ? 28 : !store.data.arrowTaught || (this.mode === 'campaign' && this.stage <= 2) ? 0 : 28;
     const daily=this.mode==='bounty'?dailyBounty(store):undefined;
-    const f = store.faction, foe = daily?.faction ?? opposite(f);
+    if (opts.pvp) this.awayLedger = new Map();
+    const f = store.faction, foe = opts.pvp?.players[1].faction ?? daily?.faction ?? opposite(f);
     const tier=Number.isInteger(opts.tier) && daily && opts.tier!>=0 && opts.tier!<=Math.min(2,daily.stars) ? opts.tier! : 0;
     if (daily) this.bounty={date:daily.date, tier, rule:daily.rule, stars:daily.stars};
     this.doubleAt=daily?.rule.id==='arcane'?30:60;
@@ -387,16 +403,21 @@ export class CombatSim {
       this.mode==='boss_raid' && opts.bossId && (UNITS[opts.bossId]?.faction === foe || UNITS[opts.bossId]?.isNeutral)
         ? opts.bossId
         : RAID_BOSSES[f][Math.max(0, Math.floor(this.stage / 5) - 1) % 6];
-    const plan=opponent(store,this.mode,this.stage,foe,tier,daily,opts.seed,this.bossId);
+    const guest = opts.pvp?.players[1];
+    const plan = guest ? {
+      deck: guest.deck.slice(), command: guest.command, counter:false,
+      level: Math.round(guest.levels.reduce((sum,x)=>sum+x,0)/8),
+      mask:guest.masks[0], variant:opts.pvp!.seed
+    } : opponent(store,this.mode,this.stage,foe,tier,daily,opts.seed,this.bossId);
     this.enemy=plan;
     this.supportGap=this.supportInterval();
     this.matchVariant=plan.variant;
-    if(opts.seed==null && opts.ai!==false)store.takeVariant(this.enemy.deck);
+    if(!opts.pvp && opts.seed==null && opts.ai!==false)store.takeVariant(this.enemy.deck);
     this.deck = store.deck.slice();
     this.formations = [formation(this.deck), formation(this.enemy.deck)];
     this.average = levelMean(this.deck, store);
     // A single battlefield tier for both armies. No advantage from faction, seed or score.
-    this.advanceScale = clamp((this.average - 10) / 4, 0, 1);
+    this.advanceScale = clamp(((guest ? (this.average + this.enemy.level)/2 : this.average) - 10) / 4, 0, 1);
     this.advanced = !!this.enemy.rival;
     this.queues = [this.deck.slice(), this.enemy.deck.slice()];
     if(this.mode==='campaign' && this.stage<=2) this.nextAI=4.5;
@@ -414,7 +435,10 @@ export class CombatSim {
     if (lit(this.command, 6)) this.elixir[0]++;
     if (lit(this.enemy.command,6)) this.elixir[1]++;
     for (const side of SIDES) {
-      const forts = side ? strongholdStats(this.enemy.level, countLit(this.enemy.mask & FULL_CARD), this.enemy.command, {
+      const army=opts.pvp?.players[side];
+      const nodes=army?.masks.map(countLit).sort((a,b)=>b-a);
+      const forts = army && nodes ? strongholdStats(side ? this.enemy.level : this.average,
+        nodes.reduce((a,b)=>a+b,0)/16 + (nodes[0]+nodes[1])/4, army.command) : side ? strongholdStats(this.enemy.level, countLit(this.enemy.mask & FULL_CARD), this.enemy.command, {
         bastion: this.boss || (this.mode === 'campaign' && this.stage >= 11),
         fortifiedGuards: this.stage >= 10 && (this.mode === 'campaign' || this.boss),
       }) : alliedStronghold(store);
@@ -436,7 +460,7 @@ export class CombatSim {
         a.atk = stats.atk;
         a.interval = stats.interval;
         a.range = king ? 6.4 : 7.15;
-        if (!side) a.ledger = this.record('tower' + i, 0, towerNames[i]);
+        a.ledger = this.record('tower' + i, 0, towerNames[side && i < 2 ? 1-i : i], side);
         if (king) this.keeps.push(a);
         this.towers.push(a);
       }
@@ -449,7 +473,7 @@ export class CombatSim {
   get motionRoster() {
     const ids = new Set([...this.queues.flat(), ...ARROW_GUARD[this.factions[0]]]);
     if (this.openingSiege) ids.add(this.openingSiege);
-    if (this.boss || this.sixGodTrial) for (const id of ARROW_GUARD[this.factions[1]]) ids.add(id);
+    if (this.opts.pvp || this.boss || this.sixGodTrial) for (const id of ARROW_GUARD[this.factions[1]]) ids.add(id);
     if (this.sigils) for (const id of Object.values(drumRider)) ids.add(id);
     for (const id of ids) {
       const pet = summons[id];
@@ -493,14 +517,17 @@ export class CombatSim {
     return this.elixir[0];
   }
   get skyArrowEmergency() {
-    if (this.emergencyUnlocked) return true;
+    return this.emergencyFor(0);
+  }
+  emergencyFor(side:Side) {
+    if (side ? this.opposingEmergency : this.emergencyUnlocked) return true;
     if (this.elapsed >= this.arrowReadyAt) return false;
     for (let i = 0; i < 3; i++) {
-      const t = this.towers[i];
+      const t = this.towers[side*3+i];
       if (t.hp < t.maxHp * .72) return true;
     }
     let deep = 0;
-    for (const a of this.units) if (a.side && a.hp > 0 && a.z > 2.2 && ++deep >= 3) return true;
+    for (const a of this.units) if (a.side !== side && a.hp > 0 && a.z * (side ? -1 : 1) > 2.2 && ++deep >= 3) return true;
     return false;
   }
   get skyArrowWait() {
@@ -512,9 +539,11 @@ export class CombatSim {
   get remaining() {
     return Math.max(0, (this.overtime ? 180 : 120) - this.elapsed);
   }
-  private record(key: string, id: number, name: string) {
-    if (!this.ledger.has(key)) this.ledger.set(key, entry(key, id, name));
-    return this.ledger.get(key)!;
+  private record(key: string, id: number, name: string, side: Side = 0) {
+    const book = side ? this.awayLedger : this.ledger;
+    if (!book) return;
+    if (!book.has(key)) book.set(key, entry(key, id, name));
+    return book.get(key)!;
   }
   private banner(text: string, color = '#ffda8a') {
     this.onFx?.({ kind: 'banner', from: this.keeps[0], text, color });
@@ -541,6 +570,12 @@ export class CombatSim {
     a.command = reinforcement ? 0 : side ? this.enemy.command : this.command;
     a.mask = reinforcement ? 0 : side ? this.enemy.mask : this.store.data[this.factions[0]].cards[id].mask;
     a.level = side ? this.enemy.level : reinforcement ? this.average : this.store.powerLevel(id);
+    const army = this.opts.pvp?.players[side];
+    if (army && !reinforcement) {
+      const index=army.deck.indexOf(id);
+      a.mask=army.masks[index] ?? 0;
+      a.level=army.levels[index] ?? (side ? this.enemy.level : this.average);
+    }
     const stats = combatStats(u, a.level, a.mask, a.command, 0, false, 0, this.computedStats);
     a.hp = a.maxHp = stats.finalHp;
     a.shield = stats.shield;
@@ -580,7 +615,7 @@ export class CombatSim {
     if (law==='wings' && u.isFlying) a.speed*=1.2;
     if (law==='aegis' && u.archetype==='melee' && !u.isFlying) a.shield+=.1*a.maxHp;
     if (reinforcement || (u.isFlying && a.has(1))) a.haste = 3;
-    if (!side && !summonName) a.ledger = this.record('card' + id, id, u.name);
+    if (!summonName) a.ledger = this.record('card' + id, id, u.name, side);
     a.right = x < 0;
     a.turn = a.right ? 1 : -1;
     a.stride = a.gaitSeed = (this.units.length * 1.37) % 4;
@@ -738,9 +773,11 @@ export class CombatSim {
   }
   fireSkyArrow(side: Side = 0) {
     if (this.result || this.usedArrow[side]) return false;
-    if (!side && (this.skyArrowWait > 0 || !this.store.consumeArrow())) return false;
-    if (side && !this.boss && !(this.sixGodTrial && this.counterFlareReady())) return false;
-    if (side) {
+    if (this.opts.pvp) {
+      if (this.elapsed + 1e-8 < this.arrowReadyAt && !this.emergencyFor(side)) return false;
+    } else if (!side && (this.skyArrowWait > 0 || !this.store.consumeArrow())) return false;
+    if (!this.opts.pvp && side && !this.boss && !(this.sixGodTrial && this.counterFlareReady())) return false;
+    if (!this.opts.pvp && side) {
       if (this.elapsed < this.enemyFlareLockUntil ||
           (this.mode === 'campaign' && this.stage === 5 && !this.bossFlareReady())) return false;
       // nextAI alone is bypassed by reserveBoss when fully funded.
@@ -763,7 +800,7 @@ export class CombatSim {
       const sign = i < 2 ? -1 : 1;
       const first = this.units.length;
       this.spawn(side, id, sign * (i % 2 ? 0.95 : 1.65), (side ? -1 : 1) * (i % 2 ? 11.3 : 10.25), true);
-      const ledger = side ? undefined : this.record('arrow' + id, id, '穿云箭 · ' + UNITS[id].name);
+      const ledger = this.record('arrow' + id, id, '穿云箭 · ' + UNITS[id].name, side);
       for (let k = first; k < this.units.length; k++) {
         this.units[k].arrowGuard = true;
         this.units[k].ledger = ledger;
@@ -851,7 +888,7 @@ export class CombatSim {
     b.hits++;
     this.onSound?.('siege', tower.x);
     const support = new Actor(a.side, BRIDGE_X * b.lane, 0, 'guard');
-    if (!a.side) support.ledger = this.record('banner', 0, '冲锋旗支援');
+    support.ledger = this.record('banner', 0, '冲锋旗支援', a.side);
     this.onFx?.({ kind: 'shot', from: support, to: tower, color: '#ffcf66', size: 13 });
     this.damage(support, tower, BANNER.support, '破阵 ');
   }
@@ -2245,7 +2282,7 @@ export class CombatSim {
         this.storms.pop();
       }
     }
-    if (this.opts.ai !== false) this.think();
+    if (!this.opts.pvp && this.opts.ai !== false) this.think();
     for (const t of this.towers) if (!this.result) this.towerFire(t, dt);
     for (const a of this.units) if (a.hp > 0 && !this.result) this.advance(a, dt);
     let live = 0;
@@ -2258,6 +2295,7 @@ export class CombatSim {
     this.separate();
     // A wave retreating or dying after crossing must not close the rescue window.
     if (!this.emergencyUnlocked && this.elapsed < this.arrowReadyAt) this.emergencyUnlocked = this.skyArrowEmergency;
+    if (this.opts.pvp && !this.opposingEmergency && this.elapsed < this.arrowReadyAt) this.opposingEmergency = this.emergencyFor(1);
     if (this.hasBanners)
       for (const a of this.units) {
         if (this.result) return;
@@ -2302,7 +2340,7 @@ export class CombatSim {
     const mvp = stats.find((a) => a.unitId && a.damageDealt) || stats.find((a) => a.damageDealt);
     const draw = reason === '平局';
     this.result = {
-      matchId: this.matchId,
+      matchId: this.opts.pvp ? 'pvp-' + this.opts.pvp.seed.toString(36) : this.matchId,
       rival: this.enemy.rival,
       bounty: this.bounty,
       stageNumber: this.stage,
@@ -2320,7 +2358,9 @@ export class CombatSim {
       damageStats: stats,
       mvpKey: mvp?.key ?? null,
       topTankKey: tank?.key ?? null,
-      rewards: matchRewards(
+      rewards: this.opts.pvp ? {
+        arenaPoints:0, talentPoints:0, heroShards:0, drops:{}, trophyDelta:0, doubled:false, welcomeBonus:0
+      } : matchRewards(
         this.factions[0],
         this.deck,
         victory,
@@ -2329,7 +2369,7 @@ export class CombatSim {
         this.mode === 'campaign' && this.stage <= 4,
       ),
     };
-    this.store.credit(this.result);
+    if (!this.opts.pvp) this.store.credit(this.result);
     return this.result;
   }
 }

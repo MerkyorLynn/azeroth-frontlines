@@ -1,6 +1,6 @@
 {
   "name": "azeroth-frontlines",
-  "version": "0.04.0",
+  "version": "0.05.0",
   "license": "MIT",
   "description": "艾泽拉斯战线：部落与联盟 — Pure WebGL (Three.js + TypeScript) Dual-Faction Strategy Game",
   "type": "module",
@@ -8,7 +8,7 @@
     "qa:orders": "node src/qa/orders.mjs && node src/qa/orders.cjs",
     "qa:music": "node src/qa/music.mjs && node src/qa/music-browser.cjs",
     "qa:result-bridge": "node src/qa/result-bridge.cjs",
-    "test": "node src/qa/music.mjs && node src/qa/orders.mjs && node src/qa/stats-hosts.cjs && node src/qa/formation.mjs && node src/qa/kinematics.mjs && node src/qa/tempo.mjs && node src/qa/v28-stage5-and-autodeck.mjs && node src/qa/roster-next.mjs && node src/qa/v33-roster.mjs && node src/qa/v33-sim.mjs && node src/qa/water-impact.mjs && node src/qa/stage-drill.mjs && node src/qa/v37.mjs && node src/qa/v38.mjs",
+    "test": "node src/qa/music.mjs && node src/qa/orders.mjs && node src/qa/stats-hosts.cjs && node src/qa/formation.mjs && node src/qa/kinematics.mjs && node src/qa/tempo.mjs && node src/qa/v28-stage5-and-autodeck.mjs && node src/qa/roster-next.mjs && node src/qa/v33-roster.mjs && node src/qa/v33-sim.mjs && node src/qa/water-impact.mjs && node src/qa/stage-drill.mjs && node src/qa/v37.mjs && node src/qa/v38.mjs && npm run qa:v39",
     "qa:v38": "node src/qa/v38.mjs && node src/qa/v38-ui.cjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -65,7 +65,10 @@
     "qa:heroic": "node src/qa/heroic.mjs",
     "qa:heroic-ui": "node src/qa/heroic-ui.cjs",
     "qa:lifecycle": "node src/qa/lifecycle.cjs",
-    "qa:ui": "node src/qa/ui-sweep.cjs"
+    "qa:ui": "node src/qa/ui-sweep.cjs",
+    "build:pvp": "node tools/pvp/build.mjs",
+    "start:pvp": "node dist-pvp/server.mjs",
+    "qa:v39": "npm run build:pvp && node src/qa/v39-pvp.mjs && node src/qa/v39-pvp-ui.cjs"
   },
   "dependencies": {
     "three": "^0.172.0"
@@ -76,6 +79,7 @@
     "playwright": "1.65.1",
     "pngjs": "^7.0.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "ws": "8.23.1"
   }
 }

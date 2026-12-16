@@ -180,6 +180,7 @@ function modal(content: string, type = 'normal') {
 }
 const discovered = new Set<string>();
 function mountPageArt() {
+  if(net||netOpening)return;
   if (battle || dialogs.kind || inHall || !data.factionChosen) return;
   const stage = root.querySelector<HTMLElement>('[data-epoch-stage]');
   const id = Number(stage?.dataset.epochStage);
@@ -480,6 +481,9 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   if (gallery && a.startsWith('art-')) return gallery.select(a, value);
   store.daily();
   switch (a) {
+    case 'network':
+      void network(value);
+      break;
     case 'epoch': {
       if (battle || !hasOrigin(n)) break;
       if (btn.dataset.era && (btn.dataset.era === 'origin') === data.origins.includes(n)) break;
@@ -1151,7 +1155,25 @@ function getState() {
     loadedSpriteSheets: ALL_SHEETS.filter((sh) => loaded.has(sh.name)).map((sh) => sh.name),
   });
 }
+let net:import('./ui/PvpLobby').PvpLobby|undefined;
+let netOpening=false;
+function networkState(){
+  const el=root.querySelector('.network-state');
+  if(el)el.textContent=navigator.onLine?'● 网络在线':'网络离线';
+}
+window.addEventListener('online',networkState);
+window.addEventListener('offline',networkState);
+async function network(initial=''){
+  if(net||netOpening||battle)return;
+  netOpening=true;
+  try{
+    const {PvpLobby}=await import('./ui/PvpLobby');
+    stopArt();
+    net=new PvpLobby(store,sound,()=>{net=undefined;render()},initial);
+  }finally{netOpening=false}
+}
 const debug = {
+  pvp:()=>net?.snapshot(),
   getState,
   switchFaction,
   startBattle,
@@ -1204,7 +1226,9 @@ heroId = store.deck[0];
 metrics.init(()=>dialogs.kind||(battle?'field':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
  ()=>data.factionChosen?store.faction:'');
 render();
-if (route.battle) startBattle(route.battle);
+const netLink=new URL(location.href).searchParams;
+if(netLink.has('room')||netLink.has('replay'))void network();
+else if (route.battle) startBattle(route.battle);
 if (route.showcase !== null) showStage(Number(route.showcase));
 else if (route.motion !== null && !battle) {
   const key = Number(route.motion);

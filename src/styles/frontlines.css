@@ -631,3 +631,86 @@ button.unit.hs-card {
     background:radial-gradient(ellipse at var(--foil-x) var(--foil-y),#ffedbf36,transparent 60%);
   }
 }
+
+/* The three shortcuts share a row and never cover a campaign action. */
+.hub .net-entry{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:9px;min-width:0;margin:3px 0}
+.home .net-entry button[data-action=network]{
+  font-size:clamp(12px,1.2vw,15px);padding:4px 0;min-height:39px;min-width:0;
+  border:1px solid #857655;border-radius:9px;background:linear-gradient(154deg,#253a52,#141e32);
+  color:#ffe7b6;line-height:1.25;white-space:nowrap
+}
+.home .net-entry button:first-child{color:#91f7e5;border-color:#468675;background:linear-gradient(140deg,#124042,#152739)}
+.net-entry small{font-size:10px;display:block;opacity:.85}
+@media(max-height:540px){
+  .hub .arena-column .net-entry{order:-1}
+  .hub .arena-column .net-entry button{min-height:34px}
+  .net-entry small{display:none}
+}
+.home .hub .arena-column .net-entry{order:-4;flex:none}
+/* With a loadout prompt the campaign and both alternative modes stay together. */
+.home .arena-column:has(.net-entry) .rival-modes:has(.bond-guide){order:-2}
+@media(max-width:520px) and (max-height:700px){
+  .home .hub .rival-modes:has(.bond-counter){grid-template-columns:1fr 1.25fr;gap:8px}
+  .home .hub .rival-modes:has(.bond-counter)>.primary{grid-column:1/-1;padding-block:5px}
+  .home .hub .rival-modes:has(.bond-counter)>.ranked{grid-column:1;gap:3px;padding:5px 3px}
+  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-intel{font-size:10px}
+  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-intel small{display:none}
+  .home .hub .rival-modes:has(.bond-counter)>button.bounty-launch[data-action]{
+    grid-column:2;grid-template-columns:1fr;gap:3px;padding:4px;text-align:center
+  }
+  .home .hub .rival-modes:has(.bond-counter) .bounty-launch :is(.rival-seal,.bounty-copy small,.bounty-pay small,.bounty-pay>span,.bounty-open){display:none}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{padding-top:2px;justify-content:center}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{font-size:10px;line-height:1.2}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-copy{align-items:center;gap:1px;font-size:10px}
+  .home .hub .rival-modes .bond-counter .bond-alert{font-size:12px;line-height:1.15;padding:3px 7px}
+}
+@media (orientation:landscape) and (max-height:510px){
+  .home .hub .arena-column:has(.bond-counter){
+    display:grid;grid-template-columns:minmax(0,1fr) 106px;gap:9px;align-items:start
+  }
+  .home .hub .arena-column:has(.bond-counter)>*{grid-column:1/-1}
+  .home .hub .arena-column:has(.bond-counter) .net-entry{
+    grid-area:1/2;grid-template-columns:1fr;align-self:stretch;margin:0
+  }
+  .home .hub .arena-column:has(.bond-counter) .net-entry button{white-space:normal}
+  .home .hub .arena-column .rival-modes:has(.bond-counter){
+    grid-area:1/1;grid-template-columns:minmax(0,.79fr) minmax(0,1.21fr);gap:8px
+  }
+  .home .hub .rival-modes:has(.bond-counter)>button:is(.primary,.ranked)[data-action]{
+    gap:3px;min-height:36px;padding:2px 4px
+  }
+  .home .hub .rival-modes:has(.bond-counter)>button.bounty-launch[data-action]{
+    grid-column:2;padding:3px 5px;gap:2px 3px
+  }
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{gap:1px;padding-top:1px}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{font-size:11px}
+  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-intel,
+  .home .hub .rival-modes:has(.bond-counter) .bounty-copy small{display:none}
+  .home .hub .rival-modes .bond-counter{gap:8px;grid-template-columns:minmax(0,1fr)}
+  .home .hub .bond-counter .bond-alert{line-height:1.1;font-size:11px;padding:1px 6px;margin:0}
+  .home .hub .bond-counter .bond-alert small{display:none}
+  .home .hub .bond-counter .bond-tools button[data-action]{min-height:30px;padding:3px;font-size:11px}
+  .home .hub .rival-modes .bond-counter button.bond-choice[data-action]{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:2px 4px;min-height:31px
+  }
+  .home .hub .rival-modes .bond-counter button.bond-choice[data-action] strong{font-size:11px;line-height:1.12}
+  .home .hub .rival-modes .bond-counter .bond-choice span.bond-medals{--diameter:18px;margin:0;gap:3px}
+}
+@media (orientation:landscape) and (max-height:360px){
+  .home .hub .bond-counter .bond-choice>small,.home .hub .rival-modes:has(.bond-counter) :is(.bounty-pay small,.rival-intel,.bounty-open){display:none}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{width:auto;font-size:10.5px}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{justify-content:center}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-launch{--seal:20px}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-copy{font-size:10px}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-copy strong{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:360px){
+  .home .hub .rival-modes:has(.bond-counter) button.bounty-launch[data-action]{
+    grid-template-columns:1fr;gap:1px;padding:3px 5px;justify-items:center
+  }
+  .home .hub .rival-modes:has(.bond-counter) :is(.bounty-copy>span,.bounty-pay>span,.bounty-launch .rival-seal){display:none}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{padding:0;border:0;line-height:1.1}
+  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{font-size:10px;line-height:1.1}
+  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-mode-head{font-size:12px}
+  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-mode-head small{font-size:10px;margin:0}
+}

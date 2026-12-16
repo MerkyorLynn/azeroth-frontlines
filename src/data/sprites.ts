@@ -173,6 +173,34 @@ export function observeArt(fn: Listener) {
   loaded.forEach((image, key) => fn(key, image));
   return () => listeners.delete(fn);
 }
+// Only the frontier has faction banners baked into its painted walls.
+// Composite upright halves once per renderer. Neutral maps use their original image.
+export class BoardArt {
+  private mirrored?: HTMLCanvasElement;
+  image(key: string, bottom: FactionId, top: FactionId) {
+    const base = loaded.get(key);
+    if (!base || bottom !== top || key !== arenaKey('durotar_elwynn', bottom)) return base;
+    if (this.mirrored) return this.mirrored;
+    const north = loaded.get(arenaKey('durotar_elwynn', bottom === 'horde' ? 'alliance' : 'horde'));
+    if (!north) return base;
+    const board = document.createElement('canvas');
+    const ctx = board.getContext('2d');
+    if (!ctx) return base;
+    const w = board.width = base.naturalWidth, h = board.height = base.naturalHeight;
+    ctx.drawImage(north, 0, 0, w, h);
+    const river = ctx.createLinearGradient(0, h * .48, 0, h * .52);
+    river.addColorStop(0, '#fff');
+    river.addColorStop(1, '#fff0');
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = river;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.drawImage(base, 0, 0, w, h);
+    this.mirrored = board;
+    return board;
+  }
+}
+
 export function boardKey(id: ArenaId, faction: FactionId) {
   const key = arenaKey(id, faction);
   return loaded.has(key) ? key : arenaKey(ARENAS[0].id, faction);
