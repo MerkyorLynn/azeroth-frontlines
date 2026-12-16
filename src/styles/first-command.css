@@ -20,6 +20,22 @@
 @media (orientation:landscape) and (max-height:540px) and (min-width:530px) {
   .duel .console button.arrow-rescue {padding:4px 8px;font-size:12px;bottom:calc(100% + 4px)}
 }
+/* After training, use the instruction slot. Neither the board nor the
+   background queue moves into the player's tap path during an emergency. */
+.duel .battle-tools:has(> .arrow-crisis) #guide { display:none }
+.duel .console .battle-tools > button.arrow-crisis {
+  position:static;transform:none;flex:1;min-width:0;max-width:none;
+  padding:3px 5px;min-height:34px;white-space:normal;text-wrap:balance;
+  font-size:clamp(11px,3vw,14px);line-height:1.23;align-content:center;
+  border-radius:10px;letter-spacing:0;
+}
+.duel .console .battle-tools:has(> .arrow-crisis) { gap:9px }
+.duel .console .battle-tools:has(> .arrow-crisis) #arrow { flex-shrink:0 }
+@media (orientation:landscape) and (max-height:540px) and (min-width:530px) {
+  .duel .console .battle-tools > button.arrow-crisis {
+    grid-area:1/1;max-width:100%;width:100%;font-size:11px;line-height:1.18;padding:2px 4px;
+  }
+}
 /* A selected card needs room for a second tap near the back line. */
 .duel .console:has(.hand .selected) button.arrow-rescue:not(.arrow-crisis) {
   bottom:calc(100% + 1px);min-height:24px;padding-block:3px;line-height:1.2;border-width:1px;
@@ -194,6 +210,34 @@
   }
   .outcome .outcome-overview:has(> .bond-exam) > .rival-advice p {margin:0;font-size:11px;line-height:1.18}
   .outcome .outcome-overview:has(> .bond-exam) .rival-links {margin-top:8px}
+}
+.rival-power .arrow-supply > span {display:inline-block}
+@media (orientation:landscape) and (max-height:350px) {
+  .outcome-scroll:has(.arrow-supply) > .green[data-action=double] {
+    min-height:31px;margin-top:3px;padding-block:4px;font-size:12px;
+  }
+  .outcome-scroll:has(.arrow-supply) > details {margin-top:4px}
+}
+/* Use the complete width for rescue actions below both short-screen columns. */
+.rival-power .arrow-supply {
+  flex-basis:100%;color:#ffe9be;line-height:1.36;text-wrap:balance;
+  border-left:2px solid #e5a74d;padding-inline-start:6px;
+}
+@media (min-width:530px) and (max-height:500px) {
+  .outcome .outcome-overview:has(> .bond-exam):has(.arrow-supply) > .bond-exam {grid-row:1}
+  .outcome .outcome-overview:has(> .bond-exam) > .rival-advice:has(.arrow-supply) {
+    grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 1.35fr;
+    gap:3px 12px;align-items:center;
+  }
+  .outcome .outcome-overview:has(> .bond-exam) > .rival-advice:has(.arrow-supply) .rival-power {grid-column:2;grid-row:1/3;margin:0}
+  .outcome .outcome-overview:has(> .bond-exam) > .rival-advice:has(.arrow-supply) .rival-links {grid-column:1/-1;padding-top:0}
+  /* A tall veteran bond panel must not push the primary reward below the fold. */
+  .outcome .outcome-overview:has(> .bond-exam):has(.arrow-supply):has([data-action=rival-bounty].primary) {
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.22fr);
+  }
+  .outcome .outcome-overview:has(> .bond-exam):has(.arrow-supply):has([data-action=rival-bounty].primary) > .bond-exam {grid-area:2/1/auto/-1}
+  .outcome .outcome-overview:has(> .bond-exam):has(.arrow-supply):has([data-action=rival-bounty].primary) > .rival-advice {grid-area:1/2;grid-template-columns:1fr}
+  .outcome .outcome-overview:has(> .bond-exam):has(.arrow-supply):has([data-action=rival-bounty].primary) > .rival-advice .rival-power {grid-area:auto}
 }
 /* Keep veteran preparation and both launch destinations above the map preview. */
 .home .arena-column .rival-modes:has(> .starter-guide) {order:-2}

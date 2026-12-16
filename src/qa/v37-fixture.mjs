@@ -3,6 +3,8 @@ import { build } from 'esbuild';
 const bundle = await build({
   stdin: { contents: `
     export { PlayerStore, memoryStore } from './src/state/PlayerStore';
+    export { Lockstep, army } from './src/engine/PvpMatch';
+    export { ARENAS } from './src/data/arenas';
     export { CombatSim } from './src/engine/CombatSim';
     export { cardMask, commandMask, playerTalents, alliedStronghold, healthy } from './src/data/rivals';
     export { strongholdStats, FULL_CARD, FULL_COMMAND } from './src/data/talents';

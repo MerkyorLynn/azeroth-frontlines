@@ -416,11 +416,13 @@ export class BattleController {
       this.clearReminder();
       return false;
     }
-    if (s.mode !== 'campaign' || s.stage > 2 || this.settled) return false;
+    if (this.settled || s.opts.pvp || (s.mode !== 'campaign' && s.mode !== 'boss_raid' && s.mode !== 'bounty')) return false;
+    const teaching = s.mode === 'campaign' && s.stage <= 2;
     const active = !!this.arrowTip?.classList.contains('arrow-rescue');
     if (this.crisisRescued) return active;
     const crisis = s.elapsed >= 14 && (s.overtime || s.crowns[1] > 0 ||
-      this.towerInDanger() || (s.energy < 3.5 && this.deepPush()));
+      this.towerInDanger() || (teaching && s.energy < 3.5 && this.deepPush()));
+    if (!teaching && !crisis) return active;
     const repeated = short && s.elapsed - this.lastShort <= 15;
     if (short) this.lastShort = s.elapsed;
     // A true crisis takes priority over the ordinary hint and the mythic cut-in.
@@ -440,7 +442,8 @@ export class BattleController {
     tip.className = 'arrow-lesson arrow-rescue';
     if (crisis) { tip.classList.add('arrow-crisis'); arrow.classList.add('crisis-pulse'); }
     tip.textContent = crisis ? '🏹 塔防告急！点此释放【穿云箭】0 费四金救场 ›' : '🏹 圣水不足？点此 0 费召唤四金援军 ›';
-    this.view.console.append(tip);
+    if (teaching) this.view.console.append(tip);
+    else this.view.guide.after(tip);
     this.arrowTip = tip;
     arrow.classList.add('learn-arrow');
     this.counterTimer = window.setTimeout(() => this.clearArrowTip(), crisis ? 10000 : 8000);

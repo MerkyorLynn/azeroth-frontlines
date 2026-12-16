@@ -65,6 +65,7 @@ export interface BattleDamageEntry {
 }
 
 export interface BattleSettlementReport {
+  usedSkyArrow?: boolean;
   rival?: import('./data/rivals').Rival;
   bounty?: import('./data/rivals').BountyResult;
   rapid?: boolean;

@@ -75,10 +75,13 @@ module.exports = async function crisisCases({page, start, settle, action, shot})
   await page.locator('.arrow-crisis').waitFor({state:'detached',timeout:10700});
   assert.equal(await page.evaluate(()=>window.pulse(95)),'');
   await back();
-  for(const [stage,mode,stock,expected] of [[1,'campaign',1,'crisis'],[2,'campaign',0,''],[3,'campaign',2,''],[1,'practice',1,'']]){
+  for(const [stage,mode,stock,expected] of [[1,'campaign',1,'crisis'],[2,'campaign',0,''],[3,'campaign',2,'crisis'],
+      [9,'campaign',0,''],[10,'campaign',2,'crisis'],[1,'bounty',2,'crisis'],
+      [5,'boss_raid',2,'crisis'],[1,'practice',1,''],[9,'arena',2,'']]){
     await run(stage,mode);
     assert.equal(await page.evaluate(stock=>window.__AZEROTH_DEBUG__.inspect(c=>{
       c.sim.store.data.skyArrowCount=stock;
+      if (window.pulse(28)) throw Error('ordinary play should be quiet');
       c.sim.overtime=true;return window.pulse(130.683);
     }),stock),expected);
     await back();

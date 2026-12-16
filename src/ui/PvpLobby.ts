@@ -75,7 +75,7 @@ export class PvpLobby {
     if(this.phase!=='queue'||this.pill)return;
     this.root.close();
     const pill=this.pill=document.createElement('aside');
-    pill.className='net-bg-queue';
+    pill.className='net-bg-queue net-pill';
     pill.setAttribute('aria-label','后台排位');
     pill.innerHTML='<span></span>'+key('expand','展开')+key('cancel','取消');
     pill.onclick=e=>{

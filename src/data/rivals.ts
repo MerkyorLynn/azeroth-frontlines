@@ -212,14 +212,16 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   const cmdBase=chapter?[0,0,1,2,3,6,6,7][stage-3]:master?18:Math.min(8,stage-2);
   // Leave first-clear decks a training lead. At full investment the boss
   // mirrors the entire tree, while the two trial commanders trail by one.
-  const bastion = mode === 'campaign' && stage >= 10 && stage <= 12;
+  const bastion = mode === 'campaign' && stage >= 9 && stage <= 12;
   const missing = (12 - player.playerCoreNodes) / 3;
   const margin = bastion ? Math.min(3, Number(stage > 10) + missing)
     : chapter && stage===5 ? Math.min(1,missing)
     : chapter && stage<=8 ? (stage===3 ? 2 : 1) : 0;
   // Above level six the extra guard HP, king HP and counter-flare already
   // stack with the mirrored talents. Slow the level ramp through the finale.
-  const examLevel = Math.max(stage === 12 ? 4.5 : 4, Math.min(mean - Math.min(.5, margin), 5.5 + (mean - 6) / 6));
+  const floor = stage === 9 ? 3.8 : stage === 12 ? 4.5 : 4;
+  const ceiling = (stage === 9 ? 5.2 : 5.5) + (mean - 6) / 6;
+  const examLevel = Math.max(floor, Math.min(stage === 9 ? mean : mean - Math.min(.5, margin), ceiling));
   const lead=master?18:stage>10?5:chapter && stage<=7?1:2;
   const cardLead=mode==='campaign' && master && stage<20?0:lead;
   const talents=mirror(player,bastion ? 2 : nodes,bastion ? 2 : cmdBase,margin,lead,master,cardLead);

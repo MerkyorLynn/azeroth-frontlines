@@ -52,7 +52,7 @@ console.log('PASS 8 interrupted, settled, idempotent, day-rollover arrow cases')
 
 // Verify wire behavior on an ephemeral, isolated server as well as the map.
 import { spawn } from 'node:child_process';
-import { mkdtempSync,rmSync } from 'node:fs';
+import { mkdtempSync,rmSync,statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -85,6 +85,14 @@ try{
     const [msg]=await once(ws,'message',{signal:AbortSignal.timeout(5000)});
     assert.deepEqual(JSON.parse(String(msg)),{type:'hello',online:n,waiting:0,playing:0});
     await check(n);
+    if (ua==='alpha') {
+      // The HTTP listener can start before the SQLite worker opens the file.
+      // Finish a valid read on the empty archive before tearing down its directory.
+      const reply=once(ws,'message',{signal:AbortSignal.timeout(5000)});
+      ws.send(JSON.stringify({type:'replay',id:'0'.repeat(24)}));
+      assert.deepEqual(JSON.parse(String((await reply)[0])),{type:'reject',reason:'replay'});
+      assert(statSync(join(dir,'replays.sqlite3')).size>0);
+    }
     ws.close();await once(ws,'close');
   }
   await check(2);

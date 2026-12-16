@@ -126,14 +126,17 @@ export function rivalSettlement(r: BattleSettlementReport, store?: PlayerStore, 
     </aside>`;
     return { html, again: '继续第 4 关' };
   }
-  const talent=offerRecovery(r) ? store?.affordableTalent : undefined;
+  const recovery = offerRecovery(r);
+  const talent = recovery ? store?.affordableTalent : undefined;
+  const unusedArrow = recovery && !r.usedSkyArrow && (store?.data.skyArrowCount ?? 0) > 0;
   const firstTalent = talent && store?.data.firstStep==='talent' &&
     r.mode==='campaign' && r.stageNumber===1 && talent.id===store.commander.id;
   const retry = r.mode === 'campaign' && r.stageNumber === 2;
-  const advice = offerRecovery(r) ? `<div class="rival-advice">
+  const advice = recovery ? `<div class="rival-advice">
     <div class="rival-advice-head">${rival ? seal(rival) : ''}<strong>破局建议 ${rival ? `<span>· ${rival.name}</span>` : ''}</strong></div>
     <p>${rival?.tip ?? fallbackTip(r)}</p>
-    ${talent||available||bridge?`<div class="rival-power">
+    ${talent||available||bridge||unusedArrow?`<div class="rival-power">
+      ${unusedArrow?`<span class="arrow-supply">🏹 存有 ${store!.data.skyArrowCount} 支穿云箭 · <span>危急时局内 0 费召四金救场</span></span>`:''}
       ${talent?`<span>可点亮 · ${talent.name}　余 ${store!.data.talentPoints} 点</span>`:''}
       ${available?`<span class="forge-copy">${available} 张上阵卡可升级</span>`:''}
       ${bridge?`<span class="bounty-supply">今日${bridge.next.name}悬赏 · 红卡碎片 +${bridge.next.red} · 天赋 +${bridge.next.talents}</span>`:''}

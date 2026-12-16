@@ -922,6 +922,9 @@ export class CombatSim {
       if (countLit(this.enemy.mask) <= 1) return 4;
       return alliance ? 8 : Math.max(4, 8 - this.enemy.level);
     }
+    // Give the opening column one response window between paid orders.
+    // The Alliance siege line has an extra tank and healer (as in stage ten).
+    if (this.stage === 9 && !echo) return alliance ? (this.rapid ? 8.5 : 9.5) : (this.rapid ? 5.5 : 7.5);
     if (this.stage === 10) {
       if (echo) return 2;
       const player = playerTalents(this.store);
@@ -949,14 +952,16 @@ export class CombatSim {
   }
   // Apply the opening setback to every paid AI order, including scripted lesson waves.
   private deployAI(threats: Actor[], slot: number, x: number, z: number) {
-    if (this.elapsed < 12 && z > -5.8) {
+    const outpost = this.mode === 'campaign' && this.stage === 9;
+    const setback = outpost ? -8 : -5.8;
+    if (this.elapsed < (outpost ? 14 : 12) && z > setback) {
       // A push on one bridge does not justify an early drop on the other.
       let defended = false;
       for (const a of threats) {
         if (a.z >= -1.5) break;
         if (laneAt(a.x) === laneAt(x)) { defended = true; break; }
       }
-      if (!defended) z = -5.8;
+      if (!defended) z = setback;
     }
     return this.deploy(slot, x, z, 1);
   }
@@ -1045,6 +1050,7 @@ export class CombatSim {
       if(this.play(threats, response,back.x+Math.sign(back.x||1)*1.8,back.z-1.4,'dive'))return true;
     }
     const pincer = siege && !echo;
+    const flankReady = this.elapsed >= this.nextFlank && (!pincer || this.elapsed >= (this.rapid ? 18 : 12));
     let front: Actor | undefined, left = -1, right = -1, stacked: Actor | undefined;
     let leftCount = 0, rightCount = 0, leftDanger = false, rightDanger = false;
     let leftFront = false, rightFront = false;
@@ -1062,12 +1068,12 @@ export class CombatSim {
     // The first qualifying actor wins, even if the other lane got its second unit first.
     if (leftCount > 1 && (rightCount < 2 || left < right)) stacked = threats[left];
     else if (rightCount > 1) stacked = threats[right];
-    if (this.elapsed >= this.nextFlank && stacked && !(stacked.x < 0 ? rightDanger : leftDanger)) {
+    if (flankReady && stacked && !(stacked.x < 0 ? rightDanger : leftDanger)) {
       const lane = laneAt(stacked.x);
       const screen = this.covered(lane, -7);
       if(!screen && own>=4 && this.play(threats, this.pick(handTest.screen),lane,-3.1,'screen'))return true;
       if((screen||stacked.z>1) && this.play(threats, this.pick(handTest.raider),-lane,-2,'flank')){
-        this.nextFlank=this.elapsed+(pincer?6:9);
+        this.nextFlank=this.elapsed+(pincer && !this.rapid ? 7 : 9);
         return true;
       }
     }
@@ -1089,10 +1095,17 @@ export class CombatSim {
     }
     const punish=duel? fastRivals.includes(rival.id):this.stage>=13;
     // The siege column reacts only to a visible, one-sided push and its own budget.
-    const canRush=pincer ? own>=2 : punish && own>=4 && this.elixir[0]<1.5;
+    // The empty lane tracks player units, so a successful probe must close
+    // the lane for our own follow-ups, including the forward siege branch.
+    const canRush=pincer
+      ? flankReady && own >= (this.rapid ? 5 : 3.5)
+      : punish && own>=4 && this.elixir[0]<1.5;
     if(canRush && front && !before(threats, -3.2)){
       const lane=-laneAt(front.x);
-      if(!(lane < 0 ? leftFront : rightFront) && this.play(threats, this.pick(handTest.rush),lane,-2.15,'rush'))return true;
+      if(!(lane < 0 ? leftFront : rightFront) && this.play(threats, this.pick(handTest.rush),lane,-2.15,'rush')){
+        if(pincer) this.nextFlank=this.elapsed+(this.rapid ? 12 : 9);
+        return true;
+      }
     }
     return false;
   }
@@ -1386,11 +1399,13 @@ export class CombatSim {
       if (!threat || backup < 0) return;
       slot = backup;
     }
+    // Do not bypass the flank rules via an unescorted artillery opener.
+    if (this.mode==='campaign' && this.stage===9 && this.elapsed<10 && !threat && UNITS[q[slot]].buildingOnly) return;
     const u = UNITS[q[slot]],
       lane = threat ? laneAt(threat.x) : this.pushLane;
     const advance=this.mode==='campaign' && this.stage>=5 && this.stage<=12 &&
       (this.stage>=11 || this.matchVariant%5 < (this.stage === 5 ? 2 : 3)) &&
-      (this.stage<=9 || this.stage>=11) && !lit(this.enemy.mask,11) && !threat &&
+      (this.stage<9 || this.stage>=11) && !lit(this.enemy.mask,11) && !threat &&
       (u.buildingOnly || u.chargeTrait || u.assassinDash || u.isFlying);
     const x = threat ? clamp(threat.x + (u.attackRange > 3 ? 0.95 : 0.1), -7, 7)
       : advance && this.stage>=9 && threats.length ? -laneAt(threats[0].x) : lane + (this.follow ? 0.65 : 0);
@@ -2352,6 +2367,7 @@ export class CombatSim {
       rival: this.enemy.rival,
       bounty: this.bounty,
       stageNumber: this.stage,
+      usedSkyArrow: this.usedArrow[0],
       rapid: this.rapid,
       deck: this.deck.slice(),
       victory,

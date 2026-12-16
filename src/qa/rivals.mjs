@@ -94,7 +94,7 @@ for(const faction of ['horde','alliance'])for(const [kind,n,cmd] of [
   if(kind==='store')assert.equal(s.affordableTalent,undefined);
   else assert(s.affordableTalent);
   for(const mode of ['campaign','arena','bounty']){
-    for(const k of mode==='campaign'?[1,2,3,4,5,7,8,10,11,12,13,15,21]:mode==='arena'?[0,300,749,900,1200,2400]:[0,1,2]){
+    for(const k of mode==='campaign'?[1,2,3,4,5,7,8,9,10,11,12,13,15,21]:mode==='arena'?[0,300,749,900,1200,2400]:[0,1,2]){
       if(mode==='arena')s.army.rating=k;
       const g=new CombatSim(s,{mode,stage:mode==='campaign'?k:1,tier:mode==='bounty'?k:0});
       const {mask,command}=g.enemy;
