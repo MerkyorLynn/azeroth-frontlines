@@ -66,7 +66,7 @@ async function progression(browser){
     assert(times[0]>0&&times.slice(1).every(x=>x>times[0]));
     report.firstDrawAndArt=times;
     await victory(p);
-    assert.equal(await p.locator('.promotion').count(),0);
+    assert.equal(await p.locator('.promotion').count(),1);
     const first=await p.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(c=>c.sim.store.upgradableInDeck));
     await tap(p,'home');
     console.log('first win eligible',first);

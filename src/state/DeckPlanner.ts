@@ -9,6 +9,19 @@ const roster = (f: FactionId) => BONDS.filter(b => b.faction === f).sort((a,b) =
 const groups = { alliance: roster('alliance'), horde: roster('horde') };
 export const choices = (s: PlayerStore) => groups[s.faction];
 
+// Preview does not depend on ownership. Only confirming a starter grants the trio.
+export function starterDeck(s: PlayerStore, slot = s.army.starterBond) {
+  const b = choices(s)[slot];
+  const [a, partner] = b.ids;
+  // The Bloodhoof front line already has two durable units. Put its
+  // building specialist ahead of the reserve infantry.
+  const [tank, back, reserve, cycle] = s.faction === 'horde'
+    ? (slot === 2 && s.army.cards[114].owned ? [103,104,114,101] :
+        [103,104,105,s.army.cards[114].owned ? 114 : 101])
+    : [204, 206, 203, 201];
+  return [tank, back, a, s.commander.id, partner, reserve, b.bonus[0], cycle];
+}
+
 type Plan = { deck: number[]; bond?: HeroBond; strength: number };
 
 // Use the same effective level (including legacy floors), talent and shield
@@ -57,6 +70,11 @@ export function bondPlan(s: PlayerStore, slot: number) {
   const b = choices(s)[slot];
   const has = (id: number) => !!s.army.cards[id]?.owned;
   if (!b || !b.ids.every(has) || !has(s.commander.id)) return;
+  if (s.army.stage <= 4 && slot < 4) {
+    const deck = starterDeck(s,slot);
+    if (deck.every(has)) return deck;
+    return;
+  }
   const [first,second] = b.stage === 5 ? [b.ids[1], b.ids[0]] : b.ids;
   const third = ranked(s, b.bonus)[0];
   const horde = s.faction === 'horde', fastWing = b.stage === 5 && horde;
@@ -107,7 +125,7 @@ function balanced(s: PlayerStore) {
 
 export function deckPlans(s: PlayerStore) {
   const plans: Plan[] = [];
-  if (!s.introduced || s.army.stage < 5) return plans;
+  if ((s.army.stage < 2 && !s.pastIntro) || s.data.firstStep === 'deck') return plans;
   const stage = s.army.stage;
   choices(s).forEach((bond,slot) => {
     if (stage <= 10 && bond.stage === 11) return;
@@ -116,6 +134,10 @@ export function deckPlans(s: PlayerStore) {
     const core = deck.filter(id => bond.ids.includes(id) || bond.bonus.includes(id));
     plans.push({ deck,bond,strength: core.reduce((sum,id) => sum + strength(s,id),0) / core.length });
   });
+  if (stage < 5) {
+    const start = plans.findIndex(p => p.bond === choices(s)[s.army.starterBond]);
+    return start <= 0 ? plans : plans.slice(start).concat(plans.slice(0,start));
+  }
   if (stage <= 8) plans.sort((a,b) => Number(b.bond!.stage === stage) - Number(a.bond!.stage === stage));
   else if (stage === 11 || stage === 12) plans.sort((a,b) =>
     Number(b.bond!.stage === 11) - Number(a.bond!.stage === 11) || b.strength - a.strength);

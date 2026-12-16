@@ -52,6 +52,7 @@ export function toggleIntel(store: PlayerStore, r: BattleSettlementReport, trigg
   const hint = bond
     ? (stage < 5 ? '第 5 关预告' : '克制推荐') + ' · ' + bond.name + '　' + bond.counterTip
     : stage === 12 ? '六神终章，五套羁绊任选。留好解场手段，等对手先交奥义。'
+    : stage > 12 ? '已解锁五套羁绊，可按敌军威胁和主力等级自由选配。'
     : allowedBond(stage) ? '双红压阵，按敌军威胁从四套羁绊中选一套。' : '';
   box.innerHTML = `<strong>${opponent}</strong>${rival ? '<span>' + rival.tip + '</span>' : ''}
     ${hint ? '<span>' + hint + '</span>' : ''}
@@ -62,7 +63,8 @@ export function toggleIntel(store: PlayerStore, r: BattleSettlementReport, trigg
 export function focusBonds(trigger: HTMLButtonElement) {
   const guide = trigger.closest('.outcome')?.querySelector<HTMLElement>('.bond-guide');
   if (!guide || guide.dataset.stage !== trigger.dataset.value) return;
-  const target = guide.querySelector<HTMLButtonElement>('button:enabled') ?? guide;
+  const target = guide.querySelector<HTMLElement>('.restore-core:enabled, summary') ??
+    guide.querySelector<HTMLButtonElement>('button:enabled') ?? guide;
   if (target === guide) target.tabIndex = -1;
   target.focus({ preventScroll: true });
   guide.scrollIntoView({ block:'center' });

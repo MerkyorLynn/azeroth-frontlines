@@ -435,7 +435,7 @@
   .outcome-scroll:has(.bounty-invite) :is(.bounty-invite,.promotion,.promotion-done) {padding: 7px;margin-block: 7px}
   .outcome-scroll:has(.bounty-invite) .green {margin-top: 6px}
   .outcome-scroll:has(.bounty-invite) details {margin-top: 5px}
-  .outcome-scroll:has(.bounty-invite):not(:has(details[open])) details {
+  .outcome-scroll:has(.bounty-invite):not(:has(details[open])) > details {
     display: inline-block;
     vertical-align: top;
     width: 49%;
@@ -448,7 +448,7 @@
     gap: 4px 12px;
     padding: 6px;
   }
-  .outcome-scroll:has(.bounty-supply,.bounty-invite):not(:has(details[open])) details {
+  .outcome-scroll:has(.bounty-supply,.bounty-invite):not(:has(details[open])) > details {
     display: inline-block;
     width: 45%;
     vertical-align: top;

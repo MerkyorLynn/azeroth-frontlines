@@ -66,7 +66,13 @@ async function inspect(browser, hero, faction, stage, canInspect, reduced) {
       assert(await page.evaluate(() => document.activeElement.closest('.bond-guide')?.dataset.stage === '5'));
     } else if (stage===2) {
       assert.match(await page.locator('#result-scout').innerText(),/第 5 关预告/);
-      assert.equal(await button('result-bonds').count(),0);
+      assert.equal(await button('result-bonds').count(),1);
+      await button('result-bonds').tap();
+      assert(await page.evaluate(()=>{
+        const t=document.activeElement;
+        return t.closest('.starter-guide')?.dataset.stage==='3' &&
+          t.matches('summary,.restore-core') && t.getBoundingClientRect().height>0;
+      }));
     }
     if (hero===136) {
       for (const [width,height] of [[320,568],[360,640],[390,844],[568,320],[1280,800],[1920,1080]]) {

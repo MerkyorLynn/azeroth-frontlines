@@ -129,6 +129,7 @@ export function rivalSettlement(r: BattleSettlementReport, store?: PlayerStore, 
   const talent=offerRecovery(r) ? store?.affordableTalent : undefined;
   const firstTalent = talent && store?.data.firstStep==='talent' &&
     r.mode==='campaign' && r.stageNumber===1 && talent.id===store.commander.id;
+  const retry = r.mode === 'campaign' && r.stageNumber === 2;
   const advice = offerRecovery(r) ? `<div class="rival-advice">
     <div class="rival-advice-head">${rival ? seal(rival) : ''}<strong>破局建议 ${rival ? `<span>· ${rival.name}</span>` : ''}</strong></div>
     <p>${rival?.tip ?? fallbackTip(r)}</p>
@@ -138,8 +139,8 @@ export function rivalSettlement(r: BattleSettlementReport, store?: PlayerStore, 
       ${bridge?`<span class="bounty-supply">今日${bridge.next.name}悬赏 · 红卡碎片 +${bridge.next.red} · 天赋 +${bridge.next.talents}</span>`:''}
     </div>`:''}
     <div class="rival-links">
-      ${talent?button(firstTalent?'guide-talents':'rival-talents','去点亮天赋 ›','primary'):''}
-      ${available?button('forge-result','一键强化','primary rival-forge'):''}
+      ${talent?button(firstTalent?'guide-talents':'rival-talents',retry?'⚡ 去点亮天赋 ›':'去点亮天赋 ›','primary'):''}
+      ${available?button('forge-result',retry?'🔨 一键强化':'一键强化','primary rival-forge'):''}
       ${bridge ? button(bridge.action, '⚔️ 悬赏补给 ›', !talent && !available ? 'primary' : '') : ''}
       ${button('rival-deck','调整卡组 ›')}
     </div>

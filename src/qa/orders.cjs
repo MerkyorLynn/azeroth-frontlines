@@ -77,7 +77,9 @@ async function run(){
    assert(boxes.label&&boxes.inside&&boxes.gap>=7.95,JSON.stringify(boxes));
    if(mobile)await button('.order-cancel');else await page.keyboard.press('Escape');
    assert(!await state());assert.equal((await sim()).hand[3],244);
-   await tapCard(3);await land(.16,.86);assert(await state());
+   await tapCard(3);await land(.16,.86);
+   assert.equal((await sim()).usedSkyArrowThisMatch,false,'board tap must not fire the rescue');
+   assert(await state());
    await tapCard(2);assert(!await state(),'replacement');
    await tapCard(3);await land(.25,.7);assert(await state());
    const t0=await page.evaluate(()=>[performance.now(),window.__AZEROTH_DEBUG__.getState().battle.elapsed]);

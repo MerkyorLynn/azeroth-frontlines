@@ -6,6 +6,9 @@ const bundle = await build({
     export { CombatSim } from './src/engine/CombatSim';
     export { cardMask, commandMask, playerTalents, alliedStronghold, healthy } from './src/data/rivals';
     export { strongholdStats, FULL_CARD, FULL_COMMAND } from './src/data/talents';
+    export { matchRewards } from './src/data/economy';
+    export { choices, starterDeck, deckPlans } from './src/state/DeckPlanner';
+    export { applyBond, undoBond } from './src/ui/BondLineup';
     export { formation } from './src/data/bonds';
     export { UNITS, FIRST_BATTLE_DECK } from './src/data/units';
   `, resolveDir: process.cwd() },

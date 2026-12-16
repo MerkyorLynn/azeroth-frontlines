@@ -1,5 +1,6 @@
 import type { FactionId, MatchRewards, RarityTier } from '../types';
-import { ROSTER } from './units';
+import { formation } from './bonds';
+import { FACTION_STARTER_RED, ROSTER } from './units';
 
 export const CARD_PRICE = [0, 60, 110, 170, 220, 520] as const;
 export const SHARD_PRICE = 75,
@@ -17,12 +18,18 @@ export function matchRewards(
   victory: boolean,
   crowns: number,
   delta: number,
+  openingCampaign = false,
 ): MatchRewards {
   const drops: Record<number, number> = {},
     heroShards = victory ? 10 : 5;
   const start = Math.floor(Math.random() * 8);
+  // Preserve the total and the last rare roll. A full team shares at least
+  // six of ten victory shards (three of five even on a loss).
+  const teams = openingCampaign ? formation(deck) : undefined;
+  const priority = teams ? deck.filter(id => id === FACTION_STARTER_RED[f] || teams.get(id)?.full) : [];
+  const focus = priority.length >= 4 ? Math.ceil(heroShards * .6) : 0;
   for (let i = 0; i < heroShards - 1; i++) {
-    const id = deck[(start + i) % 8];
+    const id = i < focus ? priority[(start + i) % priority.length] : deck[(start + i) % deck.length];
     drops[id] = (drops[id] || 0) + 1;
   }
   const featured = ROSTER[f].filter((u) => u.rarity >= 4);

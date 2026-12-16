@@ -1,0 +1,211 @@
+/* Keep the arrow at the decision point between hand and lane. */
+.duel .console button.arrow-rescue {
+  left:50%;right:auto;bottom:calc(100% + 10px);transform:translateX(-50%);
+  max-width:calc(100% - 10px);color:#fff6c7;border:2px solid #ffda79;
+  background:linear-gradient(#89501a,#4b200e);text-shadow:0 1px 2px #280600;
+  box-shadow:inset 0 0 0 2px #fff2ab28,0 2px 12px #36140095;
+  border-radius:20px;white-space:nowrap;font-size:clamp(11px,3.25vw,16px);
+  padding:8px clamp(5px,1.5vw,14px);animation:none;
+}
+.duel .console button.arrow-crisis {background:linear-gradient(#ae2433,#640f23);border-color:#ffde86;color:#fff9dd}
+.duel .arrow-rescue::after {display:none}
+.duel.dragging-card .console button.arrow-rescue {opacity:.2;pointer-events:none}
+@media (prefers-reduced-motion:no-preference) {
+  .duel .console button.arrow-crisis,.duel .console #arrow.crisis-pulse {animation:crisis-fire .68s ease-in-out infinite alternate}
+  @keyframes crisis-fire {
+    from {box-shadow:0 0 0 2px #ffb2309c,0 0 10px #f02b1bc7}
+    to {box-shadow:0 0 0 4px #ffd876cc,0 0 23px #fb3225,0 0 7px #ffffbe inset}
+  }
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:530px) {
+  .duel .console button.arrow-rescue {padding:4px 8px;font-size:12px;bottom:calc(100% + 4px)}
+}
+/* A selected card needs room for a second tap near the back line. */
+.duel .console:has(.hand .selected) button.arrow-rescue:not(.arrow-crisis) {
+  bottom:calc(100% + 1px);min-height:24px;padding-block:3px;line-height:1.2;border-width:1px;
+}
+@media (orientation:landscape) and (max-height:420px) {
+  .duel .console:has(.hand .selected) button.arrow-rescue:not(.arrow-crisis) {
+    padding-block:1px;min-height:22px;
+  }
+}
+.muster .starter-tabs {display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.muster .starter-option {font-size:clamp(12px,1.68dvh,17px);min-height:36px;padding:4px 0;white-space:nowrap;
+  background:linear-gradient(#27354b,#101a2b);border:1px solid #8794b163;border-radius:6px;color:#dbe5fa}
+.muster .starter-option[aria-pressed=true] {color:#301c0c;background:linear-gradient(#ffe7a6,#d7a456);
+  font-weight:bold;border-color:#fff3c0;box-shadow:0 1px 12px #e9ab4245}
+.starter-faces {display:grid;gap:4px;place-items:center;margin:8px 0;font-size:14px;color:#fbe8bb}
+.starter-faces small {color:#cbd9ee;line-height:1.3}
+.starter-faces .bond-medals,.starter-state .bond-medals {display:flex;align-items:center;gap:7px;margin:0}
+.starter-faces .bond-faces,.starter-state .bond-faces {display:flex;flex-shrink:0}
+.starter-faces .bond-names {font-size:12px}
+.starter-faces .bond-faces img,.starter-state .bond-faces img {width:30px;height:30px;border-radius:50%;border:1px solid #e5bf71}
+.starter-faces .bond-faces img+img,.starter-state .bond-faces img+img {margin-left:-5px}
+.muster .brief-primary {white-space:nowrap;font-size:clamp(14px,2.1dvh,20px)}
+.muster .brief-cards .deal {animation:none}
+@media(max-height:710px) {
+  .muster .muster-deck {width:min(100%,43dvh)}
+  .muster .muster-body {gap:5px}
+  .muster .starter-faces {margin:3px 0;gap:2px;font-size:12px}
+  .starter-faces .bond-faces img {width:24px;height:24px}
+  .muster .starter-option {min-height:30px;font-size:11px}
+}
+@media(max-height:660px) and (orientation:landscape){
+  .muster .muster-deck {width:min(100%,75dvh)}
+  .muster .starter-label {display:flex;font-size:10px;margin-bottom:3px}
+  .muster .brief-cards {max-width:57dvh;margin:auto}
+  .muster .starter-faces small {font-size:10px}
+  .muster .muster-reward {font-size:11px}
+}
+@media (orientation:landscape) and (min-height:661px) and (max-height:850px) {
+  .muster .muster-body {gap:6px}
+  .muster .muster-deck {width:min(100%,46dvh)}
+  .muster .starter-faces {margin:4px 0;gap:2px}
+}
+/* First victory and the campaign share a compact, reversible loadout. */
+.outcome .command-lesson,.starter-guide {
+  padding:11px 14px;border:1px solid #8e744c;border-radius:12px;
+  background:linear-gradient(110deg,#25384a,#111d31);color:#f6e6c3;
+}
+.outcome .command-lesson {display:grid;grid-template-columns:minmax(0,1fr) auto;
+  gap:5px 10px;align-items:center;text-align:left}
+.outcome .command-lesson b {grid-column:1/-1;font-size:14px;line-height:1.4;color:#ffe3a0}
+.outcome .command-lesson strong {font-size:13px;color:#91f2c9}
+.outcome .command-lesson button {min-height:38px;padding:6px 10px;font-size:14px}
+.outcome .command-lesson .study-tree {font-size:12px;color:#edd597}
+.starter-guide,.outcome .starter-guide {position:relative;display:grid;gap:5px;
+  grid-template-columns:1fr auto;text-align:left;align-items:center}
+.starter-state {display:grid;gap:3px;font-size:14px;color:#a9f4d6}
+.starter-state>div {display:flex;align-items:center;gap:8px}
+.starter-state .bond-medals .bond-names {display:none}
+.starter-state small {font-size:12px;color:#dcdce8}
+.starter-guide details[open] {grid-column:1/-1}
+.starter-guide summary {color:#ffdc97;cursor:pointer;padding:9px 4px;font-size:13px}
+.starter-guide .bond-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.starter-guide .bond-back {position:static;grid-column:1/-1;justify-self:end}
+.starter-guide .restore-core {width:100%;font-size:13px;padding:7px}
+.starter-guide .bond-options .bond-choice {font-size:12px;min-width:0}
+.starter-guide .bond-options .bond-names {white-space:normal}
+@media(max-width:520px),(max-height:470px){
+ .outcome .command-lesson,.outcome .starter-guide,.starter-guide {padding:7px 9px;gap:4px}
+ .outcome .command-lesson b,.starter-state strong {font-size:12px}
+ .outcome .command-lesson button {font-size:12px;padding:5px;min-height:34px}
+ .starter-state>div {gap:3px;flex-wrap:wrap}
+ .starter-state small,.starter-guide summary {font-size:11px}
+ .starter-state .bond-faces img {width:22px;height:22px}
+ .starter-guide .bond-options .bond-choice .bond-medals {flex-direction:column}
+}
+/* Short landscape: two independent columns, with the scroll area reserved for details. */
+.outcome .outcome-overview:has(.starter-guide) :is(.promotion,.command-lesson,.starter-guide) {margin:0}
+.outcome .outcome-overview:has(.starter-guide) .promotion strong {font-size:clamp(12px,3.5vw,15px);line-height:1.25}
+@media (min-width:530px) and (max-height:540px) {
+  .outcome .outcome-overview:has(.starter-guide) {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);
+    grid-template-rows:auto auto;gap:5px 9px;align-items:center;
+  }
+  .outcome .outcome-overview:has(.starter-guide) .outcome-summary {grid-column:1;grid-row:1}
+  .outcome .outcome-overview .starter-guide {grid-column:1;grid-row:2;padding:4px 6px}
+  .outcome .starter-guide .starter-state small {display:none}
+  .outcome .starter-guide .starter-state strong {font-size:11px;line-height:1.18}
+  .outcome .starter-guide summary {font-size:11px;white-space:nowrap;padding:6px 0}
+  .outcome .outcome-overview:has(.starter-guide) > :is(.command-lesson,.promotion,.promotion-done,.pace-invite) {
+    grid-column:2;min-height:0;padding:6px;gap:5px
+  }
+  .outcome .outcome-overview:has(.starter-guide) > .command-lesson {grid-template-columns:minmax(0,1fr) auto}
+  .outcome .outcome-overview:has(.starter-guide) > .promotion {grid-template-columns:1fr auto}
+  .outcome .outcome-overview:has(.starter-guide) > .promotion strong {grid-column:1/-1;font-size:12px}
+  .outcome .outcome-overview:has(.starter-guide) > .promotion button {font-size:12px;padding:4px 8px;min-height:33px}
+  .outcome .outcome-overview:has(.starter-guide) > .rival-advice {grid-column:2;grid-row:1/3}
+  .outcome .outcome-overview:has(.starter-guide):has(.bounty-invite) > .bounty-invite {
+    grid-area:1/2;gap:3px;padding:5px 7px;
+  }
+  .outcome .outcome-overview:has(.starter-guide):has(.bounty-invite) > :is(.promotion,.promotion-done) {
+    grid-area:2/2;min-height:0;margin:0;gap:3px;padding:5px 7px;
+  }
+  .outcome .starter-guide:has(details[open]) .bond-options {grid-template-columns:1fr}
+}
+@media (max-width:360px), (max-height:640px) and (orientation:portrait){
+  .outcome .outcome-overview:has(.starter-guide) .promotion {min-height:0;padding:6px;gap:4px}
+  .outcome .outcome-overview:has(.starter-guide) .promotion button {padding:6px;min-height:34px}
+  .outcome .outcome-overview:has(.starter-guide) .outcome-summary>.relic {display:none}
+  .outcome .outcome-overview:has(.starter-guide) {row-gap:6px}
+  .outcome .outcome-overview:has(.starter-guide) .pace-invite {padding:6px 8px;margin:0;min-height:0}
+}
+.outcome .rival-links:has(.restore-core) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+}
+.outcome .rival-links:has(.restore-core)>button[data-action] {
+  grid-column:auto;font-size:clamp(11px,2.9vw,14px);min-height:34px;
+  white-space:normal;line-height:1.2;padding:6px 3px;min-width:0;
+}
+@media(min-width:530px) and (max-height:540px){
+  .outcome .rival-links:has(.restore-core)>button[data-action] {font-size:11px;min-height:30px}
+}
+
+/* Catch-up is part of the existing formation, never a blocking dialog. */
+.bond-alert,.bond-tools {grid-column:1/-1;min-width:0}
+.bond-alert {display:grid;justify-items:start;gap:2px;text-align:left;color:#ffdc8c;
+  font:600 14px/1.35 system-ui;border-left:3px solid #efaa4e;padding:4px 8px;
+  background:linear-gradient(90deg,#aa631930,transparent)}
+.bond-alert small,.home .bond-guide .bond-alert small {font:400 12px/1.35 system-ui;color:#fcd6a0}
+.bond-tools {display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.bond-guide .bond-tools button[data-action],.bond-rack .bond-tools button[data-action],
+.home .rival-modes .bond-tools button[data-action] {
+  flex:1 1 116px;min-width:0;white-space:normal;min-height:36px;line-height:1.28;
+  padding:7px 6px;font-size:13px;border-radius:9px;display:block;text-align:center;
+  color:#a9f9da;background:linear-gradient(#173e40,#0e272e);border:1px solid #64d6bd87;
+}
+:is(.home,.outcome) .bond-tools button.bond-fit[data-action] {color:#30200a;background:linear-gradient(#ffeaaf,#dca954)}
+.bond-guide:has(.bond-tools,.bond-alert),.outcome .starter-guide:has(.bond-tools,.bond-alert) {gap:8px}
+.bond-rack>.bond-alert,.bond-rack>.bond-tools,.bond-exam>.bond-tools,.bond-exam>.bond-alert {margin-bottom:8px}
+.starter-state>.bond-alert {display:grid;gap:2px}
+@media(max-height:540px) and (min-width:530px){
+ .outcome .starter-state .bond-alert {padding:2px 4px;font-size:11px}
+ .outcome .starter-state .bond-alert small {font-size:10px}
+}
+/* Keep the counter card readable when the veteran reminder and tools are present. */
+.bond-guide.bond-counter:has(.bond-alert,.bond-tools) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+}
+.bond-counter:has(.bond-alert,.bond-tools) .bond-choice:only-of-type {grid-column:1/-1}
+@media (max-width:700px) {
+  .bond-guide.bond-counter:has(.bond-alert,.bond-tools) {grid-template-columns:minmax(0,1fr)}
+  .bond-guide.bond-counter:has(.bond-alert,.bond-tools) .bond-back {justify-self:center}
+}
+@media (min-width:530px) and (max-height:500px) {
+  .home .rival-modes .bond-exam:has(.bond-alert,.bond-tools) {row-gap:8px}
+  .home .rival-modes .bond-exam > :is(.bond-alert,.bond-tools) {grid-column:1;margin-bottom:0}
+  .home .rival-modes .bond-exam:has(.bond-tools) .bond-matrix {grid-row:1 / span 4}
+  .home .rival-modes .bond-exam:has(.bond-alert) .bond-matrix {grid-row:1 / span 5}
+}
+@media (min-width:530px) and (max-height:500px) {
+  /* Absorb a long lineup in a third row, without stretching the defeat actions. */
+  .outcome .outcome-overview:has(> .bond-exam):has(> .rival-advice) {
+    grid-template-rows:max-content max-content auto;
+    align-items:start;
+  }
+  .outcome .outcome-overview:has(> .rival-advice) > .bond-exam {grid-row:1/4}
+  .outcome .outcome-overview:has(> .bond-exam) > .rival-advice {
+    padding:5px 6px;
+    gap:3px;
+  }
+  .outcome .outcome-overview:has(> .bond-exam) > .rival-advice p {margin:0;font-size:11px;line-height:1.18}
+  .outcome .outcome-overview:has(> .bond-exam) .rival-links {margin-top:8px}
+}
+/* Keep veteran preparation and both launch destinations above the map preview. */
+.home .arena-column .rival-modes:has(> .starter-guide) {order:-2}
+@media (min-width:530px) and (max-height:500px) {
+  .home .rival-modes:has(> .starter-guide) {grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+  .home .rival-modes:has(> .starter-guide) .bounty-launch .bounty-pay span {display:block}
+  .home .rival-modes:has(> .starter-guide) > button.ranked[data-action] {grid-column:1/-1}
+  .home .rival-modes:has(> .starter-guide) > button.primary[data-action] {grid-area:1/1/2/2}
+  .home .rival-modes:has(> .starter-guide) > button.bounty-launch[data-action] {grid-area:1/2/2/3}
+}
+.home .rival-modes:has(> .starter-guide) > button.ranked {order:1}
+@media (max-width:380px) and (max-height:650px) {
+  .home .rival-modes:has(> .starter-guide) > button.primary[data-action] {order:-2}
+  .home .rival-modes:has(> .starter-guide) > button.bounty-launch[data-action] {order:-1}
+}

@@ -14,7 +14,7 @@ if (process.env.GATE !== '0') {
   assert.deepEqual([...profiles].sort(),Object.keys(brackets).sort(),'V37 requires all brackets');
 }
 
-function simulate(profile, encounter, faction, seed) {
+function simulate(profile, encounter, faction, seed,slot) {
   const mode = typeof encounter === 'string' ? encounter : 'campaign';
   const stage = mode === 'campaign' ? encounter : 12;
   const veteran = profile === 'veteran' || profile === 'control';
@@ -24,6 +24,15 @@ function simulate(profile, encounter, faction, seed) {
   // Cover all seven bounty rules and all eight ladder doctrines.
   const date = new Date(Date.UTC(2026,11,16) + (mode === 'bounty' ? seed%56 : 0)*86400000).toISOString().slice(0,10);
   const s = player(faction, stage > 1, date);
+  if (profile==='fresh') {
+    s.beginGuide(faction);
+    assert(s.selectStarterBond(slot));
+    s.acceptCommander();
+    s.autoDeck();
+    s.pauseGuide();
+    assert.equal(s.army.starterBond,slot);
+    assert.equal(formation(s.deck).size,3);
+  }
   s.army.stage = stage;
   if (veteran) {
     // 241 fronts the reported push. 227 is the actual third Night Elf member.
@@ -111,7 +120,7 @@ function simulate(profile, encounter, faction, seed) {
       firstDead = sim.elapsed;
       earlyLoss = sim.elapsed <= 18 + 1e-7;
     }
-    if (veteran && !bond) bond = sim.units.some(a=>!a.side && a.bondActive && a.unit.id===(faction==='alliance'?238:134));
+    if ((veteran || profile==='fresh') && !bond) bond = sim.units.some(a=>!a.side && a.bondActive && (profile==='fresh' || a.unit.id===(faction==='alliance'?238:134)));
   }
   verify();
   assert(sim.result && spent === sim.spent[1]);
@@ -120,7 +129,7 @@ function simulate(profile, encounter, faction, seed) {
     assert.equal(firstReady, arrow);
     assert.deepEqual(openers,openingIds);
   }
-  return {seed,profile,encounter,faction,level,core,firstReady,earlyLoss,firstDead,openers,command:s.army.command,deck:sim.deck,
+  return {seed,slot,profile,encounter,faction,level,core,firstReady,earlyLoss,firstDead,openers,command:s.army.command,deck:sim.deck,
     rival:sim.enemy.rival?.id,rule:sim.bounty?.rule.id,enemy:sim.enemy.level,
     win:sim.result.victory,seconds:sim.elapsed,crowns:sim.crowns,arrow,flare,bond,lost,moves,spent,boss:sim.bossSpawnAt};
 }
@@ -131,8 +140,9 @@ const freshFloor = { alliance: {3:192,4:194}, horde: {3:198,4:200} };
 const summary=[], results=[];
 for (const profile of profiles) {
   const trained = profile==='veteran'||profile==='control';
+  for (const slot of profile==='fresh' ? [0,1,2,3] : [undefined])
   for (const encounter of brackets[profile]) for (const faction of ['alliance','horde']) {
-    const runs = Array.from({length:n},(_,seed)=>simulate(profile,encounter,faction,seed));
+    const runs = Array.from({length:n},(_,seed)=>simulate(profile,encounter,faction,seed,slot));
     results.push(...runs);
     const count = test => runs.filter(test).length;
     const times = runs.map(r=>r.seconds).sort((a,b)=>a-b);
@@ -141,10 +151,10 @@ for (const profile of profiles) {
     const trivial=count(r=>r.crowns[0]===3 && r.seconds<=45+1e-8);
     const rate=wins/n;
     const pass=trained ? early===0 && trivial===0 && median>=68 && median<=112 :
-      profile==='fresh' ? (encounter<=2 ? rate>=.95 :
+      profile==='fresh' ? early===0 && trivial===0 && (encounter<=2 ? rate>=.95 :
         runs.slice(0,200).filter(r=>r.win).length>=freshFloor[faction][encounter]) :
         rate>=.6 && rate<=.8;
-    const row={profile,encounter,faction,n,wins,rate,median:+median.toFixed(3),early,trivial,
+    const row={profile,slot,encounter,faction,n,wins,rate,median:+median.toFixed(3),early,trivial,
       double:count(r=>r.seconds>=60-1e-8),bosses:count(r=>r.boss!==undefined),
       arrows:count(r=>r.arrow!==null),flares:count(r=>r.flare!==null),bonds:count(r=>r.bond),pass};
     summary.push(row);

@@ -1471,12 +1471,23 @@ export class CombatSim {
       if (!this.result && peer.hp > 0 && peer.invulnerable <= 0) this.receive(a, peer, raw * .3, '镜', strike);
     } else this.receive(a, b, raw, label, strike);
   }
+  private wardAt = 0;
+  private wardCapacity = 120;
   private receive(a: Actor, b: Actor, raw: number, label: string, strike?: 'basic' | 'skill' | 'crit') {
     if (b.bonded(2) && b.bondFull) raw *= .9;
     if (b.morph > 0) raw *= 1.25;
     if (this.magic.aura(b, 254)) raw *= .84;
     if (b.armorTime > 0) raw *= 0.65;
     const counter = a.unit ? getCounterMultiplier(a.unit.attackType, b.armor) : 1;
+    // The introductory keep shares one burst budget across all attackers.
+    // Low DPS goes through unchanged. No HP floor or immunity at low health.
+    if (b.side && b.type === 'king' && this.mode === 'campaign' && this.stage <= 4 && this.elapsed < 52) {
+      const budget = Math.min(120, this.wardCapacity + (this.elapsed - this.wardAt) * 95);
+      if (!this.wardAt) this.onFx?.({kind:'hit',from:b,color:'#ffdb86',text:'主堡护甲 · 52 秒消退'});
+      this.wardAt = this.elapsed;
+      raw = Math.min(raw,budget / counter);
+      this.wardCapacity = Math.max(0, budget - raw * counter);
+    }
     const pool = b.hp + b.shield;
     if (b.unit?.id === 152 && !b.guardUntil && raw * counter >= pool) {
       b.guardUntil = this.elapsed + 2.5;
@@ -2315,6 +2326,7 @@ export class CombatSim {
         victory,
         this.crowns[0],
         this.mode === 'arena' && !draw ? (victory ? 25 : -12) : 0,
+        this.mode === 'campaign' && this.stage <= 4,
       ),
     };
     this.store.credit(this.result);

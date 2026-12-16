@@ -66,22 +66,19 @@ for (const faction of ['horde', 'alliance']) {
   s.autoDeck();
   const deck = s.deck,
     red = s.commander.id;
-  assert.deepEqual(deck, FIRST_BATTLE_DECK[faction]);
-  assert.deepEqual(
-    deck.slice(0, 5).map((i) => UNITS[i].elixirCost),
-    [2, 2, 2, 6, 7],
-  );
-  assert.equal(
-    deck.reduce((n, id) => n + UNITS[id].elixirCost, 0),
-    28,
-  );
+  const trio = faction==='horde' ? [134,135,143] : [245,240,226];
+  assert.deepEqual([deck[2],deck[4],deck[6]],trio);
+  assert.equal(deck[3],red);
+  assert.deepEqual(deck.slice(0,2).map(i=>UNITS[i].elixirCost),[2,2]);
+  assert(deck.reduce((n,id)=>n+UNITS[id].elixirCost,0)<=3.85*8);
   const g = new CombatSim(s, { stage: 1, ai: false });
   assert(g.deploy(0, 4.2, 3));
-  assert.equal(g.queue[0], 144);
+  assert.equal(g.queue[0], trio[1]);
   s.army.cards[144].shards = 45;
   const changes = s.forge([...deck, 144]);
-  assert.equal(changes.length, 2);
-  assert(changes.every((x) => x.to === 15 && x.cost === 45 && x.hp > 0 && x.atk > 0));
+  assert.equal(changes.length, 5);
+  assert.equal(changes.filter(x=>x.to===15 && x.cost===45).length,2);
+  assert(changes.every(x=>x.hp>0 && x.atk>0));
   assert.deepEqual(s.forge(deck), []);
   assert.equal(s.level(red), 15);
   assert.equal(combatStats(UNITS[red], 15).levelMult, 1.348);
@@ -97,7 +94,7 @@ for (const faction of ['horde', 'alliance']) {
   assert(locked.deck.includes(red) && !locked.deck.includes(144) && !locked.deck.includes(145));
   locked.army.cards[145].owned = true;
   locked.autoDeck();
-  assert.equal(locked.deck[4], 145);
+  assert.equal(locked.deck[4],trio[1]);
 }
 assert(verifyPowerCeiling().pass);
 console.log('PASS migration 1..30, full/locked, dual draw, atomic upgrades, neutral persistence, power ceiling');

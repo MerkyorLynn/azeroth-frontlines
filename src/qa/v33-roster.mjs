@@ -115,7 +115,7 @@ for(const f of factions){
     const picks=deckPlans(s);
     assert(!s.recommendedDeck().some(isExpansion));
     assert(picks.every(p=>!p.deck.some(isExpansion)));
-    if(stage<=4)assert.deepEqual(s.recommendedDeck(),FIRST_BATTLE_DECK[f]);
+    if(stage<=4)assert.deepEqual(s.recommendedDeck(),bondPlan(s,s.army.starterBond));
     for(let seed=0;seed<256;seed++)
       assert(!opponent(s,'campaign',stage,foe,0,undefined,seed).deck.some(isExpansion));
   }

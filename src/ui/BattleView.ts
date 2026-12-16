@@ -50,7 +50,7 @@ export function rewardDrops(r: BattleSettlementReport, store?: PlayerStore) {
 }
 export function victoryPromotion(available: number) {
   return available ? `<aside class="promotion">
-      <strong>✦ 军团可晋升 · ${available} 张上阵卡可强化</strong>
+      <strong>✦ 核心阵容可晋升 · ${available} 张主力卡可强化</strong>
       ${button('forge-result','一键强化上阵卡','primary')}
       ${button('tab','查看卡组','review-deck','deck')}
     </aside>` : '';
@@ -61,6 +61,9 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
   const intel = rivalSettlement(r, store, r.victory ? 0 : available);
   // Preserve the first victory lesson and the staggered conversion prompts.
   const extra = store && store.faction === r.playerFaction && !lesson ? resultSpotlight(r) : '';
+  const loadout = store && store.faction === r.playerFaction ? bondGuide(store,bondStage(r,store),undefined,'result') : '';
+  // A full veteran loadout panel must not push defeat remedies behind the action bar.
+  const remediesFirst = !r.victory && r.mode === 'campaign' && r.stageNumber >= 3;
   const afterRewards = !!(r.rapidOffer || available || r.bountyInvite);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome"><div class="outcome-scroll" tabindex="0" role="region" aria-label="对战结算">
@@ -71,14 +74,15 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
     ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
     ${income(r.rewards)}</div>
-    ${store && store.faction === r.playerFaction ? bondGuide(store,bondStage(r)) : ''}
-    ${intel.html}
     ${lesson}
+    ${remediesFirst ? intel.html : ''}
+    ${r.rapidOffer ? '' : loadout}
+    ${remediesFirst ? '' : intel.html}
     ${r.victory ? victoryPromotion(available) : ''}
     ${r.rapidOffer ? `<aside class="pace-invite">
       <div><strong>试试疾速战役</strong><small>6.5 费开局 · 2 秒回 1 费</small></div>
       ${button('try-rapid', r.victory ? '疾速打下一关 ›' : '疾速重试 ›', '', r.rapidOffer)}
-    </aside>` : ''}</div>
+    </aside>` : ''}${r.rapidOffer ? loadout : ''}</div>
     ${afterRewards ? '' : extra}
     <details><summary>碎片明细 (${drops.length})</summary><div class="drops-grid">${drops.join('')}</div></details>
     ${

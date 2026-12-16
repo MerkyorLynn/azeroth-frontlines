@@ -7,6 +7,7 @@ import { ROSTER, UNITS, FIRST_BATTLE_DECK, archetypes } from '../data/units';
 import { ARENAS, stageArena, ladderArena } from '../data/arenas';
 import { matchRewards } from '../data/economy';
 import { portraits } from '../data/sprites';
+import { choices } from '../state/DeckPlanner';
 import { SKILLS } from '../data/skills';
 
 function check(condition: unknown, msg: string) {
@@ -32,8 +33,11 @@ function verifyFirstBattle() {
         'faction held during intro',
       );
       const raw = s.deck.join();
+      const proposal = s.recommendedDeck();
+      check(s.deck.join() === raw && read().deck.join() === raw, 'read-only before claiming');
+      const bond = choices(s)[0], trio = [...bond.ids, bond.bonus[0]];
       check(s.acceptCommander() && !s.acceptCommander() && s.army.cards[first].owned, 'red granted exactly once');
-      check(s.army.cards[first].shards === (trial ? 45 : 0) && s.data.talentPoints === (trial ? 12 : 0), 'red supply');
+      check(s.army.cards[first].shards === 45 && s.data.talentPoints === 12, 'red supply');
       if (!trial)
         check(
           !s.data[other].cards[other === 'horde' ? 136 : 244].owned &&
@@ -42,7 +46,9 @@ function verifyFirstBattle() {
           'no early red unlocks',
         );
       const preview = s.recommendedDeck();
-      check(s.deck.join() === raw && read().data.firstStep === 'deck', 'read-only preview');
+      check(s.deck.join() === proposal.join() && read().deck.join() === preview.join() &&
+        read().data.firstStep === 'deck' && trio.every(id => s.army.cards[id].shards === 15),
+        'read-only preview after equipping and granting the starter once');
       s.autoDeck();
       const loaded = read();
       const [front, range, , red] = loaded.deck.map((id) => UNITS[id]);
@@ -53,7 +59,7 @@ function verifyFirstBattle() {
           loaded.deck.every((id) => loaded.army.cards[id]?.owned) &&
           front.roleClass === 'tank' &&
           range.canTargetAir &&
-          red.id === first && (!trial || (loaded.deck[4]===144 && loaded.deck.slice(0,3).every(i=>UNITS[i].elixirCost===2))) &&
+          red.id === first && trio.every((id, i) => loaded.deck[2 + 2*i] === id) &&
           front.elixirCost + range.elixirCost <= 5,
         'opener held across reload',
       );
@@ -309,6 +315,13 @@ export async function verifyIntegration() {
       !duel.canDeploy(0, -4, -4.3),
     'pocket',
   );
+  duel.damage(duel.keeps[0], king, 99999);
+  check(king.hp === king.maxHp - 120 && !duel.result, 'early keep absorbs burst');
+  const weakened = match();
+  weakened.keeps[1].hp = 100;
+  weakened.damage(weakened.keeps[0], weakened.keeps[1], 99999);
+  check(weakened.result?.victory && weakened.crowns[0] === 3, 'no early keep health floor');
+  duel.elapsed = 52;
   duel.damage(duel.keeps[0], king, 99999);
   check(duel.result?.victory && duel.result.crowns[0] === 3, 'instant win');
   const tie = match();

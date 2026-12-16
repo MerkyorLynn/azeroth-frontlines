@@ -28,15 +28,15 @@ for (const f of ['alliance','horde']) {
     assert(undoBond(store));assert.deepEqual(store.deck,start);
     assert(!undoBond(store));
   }
-  for(const stage of [4,5,6,7,8,9,10,11,12,13]){
+  for(const stage of [1,2,3,4,5,6,7,8,9,10,11,12,13]){
     for(const victory of [true,false]) {
       assert.equal(bondStage({mode:'campaign',stageNumber:stage,victory}),stage+Number(victory));
       assert.equal(bondStage({mode:'arena',stageNumber:stage,victory}),0);
     }
-    const allowed = stage===11?[4]:stage===12?[0,1,2,3,4]:stage===9||stage===10?[0,1,2,3]:stage>=5&&stage<=8?[stage-5]:[];
+    const allowed = stage>=1&&stage<=4?[0,1,2,3]:stage===11?[4]:stage>=12?[0,1,2,3,4]:stage===9||stage===10?[0,1,2,3]:stage>=5&&stage<=8?[stage-5]:[];
     for(let i=-1;i<=5;i++)assert.equal(allowedBond(stage,i),allowed.includes(i));
     assert.equal(allowedBond(stage),allowed.length>0);
-    if(stage===4||stage===13)continue;
+    if(stage<=4||stage===13)continue;
     if(stage===11||stage===12){
       const trial=campaignIntel(store,stage);
       assert.deepEqual(new CombatSim(store,{stage,ai:false}).enemy.rival,trial);

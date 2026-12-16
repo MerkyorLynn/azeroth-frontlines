@@ -25,9 +25,10 @@ for (const f of ['horde','alliance']) {
   for (let stage=1;stage<=4;stage++) {
     const s=setup(f,stage);
     for(let i=0;i<6;i++) {
-      assert.deepEqual(s.recommendedDeck(),FIRST_BATTLE_DECK[f]);
+      const expected = bondPlan(s,i%4);
+      if(!i) assert.deepEqual(s.recommendedDeck(),expected);
       s.autoDeck();
-      assert.deepEqual(s.deck,FIRST_BATTLE_DECK[f]);
+      assert.deepEqual(s.deck,expected);
     }
   }
   for (const stage of [5,6,7,8,9,10,11,12,15,30]) {

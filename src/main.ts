@@ -14,6 +14,7 @@ import './styles/legacy.css';
 import './styles/progression.css';
 import './styles/bonds.css';
 import './styles/bond-art.css';
+import './styles/first-command.css';
 import { isBondHero } from './ui/BondArt';
 import { focusBonds, toggleIntel } from './ui/ResultSpotlight';
 import { applyBond, undoBond, bondGuide, allowedBond, bondStage } from './ui/BondLineup';
@@ -21,7 +22,7 @@ import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/
 import { hasOrigin, epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import type { GallerySelection, GalleryView } from './ui/Gallery';
-import { briefing, talentLesson } from './ui/FirstBattle';
+import { briefing, talentLesson, firstNode, starterPreview } from './ui/FirstBattle';
 import { warmMotion } from './engine/motion';
 import { SymphonicAudioEngine } from './audio/SymphonicAudioEngine';
 import { ALL_SHEETS, loaded, loadArt, portraits } from './data/sprites';
@@ -261,15 +262,15 @@ function switchFaction(f: FactionId) {
 }
 const result = () => battle?.sim.result;
 // The same settlement can be repainted by the optional double reward.
+const catchUpMessage = '羁绊编队已上阵 · 补发三位核心名将各 +15 碎片';
+const learned = new WeakMap<BattleSettlementReport, string>();
 const forgeOffered = new WeakSet<BattleSettlementReport>();
-const forged = new WeakSet<BattleSettlementReport>();
+const forged = new WeakMap<BattleSettlementReport, HTMLElement>();
 function promotionCount(r: BattleSettlementReport) {
-  const wins = data.horde.wins + data.alliance.wins;
   if(forged.has(r))return 0;
   if(!r.victory)return offerRecovery(r) ? store.upgradableInDeck : 0;
-  if (wins < 2 ||
-      (r.mode === 'campaign' && r.stageNumber === 1 && data.firstStep === 'talent')) return 0;
   const count = store.upgradableInDeck;
+  if (r.mode === 'campaign' && r.stageNumber <= 2) return count;
   return count >= 2 ? count : 0;
 }
 function recordForgeOffer(r: BattleSettlementReport, available: number) {
@@ -280,6 +281,23 @@ function recordForgeOffer(r: BattleSettlementReport, available: number) {
 }
 // A lineup change is not a second settlement. Preserve the player's vote,
 // reward, expanded details and any already-completed promotion receipt.
+// Keep a single equip action. On a retry it belongs beside the other remedies.
+function placeRecovery(r: BattleSettlementReport) {
+  const tools = overlay.querySelector('.bond-guide .bond-tools');
+  if (tools) {
+    if (overlay.querySelector('.promotion,.rival-forge')) tools.querySelector('.bond-forge')?.remove();
+    if (overlay.querySelector('.rival-links [data-action=rival-talents]')) tools.querySelector('.bond-talent')?.remove();
+    if (!tools.childElementCount) tools.remove();
+  }
+  if (r.mode !== 'campaign' || r.stageNumber !== 2 || r.victory) return;
+  const links = overlay.querySelector('.rival-links');
+  if (!links) return;
+  links.querySelector('.restore-core')?.remove();
+  const equip = overlay.querySelector<HTMLButtonElement>('.starter-guide .restore-core');
+  if (!equip || equip.disabled) return;
+  equip.textContent = '✦ 一键启用主力羁绊';
+  links.insertBefore(equip,links.querySelector('[data-action=rival-deck]'));
+}
 function refreshResultBond(panel: HTMLElement, r: BattleSettlementReport) {
   const overview = panel.closest<HTMLElement>('.outcome-overview')!;
   if (!forged.has(r)) {
@@ -287,24 +305,38 @@ function refreshResultBond(panel: HTMLElement, r: BattleSettlementReport) {
     if (r.victory) {
       overview.classList.toggle('double-offer', !!r.rapidOffer && available > 0);
       overview.querySelector('.promotion')?.remove();
-      if (available) panel.insertAdjacentHTML('afterend', victoryPromotion(available));
+      if (available) {
+        const invite = overview.querySelector('.pace-invite');
+        if (invite) invite.insertAdjacentHTML('beforebegin',victoryPromotion(available));
+        else panel.insertAdjacentHTML('afterend',victoryPromotion(available));
+      }
     } else {
       const advice = overview.querySelector('.rival-advice');
       if (advice) advice.outerHTML = rivalSettlement(r, store, available).html;
     }
     recordForgeOffer(r,available);
   }
-  panel.outerHTML = bondGuide(store,bondStage(r));
+  const lesson = overview.querySelector('.command-lesson');
+  if (lesson) lesson.outerHTML = talentLesson(store,learned.get(r));
+  panel.outerHTML = bondGuide(store,bondStage(r,store),undefined,'result');
+  placeRecovery(r);
   const oldIntel = overlay.querySelector<HTMLElement>('#result-scout');
   if (oldIntel) oldIntel.hidden = true;
   overlay.querySelector('.result-scout')?.setAttribute('aria-expanded','false');
 }
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
-  const lesson = data.firstStep === 'talent' && r.mode === 'campaign' && r.stageNumber === 1;
+  const lesson = (data.firstStep === 'talent' || learned.has(r)) && r.mode === 'campaign' && r.stageNumber === 1;
   metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
   const available = promotionCount(r);
-  modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store) : '', store, available), 'result');
+  modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store, learned.get(r)) : '', store, available), 'result');
+  placeRecovery(r);
+  const receipt = forged.get(r);
+  if (receipt && r.victory) {
+    const overview = overlay.querySelector('.outcome-overview')!;
+    overview.classList.toggle('double-offer',!!r.rapidOffer);
+    overview.insertBefore(receipt,overview.querySelector('.pace-invite'));
+  }
   recordForgeOffer(r,available);
   trackMvp(r);
   overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
@@ -541,6 +573,14 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       enterFaction(value);
       go('battle');
       break;
+    case 'starter-bond': {
+      const panel = btn.closest<HTMLElement>('.muster-deck');
+      if (!battle && panel && root.contains(panel) && store.selectStarterBond(n)) {
+        panel.innerHTML = starterPreview(store);
+        panel.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
+      }
+      break;
+    }
     case 'preview-sortie':
     case 'guide-sortie': {
       if (!store.unlockAll || battle || (n !== 136 && n !== 244)) break;
@@ -588,6 +628,19 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       store.pauseGuide();
       startBattle({ mode: 'campaign', stage: 1 });
       break;
+    case 'quick-talent': {
+      const r = result();
+      const panel = btn.closest<HTMLElement>('.command-lesson');
+      if (!r?.victory || dialogs.kind !== 'result' || r.mode !== 'campaign' || r.stageNumber !== 1 ||
+          r.playerFaction !== store.faction || !panel || !overlay.contains(panel) || learned.has(r)) break;
+      const node = firstNode(store);
+      if (!node || node.index !== n || !store.learn(store.commander.id,n)) break;
+      learned.set(r,node.name+' · '+node.desc);
+      sound.play('magic');
+      panel.outerHTML = talentLesson(store,learned.get(r));
+      overlay.querySelector<HTMLButtonElement>('[data-action=forge-result],.study-tree')?.focus({preventScroll:true});
+      break;
+    }
     case 'guide-talents':
       heroId = store.commander.id;
       go('talents');
@@ -678,8 +731,11 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'rival-deck':
       if(dialogs.kind==='result' && offerRecovery(result())) go('deck');
       break;
+    case 'bond-talent':
     case 'rival-talents':
-      if(dialogs.kind==='result' && offerRecovery(result())) {
+      if(a === 'bond-talent' ? !!btn.closest('.bond-tools') && store.pastIntro &&
+          (dialogs.kind === 'result' ? overlay.contains(btn) : !battle && !dialogs.kind && root.contains(btn)) :
+          dialogs.kind==='result' && offerRecovery(result())) {
         const next=store.affordableTalent;
         if (!next) break;
         heroId=next.id;
@@ -752,21 +808,25 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       role = value;
       render();
       break;
+    case 'bond-fit':
     case 'bond':
     case 'bond-undo': {
-      const panel = btn.closest<HTMLElement>('.bond-guide,.bond-rack');
+      const panel = btn.matches('.rival-links .restore-core') && overlay.contains(btn)
+        ? overlay.querySelector<HTMLElement>('.starter-guide')
+        : btn.closest<HTMLElement>('.bond-guide,.bond-rack');
       if (!panel || panel.dataset.faction !== store.faction) break;
       const rack = panel.classList.contains('bond-rack');
       const post = dialogs.kind === 'result';
       const report = post ? result() : undefined;
-      const stage = report ? bondStage(report) : store.army.stage;
-      const choose = a === 'bond';
+      const stage = report ? bondStage(report,store) : store.army.stage;
+      const choose = a !== 'bond-undo';
+      const gifted = store.army.starterBondGranted;
       if (choose && (String(n) !== value || !choices(store)[n])) break;
       if (post) {
         if (rack || !overlay.contains(panel) || !report || report.playerFaction !== store.faction ||
-            report.mode !== 'campaign' || !panel.closest('.outcome-overview')) break;
+            !stage || !panel.closest('.outcome-overview')) break;
       } else if (dialogs.kind || battle || inHall || !root.contains(panel) ||
-          (rack ? tab !== 'deck' : tab !== 'battle' || !store.introduced)) break;
+          (rack ? tab !== 'deck' : tab !== 'battle' || (!store.pastIntro && stage < 2))) break;
       if (!rack && (Number(panel.dataset.stage) !== stage || !allowedBond(stage, choose ? n : undefined))) break;
       if (!(choose ? applyBond(store,n) : undoBond(store))) break;
       cycleUndo = undefined;
@@ -776,9 +836,9 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (report || rack) warmMotion(store.deck,store.data.origins);
       const scope = report ? overlay : root;
       const next = scope.querySelector<HTMLElement>(rack ? '.bond-rack' : '.bond-guide');
-      const action = choose ? '.bond-back' : '.bond-choice:not(:disabled)';
+      const action = choose ? '.bond-back' : '.restore-core:enabled,summary,.bond-choice:not(:disabled)';
       next?.querySelector<HTMLButtonElement>(action)?.focus({preventScroll:true});
-      toast(choose ? '羁绊编队已上阵 · 核心英雄同场激活' : '已恢复原卡组');
+      toast(!gifted && store.army.starterBondGranted ? catchUpMessage : choose ? '羁绊编队已上阵 · 核心英雄同场激活' : '已恢复原卡组');
       break;
     }
     case 'cycle': {
@@ -798,6 +858,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'autoDeck': {
       if (tab !== 'deck' || battle || dialogs.kind || inHall) break;
       cycleUndo = undefined;
+      const gifted = store.army.starterBondGranted;
       const plan = store.autoDeck();
       render();
       const bond = plan?.bond;
@@ -810,6 +871,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (notice && plan) {
         notice.textContent = '✦ 已配装' + tag + '\n均费 ' + avg + (plan.alternatives ? ' · 再点切换流派' : '');
       } else toast(tag);
+      if (!gifted && store.army.starterBondGranted) toast(catchUpMessage);
       break;
     }
     case 'study':
@@ -828,6 +890,24 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       partnerTrail.length = 0;
       showDetail(n);
       break;
+    case 'bond-forge': {
+      const report = dialogs.kind === 'result' ? result() : undefined;
+      const panel = btn.closest<HTMLElement>('.bond-guide');
+      if (!panel || !store.pastIntro || panel.dataset.faction !== store.faction ||
+          (report ? !overlay.contains(panel) || report.playerFaction !== store.faction :
+           battle || dialogs.kind || tab !== 'battle' || !root.contains(panel))) break;
+      const changes = store.forge(store.deck);
+      if (!changes.length) break;
+      const total = (field:'hp'|'atk') => changes.reduce((sum,c)=>sum+c[field],0);
+      metrics.forge(report ? 'result' : 'deck',changes.length,store.deck.reduce((n,id)=>n+store.level(id),0));
+      sound.play('reward',.4,0,0,.1);
+      if (report) {
+        refreshResultBond(panel,report);
+        overlay.querySelector('.drops-grid')!.innerHTML = rewardDrops(report,store).join('');
+      } else render();
+      toast(changes.length+' 张强化完成 · 全队生命 +'+total('hp')+' · 攻击 +'+total('atk'));
+      break;
+    }
     case 'forge-result':
     case 'forge-deck':
     case 'forge-max':
@@ -839,7 +919,6 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       } else if (battle || (all ? tab !== 'deck' : dialogs.kind !== 'details' || selected !== n)) break;
       const changes = store.forge(all ? store.deck : [n], a === 'upgrade');
       if (!changes.length) break;
-      if (report) forged.add(report);
       const sum = store.deck.reduce((total, id) => total + store.level(id), 0);
       metrics.forge(post ? 'result' : all ? 'deck' : a === 'upgrade' ? 'upgrade' : 'max', changes.length, sum);
       sound.play('siege',.26,0,.01);sound.play('reward',.4,0,0,.115);sound.play('open',.19,0,0,.26);
@@ -860,6 +939,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         const atk = changes.reduce((n,c) => n + c.atk, 0);
         stats.textContent = '全队合计　生命 +' + hp + '　攻击 +' + atk;
         receipt.append(stats);
+        forged.set(report,receipt);
         overlay.querySelector('.promotion,.rival-forge')!.replaceWith(receipt);
         overlay.querySelector('.rival-power .forge-copy')?.remove();
         if (!store.affordableTalent && !store.upgradableInDeck)
@@ -868,6 +948,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         overlay.querySelector<HTMLButtonElement>('[data-action=again]')?.focus({preventScroll:true});
         break;
       }
+      if (all) receipt.textContent += ' · 全队生命 +'+changes.reduce((n,c)=>n+c.hp,0)+' · 攻击 +'+changes.reduce((n,c)=>n+c.atk,0);
       for (const c of changes) {
         const row=document.createElement('span');
         row.textContent=UNITS[c.id].name+'  Lv.'+c.from+' → '+c.to+'　生命 +'+c.hp+'　攻击 +'+c.atk;

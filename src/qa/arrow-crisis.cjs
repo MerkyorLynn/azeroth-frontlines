@@ -48,19 +48,16 @@ module.exports = async function crisisCases({page, start, settle, action, shot})
     const blocked=window.pulse(17.14);
     const count=document.querySelectorAll('.myth-cue.ally').length;
     window.pulse(18.5);
-    return [blocked,count,window.pulse(18.51),c.lastArrowTipAt];
-  })),['',1,'bridge',18.51]);
+    return [blocked,count,window.pulse(18.51),c.rescued];
+  })),['',1,'bridge',true]);
   await shot('bridge-after-mythic','.arrow-rescue,#arrow');
   assert.deepEqual(await page.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(c=>{
-    c.clearArrowTip();
     const t=c.sim.towers.find(t=>t.side===0);
-    t.hp=t.maxHp*.44;
-    const early=window.pulse(34.999);
-    t.hp=t.maxHp*.45;
-    const boundary=window.pulse(35);
+    t.hp=t.maxHp*.68;
+    const boundary=window.pulse(18.52);
     t.hp-=1;
-    return [early,boundary,window.pulse(35.1),c.lastArrowTipAt];
-  })),['','','crisis',35.1]);
+    return [boundary,window.pulse(18.53),c.crisisRescued];
+  })),['bridge','crisis',true]);
   await shot('tower-crisis','.arrow-crisis,#arrow');
   await page.locator('.arrow-crisis').tap();
   assert.deepEqual(await page.evaluate(()=>window.__AZEROTH_DEBUG__.inspect(c=>[
@@ -73,8 +70,8 @@ module.exports = async function crisisCases({page, start, settle, action, shot})
     const idle=window.pulse(27);
     c.clearReminder();
     c.sim.crowns[1]=1;
-    return [idle,window.pulse(41.999),window.pulse(42)];
-  })),['idle','','crisis']);
+    return [idle,window.pulse(27.001),window.pulse(27.002)];
+  })),['idle','crisis','crisis']);
   await page.locator('.arrow-crisis').waitFor({state:'detached',timeout:10700});
   assert.equal(await page.evaluate(()=>window.pulse(95)),'');
   await back();
@@ -86,5 +83,5 @@ module.exports = async function crisisCases({page, start, settle, action, shot})
     }),stock),expected);
     await back();
   }
-  console.log('PASS crisis 13.533s, cast, bridge, hp, 15s cooldown, 9s TTL, single use, crown, overtime, exclusions');
+  console.log('PASS crisis 13.533s, cast, bridge, hp, immediate escalation, 10s TTL, single use, crown, overtime, exclusions');
 };

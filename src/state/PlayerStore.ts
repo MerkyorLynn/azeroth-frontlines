@@ -1,4 +1,4 @@
-import { deckPlans } from './DeckPlanner';
+import { deckPlans, choices, starterDeck } from './DeckPlanner';
 import { TIERS } from '../data/rivals';
 import { FACTION_THEMES } from '../config/brand';
 import {
@@ -90,6 +90,8 @@ function army(f: FactionId, old: any, legacy: boolean, unlockAll: boolean, scale
   return {
     deck,
     cards,
+    starterBond: Number.isInteger(old?.starterBond) && old.starterBond >= 0 && old.starterBond < 4 ? Number(old.starterBond) : 0,
+    starterBondGranted: old?.starterBondGranted === true,
     command: num(old?.command, 0x3ffff),
     stage: Math.max(1, num(old?.stage, Number.MAX_SAFE_INTEGER - 1, 1)),
     rating: num(old?.rating, 1e7),
@@ -326,6 +328,29 @@ export class PlayerStore {
     this.data.firstStep = 'red';
     this.save();
   }
+  selectStarterBond(slot: number) {
+    if (!Number.isInteger(slot) || slot < 0 || slot > 3 || this.data.firstStep !== 'red' || this.army.starterBondGranted) return false;
+    this.army.starterBond = slot;
+    this.save();
+    return true;
+  }
+  private muster(skip: boolean) {
+    const a = this.army;
+    if (skip && !a.starterBondGranted) a.starterBond = 0;
+    const bond = choices(this)[a.starterBond];
+    a.cards[this.commander.id].owned = true;
+    for (const id of [...bond.ids, bond.bonus[0]]) {
+      a.cards[id].owned = true;
+      if (!a.starterBondGranted) a.cards[id].shards += 15;
+    }
+    if (!skip && !this.unlockAll && !a.starterBondGranted) {
+      // The progressive day-one gift unlocks the other commander, not shards.
+      a.cards[this.commander.id].shards += 45;
+      this.data.talentPoints += 12;
+    }
+    a.starterBondGranted = true;
+    a.deck = starterDeck(this);
+  }
   acceptCommander() {
     const faction = this.faction;
     this.refresh();
@@ -340,6 +365,7 @@ export class PlayerStore {
       this.army.cards[id].owned = true;
       reward = name + ' 已加入军团';
     }
+    this.muster(false);
     this.data.firstStep = 'deck';
     this.save();
     return reward;
@@ -347,7 +373,7 @@ export class PlayerStore {
   pauseGuide() {
     if (!['red', 'deck', 'ready'].includes(this.data.firstStep)) return;
     // Skipping still honors the day-one starter, without spending the daily gift.
-    this.army.cards[this.commander.id].owned = true;
+    if (!this.army.starterBondGranted) this.muster(this.data.firstStep === 'red');
     this.data.firstStep = 'paused';
     this.save();
   }
@@ -360,6 +386,10 @@ export class PlayerStore {
     const redId = FACTION_STARTER_RED[f];
     const gifted = !this.data[f].cards[redId].owned ? UNITS[redId] : undefined;
     this.data[f].cards[redId].owned = true;
+    // Only an untouched roster gets a fallback on switching away from onboarding.
+    if ((this.introduced || this.data.firstStep === 'paused') && this.army.stage === 1 &&
+        !this.army.starterBondGranted && STARTERS[f].every((id,i)=>this.deck[i]===id))
+      this.muster(true);
     this.save();
     return gifted;
   }
@@ -379,9 +409,11 @@ export class PlayerStore {
     return true;
   }
   recommendedDeck() {
+    if (this.data.firstStep === 'red') return starterDeck(this);
     return deckPlans(this)[0]?.deck ?? this.openingDeck();
   }
   private openingDeck() {
+    if (this.army.stage < 5 && this.army.starterBondGranted) return starterDeck(this);
     const opening = FIRST_BATTLE_DECK[this.faction];
     const has = (id:number) => this.army.cards[id]?.owned;
     const melee = [DAY2_RED_ID, DAY3_RED_ID].find(has);
@@ -461,9 +493,23 @@ export class PlayerStore {
     }
     return { deck, changes, average: cost()/8, manual: pick(slots)?.to };
   }
-  applyDeck(ids: number[]) {
+  // V1–V37 armies share the first-muster receipt. Only an explicit complete
+  // plan qualifies, never a preview, undo, partial pair or a manual swap.
+  private catchUpBond(slot: number) {
+    if (this.army.starterBondGranted || !this.pastIntro) return;
+    const b = choices(this)[slot];
+    const third = b?.bonus.find(id => this.deck.includes(id));
+    if (!third || !b.ids.every(id => this.deck.includes(id))) return;
+    for (const id of [...b.ids, third]) this.army.cards[id].shards += 15;
+    this.army.starterBondGranted = true;
+  }
+  get pastIntro() {
+    return this.introduced || this.data.firstStep === 'paused';
+  }
+  applyDeck(ids: number[], bondSlot?: number) {
     if (ids.length !== 8 || new Set(ids).size !== 8 || !ids.every(id=>this.owned.some(u=>u.id===id))) return false;
     this.army.deck = ids.slice();
+    if (bondSlot !== undefined) this.catchUpBond(bondSlot);
     this.save();
     return true;
   }
@@ -473,9 +519,14 @@ export class PlayerStore {
     const plans = deckPlans(this);
     const rotating = this.rotation?.deck === this.deck && this.rotation.stage === this.army.stage;
     const index = plans.findIndex(plan => plan.deck.every((id,i) => this.deck[i] === id));
-    const next = plans.length && (index === 0 || (rotating && index > 0)) ? (index + 1) % plans.length : 0;
+    const next = plans.length && ((index === 0 && this.army.stage >= 5) || (rotating && index >= 0)) ? (index + 1) % plans.length : 0;
     const plan = plans[next];
     this.army.deck = plan?.deck ?? this.openingDeck();
+    if (plan?.bond) {
+      const slot = choices(this).indexOf(plan.bond);
+      if (this.army.stage < 5) this.army.starterBond = slot;
+      this.catchUpBond(slot);
+    }
     this.rotation = plan ? { stage:this.army.stage, deck:this.deck } : undefined;
     if (this.data.firstStep === 'deck') this.data.firstStep = 'ready';
     this.save();

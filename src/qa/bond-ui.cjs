@@ -229,8 +229,8 @@ console.log('Settlement QA', out);
         await load(n,0,'resources');await start(n);await settle(won);
         const result=page.locator('.outcome');
         await result.waitFor();
-        const hasBond=n+Number(won)<=12;
-        assert.equal(await result.locator('.bond-guide').count(),Number(hasBond));
+        assert.equal(await result.locator('.bond-guide').count(),1);
+        if(n===12 && won) assert.equal(await result.locator('.bond-matrix .bond-choice').count(),5);
         await audit('.outcome .actions',':scope > button',(won?'success':'defeat')+n);
         const visible=await result.locator('.actions button').evaluateAll(nodes=>nodes.filter(e=>e.getClientRects().length).every(e=>{
           const b=e.getBoundingClientRect(), hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);

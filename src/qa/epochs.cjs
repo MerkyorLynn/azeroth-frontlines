@@ -230,14 +230,18 @@ async function checkCastArt(page) {
     await page.waitForSelector('#field canvas');
     assert.equal(await page.locator('.epoch-canvas').count(), 0);
     await shot('field');
-    await page.waitForFunction(() =>
-      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/v18/1144.webp')),
-    );
-    for (const key of [1136, 1144])
-      for (const ext of ['webp', 'bin'])
-        assert(seen.has('/assets/motion/' + (key === 1136 ? 'v24/' : 'v18/') + key + '.' + ext), 'missing battle asset ' + key + '.' + ext);
+    // The neutral champion is not part of V38's first-battle bond.
+    await page.waitForFunction(() => {
+      const m = window.__AZEROTH_DEBUG__.getState().battle.graphics.motion;
+      return m.loaded > 8 && m.loaded === m.requested && m.loaded === m.interpolated;
+    });
+    assert(!(await save()).horde.deck.includes(144));
+    for (const ext of ['webp', 'bin']) {
+      assert(seen.has('/assets/motion/v24/1136.' + ext));
+      assert(!seen.has('/assets/motion/v18/1144.' + ext));
+    }
     await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
-    await page.locator('.outcome details').first().locator('summary').click();
+    await page.locator('.outcome details:has(.drops-grid)').locator('summary').click();
     await shot('drops');
     assert((await page.locator('.drops-grid .shard-track').count()) > 0);
     await click('home');
@@ -263,6 +267,8 @@ async function checkCastArt(page) {
       const key = 'azeroth.frontlines.v4',
         s = JSON.parse(localStorage.getItem(key));
       s.horde.cards[103].shards = 5;
+      // Put 144 into play explicitly for the cross-faction forge and atlas checks.
+      s.horde.deck[7] = 144;
       for (const side of ['horde', 'alliance']) s[side].cards[144].shards = 45;
       localStorage.setItem(key, JSON.stringify(s));
     });
@@ -279,6 +285,15 @@ async function checkCastArt(page) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await click('open-hall');
     assert.equal(await page.locator('.epoch-canvas').count(), 0);
+    await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({mode:'practice',ai:false}));
+    await page.waitForSelector('#field canvas');
+    await page.waitForFunction(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/v18/1144.webp')),
+    );
+    for (const key of [1136, 1144])
+      for (const ext of ['webp', 'bin'])
+        assert(seen.has('/assets/motion/' + (key === 1136 ? 'v24/' : 'v18/') + key + '.' + ext), 'missing battle asset ' + key + '.' + ext);
+    await page.evaluate(() => window.__AZEROTH_DEBUG__.go('battle'));
     await checkCastArt(page);
     assert.deepEqual(errors, []);
     console.log('PASS epochs and forging');

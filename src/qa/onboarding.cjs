@@ -57,6 +57,8 @@ async function run() {
           [375, 667],
           [852, 393],
           [1280, 720],
+          [1280, 750],
+          [1366, 768],
           [768, 1024],
           [1024, 768],
           [1920, 1080],
@@ -130,12 +132,14 @@ async function run() {
       assert.equal(claimed.talentPoints - before.talentPoints, 12);
       assert.equal(claimed.heroShards[leader] - before.heroShards[leader], 45);
       assert.equal(claimed.day.gift, true);
-      assert.deepEqual(claimed.deck, before.deck);
+      const trio = faction==='alliance' ? [245,240,226] : [134,135,143];
+      assert.deepEqual([claimed.deck[2],claimed.deck[4],claimed.deck[6]],trio);
+      for(const id of trio) assert.equal(claimed.heroShards[id]-before.heroShards[id],15);
       await shot('receipt');
       assert.match(await page.locator('.briefing [role=status]').textContent(), /45.*12/);
       assert.equal(await page.locator('#message.show').count(), 0);
       await click('skip-guide');
-      assert.deepEqual((await get()).deck, before.deck);
+      assert.deepEqual((await get()).deck, claimed.deck);
       assert.equal(await page.locator('[data-action="switch"],[data-action="open-hall"]').count(), 2);
       const viewport = page.viewportSize();
       for (const width of [320, 390, 625, 1360]) {
@@ -162,7 +166,7 @@ async function run() {
       assert.equal((await get()).firstStep, 'deck');
       const preview = await readCards();
       assert.equal(new Set(preview).size, 8);
-      assert.equal(preview[3], leader);assert.equal(preview[4],144);
+      assert.equal(preview[3], leader);assert.equal(preview[4],trio[1]);
       assert(preview.every((id) => claimed.owned.includes(id)));
       await layout('deck');
       await click('guide-deck');

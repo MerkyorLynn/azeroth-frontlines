@@ -151,6 +151,14 @@ async function trial() {
     await shot('aim');
     await page.mouse.up();
     assert.notDeepEqual((await state()).battle.hand, before);
+    // The V38 formation opens with a single shield guard. Deploy its ranged
+    // escort as well so this still exercises two live instances in one batch.
+    const next = (await state()).battle.hand;
+    const escort = next.indexOf(104);
+    assert(escort >= 0, 'starter escort missing');
+    await page.locator('.hand [data-action=card]').nth(escort).click();
+    await page.mouse.click(field.x + field.width * 0.28, field.y + field.height * 0.74);
+    assert.notDeepEqual((await state()).battle.hand, next);
     await page.waitForSelector('.signal.ready');
     await click('banner', -1);
     await verify('xiu3');

@@ -48,7 +48,6 @@ export class BattleController {
   private lastShort = -Infinity;
   private rescued = false;
   private crisisRescued = false;
-  private lastArrowTipAt = -Infinity;
   private lastAllyMythicAt = -Infinity;
   private arrowTipAt = Infinity;
   private arrowTip?: HTMLElement;
@@ -123,6 +122,10 @@ export class BattleController {
     this.music();
     const options = { signal: this.input.signal };
     const touch = () => { this.lastInput = this.sim.elapsed; };
+    // Make the painted board an explicit touch target. Otherwise Chromium
+    // can redirect a near-edge tap to the adjacent rescue button. Only
+    // pointerup below performs placement, never the subsequent click.
+    this.host.querySelector('canvas')?.addEventListener('click', touch, options);
     root.addEventListener('pointerdown', touch, options);
     root.addEventListener('pointerup', touch, options);
     root.addEventListener('keydown', touch, options);
@@ -163,6 +166,7 @@ export class BattleController {
           d.ghost.removeAttribute('data-action');
           d.ghost.tabIndex = -1;
           this.view.hand.append(d.ghost);
+          this.view.console.closest('.duel')?.classList.add('dragging-card');
         }
         if (d.ghost.hidden !== !!point) d.ghost.hidden = !!point;
         if (!point) d.ghost.style.transform = `translate(${e.clientX - 26}px,${e.clientY - 96}px)`;
@@ -252,6 +256,7 @@ export class BattleController {
     if (markup !== this.aimMarkup) svg.innerHTML = this.aimMarkup = markup;
   }
   private cancelDrag() {
+    if (this.drag?.ghost) this.view.console.closest('.duel')?.classList.remove('dragging-card');
     this.drag?.ghost?.remove();
     this.drag = undefined;
     this.preview();
@@ -381,14 +386,20 @@ export class BattleController {
     this.arrowTip?.remove();
     this.arrowTip = undefined;
     this.arrowTipAt = Infinity;
-    this.view.arrow.classList.remove('learn-arrow');
+    this.view.arrow.classList.remove('learn-arrow', 'crisis-pulse');
   }
   private mythicInFocus() {
     return this.sim.elapsed < this.lastAllyMythicAt + 3.6 || this.cues.allyCasting;
   }
   private towerInDanger() {
     for (const tower of this.sim.towers)
-      if (tower.side === 0 && tower.hp > 0 && tower.hp < tower.maxHp * 0.45) return true;
+      if (tower.side === 0 && tower.hp > 0 && tower.hp < tower.maxHp * 0.68) return true;
+    return false;
+  }
+  private deepPush() {
+    let count = 0;
+    for (const u of this.sim.units)
+      if (u.side === 1 && u.hp > 0 && u.z > BANK + .8 && ++count >= 2) return true;
     return false;
   }
   private enemyAcrossBridge() {
@@ -406,33 +417,33 @@ export class BattleController {
       return false;
     }
     if (s.mode !== 'campaign' || s.stage > 2 || this.settled) return false;
-    if (this.arrowTip?.classList.contains('arrow-rescue')) return true;
-    if (this.crisisRescued) return false;
+    const active = !!this.arrowTip?.classList.contains('arrow-rescue');
+    if (this.crisisRescued) return active;
+    const crisis = s.elapsed >= 14 && (s.overtime || s.crowns[1] > 0 ||
+      this.towerInDanger() || (s.energy < 3.5 && this.deepPush()));
     const repeated = short && s.elapsed - this.lastShort <= 15;
     if (short) this.lastShort = s.elapsed;
-
-    const crisis = s.elapsed >= 35 && !this.arrowTip && s.elapsed >= this.lastArrowTipAt + 15 &&
-      (s.overtime || s.crowns[1] > 0 ||
-        this.towerInDanger());
-    if (!crisis && (this.rescued || (!repeated && !(s.energy < 4 && this.enemyAcrossBridge())))) return false;
-    // Re-evaluate pending conditions on the next HUD tick without consuming either reminder.
-    if (!repeated && this.mythicInFocus()) return false;
+    // A true crisis takes priority over the ordinary hint and the mythic cut-in.
+    if (!crisis) {
+      if (active) return true;
+      if (this.rescued || (!repeated && !(s.energy < 4 && this.enemyAcrossBridge()))) return false;
+      if (!repeated && this.mythicInFocus()) return false;
+    }
     this.clearArrowTip();
     this.clearReminder();
     if (crisis) this.crisisRescued = true;
     else this.rescued = true;
     this.reminderShown = true;
-    this.lastArrowTipAt = s.elapsed;
     const tip = document.createElement('button');
     tip.type = 'button';
     tip.dataset.action = 'arrow';
     tip.className = 'arrow-lesson arrow-rescue';
-    if (crisis) tip.classList.add('arrow-crisis');
-    tip.textContent = crisis ? '⚠️ 塔防告急 · 免费四金援军 0 圣水救场 ›' : '免费召唤四金援军 · 0 圣水 ›';
+    if (crisis) { tip.classList.add('arrow-crisis'); arrow.classList.add('crisis-pulse'); }
+    tip.textContent = crisis ? '🏹 塔防告急！点此释放【穿云箭】0 费四金救场 ›' : '🏹 圣水不足？点此 0 费召唤四金援军 ›';
     this.view.console.append(tip);
     this.arrowTip = tip;
     arrow.classList.add('learn-arrow');
-    this.counterTimer = window.setTimeout(() => this.clearArrowTip(), crisis ? 9000 : 8000);
+    this.counterTimer = window.setTimeout(() => this.clearArrowTip(), crisis ? 10000 : 8000);
     metrics.arrowReminder(crisis ? 'crisis' : repeated ? 'short' : 'bridge', s.elapsed);
     return true;
   }
@@ -462,7 +473,7 @@ export class BattleController {
     if (s.elapsed < this.arrowTipAt || this.arrowTip || this.chosen >= 0 || this.drag ||
         s.store.data.arrowTaught || s.usedSkyArrowThisMatch || !s.store.data.skyArrowCount) return;
     if (s.mode === 'campaign' && s.stage <= 2 && this.mythicInFocus()) return;
-    this.lastArrowTipAt = this.arrowTipAt = s.elapsed;
+    this.arrowTipAt = s.elapsed;
     s.store.rememberArrowLesson();
     arrow.classList.add('learn-arrow');
     const tip = document.createElement('div');
@@ -490,7 +501,6 @@ export class BattleController {
         s.elapsed < 12 || this.arrowTip || this.settled) return;
     const idle = !this.drag && s.energy < 3.5 && s.elapsed - this.lastInput >= 4.5;
     if (!short && (!idle || this.mythicInFocus())) return;
-    this.lastArrowTipAt = s.elapsed;
     this.reminderShown = true;
     arrow.classList.add('arrow-ready');
     this.view.guide.classList.add('arrow-nudge');
