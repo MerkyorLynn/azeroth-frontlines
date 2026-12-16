@@ -143,7 +143,7 @@ async function run() {
             await image.decode();
             return image.naturalWidth === 384 && image.naturalHeight === 384;
           }
-          return url.includes('/' + id + (painted ? '-card' : '') + ([151,253].includes(+id) ? '.webp?v=34' : fresh ? '.webp?v=33' : bond ? '.webp?v=29' : id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
+          return url.includes('/' + id + (painted ? '-card' : '') + ([227,235].includes(+id) ? '.webp?v=37' : [151,253].includes(+id) ? '.webp?v=34' : fresh ? '.webp?v=33' : bond ? '.webp?v=29' : id === 145 ? '.webp?v=27' : id === 136 ? '.webp?v=26' : '.webp?v=24'));
         },{id, bond:bondHeroes.has(id), fresh:expansion.has(id)}), 'stale demo portrait ' + id);
         if (expansion.has(id)) {
           await shot(id + '-cast');

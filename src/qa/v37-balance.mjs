@@ -19,6 +19,7 @@ function simulate(profile, encounter, faction, seed) {
   const stage = mode === 'campaign' ? encounter : 12;
   const veteran = profile === 'veteran' || profile === 'control';
   const normal = profile === 'normal';
+  const openingIds = faction === 'alliance' ? [241,238,242] : [127,134,135];
   const level = veteran ? 14 + seed%2 : normal ? (stage >= 11 ? 6 : 4) + seed%2 : 1;
   // Cover all seven bounty rules and all eight ladder doctrines.
   const date = new Date(Date.UTC(2026,11,16) + (mode === 'bounty' ? seed%56 : 0)*86400000).toISOString().slice(0,10);
@@ -26,9 +27,10 @@ function simulate(profile, encounter, faction, seed) {
   s.army.stage = stage;
   if (veteran) {
     // 241 fronts the reported push. 227 is the actual third Night Elf member.
-    s.army.deck = [238,242,241,204,206,203,244,profile === 'veteran' ? 227 : 247];
+    s.army.deck = faction==='alliance'?[238,242,241,204,206,203,244,profile === 'veteran' ? 227 : 247]
+       : [134,135,127,103,104,109,136,profile === 'veteran' ? 143 : 122];
     assert(healthy(s.deck));
-    assert.equal(formation(s.deck).get(238).full, profile === 'veteran');
+    assert.equal(formation(s.deck).get(faction==='alliance'?238:134).full, profile === 'veteran');
     s.army.rating = 2100;
     s.army.ladderRuns = seed%8;
   }
@@ -67,7 +69,10 @@ function simulate(profile, encounter, faction, seed) {
       flare = sim.elapsed;
     }
   };
+  let firstDead = null, firstReady = null, earlyLoss = false;
+  const openers = [];
   while (!sim.result && sim.elapsed < 181) {
+    if (firstReady === null && !sim.skyArrowWait) firstReady = sim.elapsed;
     if (arrow === null && sim.elapsed >= arrowTime && !sim.skyArrowWait) {
       assert(sim.fireSkyArrow());
       verify();
@@ -88,41 +93,57 @@ function simulate(profile, encounter, faction, seed) {
         return {i,u,score};
       }).sort((a,b)=>b.score-a.score);
       const first = hand[0];
-      const chosen = opening ? hand.find(p=>p.u.id===[241,238,242][moves]) :
+      const chosen = opening ? hand.find(p=>p.u.id===openingIds[moves]) :
         moves && first.u.rarity===5 && !guard && (!foe || foe.z<2.5) && rand()<.84 ? first : hand.find(p=>p.u.elixirCost<=sim.energy);
       if (chosen && chosen.u.elixirCost <= sim.energy) {
         const ranged = chosen.u.attackRange >= 3;
         const z = opening ? [10.8,5.4,2.1][moves] : guard ? leader.z-.8 :
           foe ? Math.min(10,foe.z+(ranged?3:1)) : 2+rand()*2.5+(ranged?1:0);
-        if (sim.deploy(chosen.i,x+.9*(rand()-.5),Math.max(1.88,z))) moves++;
+        if(sim.deploy(chosen.i,x+.9*(rand()-.5),Math.max(1.88,z))){
+          if (moves < 3) openers.push(chosen.u.id);
+          moves++;
+        }
       }
       next += .65 + rand()*1.55;
     }
     sim.tick(1/hz);
-    if (veteran && !bond) bond = sim.units.some(a=>!a.side && a.bondActive && a.unit.id===238);
+    if (firstDead === null && (sim.towers[0].hp <= 0 || sim.towers[1].hp <= 0 || sim.towers[2].hp <= 0)) {
+      firstDead = sim.elapsed;
+      earlyLoss = sim.elapsed <= 18 + 1e-7;
+    }
+    if (veteran && !bond) bond = sim.units.some(a=>!a.side && a.bondActive && a.unit.id===(faction==='alliance'?238:134));
   }
   verify();
   assert(sim.result && spent === sim.spent[1]);
   if (veteran) assert(arrow !== null && arrow <= 28+1e-8);
-  return {seed,profile,encounter,faction,level,core,command:s.army.command,deck:sim.deck,
+  if (veteran) {
+    assert.equal(firstReady, arrow);
+    assert.deepEqual(openers,openingIds);
+  }
+  return {seed,profile,encounter,faction,level,core,firstReady,earlyLoss,firstDead,openers,command:s.army.command,deck:sim.deck,
     rival:sim.enemy.rival?.id,rule:sim.bounty?.rule.id,enemy:sim.enemy.level,
     win:sim.result.victory,seconds:sim.elapsed,crowns:sim.crowns,arrow,flare,bond,lost,moves,spent,boss:sim.bossSpawnAt};
 }
 
+// Fixed 30 Hz V36 replays at seeds 0..199. Always compare the same seeds,
+// even when a larger sample is requested for the other targets.
+const freshFloor = { alliance: {3:192,4:194}, horde: {3:198,4:200} };
 const summary=[], results=[];
 for (const profile of profiles) {
   const trained = profile==='veteran'||profile==='control';
-  for (const encounter of brackets[profile]) for (const faction of trained ? ['alliance'] : ['alliance','horde']) {
+  for (const encounter of brackets[profile]) for (const faction of ['alliance','horde']) {
     const runs = Array.from({length:n},(_,seed)=>simulate(profile,encounter,faction,seed));
     results.push(...runs);
     const count = test => runs.filter(test).length;
     const times = runs.map(r=>r.seconds).sort((a,b)=>a-b);
     const median = (times[Math.floor((n-1)/2)] + times[Math.floor(n/2)])/2;
-    const wins=count(r=>r.win), early=count(r=>r.lost!==null && r.lost<18-1e-8);
-    const trivial=count(r=>r.crowns[0]===3 && r.seconds<45-1e-8);
+    const wins=count(r=>r.win), early=count(r=>r.earlyLoss);
+    const trivial=count(r=>r.crowns[0]===3 && r.seconds<=45+1e-8);
     const rate=wins/n;
     const pass=trained ? early===0 && trivial===0 && median>=68 && median<=112 :
-      profile==='fresh' ? encounter>2 || rate>=.95 : encounter===8 || (rate>=.6 && rate<=.8);
+      profile==='fresh' ? (encounter<=2 ? rate>=.95 :
+        runs.slice(0,200).filter(r=>r.win).length>=freshFloor[faction][encounter]) :
+        rate>=.6 && rate<=.8;
     const row={profile,encounter,faction,n,wins,rate,median:+median.toFixed(3),early,trivial,
       double:count(r=>r.seconds>=60-1e-8),bosses:count(r=>r.boss!==undefined),
       arrows:count(r=>r.arrow!==null),flares:count(r=>r.flare!==null),bonds:count(r=>r.bond),pass};

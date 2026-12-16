@@ -63,7 +63,7 @@ const command: Talent[] = [
   ['奥术', '魔法溅射半径 +8%'],
   ['火炮', '工程爆炸半径 +0.3 格'],
   ['御风', '飞行移速 +6%'],
-  ['统帅', '全军生命与攻击各 +4%，攻速 +2%'],
+  ['统帅', '攻血 +4% 攻速 +2% · 高阶过桥强袭'],
 ];
 // Each row specializes the same four positions in the three branches.
 function specialties(u: UnitDefinition): Talent[] {

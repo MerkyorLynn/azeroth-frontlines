@@ -199,12 +199,17 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   const chapter=mode==='campaign' && stage<=10;
   const curve=chapter?[1.3,1.6,3,3,3,3,4,4][stage-3]
     :stage<=10?3+Math.min(2,(stage-5)*.58):stage<13?5+(stage-10)/3:6+(stage-13)*.4;
-  const level=clampLevel(chapter && stage===5 ? Math.max(curve,Math.round(mean-.5)) : chapter && stage<=8
-    ? Math.round(Math.min(mean+(stage===8?2:stage>=6?1:.4),Math.max(curve,mean-.5)))
-    : Math.max(curve,mean-(master?0:.5)));
+  // The last single-commander lesson uses the air column's own level budget.
+  // Limit its lead on low decks, then let trained players keep their advantage.
+  const level=clampLevel(
+    chapter && stage===8 ? Math.min(mean+1.5, Math.max(6,mean-.5)) :
+    chapter && stage===5 ? Math.max(curve, Math.round(mean-.5)) :
+    chapter && stage<8 ? Math.round(Math.min(mean+(stage>=6?1:.4),Math.max(curve,mean-.5))) :
+    Math.max(curve,mean-(master?0:.5))
+  );
   const nodes=chapter?[1,2,2,2,3,4,5,6][stage-3]:
     master?Math.min(12,8+Math.floor((stage-13)/4)):Math.min(9,5+Math.floor(Math.max(0,stage-5)*.63));
-  const cmdBase=chapter?[0,0,1,2,3,4,5,7][stage-3]:master?18:Math.min(8,stage-2);
+  const cmdBase=chapter?[0,0,1,2,3,6,6,7][stage-3]:master?18:Math.min(8,stage-2);
   // Leave first-clear decks a training lead. At full investment the boss
   // mirrors the entire tree, while the two trial commanders trail by one.
   const bastion = mode === 'campaign' && stage >= 10 && stage <= 12;

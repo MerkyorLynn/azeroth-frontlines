@@ -16,6 +16,11 @@ async function inspect(browser, hero, faction, stage, canInspect, reduced) {
   });
   page.setDefaultTimeout(17000);
   const verify = await mountCandidate(page);
+  const artwork = new Set();
+  page.on('response', res => {
+    const u = new URL(res.url());
+    if (res.ok() && u.pathname.endsWith('/' + hero + '.webp')) artwork.add(u.pathname + u.search);
+  });
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(({ hero, faction, stage }) => {
     const deck = faction === 'horde' ? [hero,104,114,144,122,101,150,106] : [hero,206,203,144,247,201,240,204];
@@ -100,6 +105,12 @@ async function inspect(browser, hero, faction, stage, canInspect, reduced) {
         if (reduced) await page.locator('[data-action=art-motion][data-value=live2d]').tap();
         await page.locator('.masterwork.painted-ready .epoch-canvas').waitFor();
         assert.equal(await page.locator('[data-action=showcase]:visible,[data-action=epoch]:visible').count(),0);
+        if (hero === 227 || hero === 235) {
+          for (const dir of ['retina','portraits']) {
+            const prefix = '/assets/ui/' + dir + '/' + hero + '.webp';
+            assert.deepEqual([...artwork].filter(u => u.startsWith(prefix)), [prefix + '?v=37']);
+          }
+        }
         if (keyboard) {
           await button('art-immerse').tap();
           await page.keyboard.press('Escape');
@@ -133,6 +144,8 @@ async function inspect(browser, hero, faction, stage, canInspect, reduced) {
   });
   try {
     await inspect(browser,136,'horde',4,true,false);
+    await inspect(browser,227,'alliance',2,true,false);
+    await inspect(browser,235,'alliance',2,true,true);
     await inspect(browser,245,'alliance',2,true,true);
     await inspect(browser,103,'horde',2,false,false);
     assert.deepEqual(errors,[]);

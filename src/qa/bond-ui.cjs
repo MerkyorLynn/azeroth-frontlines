@@ -83,7 +83,7 @@ console.log('Settlement QA', out);
             (!link || link.dataset.value===faces[0].dataset.medal) &&
             faces.every(img=>img.naturalWidth===384 && img.naturalHeight===384 &&
               img.src.endsWith('/retina/'+img.dataset.medal+([151,251].includes(+img.dataset.medal)?'-card':'')+
-                '.webp?v='+([151,253].includes(+img.dataset.medal)?34:[152,153,251,252].includes(+img.dataset.medal)?33:29))) &&
+                '.webp?v='+([227,235].includes(+img.dataset.medal)?37:[151,253].includes(+img.dataset.medal)?34:[152,153,251,252].includes(+img.dataset.medal)?33:29))) &&
             names.every(n=>n.textContent.trim() && n.offsetWidth && n.offsetHeight && n.scrollWidth<=n.clientWidth+1));
         })));
         assert(medals.every(Boolean),tag+' missing bond face or label');

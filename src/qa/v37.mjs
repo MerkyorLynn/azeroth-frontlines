@@ -155,6 +155,17 @@ for (const stage of [11,12]) {
   hold.respond([a]);
   assert(hold.spent[1]>0);
   assert(hold.units.some(t=>t.side && t.x>0));
+  const lead=hold.enemy.rival.leader;
+  const price=UNITS[lead].elixirCost;
+  const cost=hold.spent[1];
+  hold.elixir[1]=price-1;
+  hold.respond([a]);
+  assert.equal(hold.spent[1],cost);
+  hold.elixir[1]=price;
+  hold.respond([a]);
+  assert.equal(hold.spent[1],cost+price);
+  assert.equal(hold.elixir[1],0);
+  assert(hold.units.some(t=>t.side && t.unit.id===lead && !t.reinforcement));
 }
 for (const stage of [5,10,15]) for (const wave of [false,true]) {
   const g=sim(stage);
@@ -212,3 +223,40 @@ for (const faction of ['alliance','horde']) for (const stage of [8,10,11,12]) {
   assert(left.result && right.result);
 }
 console.log('PASS V37 strongholds, emergency, trial defense, boss reserve, flare and 30 Hz replay');
+
+// Verify both directions, far-bank boundary, ramp, level cap and the command gate.
+for (const level of [10,12,14,15]) for (const side of [0,1]) {
+  const s=player();
+  s.army.command=FULL_COMMAND;
+  for (const id of s.deck) s.army.cards[id].level=level;
+  const g=sim(8,'campaign',s);
+  const unit=g.spawn(side,side?103:204,4,0);
+  const tower=g.towers[3*(1-side)];
+  const hit=(a,b)=>{
+    b.shield=0;
+    const before=b.hp;
+    g.damage(a,b,10);
+    assert(before>b.hp);
+    return before-b.hp;
+  };
+  unit.command=FULL_COMMAND;
+  g.elapsed=76;
+  const atk=hit(unit,tower),taken=hit(tower,unit);
+  for (const [at,z] of [[60,3],[68,3],[76,1.8],[76,1.81],[105,6],[105,0]]) {
+    unit.z=side?z:-z;
+    g.elapsed=at;
+    const k=z>1.8 ? Math.min(1,(at-60)/16)*Math.min(1,(level-10)/4) : 0;
+    near(hit(unit,tower),atk*(1+k));
+    near(hit(tower,unit),taken*(1-.66*k));
+  }
+  unit.z=side?5:-5;
+  unit.command=0;
+  near(hit(unit,tower),atk);
+  near(hit(tower,unit),taken);
+  const relief=g.spawn(side,side?103:204,4,unit.z,true);
+  assert(!relief.cmd(17));
+  const normal=hit(relief,tower);
+  relief.arrowGuard=true;
+  near(hit(relief,tower),normal/4);
+}
+console.log('PASS veteran advance at both levels of the ramp and on both sides');

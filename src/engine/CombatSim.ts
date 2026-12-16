@@ -323,6 +323,7 @@ export class CombatSim {
   readonly boss: boolean;
   readonly title: string;
   readonly average: number;
+  private readonly advanceScale: number;
   readonly command: number;
   elapsed = 0;
   private readonly storms: { source: Actor; x: number; z: number; next: number; left: number }[] = [];
@@ -394,6 +395,8 @@ export class CombatSim {
     this.deck = store.deck.slice();
     this.formations = [formation(this.deck), formation(this.enemy.deck)];
     this.average = levelMean(this.deck, store);
+    // A single battlefield tier for both armies. No advantage from faction, seed or score.
+    this.advanceScale = clamp((this.average - 10) / 4, 0, 1);
     this.advanced = !!this.enemy.rival;
     this.queues = [this.deck.slice(), this.enemy.deck.slice()];
     if(this.mode==='campaign' && this.stage<=2) this.nextAI=4.5;
@@ -712,6 +715,8 @@ export class CombatSim {
     }
     this.elixir[side] -= cost;
     this.spent[side] += cost;
+    if (side && this.sixGodTrial && !this.trialLane && id === this.enemy.rival?.leader)
+      this.trialLane = laneAt(x);
     if (side && !left.boss && this.supportGap && (!this.boss || this.bossSpawnAt !== undefined))
       this.nextSupport = this.elapsed + this.supportGap;
     q[slot] = q[4];
@@ -865,6 +870,8 @@ export class CombatSim {
     if (this.mode !== 'campaign') return 0;
     const alliance = this.factions[1] === 'alliance';
     const echo = lit(this.enemy.mask, 11);
+    // Let the player answer the first tank/escort before the next paid wave.
+    if (this.stage === 3 || this.stage === 4) return 5;
     if (this.stage === 5) {
       if (echo) return 1.5;
       if (countLit(this.enemy.mask) <= 1) return 4;
@@ -1284,18 +1291,21 @@ export class CombatSim {
   // These two trial hands place both core heroes in the first four. Reserve real
   // income for the pair once, then hand control back to the normal counter AI.
   private trialOpening(threats: Actor[]) {
-    if (!this.sixGodTrial || before(threats, 1.5)) return false;
+    if (!this.sixGodTrial) return false;
+    // One emergency defender may go first. Reserve the commander's real cost
+    // after that order, even if attackers keep crossing the river.
+    const pressure = before(threats, 1.5);
+    if (pressure && (!this.spent[1] || this.trialLane)) return false;
     const lead = this.enemy.rival?.leader;
     if (lead !== 151 && lead !== 251) return false;
     const partner = this.trialLane !== 0 && this.spent[1] === UNITS[lead].elixirCost;
-    if (!partner && this.spent[1] !== 0) return false;
+    if (this.trialLane && !partner) return false;
     const id = partner ? lead + 2 : lead;
     const slot = this.queues[1].indexOf(id);
     if (slot < 0 || slot > 3) return false;
     if (this.elixir[1] < UNITS[id].elixirCost) return true;
     const lane = partner ? this.trialLane : threats.length ? laneAt(threats[0].x) : this.pushLane;
     if (!this.play(threats, slot, lane, partner ? -3.3 : -11.4, 'escort')) return false;
-    if (!partner) this.trialLane = lane;
     this.pushLane = -lane;
     return true;
   }
@@ -1430,6 +1440,13 @@ export class CombatSim {
   damage(a: Actor, b: Actor, raw: number, label = '', strike?: 'basic' | 'skill' | 'crit') {
     if (this.result || !this.eligible(a, b) || !(raw > 0)) return;
     if (b.invulnerable > 0) return;
+    // Veteran lines otherwise stall at the bridge against fully upgraded garrisons.
+    // Only paid commanders' troops beyond the far end of a bridge qualify.
+    if (this.advanceScale && this.elapsed > 60) {
+      const surge = Math.min(1, (this.elapsed - 60) / 16) * this.advanceScale;
+      if (a.unit && a.cmd(17) && (a.side ? a.z > 1.8 : a.z < -1.8)) raw *= 1 + surge;
+      if (b.unit && b.cmd(17) && (b.side ? b.z > 1.8 : b.z < -1.8)) raw *= 1 - .66 * surge;
+    }
     // Legendary relief is for clearing the lane. Player-deployed heroes retain full siege damage.
     if (a.arrowGuard && !b.unit) raw *= 0.25;
     if (this.bounty?.rule.id==='breaker' && (a.unit?.attackType==='magic'||a.unit?.attackType==='siege')) raw*=1.25;
