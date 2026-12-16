@@ -328,6 +328,13 @@ async function run(browsers,home,size,index){
     await Promise.all([monitorFrame(a),monitorFrame(b)]);
     assert.equal(a.stats.opened,1,'background queue reconnected');
     assert.equal(a.sent.filter(k=>k==='match').length,1,'seat changed');
+    let delayed=false;
+    if(!live && index===0){
+      // A cold opponent atlas can outlast the entire legacy three-second countdown.
+      await a.page.route('**/assets/motion/**/136.bin',async route=>{
+        delayed=true;await sleep(4200);await route.fallback();
+      });
+    }
     await beginWarm(b);
     await b.press(accept);
     const [x,y]=await Promise.all([phase(a,'countdown'),phase(b,'countdown')]);
@@ -339,10 +346,20 @@ async function run(browsers,home,size,index){
     await gl.dispose();
     assert(view.released,'gallery did not dispose its WebGL context on match');
     await a.shot('07-wakeup');
+    if(!live && index===0){
+      await sleep(3200);
+      assert(delayed,'cold opponent flow must use the delayed URL');
+      for(const peer of [a,b]){
+        const s=await peer.state();
+        assert.equal(s.phase,'countdown');assert.equal(s.tick,0);
+      }
+      view.delayedMs=4200;
+    }
     const [aa,bb]=await Promise.all([phase(a,'battle'),phase(b,'battle')]);
     const counts=[a.requests.length,b.requests.length];
     assert.equal(a.stats.opened,1);
     view.first=await Promise.all([firstFrame(a),firstFrame(b)]);
+    for(const peer of [a,b])assert.equal(peer.sent.filter(k=>k==='loaded').length,1,'missing or duplicate client readiness');
     if(live)await Promise.all([a.shot('11-initial-a'),b.shot('11-initial-b')]);
     const [left,right]=await Promise.all([deploy(a,0),deploy(b,1)]);
     view.deployTick=[left.tick,right.tick];

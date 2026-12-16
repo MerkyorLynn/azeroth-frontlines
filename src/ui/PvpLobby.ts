@@ -17,7 +17,7 @@ type Options={rule:'fair'|'free';arenaId:string;banners:boolean;sigils:boolean};
 type Packet=Partial<Command>&{
   type:string;hash:string;room:string;token:string;online:number;at:number;seats:(Seat|null)[];
   phase:Phase;options:Options;spectators:number;quick:boolean;data:RecordData;
-  ms:number;replay:string;reason:string;
+  ms:number;replay:string;reason:string;preparing?:boolean;
 };
 const codename=(s:string)=>Array.from(s.replace(/[^\p{L}\p{N} _-]/gu,'').trim()).slice(0,10).join('');
 const bond=(a:PvpArmy)=>BONDS.filter(b=>b.faction===a.faction&&b.ids.every(id=>a.deck.includes(id))).map(b=>b.name).join(' · ')||'自选阵容';
@@ -52,6 +52,7 @@ export class PvpLobby {
   private queueAt=0;
   private waiting=false;
   private countdown=0;
+  private loaded=false;
   private last=performance.now();
   private frame=0;
   private nextPing=0;
@@ -161,7 +162,7 @@ export class PvpLobby {
       masks:deck.map(id=>save.cards[id].mask),command:save.command};
   }
   private send(m:object){
-    if(this.connected)this.socket!.send(JSON.stringify(m));
+    if(this.connected)this.socket!.send(JSON.stringify('army' in m||'token' in m?{...m,preload:true}:m));
     else this.warn('正在连接战场…');
   }
   private connect(){
@@ -247,7 +248,8 @@ export class PvpLobby {
         this.preload(m.data.match.players);
         this.clearArena();this.game=Lockstep.restore(m.data);
         if(m.phase==='countdown'){
-          this.phase='countdown';this.countdown=performance.now()+m.ms;this.reveal();
+          this.phase='countdown';this.loaded=false;
+          this.countdown=m.preparing?0:performance.now()+m.ms;this.reveal();
           this.sound.play('rally',.38);
           // Drain the atlas upload queue behind the countdown without advancing the sim.
           const stage=this.staged=document.createElement('div');
@@ -257,6 +259,9 @@ export class PvpLobby {
         else this.fight();
         break;
       }
+      case 'counting':
+        if(this.phase==='countdown')this.countdown=performance.now()+m.ms;
+        break;
       case 'go':this.fight();break;
       case 'cmd':case 'sync':case 'frame':case 'end':{
         if(this.resync||!this.game)return;
@@ -276,7 +281,7 @@ export class PvpLobby {
       case 'replay':
         this.preload(m.data.match.players);this.record=m.data;
         this.game=new Lockstep(m.data.match);this.fight();break;
-      case 'gone':this.fail('房间已关闭');break;
+      case 'gone':this.fail(m.reason||'房间已关闭');break;
       case 'reject':
         this.pending=0;
         if(m.reason==='expired'||m.reason==='missing'||m.reason==='replay'){
@@ -361,7 +366,16 @@ export class PvpLobby {
         '● '+this.online+' 人在线　'+this.rtt+' ms'+(this.phase==='queue'?'　已等待 '+elapsed+' 秒':''):'正在连接…';
       if(this.phase==='queue'&&elapsed>=8&&!this.waiting){this.waiting=true;this.search()}
       const timer=this.body.querySelector('.net-count');
-      if(this.phase==='countdown'&&timer)timer.textContent=String(Math.max(1,Math.ceil((this.countdown-now)/1000)));
+      if(this.phase==='countdown'&&timer){
+        if(!this.countdown&&!this.loaded&&this.side<2&&this.assets.state.ready&&this.connected){
+          this.loaded=true;
+          this.send({type:'loaded',seed:this.game!.match.seed});
+        }
+        const status=this.countdown?String(Math.max(1,Math.ceil((this.countdown-now)/1000))):
+          this.loaded||this.side===2?'等待双方就绪':'正在载入 '+this.assets.state.motion+' / '+this.assets.state.cards;
+        if(timer.textContent!==status)timer.textContent=status;
+        timer.classList.toggle('loading',!this.countdown);
+      }
     }
     this.last=now;
   };
@@ -425,7 +439,7 @@ export class PvpLobby {
   }
   private reveal(){
     this.panel(this.quick?'真人匹配 · Lv.9':this.opts.rule==='fair'?'锦标赛 · Lv.9':'自由养成',
-      this.vs()+'<span class="net-count">3</span><p>'+this.game!.sim.arena.name+' · 交锋在即</p>',false);
+      this.vs()+'<span class="net-count loading">整备中</span><p>'+this.game!.sim.arena.name+' · 交锋在即</p>',false);
   }
   private result(){
     const s=this.game!.sim,r=s.result;

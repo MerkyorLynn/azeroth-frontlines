@@ -239,7 +239,7 @@ async function client(browser, home, view, id, veteran=false) {
   return { page,id,control,touch,press,state,enter,shot,finish,...observer };
 }
 
-const phase=(c,name,wait=18000)=>until(async()=>{
+const phase=(c,name,wait=live&&name==='battle'?35000:18000)=>until(async()=>{
   const s=await c.state();
   return s?.phase===name && s;
 }, c.id+' '+name, wait);

@@ -61,15 +61,15 @@ function open(quick=false){
   rooms.set(id,r);
   return r;
 }
-function remove(r) {
+function remove(r,reason) {
   rooms.delete(r.id);
-  broadcast(r,{type:'gone'});
+  broadcast(r,{type:'gone',reason});
   for(const w of [...r.watch,...r.seats.map(p=>p?.ws)])if(w)w.room=null;
   r.watch.clear();
 }
 function snapshot(w,r) {
   if(r.phase==='battle'||r.phase==='end'||r.phase==='countdown'||r.phase==='saving'){
-    send(w,{type:'state',data:r.game.record(),phase:r.phase,replay:r.replay,ms:Math.max(0,r.start-clock())});
+    send(w,{type:'state',data:r.game.record(),phase:r.phase,replay:r.replay,preparing:!!r.prepareUntil,ms:r.prepareUntil?0:Math.max(0,r.start-clock())});
   }
 }
 function join(w,r,side,a,previous) {
@@ -80,6 +80,7 @@ function join(w,r,side,a,previous) {
     const p=previous??{army:a,token:secret(),ready:false,lastEmote:-240};
     const old=p.ws;
     p.ws=w;p.until=0;r.seats[side]=p;
+    if(r.prepareUntil)p.loaded=!w.preload;
     if(old&&old!==w){old.room=null;old.close(4001)}
   }
   w.room=r;w.side=side;
@@ -90,11 +91,14 @@ function start(r){
   const players=r.seats.map(p=>army(p.army,r.options.rule==='fair'));
   r.game=new Lockstep({...r.options,players,seed:randomInt(0x7fffffff)});
   r.replay='';r.bytes=0;
-  for(const p of r.seats){p.ready=false;p.lastEmote=-240}
-  r.start=clock()+(labs?80:3000);
+  for(const p of r.seats){p.ready=false;p.lastEmote=-240;p.loaded=!p.ws.preload}
+  // Older clients have no asset receipt. Only opted-in combatants hold the start.
+  r.prepareUntil=r.seats.every(p=>p.loaded)?0:clock()+30000;
+  r.start=r.prepareUntil?0:clock()+(labs?80:3000);
   r.phase='countdown';
   broadcast(r,info(r));
-  broadcast(r,{type:'state',phase:r.phase,data:r.game.record(),ms:Math.ceil(r.start-clock())});
+  broadcast(r,{type:'state',phase:r.phase,data:r.game.record(),preparing:!!r.prepareUntil,
+    ms:r.prepareUntil?0:Math.ceil(r.start-clock())});
 }
 async function finish(r) {
   if(r.phase!=='battle')return;
@@ -132,6 +136,7 @@ async function receive(w,m) {
     w.rtt=Number.isFinite(m.rtt)?Math.min(9999,Math.max(0,Math.round(m.rtt))):0;
     return send(w,{type:'pong',at:Number(m.at),...beacon(w.probe)});
   }
+  if(m.preload===true)w.preload=true;
   const r=w.room,now=clock();
   if(!r) {
     const waiting=line(w.probe);
@@ -183,6 +188,10 @@ async function receive(w,m) {
   }
   const p=r.seats[w.side];
   if(!p||p.ws!==w)return reject(w,'spectator');
+  if(m.type==='loaded'){
+    if(r.prepareUntil&&m.seed===r.game.match.seed)p.loaded=true;
+    return;
+  }
   if(r.phase==='battle'&&m.type==='cmd')return order(w,m,r,p);
   if(r.phase!=='room'&&r.phase!=='end')return reject(w,'locked');
   if(m.type==='options'&&w.side===0&&!r.quick){
@@ -246,7 +255,16 @@ setInterval(()=>{for(const w of clients){
 }},10000).unref();
 
 function step(r,now){
-  if(r.phase==='countdown'&&now>=r.start){r.phase='battle';broadcast(r,{type:'go'})}
+  if(r.phase==='countdown' && r.prepareUntil){
+    if(now>=r.prepareUntil)return remove(r,'战场资源准备超时，请检查网络后重试');
+    if(r.seats.every(p=>p.loaded&&p.ws?.readyState===1)){
+      r.prepareUntil=0;
+      const ms=labs?80:3000;
+      r.start=now+ms;
+      broadcast(r,{type:'counting',ms});
+    }
+  }
+  if(r.phase==='countdown'&&!r.prepareUntil&&now>=r.start){r.phase='battle';broadcast(r,{type:'go'})}
   if(r.phase==='saving')return;
   for(let side=0;side<2;side++){
     const p=r.seats[side];
