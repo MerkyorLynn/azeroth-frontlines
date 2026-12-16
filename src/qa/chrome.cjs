@@ -285,11 +285,11 @@ async function run() {
       assert(s.drawCalls > 0 && s.drawCalls <= 18, s.id + ' draw calls');
     }
     assert.deepEqual(errors, []);
+    await verifyIsolation();
     log.pass = true;
   } catch (e) {
     if (page && !page.isClosed()) await page.screenshot({ path: path.join(out, 'failure.png') }).catch(() => {});
     throw e;
-    await verifyIsolation();
   } finally {
     await browser?.close();
     await fs.writeFile(path.join(out, 'report.json'), JSON.stringify({ ...log, errors }, null, 2));
