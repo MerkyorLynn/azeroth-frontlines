@@ -31,6 +31,7 @@ export function dialogHost(root: HTMLElement) {
     const items = [...overlay.querySelectorAll<HTMLElement>(
       'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]'
     )].filter(el => el.tabIndex >= 0 && !el.closest('[inert]') && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    items.push(...document.querySelectorAll<HTMLElement>('.net-bg-queue button'));
     const index = items.indexOf(document.activeElement as HTMLElement);
     if (index < 0 || (e.shiftKey ? index === 0 : index === items.length - 1)) {
       e.preventDefault();

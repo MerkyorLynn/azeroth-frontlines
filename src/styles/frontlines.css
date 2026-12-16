@@ -714,3 +714,25 @@ button.unit.hs-card {
   .home .hub .rival-modes:has(.bond-counter) .ranked .rival-mode-head{font-size:12px}
   .home .hub .rival-modes:has(.bond-counter) .ranked .rival-mode-head small{font-size:10px;margin:0}
 }
+
+/* The beacon reuses the existing two-line shortcut, including compact phones. */
+.home .net-entry button.net-demand[data-action]{
+  color:#e0fff2;border-color:#71e1c1;background:linear-gradient(145deg,#195149,#0b3038);
+  box-shadow:inset 0 1px #ffe9a04d,0 0 9px #34ecad36;
+}
+.home .net-entry button.net-demand small{display:block;color:#ffe39a;opacity:1;white-space:nowrap}
+@media(max-height:540px){
+  .home .net-entry button.net-demand[data-action]{padding-block:1px;font-size:11px}
+}
+.outcome:has(>.net-answer:not([hidden])){grid-template-rows:minmax(0,1fr) auto auto}
+.outcome>.net-answer{
+  display:block;margin:9px 10px;padding:6px 2px;min-height:35px;
+  color:#fff0c4;font-size:clamp(12px,2vw,15px);line-height:1.25;
+  border:1px solid #58c5ac;background:linear-gradient(105deg,#113341,#18564e,#113341);
+  border-radius:10px;
+}
+.outcome>.net-answer[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .home .net-demand small{animation:net-beacon 1.8s ease-in-out infinite alternate}
+}
+@keyframes net-beacon{to{color:#acffda;text-shadow:0 0 7px #46fcdc}}

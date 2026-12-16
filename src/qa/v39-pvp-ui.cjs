@@ -13,6 +13,11 @@ const { chromium } = require('playwright');
 const { probePage } = require('./probe.cjs');
 
 const live = !!process.env.AF_PVP_URL;
+const beaconSuite = require.main !== module;
+const probe = live && beaconSuite ? process.env.AF_QUEUE_PROBE : '';
+if(live && beaconSuite && !/^[0-9a-f]{64}$/.test(probe||'')) throw Error('Public test requires an isolated queue');
+const candidate = live && process.env.AF_PVP_CANDIDATE;
+if(candidate && !/^candidate-[0-9a-f]{28}\.html$/.test(candidate)) throw Error('Unexpected preview name');
 const out = process.env.AF_QA_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'af-pvp-ui-'));
 const sizes = [[320,568],[568,320],[375,600],[390,844],[844,390],[1360,860],[1920,1080]];
 const report = { transport:live?'WSS':'loopback', cases:[], errors:[] };
@@ -21,7 +26,7 @@ const dist = path.resolve('dist');
 if(!live&&!fs.existsSync(path.join(dist,'index.html')))
   require('node:child_process').execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});
 fs.mkdirSync(out, { recursive:true });
-const write = () => fs.writeFileSync(path.join(out,'v39-ui.json'), JSON.stringify(report,null,2));
+const write = () => fs.writeFileSync(path.join(out,beaconSuite?'v40-ui.json':'v39-ui.json'), JSON.stringify(report,null,2));
 
 async function until(check, label, timeout=15000) {
   const start = Date.now();
@@ -51,6 +56,13 @@ async function withServer(run) {
   // Chromium's local network access check intact.
   const web=require('node:http').createServer((req,res)=>{
     const leaf=new URL(req.url,'http://localhost').pathname.slice(1);
+    if(leaf==='pvp' && (req.method==='GET'||req.method==='HEAD')){
+      const peer=require('node:http').request({host:loopback,port,path:'/pvp',method:req.method},r=>{
+        res.writeHead(r.statusCode,r.headers);
+        r.pipe(res);
+      });
+      peer.on('error',()=>res.destroy()); peer.end(); return;
+    }
     const file=path.resolve(dist,leaf||'index.html');
     if(!(leaf===''||leaf.startsWith('assets/'))||!file.startsWith(dist+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return res.writeHead(404).end();
     const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.svg':'image/svg+xml','.mp3':'audio/mpeg'};
@@ -131,12 +143,16 @@ async function client(browser, home, view, id, veteran=false) {
     const req=route.request();
     const u=new URL(req.url());
     const leaf=u.pathname.slice(home.pathname.length);
+    if(leaf==='pvp' && req.method()==='GET' && u.origin===home.origin && u.pathname===endpoint.pathname && !u.search){
+      return probe ? route.continue({ headers:{...req.headers(),'x-af-probe':probe} }) : route.continue();
+    }
     const asset=leaf.startsWith('assets/');
     if(req.method()!=='GET'||u.origin!==home.origin||!u.pathname.startsWith(home.pathname)||
        (leaf && !asset)) {
       report.errors.push(id+' blocked HTTP request: '+u.pathname);
       return route.abort();
     }
+    if(candidate && !leaf && req.resourceType()==='document') return route.continue({url:new URL(candidate,home).href});
     if (live) return route.continue();
     // The WebSocket listener is the page origin. Serve only the unmodified
     // distribution from disk, never a live public document in local mode.
@@ -147,18 +163,18 @@ async function client(browser, home, view, id, veteran=false) {
     }
     return route.continue();
   });
-  await page.addInitScript(({endpoint,veteran,local})=>{
+  await page.addInitScript(({endpoint,veteran,local,probe})=>{
     localStorage.setItem('af.stats.choice','off');
     sessionStorage.removeItem('af.stats.pending');
     // Inspect the exact copy action without touching the computer's clipboard.
     Object.defineProperty(navigator,'clipboard',{value:{
       async writeText(text) {window.__copiedLink=String(text)}
     }});
-    if(veteran) localStorage.setItem('azeroth.frontlines.v4',JSON.stringify({
+    if(veteran) localStorage.setItem('azeroth.frontlines.v4',JSON.stringify(veteran===true?{
       factionChosen:true,faction:'alliance',firstStep:'done',levelScale:15,
       muted:true,talentPoints:0,deployTaught:true,rapidSeen:true,arrowTaught:true,
       alliance:{stage:4,wins:3,deck:[204,206,203,244,144,247,201,240]}
-    }));
+    }:veteran));
     const Native=window.WebSocket;
     const sockets=new Set();
     const gate={until:Infinity,held:[],close:()=>sockets.forEach(s=>s.close()),
@@ -166,12 +182,13 @@ async function client(browser, home, view, id, veteran=false) {
     if(local) window.__transportQA=gate;
     window.WebSocket=class extends Native {
       send(data) {
-        if(!local && JSON.parse(data).type==='match') throw Error('Public matchmaking prohibited in QA');
+        if(!local && JSON.parse(data).type==='match' && (!probe || this.protocol!=='qa.'+probe))
+          throw Error('Public matchmaking prohibited in QA');
         return super.send(data);
       }
       constructor(url,...args) {
         if(new URL(url,location.href).href!==endpoint) throw Error('Unexpected WebSocket destination');
-        super(url,...args);
+        super(url,...(probe ? ['qa.'+probe] : args));
         if(!local) return;
         sockets.add(this);
         this.addEventListener('close',()=>sockets.delete(this));
@@ -187,7 +204,7 @@ async function client(browser, home, view, id, veteran=false) {
         });
       }
     };
-  },{endpoint:endpoint.href,veteran,local:!live});
+  },{endpoint:endpoint.href,veteran,local:!live,probe});
   const state=()=>page.evaluate(()=>window.__AZEROTH_DEBUG__.pvp());
   const control=(name,value)=>page.locator('[data-pvp="'+name+'"]'+
     (value===undefined?'':'[data-value="'+value+'"]')+':visible').first();
@@ -262,12 +279,14 @@ async function queue(c,view) {
   await c.press('match');
   const started=Date.now();
   await phase(c,'queue');
+  await visibleControls(c,['minimize','cancel']);
   await c.shot('03-search');
   await c.control('continue').waitFor({timeout:18000});
   const elapsed=Date.now()-started;
-  assert(elapsed>=11000,'early queue timeout '+elapsed);
+  assert(elapsed>=7900&&elapsed<11000,'unexpected queue prompt time '+elapsed);
   view.waitMs=elapsed;
-  await visibleControls(c,['continue','warmup']);
+  await visibleControls(c,['continue','warmup','minimize','cancel']);
+  assert.match(await c.control('warmup').innerText(),/AI/i);
   await c.shot('04-empty-queue');
   await c.press('continue');
   await phase(c,'queue');
@@ -674,10 +693,12 @@ async function paired(browsers,home,view) {
       clients.push(c);
       await c.enter();
       await openLobby(c);
-      await c.press('match');
-      if(i===0) await phase(c,'queue');
     }
+    // Open both lobbies first. Once a player queues the hub CTA becomes instant accept.
     const [a,b]=clients;
+    await a.press('match');
+    await phase(a,'queue');
+    await b.press('match');
     const states=await Promise.all(clients.map(c=>phase(c,'countdown')));
     assert.equal(states[0].room,states[1].room);
     assert.deepEqual(states.map(s=>s.side),[0,1]);
@@ -765,7 +786,10 @@ async function runCase(browsers,home,size,index) {
   }
 }
 
-withServer(async home=>{
+module.exports={withServer,client,phase,until,visibleControls,openLobby,hubGeometry,inspectDuel,
+  deploy,emote,finishMatch,copyLink,replay,sizes,report,write,live,out};
+
+if(require.main===module)withServer(async home=>{
   const browsers=[];
   const opts={headless:true,executablePath:process.env.CHROME_PATH,
     args:['--use-gl=angle','--disable-background-networking','--disable-background-timer-throttling',

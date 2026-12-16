@@ -145,7 +145,7 @@ export const metrics={
    const b=e.target.closest<HTMLElement>('button,summary');
    if(!b||b.hasAttribute('disabled'))return;
    const d=b.dataset;
-   if(b.closest('dialog.pvp'))return;
+   if(b.closest('dialog.pvp,.net-bg-queue'))return;
    if(b.closest('dialog.ad')||d.action==='card'||d.action==='feedback'||d.action?.startsWith('privacy'))return;
    const action=d.action||(d.local?'demo-'+d.local:d.study?'study-'+d.study:b.closest('.war-ledger')?'damage-table':'drops');
    // Reward clicks are logged once at dispatch so receipts can reference their sequence.
@@ -175,7 +175,7 @@ export const metrics={
   setInterval(()=>{if(backlog.length&&enabled&&!document.hidden)void flush()},6000);
  },
  toggle(){choice(!enabled)},
- pvp(action:'rtt'|'room'|'replay'|'match',n=0){push('button','pvp-'+action,'',n)},
+ pvp(action:'open'|'bg'|'warmup'|'rtt'|'room'|'replay'|'match',n=0){push('button','pvp-'+action,'',n)},
  pvpEvent(kind:string,id:number|string,ally:boolean,t:number){
   if(match&&!finished&&kind!=='boss_spawn'&&kind!=='breach')push(kind,id,ally?'ally':'enemy',t*1000);
  },

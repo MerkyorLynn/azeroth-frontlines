@@ -1,5 +1,5 @@
 import { unitCard } from './Lineup';
-import { portrait } from './common';
+import { portrait, portraitUrl } from './common';
 import { handBond } from './BattleHud';
 import { formation } from '../data/bonds';
 import { Battlefield3D } from '../engine/Battlefield3D';
@@ -15,7 +15,7 @@ export function key(name:string,label:string,value:number|string='',style=''){
   return `<button type="button" data-pvp="${name}" data-value="${value}" class="${style}">${label}</button>`;
 }
 export function medal(id:number){
-  return `<img alt="" src="./assets/ui/retina/${id}${UNITS[id].rarity===5?'-card':''}.webp?v=39">`;
+  return `<img alt="" src="${portraitUrl(id)}">`;
 }
 export class PvpArena {
   readonly view:PvpView;

@@ -199,9 +199,28 @@ async function rejectUpgrade(path,header){
 async function transport(){
   await rejectUpgrade(url,'https://elsewhere.invalid');
   await rejectUpgrade(url+'/bad',origin);
+  const endpoint=url.replace('ws:','http:');
+  for(const path of ['/pvp','/azeroth-frontlines/pvp']){
+    const u=new URL(path,endpoint);
+    for(const method of ['GET','HEAD']){
+      const res=await fetch(u,{method});
+      assert.equal(res.status,200);
+      assert.equal(res.headers.get('cache-control'),'no-store');
+      assert.equal(res.headers.get('content-type'),'application/json; charset=utf-8');
+      assert(+res.headers.get('content-length')<120);
+      if(method==='HEAD')assert.equal(await res.text(),'');
+      else assert.deepEqual(await res.json(),{online:0,waiting:0,playing:0});
+    }
+    assert.equal((await fetch(u,{method:'POST'})).status,405);
+    assert.equal((await fetch(u,{headers:{'x-af-probe':'bad'}})).status,403);
+  }
   const idle=await connect('queue');
+  assert.deepEqual(idle.events[0],{type:'hello',online:1,waiting:0,playing:0});
   const sample=army('horde','旅人');
   await idle.message('queue',{type:'match',army:sample});
+  const waiting={online:1,waiting:1,playing:0};
+  assert.deepEqual(await (await fetch(endpoint)).json(),waiting);
+  assert.deepEqual(await idle.message('pong',{type:'ping',at:2}),{type:'pong',at:2,...waiting});
   await idle.reject({type:'match',army:sample},'queued');
   await idle.message('cancelled',{type:'cancel'});
   await idle.reject({type:'create',army:{...sample,deck:Array(8).fill(101)}},'invalid');
@@ -468,6 +487,7 @@ async function quick(group){
   await c.message('seat',{type:'join',room:b.id});
   await until(()=>group.every(p=>p.game?.tick>0),'queue to battle');
   assert(a.room.quick);
+  assert.deepEqual(await (await fetch(url.replace('ws:','http:'))).json(),{online:3,waiting:0,playing:2});
   assert.deepEqual(a.game.match.players,[leveled(h),leveled(j)]);
   for(let i=0;i<3;i++)await a.order(a.card(i));
   await until(()=>b.game.sim.emergencyFor(1),'emergency',3500);

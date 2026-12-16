@@ -95,7 +95,7 @@ const vectors = new Map<number, Promise<Uint8Array | null>>();
 export function velocityFor(id: number, study = false, sheet = id) {
   const key = study ? -sheet : sheet;
   const cached = vectors.get(key);
-  if (cached) return cached;
+  if (cached) { vectors.delete(key); vectors.set(key,cached); return cached; }
   const work = fetch(motionPath(sheet) + (study ? '.study.bin' : '.bin'))
     .then(async (response) => {
       if (!response.ok) return null;
@@ -113,7 +113,7 @@ export function velocityFor(id: number, study = false, sheet = id) {
   vectors.set(key, work);
   return work;
 }
-export const warmMotion = (deck: number[], origins: readonly number[] = []) => {
+export const warmMotion = (deck: number[], origins: readonly number[] = [], eager=false) => {
   for (const id of deck) {
     if (id === 151) {
       void battleImage(904).catch(() => {});
@@ -124,7 +124,7 @@ export const warmMotion = (deck: number[], origins: readonly number[] = []) => {
       void velocityFor(spiritId(id));
     }
     const paint = paintingKey(id, origins);
-    void battleImage(id, paint).catch(() => {});
+    void battleImage(id, paint, eager).catch(() => {});
     void velocityFor(id, false, paint);
   }
 };
@@ -139,9 +139,13 @@ let decoding = 0;
 function pump() {
   while (decoding < 3 && decodeQueue.length) decodeQueue.shift()!();
 }
-export function battleImage(id: number, key = id) {
+export function battleImage(id: number, key = id, eager = false) {
   const cached = battleCache.get(key);
-  if (cached) return cached;
+  if (cached) { battleCache.delete(key); battleCache.set(key,cached); return cached; }
+  // Overlap atlas transfers during a short online countdown. Bitmap decodes
+  // remain bounded to three and share the same cache as the renderer.
+  const early=eager && typeof createImageBitmap==='function'
+    ? fetch(motionTexture(key)).catch(()=>null) : undefined;
   const job = new Promise<CanvasImageSource>((resolve, reject) => {
     decodeQueue.push(() => {
       decoding++;
@@ -155,8 +159,8 @@ export function battleImage(id: number, key = id) {
       };
       const decode = async () => {
         if (typeof createImageBitmap !== 'function') return fallback();
-        const response = await fetch(url);
-        if (!response.ok) throw Error('Atlas HTTP ' + response.status);
+        const response = early ? await early : await fetch(url);
+        if (!response?.ok) throw Error('Atlas HTTP ' + response?.status);
         return createImageBitmap(await response.blob()).catch(fallback);
       };
       void decode()

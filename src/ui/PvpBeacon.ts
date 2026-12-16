@@ -1,0 +1,62 @@
+type Counts={online:number;waiting:number;playing:number};
+export class PvpBeacon {
+  private active?:HTMLElement;
+  private timer=0;
+  private request?:AbortController;
+  private unsupported=false;
+  constructor(private target:()=>HTMLElement|undefined){
+    for(const event of ['visibilitychange','pageshow','online','offline'])
+      window.addEventListener(event,()=>this.refresh());
+    window.addEventListener('pagehide',()=>this.stop());
+  }
+  private paint(el:HTMLElement,c?:Counts){
+    const n=c?.waiting??0;
+    if(el.dataset.pvp==='match-now'){
+      el.hidden=!n;
+      el.textContent=n?'⚔ 恰有 '+n+' 位真人统帅正在求战 · 立即应战 ›':'';
+    }else{
+      el.classList.toggle('net-demand',n>0);
+      el.querySelector('small')!.textContent=n?'● '+n+' 人求战秒开':c?.online?'● '+c.online+' 人在线':
+        navigator.onLine?'● 网络在线':'网络离线';
+    }
+  }
+  stop(){
+    clearTimeout(this.timer);this.request?.abort();this.request=undefined;
+    if(this.active?.isConnected)this.paint(this.active);
+    this.active=undefined;
+  }
+  refresh(){
+    const el=this.target();
+    if(el && el===this.active && document.visibilityState==='visible' && navigator.onLine)return;
+    this.stop();
+    if(!el||document.visibilityState!=='visible')return;
+    this.paint(el);
+    if(this.unsupported||!navigator.onLine||!/^https?:$/.test(location.protocol))return;
+    this.active=el;void this.poll(el);
+  }
+  private async poll(el:HTMLElement){
+    if(this.target()!==el||document.visibilityState!=='visible'){this.stop();return}
+    const controller=this.request=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),4000);
+    try{
+      const res=await fetch('./pvp',{cache:'no-store',signal:controller.signal});
+      if(this.request!==controller)return;
+      if(res.status===404 || res.status===405 || (res.ok&&!res.headers.get('content-type')?.includes('application/json'))){
+        this.unsupported=true;this.stop();return;
+      }
+      if(!res.ok)throw Error();
+      const values:Counts=await res.json();
+      if(![values.waiting,values.playing,values.online].every(n=>Number.isInteger(n)&&n>=0&&n<=512)||
+        values.waiting+values.playing>values.online)throw Error();
+      if(this.request===controller&&this.target()===el)this.paint(el,values);
+    }catch{
+      if(this.request===controller)this.paint(el);
+    }finally{
+      clearTimeout(timeout);
+      if(this.request===controller){
+        this.request=undefined;
+        this.timer=window.setTimeout(()=>void this.poll(el),10000);
+      }
+    }
+  }
+}

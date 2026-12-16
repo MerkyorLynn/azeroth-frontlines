@@ -8,18 +8,24 @@ export const tabs = ['battle', 'deck', 'talents', 'honorShop', 'records'] as con
 export type Tab = (typeof tabs)[number];
 export const button = (a: string, label: string, cls = '', value: string | number = '', attrs = '') =>
   `<button type="button" class="${cls}" data-action="${a}" data-value="${value}" ${attrs}>${label}</button>`;
+// Shared by CSS portraits, PvP medallions and queued image decodes.
+export function portraitUrl(id:number, origin=false) {
+  const src = isExpansion(id) ? bondPortrait(id) : UNITS[id].rarity === 5 ? art(id,origin,true) :
+    isBondHero(id) ? bondPortrait(id) : './assets/ui/retina/' + id + (id === 119 ? '.webp?v=35' : '.webp?v=24');
+  return new URL(src,document.baseURI).href;
+}
 export const portrait = (id: number, cls = '', fullBody = false) => {
   const u = UNITS[id];
   if (isExpansion(id)) {
-    const url = new URL(bondPortrait(id), document.baseURI).href;
+    const url = portraitUrl(id);
     const myth = u.rarity === 5;
     return `<i aria-hidden="true" data-${myth ? 'portrait' : 'bust'}="${id}" class="portrait ${myth ? 'painted' : 'bust'} q${u.rarity} ${cls}" style="--painting:url('${url}');--portrait:url('${url}');--scale:100% 100%;--pos:0%"></i>`;
   }
   const { sheet, row } = portraits[u.kit];
   if (u.rarity === 5)
-    return `<i aria-hidden="true" class="portrait painted q5 ${cls}" data-portrait="${id}" style="--painting:var(--skin-${id},url('${new URL(art(id, false, true), document.baseURI).href}'));--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
+    return `<i aria-hidden="true" class="portrait painted q5 ${cls}" data-portrait="${id}" style="--painting:var(--skin-${id},url('${portraitUrl(id)}'));--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;
   if (!fullBody) {
-    const url = new URL(isBondHero(id) ? bondPortrait(id) : './assets/ui/retina/' + id + (id === 119 ? '.webp?v=35' : '.webp?v=24'), document.baseURI).href;
+    const url = portraitUrl(id);
     return `<i aria-hidden="true" data-bust="${id}" class="portrait bust q${u.rarity} ${cls}" style="--portrait:url('${url}');--scale:100% 100%;--pos:0%"></i>`;
   }
   return `<i aria-hidden="true" data-placeholder="${u.name.slice(0, 2)}" class="portrait kit-${sheet.name} q${u.rarity} ${cls}" style="--portrait:var(--art-${sheet.name},none);--scale:${sheet.cols * 100}% ${sheet.rows.length * 100}%;--pos:${(row * 100) / Math.max(1, sheet.rows.length - 1)}%"></i>`;

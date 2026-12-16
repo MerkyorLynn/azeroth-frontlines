@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
-import { chmodSync } from 'node:fs';
-import { randomInt, randomBytes } from 'node:crypto';
+import { chmodSync, readFileSync } from 'node:fs';
+import { randomInt, randomBytes, createHash } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Lockstep, army } from '../../src/engine/PvpMatch.ts';
 import { ARENAS } from '../../src/data/arenas.ts';
@@ -12,6 +12,30 @@ const port=Number(env.PVP_PORT||8787);
 const origins=new Set((env.PVP_ORIGIN||'http://localhost:4173').split(',').map(x=>new URL(x.trim()).origin));
 const db=archive(env.PVP_DB||'replays.sqlite3');
 const rooms=new Map(), waiting=new Set(), counts=new Map(), clients=new Set();
+// The optional, short-lived smoke lane has no access to the public queue.
+// Its digest lives beside the runtime socket, never in a URL or web bundle.
+const testWaiting=new Set();
+function lane(req,ws=false){
+  const protocol=req.headers['sec-websocket-protocol'];
+  const token=ws ? protocol?.slice(3) : req.headers['x-af-probe'];
+  if((ws?protocol:token)===undefined)return false;
+  if(!socket || (ws && !protocol.startsWith('qa.')) || !/^[a-f0-9]{64}$/.test(token))return null;
+  try{
+    const [digest,until]=readFileSync(socket+'.probe','utf8').trim().split(' ');
+    if(Date.now()<Number(until) && digest===createHash('sha256').update(token).digest('hex'))return true;
+  }catch{}
+  return null;
+}
+const line=probe=>probe?testWaiting:waiting;
+function beacon(probe){
+  let online=0,playing=0;
+  for(const w of clients){
+    if(w.probe!==probe||w.readyState!==1)continue;
+    online++;
+    if(w.side<2&&(w.room?.phase==='battle'||w.room?.phase==='countdown'))playing++;
+  }
+  return {online,waiting:line(probe).size,playing};
+}
 const clock=()=>performance.now(), secret=()=>randomBytes(18).toString('base64url');
 const send=(w,m)=>{
   if(w?.readyState!==1)return;
@@ -106,10 +130,11 @@ async function receive(w,m) {
   if(!m||typeof m.type!=='string')return reject(w,'invalid');
   if(m.type==='ping'){
     w.rtt=Number.isFinite(m.rtt)?Math.min(9999,Math.max(0,Math.round(m.rtt))):0;
-    return send(w,{type:'pong',at:Number(m.at),online:clients.size});
+    return send(w,{type:'pong',at:Number(m.at),...beacon(w.probe)});
   }
   const r=w.room,now=clock();
   if(!r) {
+    const waiting=line(w.probe);
     if(m.type==='cancel'){waiting.delete(w);return send(w,{type:'cancelled'})}
     if(waiting.has(w))return reject(w,'queued');
     if(m.type==='replay'){
@@ -120,7 +145,7 @@ async function receive(w,m) {
     }
     if(m.type==='resume'||m.type==='join') {
       const room=rooms.get(m.room);
-      if(!room)return reject(w,'missing');
+      if(!room||room.probe!==w.probe)return reject(w,'missing');
       if(m.type==='resume'){
         const i=room.seats.findIndex(p=>p&&p.token===m.token);
         if(i<0||room.seats[i].until&&room.seats[i].until<now)return reject(w,'expired');
@@ -131,15 +156,20 @@ async function receive(w,m) {
     }
     if(m.type==='create') {
       const a=army(m.army,false);
-      return join(w,open(),0,a);
+      const created=open(); created.probe=w.probe;
+      return join(w,created,0,a);
     }
     if(m.type==='match'){
       if(now-(w.queuedAt??-Infinity)<500)return reject(w,'queued');
       w.queuedAt=now;
       w.army=army(m.army,true);
-      const opponent=waiting.values().next().value;
+      let opponent;
+      for(const candidate of waiting){
+        if(candidate.readyState===1){opponent=candidate;break}
+        waiting.delete(candidate);
+      }
       if(!opponent){waiting.add(w);return send(w,{type:'queue'})}
-      const room=open(true);
+      const room=open(true);room.probe=w.probe;
       waiting.delete(opponent);
       join(opponent,room,0,opponent.army);
       join(w,room,1,w.army);
@@ -168,16 +198,27 @@ async function receive(w,m) {
   broadcast(r,info(r));
 }
 
-const web=createServer((_,res)=>res.writeHead(404).end());
+const paths=new Set(['/pvp','/azeroth-frontlines/pvp']);
+const web=createServer((req,res)=>{
+  if(!paths.has(req.url))return res.writeHead(404).end();
+  if(req.method!=='GET'&&req.method!=='HEAD')return res.writeHead(405,{Allow:'GET, HEAD'}).end();
+  const probe=lane(req);
+  if(probe===null)return res.writeHead(403).end();
+  const body=JSON.stringify(beacon(probe));
+  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
+    'Content-Length':Buffer.byteLength(body)});
+  res.end(req.method==='HEAD'?undefined:body);
+});
 const ws=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
 web.on('upgrade',(req,s,head)=>{
   const ip=socket?req.headers['x-real-ip']:s.remoteAddress;
-  if(!ip || !origins.has(req.headers.origin) || !['/pvp','/azeroth-frontlines/pvp'].includes(req.url) ||
+  const probe=lane(req,true);
+  if(probe===null || !ip || !origins.has(req.headers.origin) || !paths.has(req.url) ||
     (counts.get(ip)||0)>=12 || clients.size>=512) return s.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
   ws.handleUpgrade(req,s,head,w=>{
     counts.set(ip,1+(counts.get(ip)||0));clients.add(w);
     let budget=24,last=clock();
-    Object.assign(w,{lastSync:-Infinity,readAt:-Infinity,alive:true});
+    Object.assign(w,{probe,lastSync:-Infinity,readAt:-Infinity,alive:true});
     w.on('error',()=>w.terminate());
     w.on('pong',()=>w.alive=true);
     w.on('message',(raw,binary)=>{
@@ -189,14 +230,14 @@ web.on('upgrade',(req,s,head)=>{
     });
     w.on('close',()=>{
       if(counts.get(ip)===1)counts.delete(ip);else counts.set(ip,counts.get(ip)-1);
-      clients.delete(w);waiting.delete(w);
+      clients.delete(w);line(probe).delete(w);
       const r=w.room;if(!r)return;
       r.watch.delete(w);
       const p=r.seats[w.side];
       if(p?.ws===w){p.ws=null;p.ready=false;p.until=clock()+15000}
       broadcast(r,info(r));
     });
-    send(w,{type:'hello',online:clients.size});
+    send(w,{type:'hello',...beacon(probe)});
   });
 });
 setInterval(()=>{for(const w of clients){

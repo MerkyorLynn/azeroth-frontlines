@@ -1,3 +1,4 @@
+import { PvpBeacon } from './ui/PvpBeacon';
 import { dialogHost } from './ui/DialogHost';
 import { bindInput } from './ui/AppInput';
 import { launchRoute, clearHallLink, playable } from './ui/Launch';
@@ -171,16 +172,19 @@ function closeModal() {
   partnerTrail.length = 0;
   previewFromTalents = false;
   dialogs.close();
+  queueMicrotask(()=>beacon.refresh());
   queueMicrotask(mountPageArt);
 }
 function modal(content: string, type = 'normal') {
   endStudy();
   releaseGallery();
+  if(type==='showcase'||type==='study')net?.cancelBackground();
   dialogs.show(content, type);
+  queueMicrotask(()=>beacon.refresh());
 }
 const discovered = new Set<string>();
 function mountPageArt() {
-  if(net||netOpening)return;
+  if((net&&!net.background)||netOpening)return;
   if (battle || dialogs.kind || inHall || !data.factionChosen) return;
   const stage = root.querySelector<HTMLElement>('[data-epoch-stage]');
   const id = Number(stage?.dataset.epochStage);
@@ -196,6 +200,7 @@ function mountPageArt() {
   }
 }
 function render(reset = false, receipt = '') {
+  queueMicrotask(()=>beacon.refresh());
   epochStyle(store);
   document.documentElement.dataset.faction = store.faction;
   if (inHall || !data.factionChosen) {
@@ -331,6 +336,10 @@ function finish(r: BattleSettlementReport) {
   metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
   const available = promotionCount(r);
   modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store, learned.get(r)) : '', store, available), 'result');
+  if(r.mode==='campaign'&&r.stageNumber>=2){
+    overlay.querySelector('.outcome > .actions')?.insertAdjacentHTML('beforebegin',
+      '<button type="button" class="net-answer" data-action="network" data-value="match" data-pvp="match-now" hidden></button>');
+  }
   placeRecovery(r);
   const receipt = forged.get(r);
   if (receipt && r.victory) {
@@ -350,6 +359,9 @@ function finish(r: BattleSettlementReport) {
 function startBattle(opts: BattleOptions = {}, source?: 'invite' | 'talent') {
   const invited = source === 'invite';
   if (opts.mode != null && !playable(opts.mode)) return;
+  net?.cancelBackground();
+  if(net||netOpening)return;
+  beacon.stop();
   leaveBattle();
   if (opts.faction) switchFaction(opts.faction);
   stopArt();
@@ -482,7 +494,11 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   store.daily();
   switch (a) {
     case 'network':
-      void network(value);
+      if(btn.dataset.pvp==='match-now'){
+        if(dialogs.kind!=='result'||!result()||btn.hidden)return;
+        go('battle');
+      }
+      void network(btn.classList.contains('net-demand')?'match':value);
       break;
     case 'epoch': {
       if (battle || !hasOrigin(n)) break;
@@ -1157,20 +1173,30 @@ function getState() {
 }
 let net:import('./ui/PvpLobby').PvpLobby|undefined;
 let netOpening=false;
-function networkState(){
-  const el=root.querySelector('.network-state');
-  if(el)el.textContent=navigator.onLine?'● 网络在线':'网络离线';
-}
-window.addEventListener('online',networkState);
-window.addEventListener('offline',networkState);
+const beacon=new PvpBeacon(()=>{
+  if(net||netOpening)return;
+  if(dialogs.kind==='result')return overlay.querySelector<HTMLElement>('[data-pvp=match-now]')??undefined;
+  if(!battle&&!dialogs.kind&&tab==='battle')return root.querySelector<HTMLElement>('.hub [data-pvp=open]')??undefined;
+});
 async function network(initial=''){
+  if(net?.background){net.expand();return}
   if(net||netOpening||battle)return;
-  netOpening=true;
+  netOpening=true;beacon.stop();
   try{
     const {PvpLobby}=await import('./ui/PvpLobby');
-    stopArt();
-    net=new PvpLobby(store,sound,()=>{net=undefined;render()},initial);
-  }finally{netOpening=false}
+    if(battle)return;
+    closeModal();stopArt();
+    net=new PvpLobby(store,sound,background=>{
+      net=undefined;
+      if(!background)render();
+      else {beacon.refresh();mountPageArt()}
+    },initial,active=>{
+      if(active){closeModal();stopArt()}
+      else mountPageArt();
+      beacon.refresh();
+    });
+  }catch{toast('暂时无法打开联机，请稍后重试')}
+  finally{netOpening=false;beacon.refresh()}
 }
 const debug = {
   pvp:()=>net?.snapshot(),

@@ -1,6 +1,8 @@
 # 维护指南
 
-## V39 / v0.05 联机
+## V40 / v0.06 联机
+
+同源 /pvp 支持 GET 与 HEAD 请求，仅返回在线、排队、对局席位计数。前端只在大厅和非教学结算页可见时轮询，离线部署可不提供该接口。运行 npm run build 和 npm run qa:v40 复核双浏览器应战、自动退排、头像去重及首帧图集就绪情况。
 
 按 README 自建。运行 `npm run build && npm run qa:v39`，由独立本地服务、临时 SQLite 与两套无头浏览器验证。浏览器需预装 Playwright Chromium 或通过 CHROME_PATH 指定。修改指令格式或引擎时同步核对旧回放兼容。服务只接受已校验的指令，模拟逻辑只维护在 CombatSim。PvpView 只负责显示和输入映射。
 

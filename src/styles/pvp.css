@@ -104,7 +104,7 @@ dialog.pvp {
 .net-duel button{min-height:30px;font-size:12px;padding:4px 7px}
 .net-hand.hand{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) .68fr .97fr;
-  align-items:center;gap:4px;margin:7px auto 4px;width:min(100%,427px,49dvh);max-width:none
+  align-items:center;gap:8px;margin:7px auto 4px;width:min(100%,427px,49dvh);max-width:none
 }
 .net-duel .net-hand button.unit.hs-card{
   width:100%;height:auto;min-height:0;aspect-ratio:2/3;padding:0;touch-action:none;
@@ -140,7 +140,6 @@ dialog.pvp {
   .pvp .net-panel{font-size:13px;gap:9px}
   .net-duel header,.net-duel footer{font-size:11px;padding-inline:4px}
   .net-duel button{padding:4px;font-size:11px}
-  .net-hand{gap:4px}
 }
 .pvp button{text-shadow:none}
 .net-vs img,.net-deck img{object-position:50% 8%}
@@ -191,4 +190,30 @@ dialog.pvp {
   .net-panel:has(.net-ledger[open]) .net-result{grid-column:span 2;grid-row:auto}
   .net-table .cast-title .myth-cue{width:72%;top:15%;height:36px}
   .net-table .cast-title .myth-cue.enemy{top:38%}
+}
+
+/* The queue owns a slim strip. Reserve it even under a full-screen gallery. */
+html.net-queued{--queue-space:calc(52px + env(safe-area-inset-bottom))}
+.net-queued #app,.net-queued .modal.gallery{height:calc(100dvh - var(--queue-space))}
+.net-queued #overlay .scrim{bottom:var(--queue-space)}
+.net-queued #overlay .modal:not(.gallery){max-height:calc(100dvh - var(--queue-space) - 24px)}
+.net-bg-queue{
+  display:flex;position:fixed;z-index:980;left:50%;transform:translateX(-50%);
+  bottom:calc(5px + env(safe-area-inset-bottom));align-items:center;gap:9px;
+  min-height:38px;padding:3px 5px 3px 13px;max-width:calc(100vw - 16px);
+  color:#b2ffde;white-space:nowrap;font:600 13px/1.25 system-ui;font-variant-numeric:tabular-nums;
+  border:1px solid #65ceb5;border-radius:22px;background:linear-gradient(110deg,#144743,#0c2436);
+  box-shadow:0 1px 5px #0007,inset 0 1px #e8ffe537
+}
+.net-bg-queue button{min-height:30px;padding:3px 12px;border-radius:16px;color:#ffecbf;
+  background:#142b3a;border:1px solid #ac9569;font:inherit}
+.net-bg-queue [data-pvp=expand]{color:#202530;border-color:#f2da9d;background:linear-gradient(#ffeaba,#edb366)}
+.net-bg-queue button:focus-visible{outline:2px solid white;outline-offset:2px}
+@media(max-width:360px){.net-bg-queue{font-size:12px}.net-bg-queue button{padding-inline:10px}}
+@media(max-height:410px) and (orientation:landscape){
+  .net-panel:has(.radar){gap:8px;padding:6px 9px;font-size:12px}
+  .net-panel:has(.radar) header{padding:0 0 4px}
+  .net-panel:has(.radar) header small{display:none}
+  .net-panel:has(.radar) button[data-pvp]{min-height:32px;padding:4px 2px;font-size:12px}
+  .net-panel:has(.radar) p{margin:0}
 }

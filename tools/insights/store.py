@@ -456,6 +456,17 @@ def report(span=7, uid='', offset=0, clock=None):
             count(CASE WHEN result IN ('loss','surrender') THEN 1 END) losses,
             count(CASE WHEN result='draw' THEN 1 END) draws,round(avg(rtt),1) rtt
             FROM seats WHERE joined=1""",limits)[0]
+        # Intent exists before a match id. Use the same deduplicated, probe-free
+        # view and date limits, without joining clicks to seats or inferring visits.
+        pvp.update(get("""SELECT
+            count(DISTINCT CASE WHEN v='pvp-open' THEN u END) lobby_users,
+            count(CASE WHEN v='pvp-open' THEN 1 END) lobby_opens,
+            count(CASE WHEN v='pvp-room' THEN 1 END) room_clicks,
+            count(CASE WHEN v='pvp-match' THEN 1 END) match_clicks,
+            count(CASE WHEN v='pvp-bg' THEN 1 END) bg_clicks,
+            count(CASE WHEN v='pvp-warmup' THEN 1 END) warmup_clicks,
+            count(CASE WHEN v='pvp-replay' THEN 1 END) replay_opens
+            FROM net_events WHERE d BETWEEN ? AND ? AND k='button' AND v LIKE 'pvp-%'""",limits)[0])
         return dict(pvp=pvp,bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
           incentives=incentive_funnel(c,limits),progression=progression(c,limits),
           invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,

@@ -19,6 +19,10 @@ async function probePage(browser, options = {}) {
     const fetch = globalThis.fetch.bind(globalThis);
     globalThis.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href);
+      // The static fixture has no multiplayer backend. Socket tests run on their own origin.
+      if (fixture && url.origin === origin && url.pathname==='/pvp' &&
+          (init?.method ?? input?.method ?? 'GET')==='GET')
+        return Promise.resolve(Response.json({online:0,waiting:0,playing:0}));
       if (/\/events\/?$/.test(url.pathname) && !(fixture && url.origin === origin))
         return Promise.resolve(new Response(null, { status: 204 }));
       return fetch(input, init);
