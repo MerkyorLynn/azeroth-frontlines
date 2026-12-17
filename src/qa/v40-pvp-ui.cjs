@@ -111,7 +111,7 @@ async function monitorFrame(c,humansOnly=false){
       const icons=[...document.querySelectorAll('.net-hand .hs-portrait-well .portrait,.net-hand .upcoming .portrait')];
       // Pre-mounted hands during the countdown are still hidden. Measure the first visible frame.
       if(icons.length!==5||getComputedStyle(icons[0]).visibility!=='visible')return;
-      const {assets,phase,tick,bot}=window.__AZEROTH_DEBUG__.pvp();
+      const {assets,phase,tick,bot,room}=window.__AZEROTH_DEBUG__.pvp();
       if(humansOnly&&bot)return;
       observer.disconnect();
       const sources=icons.map(icon=>{
@@ -123,7 +123,7 @@ async function monitorFrame(c,humansOnly=false){
           visible:icon.getBoundingClientRect().width>0&&icon.getBoundingClientRect().height>0,
           expected:!!url&&assets?.urls.some(u=>new URL(u,document.baseURI).href===new URL(url,document.baseURI).href)};
       });
-      Object.assign(log,{phase,tick,sources,ready:assets?.ready===true,motion:assets?.motion,images:assets?.images});
+      Object.assign(log,{phase,tick,room,ids:assets?.ids.slice(),sources,ready:assets?.ready===true,motion:assets?.motion,images:assets?.images});
     });
     observer.observe(document.body,{subtree:true,childList:true});
   },humansOnly);

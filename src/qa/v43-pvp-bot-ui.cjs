@@ -87,7 +87,10 @@ async function rotationPortraits(browser,home){
     }
     assert.equal(a.stats.opened,1);
     assert.deepEqual(new Set(portraits.map(x=>x.id)),new Set(canon.values()));
+    const seq=a.beacons.length;
     await a.press('close');
+    await until(()=>a.beacons.length>seq,'fresh hub beacon after instructor rotation');
+    assert.equal(a.beacons.at(-1).waiting,0);
     console.log('PASS 10 canonical instructor portraits',portraits.map(x=>x.id).join(','));
     return {portraits,shots:v.shots};
   }finally{await a.finish()}
@@ -101,6 +104,15 @@ async function exercise(a,home,browsers,v,i){
   await visibleControls(a,['minimize','spar','cancel']);
   assert.match(await a.page.locator('.net-seconds').textContent(),/^(10|9)$/);
   v.overlap+=await layout(a,panel);
+  // The transient quick-room packet must never build the friend deck editor,
+  // even when the browser cache would mask its duplicate portrait requests.
+  await a.page.evaluate(()=>{
+    const watch=window.__quickDeck=new MutationObserver(changes=>{
+      if(changes.some(row=>Array.from(row.addedNodes).some(n=>
+        n.nodeType===1&&(n.matches('.net-deck')||n.querySelector('.net-deck')))))watch.appeared=true;
+    });
+    watch.observe(document.body,{childList:true,subtree:true});
+  });
   await a.shot('01-search');
   const start=await phase(a,'countdown');
   assert(start.bot&&start.instructor);
@@ -109,6 +121,11 @@ async function exercise(a,home,browsers,v,i){
   assert(v.autoMs>=9800&&v.autoMs<13000,'auto-entry '+v.autoMs);
   assert.match(await a.page.locator('.net-panel h2').innerText(),/锦标赛陪练/);
   v.overlap+=await layout(a,panel);
+  assert.equal(await a.page.evaluate(()=>{
+    const w=window.__quickDeck;
+    w.disconnect();delete window.__quickDeck;
+    return !!w.appeared;
+  }),false,'quick match should not mount the friend deck editor');
   v.portrait=await checkMedal(a);
   await a.shot('02-instructor');
   await phase(a,'battle',40000);
@@ -181,7 +198,14 @@ async function accept(a,b,v){
   }
   await Promise.all([phase(a,'battle'),phase(b,'battle')]);
   const first=await Promise.all([firstFrame(a),firstFrame(b)]);
-  assert(first.every(f=>f.tick===0));
+  for(const frame of first){
+    assert.equal(frame.room,s.room,'first visible hand belongs to the human room');
+    assert.deepEqual([...frame.ids].sort((x,y)=>x-y),[...s.assets.ids].sort((x,y)=>x-y));
+    assert.equal(frame.tick,0);
+    assert.equal(frame.motion,16);
+    assert.equal(frame.images,16);
+    assert.equal(frame.duplicates,0);
+  }
   if(v)v.first=first;
 }
 async function run(browsers,home,size,i){

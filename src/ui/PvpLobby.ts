@@ -11,7 +11,7 @@ import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
 import { metrics } from '../platform/analytics';
 import '../styles/pvp.css';
 
-type Phase='lobby'|'queue'|'room'|'countdown'|'battle'|'replay'|'end'|'closed';
+type Phase='lobby'|'handoff'|'queue'|'room'|'countdown'|'battle'|'replay'|'end'|'closed';
 type Seat={army:PvpArmy;ready:boolean;connected:boolean;rtt:number};
 type Options={rule:'fair'|'free';arenaId:string;banners:boolean;sigils:boolean};
 type Packet=Partial<Command>&{
@@ -282,7 +282,11 @@ export class PvpLobby {
         if(this.bot&&this.phase!=='end')metrics.pvp('bot-preempt');
         this.bot=false;this.ignoreSpar=false;this.pending=0;this.tracking='';
         this.game=undefined;this.replay='';this.alert.hidden=true;
+        // The human seat and state can arrive in separate WebSocket tasks.
+        // Retire the instructor's hand and its controls in this same task.
+        this.room='';this.phase='handoff';
         this.arrival=codename(m.by||'真人统帅');
+        this.panel('真人匹配 · Lv.9',this.arrivalBanner(),false);
         this.sound.play('rally',.5);
         break;
       case 'seat':
@@ -296,7 +300,9 @@ export class PvpLobby {
       case 'room':
         this.seats=m.seats;this.opts=m.options;this.quick=m.quick;this.spectators=m.spectators;
         this.preload(this.seats.flatMap(p=>p?[p.army]:[]));
-        if(m.phase==='room')this.prepare();
+        // Quick seats transition straight to countdown. Rendering the transient
+        // friend editor here would re-request all eight icons after the search.
+        if(m.phase==='room'&&!this.quick)this.prepare();
         else if(m.phase==='end'&&this.phase==='end')this.result();
         else if(this.arena)this.arena.status(this.rtt,m.spectators);
         break;
@@ -463,6 +469,9 @@ export class PvpLobby {
     this.body.innerHTML=`<article class="net-panel"><header>
       <div><small>REALM　/　${this.room?'№ '+this.room:'ONLINE'}</small><h2>${title}</h2></div>
       ${closable?key('close','退出'):''}</header>${content}</article>`;
+    for(const slot of this.body.querySelectorAll<HTMLElement>('[data-vs-hero]')){
+      slot.replaceWith(this.assets.medal(Number(slot.dataset.vsHero)));
+    }
   }
   private nickname(){
     return `<label>统帅代号<input name="nickname" maxlength="10" value="${this.name}" autocomplete="off"></label>`;
@@ -492,7 +501,7 @@ export class PvpLobby {
   }
   private vs(){
     return `<div class="net-vs">${this.seats.map((p,i)=>p?
-      `<div>${medal(hero(p.army))}<b>${p.army.name}${i===this.side?' · 我':''}</b>
+      `<div><span hidden data-vs-hero="${hero(p.army)}"></span><b>${p.army.name}${i===this.side?' · 我':''}</b>
         <small>${bond(p.army)}</small>
         <small>${!p.connected?'重连中':this.phase==='countdown'?(p.rtt||this.rtt)+' ms':p.ready?'✓ 已准备':'备战中'}</small></div>`
       :'<div>等待好友入席</div>').join('<strong>VS</strong>')}</div>`;
@@ -522,9 +531,12 @@ export class PvpLobby {
       ${p?this.nickname()+this.presets()+key('ready',p.ready?'已准备 · 取消':'准备就绪','','gold'):'<b>旁观席 · 等待开战</b>'}`);
     this.body.querySelector('.net-panel')!.scrollTop=top;
   }
+  private arrivalBanner(){
+    return `<div class="net-arrival" role="status">⚔ 真人统帅【${this.arrival}】已应战！<br>教官退场，即将切入真人对决</div>`;
+  }
   private reveal(){
     this.panel(this.bot?'锦标赛陪练 · Lv.9':this.quick?'真人匹配 · Lv.9':this.opts.rule==='fair'?'锦标赛 · Lv.9':'自由养成',
-      (this.arrival?`<div class="net-arrival" role="status">⚔ 真人统帅【${this.arrival}】已应战！<br>教官退场，即将切入真人对决</div>`:
+      (this.arrival?this.arrivalBanner():
         this.bot?'<div class="net-seeking">● AI 教官陪练 · 仍在排真人</div>':'')+
       this.vs()+'<span class="net-count loading">整备中</span><p>'+this.game!.sim.arena.name+' · 交锋在即</p>',false);
   }
