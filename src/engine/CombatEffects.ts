@@ -1,6 +1,9 @@
 import { SKILLS } from '../data/skills';
 import { airbornePose } from './motion';
 import * as T from 'three';
+import { UNITS } from '../data/units';
+import { SpellLights } from './SpellLights';
+import { Element, ImpactShards, SUB_CAP, elementOf, spellInk } from './ImpactShards';
 import { Actor, type Effect, type CombatSim } from './CombatSim';
 import type { Architecture } from './Architecture';
 import { BANK, BRIDGE_X, clamp, type Point } from './geometry';
@@ -394,6 +397,7 @@ export class CombatEffects {
     life: 0,
     size: 0,
     ink: 0,
+    element: Element.Ember,
     flare: false,
     ice: false,
     zap: false,
@@ -410,6 +414,27 @@ export class CombatEffects {
   private footprints = new WeakMap<Actor, number>();
   private sparks = pool(64, () => ({ id: 0, x: 0, z: 0, h: 0, age: 1, color: 0 }));
   private si = 0;
+  private readonly debris = new ImpactShards();
+  private readonly wards = new Array<Actor | undefined>(134);
+  private wardCount = 0;
+  private readonly upZ: number;
+  private point(x:number,z:number,h:number,r:number,color:number,power:number,rank=1) {
+    this.lights.offer(x,h*this.C,z-h*this.upZ,r,color,power,rank);
+  }
+  private impact(x:number,z:number,h:number,kind:Element,strong:boolean) {
+    if (this.motion.matches && this.mesh.count+8 < this.frontLimit)
+      this.debris.burst(x,z,h,kind,strong);
+  }
+  private fragments(dt:number) {
+    const d = this.debris;
+    if (!this.motion.matches) { d.clear(); return; }
+    for (let i=0; i<SUB_CAP; ++i) {
+      if (!d.sample(i,dt) || this.mesh.count>=this.frontLimit-4) continue;
+      const p=d.slots[i];
+      this.draw(d.x,d.z,d.size*(p.shape===2?.44:1),d.size*(p.shape===1?this.C:1),
+        d.color,d.alpha,p.shape,p.spin*p.age,p.age*5,d.h);
+    }
+  }
   get activeInstances() {
     return this.mesh.count + this.floor.count;
   }
@@ -419,6 +444,10 @@ export class CombatEffects {
     for (const p of this.bolts) p.age = 3;
     for (const p of this.rings) p.age = 1;
     for (const p of this.sparks) p.age = 1;
+    this.lights.clear();
+    this.debris.clear();
+    this.wards.fill(undefined);
+    this.wardCount = 0;
     this.charging = new WeakSet();
     this.footprints = new WeakMap();
     this.mesh.count = this.floor.count = this.crestLife = this.shake = 0;
@@ -438,7 +467,9 @@ export class CombatEffects {
     private light: Architecture,
     private origins:readonly number[]=[],
     private audio?: Pick<import('../audio/SymphonicAudioEngine').SymphonicAudioEngine, 'charge'>,
+    readonly lights = new SpellLights(),
   ) {
+    this.upZ = Math.sin(tilt);
     this.mesh.geometry.setAttribute('shape', this.props);
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.props.setUsage(T.DynamicDrawUsage);
@@ -555,6 +586,7 @@ export class CombatEffects {
       if (e.signature || this.motion.matches) {
         const q = this.bursts[this.cursor++ % this.bursts.length];
         q.id = e.signature ?? 0;
+        q.centered = false;
         q.caster = q.id === 144 && a instanceof Actor ? a : null;
         q.seal = seal ?? 0;
         q.quiet = !this.motion.matches;
@@ -599,6 +631,7 @@ export class CombatEffects {
     p.flare = e.kind === 'flare';
     p.ice = e.kind === 'shot' && !e.chain && !!u?.frost;
     p.zap = e.kind === 'shot' && (e.chain || !!u?.zap);
+    p.element = p.flare ? Element.Star : elementOf(e.sourceId ?? u?.id ?? 0,p.ice,p.zap);
     p.size = (e.size ?? 5) * 0.069;
     p.x = a.x;
     p.z = a.z;
@@ -735,7 +768,10 @@ export class CombatEffects {
   private projectiles(dt: number) {
     for (const p of this.bolts) {
       if (p.age >= p.life + 0.24) continue;
-      if (p.age < p.life && p.age + dt >= p.life) {
+      // A returning axe contacts its target at the apex, not on return.
+      const contact=p.style===38 ? .5*p.life : p.life;
+      if (p.age < contact && p.age + dt >= contact) {
+        this.impact(p.x+p.dx,p.z+p.dz,p.h+p.dh,p.element,!!p.style || p.flare || p.size>.6);
         this.light.ripple(p.x + p.dx, p.z + p.dz, p.ink, p.ice || p.zap ? 1 : 0.62);
       }
       p.age += dt;
@@ -747,6 +783,11 @@ export class CombatEffects {
       const arc = p.zap || p.style===14 || p.style===20 || p.style===38 ? 0 : p.size > 0.6 ? 2.15 : p.flare ? 0.4 : 0.59;
       const h = p.h + p.dh * t + 4 * arc * t * (1 - t);
       const heading = Math.atan2(p.dh - p.dz * this.C + 4 * arc * (1 - 2 * t), p.dx);
+      if (this.motion.matches && (p.flare || p.style || p.ice || p.zap || p.size>.36)) {
+        const strength=p.flare?1.7:p.style?1.13:.62;
+        this.point(x,z,h,p.flare?5.6:3.2,p.flare?0xffb926:spellInk[p.element],
+          strength*(t<1?.74:1.28*(1-(p.age-p.life)/.24)));
+      }
       if (p.flare && this.motion.matches && t < 1) {
         const strength = Math.min(1, t * 13, (1 - t) * 2);
         this.draw(p.x, p.z, 3.1, 7.6, 0xffbc36, strength, 15, 0, t * 9, 3.78);
@@ -1225,11 +1266,23 @@ export class CombatEffects {
         q.caster = null;
         continue;
       }
+      const strike = !q.id ? .07 : q.id===244 ? .26 : q.id===151 || q.id===251 ? .19 : .14;
+      if (!q.quiet && q.age<strike && q.age+dt>=strike && (!q.id || UNITS[q.id]?.rarity>=4)) {
+        this.impact(q.centered?q.x:q.x+q.dx,q.centered?q.z:q.z+q.dz,
+          !q.id ? .52 : q.centered ? q.h : q.h+q.dh,elementOf(q.id),true);
+      }
       q.age += dt;
       if (!q.id && (q.quiet || !this.motion.matches)) continue;
       const t = q.age,
         x = q.x + q.dx,
         z = q.z + q.dz;
+      if (!q.quiet && this.motion.matches) {
+        const strength = q.id ? (UNITS[q.id]?.rarity>=4 ? 2.65 : 1.08) : 3;
+        const fade = Math.max(0,1-t/(q.id===244?1.47:1.12));
+        const color = q.id===251 ? spellInk[Element.Ember] : this.element(q.id);
+        this.point(q.centered?q.x:x,q.centered?q.z:z,.98,strength>2?5.8:3.9,color,
+          strength*fade*Math.min(1,.36+t/strike),1.5);
+      }
       if ((q.id >= 152 && q.id <= 154) || (q.id >= 252 && q.id <= 254)) {
         this.technique(q);
         if (q.id === 253) this.bombard(q,0xff6861,SKILLS[253].radius!);
@@ -1490,6 +1543,19 @@ export class CombatEffects {
   }
   render(s: CombatSim, t: number, dt: number) {
     this.floor.count = this.mesh.count = 0;
+    this.lights.clear();
+    // Only the previous frame's shielded actors are retained. A hit that
+    // empties a ward emits once, even on a tower or a departing actor.
+    for (let i=0; i<this.wardCount; i++) {
+      const a=this.wards[i]!;
+      if (a.shield<=0 && a.flash>0) this.impact(a.x,a.z,height(a),Element.Star,true);
+      this.wards[i]=undefined;
+    }
+    this.wardCount=0;
+    for (let i=0; i<s.towers.length; i++) {
+      const a=s.towers[i];
+      if (a.shield>0) this.wards[this.wardCount++]=a;
+    }
     for (const b of s.banners) {
       if (b.until <= s.elapsed) continue;
       const foe = b === s.banners[1];
@@ -1515,6 +1581,15 @@ export class CombatEffects {
         this.draw(r.x, r.z, d, d * 0.66, r.ink, 0.94 * (1 - k), 1, 0, k * 7);
       }
     for (const a of s.units) {
+      if (a.shield>0 && this.wardCount<this.wards.length) this.wards[this.wardCount++]=a;
+      if (this.motion.matches && a.unit && a.hp>0) {
+        if (a.demonTime>0) this.point(a.x,a.z,1.4,4.4,0x8cff25,1.12*Math.min(1,a.demonTime*3));
+        if (a.fixed) this.point(a.x,a.z,.93,3.7,a.egg?0xff8e24:this.element(a.unit.id),.89);
+        if (a.arrowGuard && !a.summonName && a.age>=.26 && a.age<1.04)
+          this.point(a.x,a.z,1.12,4.8,0xffb728,1.88*(1.04-a.age),1.3);
+        else if (a.age<.8 && a.unit.rarity>=4)
+          this.point(a.x,a.z,.85,3.55,this.element(a.unit.id),1.19*(.8-a.age));
+      }
       if (a.morph || a.fixed || a.recalled || a.linked || a.drainUntil > s.elapsed ||
           a.guardUntil > s.elapsed || a.summonName === '烈焰凤凰') this.battleMarks(a, s.elapsed, t);
       if (a.bondActive || a.bondFull) {
@@ -1705,6 +1780,7 @@ export class CombatEffects {
           }
         }
     }
+    this.fragments(dt);
     this.frontLimit = capacity;
     // Status markers stay readable with particle motion disabled.
     for (const a of s.units)
@@ -1737,6 +1813,7 @@ export class CombatEffects {
     }
   }
   dispose() {
+    this.resetStage();
     this.floor.geometry.dispose();
     this.floor.dispose();
     this.mesh.geometry.dispose();

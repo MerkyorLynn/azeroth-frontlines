@@ -171,9 +171,6 @@
   grid-template-rows: minmax(0, 1fr);
   min-width: 0;
 }
-.modal.result:has(.pace-invite) {
-  height: 560px;
-}
 .outcome {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -211,7 +208,7 @@
   .outcome .actions { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
 }
 @media (min-width: 530px) and (max-height: 480px) {
-  .outcome-overview:has(.first-lesson, .pace-invite) {
+  .outcome-overview:has(.first-lesson) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
     align-items: center;
@@ -220,7 +217,7 @@
   .outcome-summary .income { font-size: 13px; gap: 4px 9px; }
   .outcome-summary > p { font-size: 12px; }
   .outcome-overview .af-feedback { margin: 0; }
-  .outcome-overview :is(.first-lesson, .pace-invite) {
+  .outcome-overview .first-lesson {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 7px;

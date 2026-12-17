@@ -67,25 +67,26 @@ for (const faction of ['horde','alliance']) for (const lane of [-1,1]) {
 console.log('PASS',snapCases,'snapped landings,',blocked,'rejections, 4 bridge pulls');
 let invitationCases=0;
 for (const faction of ['horde','alliance']){
-  for (const [mode,stage,fast,won,reason,expected] of [
-    ['campaign',1,false,true,'对战结束',undefined],['campaign',1,false,false,'对战结束',undefined],
-    ['campaign',1,false,false,'平局',undefined],['campaign',2,false,false,'认输',undefined],
-    ['campaign',2,false,true,'对战结束',3],['campaign',2,false,false,'对战结束',2],
-    ['campaign',3,false,true,'对战结束',undefined],['campaign',2,true,false,'对战结束',undefined],
-    ['campaign',2,false,false,'平局',2],['campaign',1,false,false,'认输',undefined],
-    ['campaign',4,false,true,'对战结束',undefined],['campaign',5,false,false,'对战结束',undefined],
-    ['campaign',1,true,true,'对战结束',undefined],['arena',1,false,true,'对战结束',undefined],
-    ['practice',1,false,true,'对战结束',undefined],['boss_raid',1,false,true,'对战结束',undefined],
+  for (const [mode,stage,fast,won,reason] of [
+    ['campaign',1,false,true,'对战结束'],['campaign',1,false,false,'对战结束'],
+    ['campaign',1,false,false,'平局'],['campaign',2,false,false,'认输'],
+    ['campaign',2,false,true,'对战结束'],['campaign',2,false,false,'对战结束'],
+    ['campaign',3,false,true,'对战结束'],['campaign',2,true,false,'对战结束'],
+    ['campaign',2,false,false,'平局'],['campaign',1,false,false,'认输'],
+    ['campaign',4,false,true,'对战结束'],['campaign',5,false,false,'对战结束'],
+    ['campaign',1,true,true,'对战结束'],['arena',1,false,true,'对战结束'],
+    ['practice',1,false,true,'对战结束'],['boss_raid',1,false,true,'对战结束'],
   ]) {
     const storage=memoryStore(), clock=()=>'2026-12-13';
     const store=new PlayerStore(clock,storage,true);
     store.switchFaction(faction);
     const s=new CombatSim(store,{mode,stage,rapid:fast,ai:false});
     const report=s.settle(won,reason);
-    assert.equal(report.rapidOffer,expected);
+    assert.equal(report.rapidOffer,undefined);
+    assert.equal(Object.hasOwn(report,'rapidOffer'),false);
     assert.equal(!!report.bountyInvite, mode==='campaign' && stage===3 && won);
     const next=new CombatSim(new PlayerStore(clock,storage,true),{mode:'campaign',stage:2,ai:false});
-    assert.equal(next.settle(true).rapidOffer,expected||fast?undefined:3);
+    assert.equal(next.settle(true).rapidOffer,undefined);
     invitationCases++;
   }
   assert.equal(match(faction,{stage:2},false).settle(true).rapidOffer,undefined);
@@ -97,11 +98,11 @@ for (const faction of ['horde','alliance']){
   };
   assert.equal(run(faction,1,false),undefined);
   assert.equal(run(faction,1,true),undefined);
-  assert.equal(run(faction,2,true),3);
+  assert.equal(run(faction,2,true),undefined);
   assert.equal(run(faction==='horde'?'alliance':'horde',2,true),undefined);
   invitationCases+=2; // Collection mode and a cross-faction retry sequence.
 }
-console.log('PASS',invitationCases,'invitation cases including retries, cross-faction saves and boss boundaries');
+console.log('PASS',invitationCases,'settlements without pace invitations including retries, cross-faction saves and boss boundaries');
 let pulls=0, skipped=0, posts=0, diversions=0, opportunities=0;
 for(const u of Object.values(UNITS)) for(const shield of [false,true]) for(const x of [-4.2,4.2]) for(const hz of [30,60,120]){
   const h=u.faction!=='horde';

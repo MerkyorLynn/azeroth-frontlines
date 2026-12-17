@@ -101,7 +101,7 @@
   }
   .outcome .outcome-overview:has(.bond-guide) .outcome-summary {grid-row:auto}
   .outcome .outcome-overview .bond-guide {grid-column:2;margin:0}
-  .outcome .outcome-overview:has(.bond-guide) > :is(.rival-advice,.promotion,.promotion-done,.pace-invite) {
+  .outcome .outcome-overview:has(.bond-guide) > :is(.rival-advice,.promotion,.promotion-done) {
     grid-column:1/-1;
     margin:0;
   }

@@ -79,14 +79,16 @@ async function progression(browser){
         await p.waitForTimeout(125);
         const key=(done?'after-':'before-')+width;
         await shot(p,'win2-'+key);
-        for(const action of ['home','again','try-rapid',...(done?[]:['forge-result'])])
+        assert.equal(await p.locator('.pace-invite,[data-action=try-rapid]').count(),0);
+        assert.equal(await p.locator('.outcome .actions [data-action=again]').innerText(),'下一关');
+        for(const action of ['home','again',...(done?[]:['forge-result'])])
           await check(p,'.outcome [data-action="'+action+'"]');
         const bounds=await p.evaluate(()=>{
           const box=s=>document.querySelector(s).getBoundingClientRect();
-          const r=box('.promotion,.promotion-done'),q=box('.pace-invite'),bar=box('.outcome .actions');
-          return { y:r.top, offerEnd:r.bottom, nextOffer:q.top, end:q.bottom, bar:bar.top, scroll:document.querySelector('.outcome-scroll').scrollTop };
+          const r=box('.promotion,.promotion-done'),q=box('.outcome-scroll'),bar=box('.outcome .actions');
+          return { y:r.top, offerEnd:r.bottom, visibleTop:q.top, end:q.bottom, bar:bar.top, scroll:document.querySelector('.outcome-scroll').scrollTop };
         });
-        assert(bounds.scroll===0&&bounds.y>=0&&bounds.offerEnd<=bounds.nextOffer+.5&&bounds.end<=bounds.bar+.5,JSON.stringify({key,bounds}));
+        assert(bounds.scroll===0&&bounds.y>=bounds.visibleTop-.5&&bounds.offerEnd<=bounds.end+.5&&bounds.end<=bounds.bar+.5,JSON.stringify({key,bounds}));
         report.sizes.push({key,...bounds});
       }
     };
@@ -232,6 +234,6 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
     await battle(b,844,390,2,[144]);
     assert.deepEqual(errors,[]);
     fs.writeFileSync(path.join(out,'ultimate.json'),JSON.stringify(report,null,2));
-    console.log('PASS ultimates, preheat, dual promotion and upgrade badge');
+    console.log('PASS ultimates, preheat, single promotion and upgrade badge');
   } finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

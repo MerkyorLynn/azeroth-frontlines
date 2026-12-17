@@ -204,8 +204,8 @@ async function repeat(browsers,home){
     const entered=a.beacons.length;
     await settle(a,2);
     await until(()=>a.beacons.length>entered,'second stage idle');
-    assert.equal(await a.control('queue-next').count(),0);
-    assert.equal(await a.control('friend-now').count(),0);
+    assert((await buttons(a,true))>=7.99);
+    assert.match(await a.control('queue-next').innerText(),/边打下一关/);
     for(let i=0;i<10;i++){
       const [mode,stage,variant]=[
         ['campaign',3],['arena',1],['practice',1,'sigils'],['bounty',1],['practice',1,'banners'],

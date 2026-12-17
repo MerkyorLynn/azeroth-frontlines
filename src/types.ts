@@ -69,7 +69,6 @@ export interface BattleSettlementReport {
   rival?: import('./data/rivals').Rival;
   bounty?: import('./data/rivals').BountyResult;
   rapid?: boolean;
-  rapidOffer?: number;
   bountyInvite?: boolean;
   victory: boolean;
   mode: BattleMode;

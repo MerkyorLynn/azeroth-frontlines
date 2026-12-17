@@ -228,7 +228,7 @@ function render(reset = false, receipt = '') {
             ? records(store)
             : hub(store, mapIndex, rapid);
   root.innerHTML = shell(store, tab, body);
-  if (tab === 'battle') warmMotion(store.deck,store.data.origins);
+  if (tab === 'battle' && battleArtStarted) warmMotion(store.deck,store.data.origins);
   if (tab === 'records') {
     reflectPlayback(root,sound.playingIndex);
     root.querySelector('.content')?.insertAdjacentHTML('afterbegin',privacyEntry());
@@ -309,13 +309,8 @@ function refreshResultBond(panel: HTMLElement, r: BattleSettlementReport) {
   if (!forged.has(r)) {
     const available = promotionCount(r);
     if (r.victory) {
-      overview.classList.toggle('double-offer', !!r.rapidOffer && available > 0);
       overview.querySelector('.promotion')?.remove();
-      if (available) {
-        const invite = overview.querySelector('.pace-invite');
-        if (invite) invite.insertAdjacentHTML('beforebegin',victoryPromotion(available));
-        else panel.insertAdjacentHTML('afterend',victoryPromotion(available));
-      }
+      if (available) panel.insertAdjacentHTML('afterend',victoryPromotion(available));
     } else {
       const advice = overview.querySelector('.rival-advice');
       if (advice) advice.outerHTML = rivalSettlement(r, store, available).html;
@@ -341,8 +336,7 @@ function finish(r: BattleSettlementReport) {
   const receipt = forged.get(r);
   if (receipt && r.victory) {
     const overview = overlay.querySelector('.outcome-overview')!;
-    overview.classList.toggle('double-offer',!!r.rapidOffer);
-    overview.insertBefore(receipt,overview.querySelector('.pace-invite'));
+    overview.append(receipt);
   }
   recordForgeOffer(r,available);
   trackMvp(r);
@@ -364,17 +358,15 @@ function resultNetwork(r:BattleSettlementReport){
     return;
   }
   const campaign=r.mode==='campaign';
-  if(campaign&&r.stageNumber<2)return;
+  if(campaign&&(r.stageNumber<2||(r.stageNumber===2&&!r.victory)))return;
   actions.insertAdjacentHTML('beforebegin',
     '<button type="button" class="net-answer" data-action="network" data-value="match" data-pvp="match-now" hidden></button>');
-  if(campaign&&r.stageNumber<3)return;
   const next=campaign?(r.victory?'下一关':'本关'):'下一局';
   actions.insertAdjacentHTML('beforebegin',`<div class="net-icebreaker" hidden>
     <button type="button" data-action="network" data-pvp="queue-next" title="匹配成功时自动切入真人对决，未结束的单机局不计负并返还用箭">⚔ 挂旗求战 · 边打${next}</button>
     <button type="button" data-action="network" data-pvp="friend-now" data-value="create">好友约战 ↗</button></div>`);
 }
-function startBattle(opts: BattleOptions = {}, source?: 'invite' | 'talent') {
-  const invited = source === 'invite';
+function startBattle(opts: BattleOptions = {}, source?: 'talent') {
   if (opts.mode != null && !playable(opts.mode)) return;
   if((net&&!net.background)||netOpening)return;
   beacon.stop();
@@ -399,10 +391,9 @@ function startBattle(opts: BattleOptions = {}, source?: 'invite' | 'talent') {
     const rival=sim.enemy.rival;
     toast('敌军情报 · '+UNITS[rival.leader].name+' · '+rival.warning);
   }
-  metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim,invited);
+  metrics.begin(sim.rapid?'rapid':sim.sigils?'sigils':sim.hasBanners?'banners':sim.boss?'boss':mode,sim.arena.id,stage,sim);
   if (mode === 'campaign' && stage === 2 && store.endStage2Coach())
     metrics.talent('joined', source === 'talent' ? 'direct' : 'other');
-  if (invited) pending = { ...pending, rapid }; // One round only. Preserve the player's default.
 }
 // The field guide is large and never needed on the welcome screen. A closed
 // or replaced loading dialog invalidates the pending continuation.
@@ -805,13 +796,6 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'home':
       go('battle');
       break;
-    case 'try-rapid': {
-      const prior = result();
-      if (dialogs.kind !== 'result' || !store.unlockAll || !prior?.rapidOffer || prior.rapidOffer !== n ||
-          prior.playerFaction !== store.faction || prior.mode !== 'campaign' || n % 5 === 0) break;
-      startBattle({mode:'campaign', stage:n, rapid:true}, 'invite');
-      break;
-    }
     case 'again': nextBattle();break;
     case 'other-red': {
       if (!store.canSwitch) break;
@@ -1280,7 +1264,7 @@ declare global {
 }
 window.__AZEROTH_DEBUG__ = debug;
 reportBootProgress(60, '集结远征军团');
-loadArt();
+let battleArtStarted = false;
 const { faction } = route;
 if (
   (faction === 'horde' || faction === 'alliance') &&
@@ -1293,6 +1277,18 @@ metrics.init(()=>dialogs.kind||(battle?'field':inHall||!data.factionChosen?'hall
  ()=>data.factionChosen?store.faction:'');
 render();
 const netLink=new URL(location.href).searchParams;
+// Allow the first hub beacon and visible artwork to get ahead of the large
+// static battlefield sheets and deck. Direct battle and replay links start now.
+const bootHub = !!root.querySelector('.hub [data-pvp=open]');
+function primeBattleArt() {
+  battleArtStarted = true;
+  loadArt();
+  if (!battle && !net && root.querySelector('.hub [data-pvp=open]'))
+    warmMotion(store.deck, store.data.origins);
+}
+if (bootHub && !route.battle && route.motion === null && route.showcase === null &&
+    !netLink.has('room') && !netLink.has('replay')) window.setTimeout(primeBattleArt, 500);
+else primeBattleArt();
 if(netLink.has('room')||netLink.has('replay'))void network();
 else if (route.battle) startBattle(route.battle);
 if (route.showcase !== null) showStage(Number(route.showcase));

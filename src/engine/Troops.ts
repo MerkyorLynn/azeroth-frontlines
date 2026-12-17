@@ -18,20 +18,33 @@ import {
 import type { Actor } from './CombatSim';
 import { UNITS } from '../data/units';
 
-export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTexture) {
+import { MAX_LIGHTS, SpellLights } from './SpellLights';
+
+export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTexture, lights = new SpellLights()) {
   return new T.ShaderMaterial({
-    uniforms: { frames: { value: atlas }, vectors: { value: vectors } },
+    uniforms: {
+      frames: { value: atlas }, vectors: { value: vectors },
+      lightCount: lights.lightCount, lightPos: lights.lightPos, lightCol: lights.lightCol,
+    },
     vertexShader: `
         attribute vec4 frame;
         varying vec2 point;
         varying vec4 pose;
         varying float following;
+        varying vec3 vWorld;
+        flat varying mat3 basis;
         void main() {
           point=vec2(uv.x,1.-uv.y);
           pose=frame;
           following=floor(frame.x/512.);
           pose.x=mod(frame.x,512.);
-          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+          vec4 world=instanceMatrix*vec4(position,1.);
+          vWorld=world.xyz;
+          // Local +v points down the atlas. Keep the original forward axis
+          // even on a left-facing sprite with a reflected x column.
+          basis=mat3(normalize(instanceMatrix[0].xyz),-normalize(instanceMatrix[1].xyz),
+            normalize(instanceMatrix[2].xyz));
+          gl_Position=projectionMatrix*modelViewMatrix*world;
         }`,
     fragmentShader: `
         uniform highp sampler2DArray frames;
@@ -39,6 +52,14 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
         varying vec2 point;
         varying vec4 pose;
         varying float following;
+        varying vec3 vWorld;
+        flat varying mat3 basis;
+        uniform int lightCount;
+        uniform vec4 lightPos[${MAX_LIGHTS}];
+        uniform vec3 lightCol[${MAX_LIGHTS}];
+        float relief(vec4 p) {
+          return p.a*(.52+.48*dot(p.rgb,vec3(.299,.587,.114)));
+        }
         vec4 paint(float tile,vec2 uv){
           float edge=float(textureSize(frames,0).x)/8.;
           float rows=float(textureSize(frames,0).y)/edge;
@@ -50,9 +71,11 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
         void main() {
           float cell=floor(pose.y);
           float k=fract(pose.y);
-          vec4 px;
+          vec4 px, reference;
+          vec2 anchor=point;
           if(k<.001){
             px=paint(cell,point);
+            reference=px;
           }else{
             vec2 dims=vec2(textureSize(vectors,0).xy);
             float offset=17.*(pose.x*8.+cell);
@@ -60,6 +83,8 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
             vec4 flow=(texture(vectors,vec3(probe,floor(offset/dims.y)))*255.-128.)/768.;
             vec4 a=paint(cell,point-k*flow.xy);
             vec4 b=paint(following,point-(1.-k)*flow.zw);
+            reference=k<.5?a:b;
+            anchor-=k<.5?k*flow.xy:(1.-k)*flow.zw;
             // Keep the outline coherent on disocclusion, even when an arm
             // crosses the face. Work in linear color with coverage weights.
             float unmatched=smoothstep(.13,.9,abs(a.a-b.a)+.5*length(a.rgb-b.rgb));
@@ -68,6 +93,37 @@ export function motionMaterial(atlas: T.DataArrayTexture, vectors: T.DataArrayTe
             px=vec4(mix(a.rgb*a.a,b.rgb*b.a,blend)/max(.001,alpha),alpha);
           }
           vec3 ink=mix(px.rgb,vec3(1.,.85,.65),max(0.,pose.z));
+          if(lightCount>0 && px.a>.06) {
+            vec3 N=vec3(0.), shine=vec3(0.);
+            bool sampled=false;
+            for(int i=0;i<${MAX_LIGHTS};++i) {
+              if(i>=lightCount) break;
+              vec3 delta=lightPos[i].xyz-vWorld;
+              float radius=lightPos[i].w, d2=dot(delta,delta);
+              if(d2>=radius*radius) continue;
+              // Exactly two extra taps on the dominant flow-warped frame,
+              // shared between all nearby lights. paint clamps to this cell.
+              if(!sampled) {
+                float activeTile=k<.5?cell:following;
+                vec2 du=vec2(1.5/${TILE}.0,0.);
+                float h=relief(reference);
+                float hx=relief(paint(activeTile,anchor+du));
+                float hy=relief(paint(activeTile,anchor+du.yx));
+                N=basis*normalize(vec3(2.6*vec2(h-hx,h-hy),1.));
+                sampled=true;
+              }
+              float d=sqrt(max(.0001,d2));
+              float falloff=1.-d/radius;
+              vec3 L=delta/d;
+              float wrap=max(0.,.38+.62*dot(N,L));
+              float bevel=1.-max(0.,dot(N,basis[2]));
+              float rim=(1.-.5*px.a)*(.12+bevel);
+              float spec=pow(max(0.,dot(N,normalize(L+basis[2]*1.01))),18.);
+              shine+=lightCol[i]*(falloff*falloff)*
+                (wrap*(ink*.53+vec3(.075+rim))+.53*spec*(.22+bevel));
+            }
+            if(sampled) ink+=(1.-ink)*shine/(1.+shine);
+          }
           if(pose.z<0.) {
             float t=-pose.z;
             float grain=fract(sin(dot(floor(point*47.),vec2(11.13,43.41)))*702.3);
@@ -104,9 +160,10 @@ export class Troops {
   private readonly flowing = new Set<number>();
   private readonly scratch = document.createElement('canvas');
   private readonly state = new T.InstancedBufferAttribute(new Float32Array(CAPACITY * 4), 4);
+  readonly lights = new SpellLights();
   private readonly mesh = new T.InstancedMesh(
     new T.PlaneGeometry(),
-    motionMaterial(this.atlas, this.vectors),
+    motionMaterial(this.atlas, this.vectors, this.lights),
     CAPACITY,
   );
   private pending: { img: CanvasImageSource; id: number; layer: number; row: number }[] = [];

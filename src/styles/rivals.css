@@ -270,7 +270,7 @@
     align-items: center;
   }
   .outcome-overview > :is(.bounty-result,.rival-advice) { margin: 0; }
-  .outcome-overview:has(.rival-advice,.bounty-result) :is(.promotion,.promotion-done,.pace-invite) { grid-column: 1 / -1; }
+  .outcome-overview:has(.rival-advice,.bounty-result) :is(.promotion,.promotion-done) { grid-column: 1 / -1; }
   .bounty-result .rival-advice { margin-block: 6px; }
   .bounty-result p { margin-block: 4px; }
   .outcome .bounty-forecast, .outcome .bounty-forecast small { font-size: 11px; }

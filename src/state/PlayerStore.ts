@@ -152,7 +152,6 @@ function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
       ? s.stage2Lesson : undefined) as FactionId | undefined,
     postTalentStage2: (s.postTalentStage2 === 'alliance' || s.postTalentStage2 === 'horde'
       ? s.postTalentStage2 : undefined) as FactionId | undefined,
-    rapidSeen: !!s.rapidSeen,
     arrowTaught: !!s.arrowTaught || (Array.isArray(s.days) && s.days.some((day: Day) => day?.arrowsUsed > 0)),
     date: String(s.date ?? ''),
     dailyFreeArrowClaimedDate: String(s.dailyFreeArrowClaimedDate ?? ''),
@@ -763,16 +762,6 @@ export class PlayerStore {
     // Capture first clear before advancing the campaign. A reward redraw reuses this receipt.
     if (r.mode === 'campaign' && r.victory && r.stageNumber === 3 && a.stage <= 3 &&
         !d.bounties[this.bountyDate()]) r.bountyInvite = true;
-    // Keep the one-time invitation on this receipt when the results are redrawn.
-    if (this.unlockAll && r.mode === 'campaign' && !d.rapidSeen) {
-      const next = r.stageNumber + Number(r.victory);
-      if (r.rapid) d.rapidSeen = true;
-      // Stage one belongs to the talent lesson. Don't consume the invite on a retry, either.
-      else if (!r.bountyInvite && r.stageNumber >= 2 && r.reason !== '认输' && r.stageNumber % 5 !== 0 && next % 5 !== 0) {
-        r.rapidOffer = next;
-        d.rapidSeen = true;
-      }
-    }
     // The match receipt owns this grant. Doubling rewards never repeats it.
     if (this.unlockAll && r.reason !== '认输') {
       d.skyArrowCount++;
