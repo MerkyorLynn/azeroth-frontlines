@@ -1,13 +1,12 @@
 import { bondGuide } from './BondLineup';
-import { ARENAS, arenaKey, ladderArena, stageArena, stageBand, type Arena } from '../data/arenas';
+import { ARENAS, ladderArena, stageArena } from '../data/arenas';
 import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '../data/units';
-import { ARROW_GUARD, BANNER, factionTitle } from '../engine/CombatSim';
-import type { FactionId } from '../types';
+import { ARROW_GUARD, factionTitle } from '../engine/CombatSim';
 import type { PlayerStore } from '../state/PlayerStore';
-import { arenaRival, campaignIntel } from '../data/rivals';
-import { bountyLauncher, rivalMode } from './Rivals';
+import { campaignIntel } from '../data/rivals';
+import { bountyLauncher } from './Rivals';
 import { talentLesson, paceControl } from './FirstBattle';
-import { bar, button, disabled, heading, muteButton, galleryLink, relic } from './common';
+import { button, heading, muteButton, galleryLink, relic } from './common';
 
 export const skyline = (i: number) => './assets/ui/' + (i ? ARENAS[i].id : 'twin-bridges') + '.webp';
 
@@ -54,20 +53,6 @@ export function hall(s: PlayerStore) {
   </main>`;
 }
 
-export const mapArt = (map: Arena, faction: FactionId) =>
-  `--board:var(--art-${arenaKey(map.id, faction)},var(--art-${arenaKey(ARENAS[0].id, faction)},none))`;
-export function preview(i: number, faction: FactionId, trial: boolean) {
-  const a = ARENAS[i];
-  return `${heading(a.name)}<small>${a.region} · 第 ${stageBand(i)} 关 · ${a.cups}+ 杯</small>
-    <div class="preview-map" style="${mapArt(a, faction)}"></div>
-    ${
-      trial
-        ? `<p>开局 ${BANNER.ready} 秒后，点击亮起的旗帜让该路地面部队冲锋。${BANNER.duration} 秒内直奔建筑，沿途不接战。过桥后支援将对该路守卫塔造成 ${BANNER.support} 点伤害。两路共用 ${BANNER.cooldown} 秒冷却。</p>
-    <p>双桥夺印在第 22、64、100 秒开启。派地面兵抵达桥心，每方每轮限取一印，封锁同路敌方守卫塔 7 秒。灵泉回复 2 点圣水，战鼓呼叫援兵，霜环冰封同路敌军 1.6 秒。</p>
-    ${button('launch', '双桥夺印', 'primary', 'practice')} ${button('banners-only', '冲锋旗试炼')} ${button('classic', '常规练习')}`
-        : button('launch', '在此练习', 'primary', 'practice')
-    }`;
-}
 function redGiftBox(s: PlayerStore) {
   const d = s.data,
     f = s.faction,
@@ -106,67 +91,47 @@ function redGiftBox(s: PlayerStore) {
     <h3>${s.day.gift ? '今日补给已领取' : '红卡专属补给'}</h3>
     ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
 }
-export function hub(s: PlayerStore, i: number, rapid = false) {
-  const a = ARENAS[i],
-    d = s.data,
-    f = s.faction,
-    army = s.army;
+export function hub(s: PlayerStore, rapid = false) {
+  const { data: d, faction: f, army } = s;
   const stage = s.introduced ? army.stage : 1;
-  const campaign = stageArena(stage), intel = campaignIntel(s, stage),
-    ranked = ladderArena(army.rating);
-  const next = ARENAS[ARENAS.indexOf(ranked) + 1];
-  const ad = s.getDailyAdStatus();
+  const campaign = stageArena(stage), intel = campaignIntel(s, stage);
+  const ranked = ladderArena(army.rating), next = ARENAS[ARENAS.indexOf(ranked) + 1];
+  const rankLabel = next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达最高赛区';
   return `${d.firstStep === 'talent' ? talentLesson(s) : ''}
     <section class="hub">
     <div class="arena-column">
-      <div class="feature">
-        <div class="paint"><img src="${skyline(i)}" alt=""><i aria-hidden="true" class="war-banner" style="background-image:var(--skin-${s.commander.id})"></i></div>
+      <section class="feature" aria-label="主线远征">
+        <div class="paint" aria-hidden="true"><img src="${skyline(ARENAS.indexOf(campaign))}" alt=""><i class="war-banner" style="background-image:var(--skin-${s.commander.id})"></i></div>
         ${galleryLink(s.commander.id)}
-        <div class="scene-name">
-          <small>竞技场　0${i + 1}　/　06</small>
-          <h1>${a.name}</h1><span>${a.region}</span>
+        <div class="expedition-title"><span>${relic(s.theme.shield)}${factionTitle(f)}</span>
+          <h1>第 ${stage} 关 · ${campaign.name}</h1></div>
+        ${intel ? `<div class="rival-intel"><b>敌军情报</b> ${intel.name}<small>${UNITS[intel.leader].name} · ${intel.warning}</small></div>`
+          : s.unlockAll && d.firstStep==='paused' ? button('open-guide','继续首战引导 ›','resume-guide')
+          : `<p class="rally-tip">${stage===1?'前排先行，远程跟进掩护':'攻城兵擅长突破敌方城防'}</p>`}
+        <div class="campaign-actions">
+          ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
+          ${button('launch', '<span class="march-cta">'+(stage<=2?'立即出征':'继续远征')+' ›</span>',
+            'primary' + (s.stage2Ready ? ' stage2-gateway' : ''), 'campaign', 'aria-label="第 '+stage+' 关 · '+campaign.name+'，'+(stage<=2?'立即出征':'继续远征')+'"')}
         </div>
-        <div class="scene-actions ${s.unlockAll && stage===3 ? 'try-seals' : ''}">
-          ${s.unlockAll && d.firstStep === 'paused' ? button('open-guide', '继续首战引导', 'secondary') : ''}
-          ${s.unlockAll ? '<p>地面兵抢占桥心 · 夺取圣水、援兵或冰封</p>' : ''}
-          ${button('launch', s.unlockAll ? (stage===3 ? '推荐挑战 · 双桥夺印　›' : '双桥夺印　›') : '练习对决　›', 'enter-arena', 'practice')}
-          ${button('preview', '查看战场', 'scout', i)}
-        </div>
-      </div>
+      </section>
+      ${bondGuide(s, stage, intel)}
       <div class="net-entry">
         <button type="button" data-action="network" data-pvp="open"><span>⚔ 真人实时联机</span><small class="network-state">${typeof navigator!=='undefined' && navigator.onLine===false?'网络离线':'● 网络在线'}</small></button>
         <button type="button" data-action="network" data-value="match">快速匹配</button>
         <button type="button" data-action="network" data-value="create">好友开房</button>
       </div>
-      <div class="thumbs" aria-label="切换战场">${ARENAS.map((map, j) =>
-        button(
-          'map',
-          `<img src="${skyline(j)}" alt=""><b>${map.name.replace('古拉巴什丛林', '古拉巴什')}</b>`,
-          i === j ? 'chosen' : '',
-          j,
-          `aria-pressed="${i === j}"`,
-        ),
-      ).join('')}</div>
-      <div class="modes rival-modes">
-        ${button('launch',
-          rivalMode(factionTitle(f), '第 ' + stage + ' 关 · ' + campaign.name, relic(s.theme.shield), intel) +
-          `<span class="march-cta">${stage<=2?'立即出征':'继续远征'} ›</span>`,
-          s.stage2Ready ? 'primary stage2-gateway' : 'primary', 'campaign')}
-        ${bondGuide(s, stage, intel)}
-        ${button('launch', rivalMode('天梯竞技', army.rating + ' 杯 · ' + ranked.name, '', arenaRival(s)), 'ranked', 'arena')}
+      <div class="modes">
+        ${button('sigils', '<span>双桥夺印<small>抢占桥心 · 圣水、援兵与冰封</small></span>', 'bridge-mode')}
+        ${button('launch', '<span>天梯竞技 <em>'+army.rating+' 杯</em><small>'+rankLabel+'</small></span>', 'ranked', 'arena')}
         ${bountyLauncher(s)}
       </div>
-      ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
-      <div class="ladder"><span>奖杯之路</span>${bar(next ? (army.rating - ranked.cups) / (next.cups - ranked.cups) : 1)}<small>${next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达冰冠王座'}</small></div>
     </div>
     <aside class="supplies panel">
-      ${heading('每日补给', '<small>零点刷新</small>')}
+      ${heading('王牌与军需')}
       ${redGiftBox(s)}
       <div class="supply"><h3>一支穿云箭 <b>× ${d.skyArrowCount}</b></h3>
         <p class="arrow-roll">${ARROW_GUARD[f].map(id=>UNITS[id].name).join(' · ')}</p>
-        <p>四金驰援 · 每局一次 · 对塔伤害 25%<br>${s.unlockAll?'正常完赛送 1 支，可累计':'每日免费 1 支，每天限用 2 支'}</p>
-        ${button('ad-arrow', s.day.arrow ? '今日补给已领' : '▷　看广告再领 1 支', '', 0, disabled(!ad.canClaimArrow))}</div>
-      <div class="split"><b>今日激励</b><strong>${d.adsWatchedToday} / 10</strong></div>${bar(d.adsWatchedToday / 10)}
+        <p>四金驰援 · 每局一次 · 对塔伤害 25%<br>${s.unlockAll?'每完赛一局自动补给 +1 支':'每日免费 1 支，每天限用 2 支'}</p></div>
       ${button('tab', '<span>军需荣誉商店<small>' + (d.introMatches < 2 ? '前两战保底 220 点，任选金卡' : '指定兑换 · 金卡 220 点') + '</small></span> ›', 'store-link', 'honorShop')}
     </aside></section>`;
 }

@@ -52,10 +52,12 @@ async function run() {
         es => es.map(e => +e.dataset.value).sort((a, b) => a - b));
       for (const mode of ['deck','honorShop']) {
         if (mode === 'honorShop') await click('tab', mode);
-        await click('role', 'expansion');
-        assert.deepEqual(await grid(), fresh, mode + ' / ' + side + ' expansion list');
+        assert.equal(await page.locator('[data-action=role]').count(),0);
+        assert.deepEqual((await grid()).filter(id=>fresh.includes(id)), fresh, mode + ' / ' + side + ' expansion');
+        await click('rarity',5);
+        assert((await grid()).includes(fresh[0]));
         await shot(mode + '-new');
-        await page.locator('.filters [data-action="role"][data-value=""]').click();
+        await click('rarity',0);
         assert.equal((await grid()).length, 55);
       }
       await click('tab', 'deck');

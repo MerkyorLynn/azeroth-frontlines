@@ -54,8 +54,9 @@ async function run() {
     await page.setViewportSize({ width: 1360, height: 880 });
     await click('choose-faction', 'horde');
     await click('skip-guide');
-    await page.locator('.paint img, .thumbs img').evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
-    assert.equal(await page.locator('.thumbs img').count(), 6);
+    await page.locator('.feature .paint img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+    assert.equal(await page.locator('.thumbs,.ladder').count(),0);
+    assert.equal(await page.locator('.arena-column > .modes > button').count(),3);
     await shot('hub');
     log.regression = await page.evaluate(() => window.__AZEROTH_DEBUG__.verifyIntegration());
     assert(log.regression.pass);
@@ -64,7 +65,7 @@ async function run() {
     assert.deepEqual(hordeOwned.filter(id => id >= 151 && id <= 154).sort(), [151,152,153,154]);
     assert(hordeOwned.includes(136) && hordeOwned.includes(144) && hordeOwned.includes(145));
     console.log('Isolated tests', log.regression);
-    await click('launch', 'practice');
+    await click('sigils');
     await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle.graphics?.points === 160);
     log.gpu = await page.evaluate(() => {
       const gl = document.querySelector('#field canvas').getContext('webgl2');
@@ -131,8 +132,8 @@ async function run() {
     await page.evaluate(() => window.__AZEROTH_DEBUG__.switchFaction('horde'));
     await page.setViewportSize({ width: 390, height: 844 });
     await shot('mobile-hub');
-    await click('map', 4);
-    await click('launch', 'practice');
+    await click('sigils');
+    await page.evaluate(id => window.__AZEROTH_DEBUG__.setArena(id),(await state()).loadedArenas[4]);
     await shot('mobile-combat');
     await click('card', 0);
     await page.locator('#field').click({ position: { x: 105, y: 360 } });
@@ -145,18 +146,14 @@ async function run() {
     await click('again');
     await click('exit');
     assert.equal((await state()).arenaPoints, 220);
-    await click('double');
-    await page.locator('dialog button').click();
-    assert.equal((await state()).daily.adsWatchedToday, 0);
-    await click('double');
-    await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().daily.adsWatchedToday === 1);
-    assert.equal((await state()).arenaPoints, 275);
+    assert.equal(await page.locator('.af-feedback,[data-action=double],#result-scout').count(),0);
+    assert.equal((await state()).daily.adsWatchedToday,0);
     await shot('settlement');
     await click('home');
     await click('tab', 'honorShop');
     await shot('shop');
     await click('shards', 133);
-    assert.equal((await state()).arenaPoints, 200);
+    assert.equal((await state()).arenaPoints,145);
     await click('detail', 133);
     await click('equip');
     await click('swap', 0);
@@ -164,8 +161,9 @@ async function run() {
     await click('tab', 'deck');
     await shot('deck');
     await click('rarity', 3);
-    await click('role', 'flying');
-    assert.equal(await page.locator('.grid-cards .unit').count(), 2);
+    assert.equal(await page.locator('.filters [data-action=role]').count(),0);
+    assert(await page.locator('.grid-cards .unit.q3').count()>2);
+    assert.equal(await page.locator('.grid-cards .unit:not(.q3)').count(),0);
     await click('tab', 'talents');
     await page.locator('#hero').selectOption('133');
     await click('learn', 0);
@@ -208,19 +206,11 @@ async function run() {
     await page.waitForFunction(() => window.__AZEROTH_DEBUG__?.getState().faction === 'alliance');
     const restored = (await state()).heroShards;
     for (const id of [144, 145]) assert.equal(restored[id], awarded[id]);
-    await page.evaluate(() => {
-      window.azerothRewardedVideo = () => Promise.resolve(true);
-    });
-    await click('ad-arrow');
-    await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().daily.canClaimArrow === false);
+    assert.equal(await page.locator('[data-action=ad-arrow]').count(),0);
     await click('tab', 'deck');
     await click('detail', 201);
-    for (let n = 3; n <= 10; n++) {
-      await click('training');
-      await page.waitForFunction((n) => window.__AZEROTH_DEBUG__.getState().daily.adsWatchedToday === n, n);
-    }
-    assert(await page.locator('[data-action=training]').isDisabled());
-    await click('upgrade');
+    assert.equal(await page.locator('[data-action=training]').count(),0);
+    assert.equal((await state()).daily.adsWatchedToday,0);
     await click('close');
     log.daily = (await state()).daily;
     console.log('Daily limit', log.daily);

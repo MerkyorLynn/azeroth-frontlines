@@ -195,7 +195,7 @@ async function browse(c,view){
     await visibleControls(c,['minimize']);
     await minimize(c);
     for(const tab of ['deck','talents','honorShop','records','battle']){
-      const el=c.page.locator('nav [data-action=tab][data-value="'+tab+'"]');
+      const el=c.page.locator((tab==='records'?'header':'nav')+' [data-action=tab][data-value="'+tab+'"]');
       await c.touch(el);
       await c.page.locator('.content.'+tab).waitFor();
       await visibleControls(c,['expand','cancel']);

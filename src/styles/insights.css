@@ -3,9 +3,4 @@
 .records .af-privacy{margin-bottom:10px}
 .af-policy{padding:12px 6px;text-align:left}
 .af-policy p{font-size:14px;line-height:1.75;color:#c3cfdf;margin:12px 0}
-.af-feedback{padding:9px 0;border-block:1px solid #ffffff18;margin:9px 0}
-.af-feedback small{display:block;font-size:12px;color:#cfdaea;margin-bottom:7px}
-.af-feedback div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.af-feedback button{padding:5px 9px;font-size:12px;line-height:1.5;min-height:36px;border:1px solid #ffe5b43d;border-radius:20px;background:#23314b;color:#e6edf9}
-#overlay .af-feedback button[aria-pressed=true]{border-color:#efc078;background:linear-gradient(#ffedc7,#ebc47d);color:#322317;box-shadow:0 0 0 1px #ffdfa952,0 3px 12px #eeba6421;font-weight:700}
-@media(max-width:370px){.af-feedback button{padding:4px 6px}.hall>.af-privacy{font-size:10px;left:8px}}
+@media(max-width:370px){.hall>.af-privacy{font-size:10px;left:8px}}

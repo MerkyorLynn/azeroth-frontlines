@@ -135,53 +135,6 @@
     opacity: 0.72;
   }
 }
-.scene-name {
-  text-shadow: 0 2px 12px #06101ebf;
-}
-.scene-name small {
-  font:
-    650 12px/1.2 system-ui,
-    sans-serif;
-  letter-spacing: 0.2em;
-  color: #ffde99;
-}
-.scene-name h1 {
-  margin: 0.16em 0 0.1em;
-  font-size: clamp(38px, 4.1vw, 68px);
-  letter-spacing: 0.06em;
-  color: #fff7df;
-  line-height: 1.25;
-}
-.scene-name span {
-  color: #fff5e4;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  font-size: 14px;
-}
-.scene-actions p {
-  font-size: 13px;
-  margin: 0 0 12px;
-  color: #fff1da;
-}
-.thumbs {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 9px;
-}
-.thumbs img {
-  display: block;
-  width: 100%;
-  object-fit: cover;
-  object-position: 70% 50%;
-  height: clamp(48px, 7.5dvh, 86px);
-  border-radius: 10px;
-}
-.thumbs b {
-  display: block;
-  font-size: clamp(11px, 1vw, 14px);
-  font-weight: 500;
-  margin-top: 7px;
-}
 .modes small,
 .store-link small {
   display: block;
@@ -208,16 +161,6 @@
   width: 42px;
   font-size: 40px;
   line-height: 1;
-}
-.ladder {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  font-size: 13px;
-  font-weight: 700;
-}
-.ladder .bar {
-  flex: 1;
 }
 .supplies {
   display: flex;
@@ -257,7 +200,6 @@
 .supply b {
   color: #ffcc6b;
 }
-.supply button,
 .store-link {
   width: 100%;
 }
@@ -268,15 +210,4 @@
   background: linear-gradient(#4b3726, #22191c);
   text-align: left;
   font-size: 17px;
-}
-.modal.preview {
-  width: min(420px, 96%);
-  text-align: center;
-}
-.preview-map {
-  height: 60dvh;
-  max-width: 100%;
-  aspect-ratio: 2/3;
-  margin: 12px auto;
-  background: var(--board) center/contain no-repeat;
 }

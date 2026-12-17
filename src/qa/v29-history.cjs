@@ -63,15 +63,16 @@ async function main() {
       };
       await page.goto(fixtureURL);
       await ready();
-      const ladder = page.locator('.arena-column .ladder');
+      const ladder = page.locator('.arena-column .modes .ranked');
       await ladder.scrollIntoViewIfNeeded();
-      assert.match(await ladder.innerText(),/奖杯之路/);
-      assert.equal(await ladder.evaluate(el => el.nextElementSibling===null),true);
+      assert.match(await ladder.innerText(),/天梯竞技.*杯/);
+      assert.match(await ladder.locator('small').innerText(),/再赢 \d+ 杯进入|已到达最高赛区/);
+      assert.equal(await page.locator('.arena-column .ladder,.arena-column .thumbs').count(),0);
       await snap('hub-end');
       const tab = async id => {
-        await page.locator('nav [data-action=tab][data-value="'+id+'"]').tap();
+        await page.locator((id==='records'?'header':'nav')+' [data-action=tab][data-value="'+id+'"]').tap();
         await page.locator('.content.'+id).waitFor();
-        assert.equal(await page.locator('nav [aria-current=page]').getAttribute('data-value'),id);
+        assert.equal(await page.locator('.home > :is(header,nav) [aria-current=page]').getAttribute('data-value'),id);
         assert.equal(await page.locator(retired).count(),0);
       };
       const tabs = ['records','deck','talents','honorShop','battle'];
@@ -102,7 +103,7 @@ async function main() {
     }
     assert.deepEqual(audit.boardRequests,[]);
     assert.deepEqual(audit.errors,[]);
-    console.log('PASS old records, both factions, five tabs and five viewports, retired entry and board requests absent',out);
+    console.log('PASS old records, both factions, four main tabs, header records and five viewports, retired entry and board requests absent',out);
   } finally {
     await fs.writeFile(path.join(out,'history.json'),JSON.stringify(audit,null,2));
     await browser.close();

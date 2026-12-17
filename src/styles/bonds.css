@@ -36,8 +36,6 @@
   margin-top:10px;
 }
 .bond-guide {grid-column:1/-1}
-.home .rival-modes:has(.bond-guide) {gap:10px}
-.home .rival-modes:has(.bond-guide) > button:is(.primary,.ranked) {grid-column:1/-1}
 .outcome .bond-guide {margin:12px 0}
 .outcome .outcome-overview:has(.bond-guide) {row-gap:10px}
 .bond-counter .bond-choice {flex:1;text-align:center}
@@ -111,21 +109,6 @@
 /* Keep the recovery controls in the opening viewport of compact battle reports. */
 .outcome .rival-advice:has(.bounty-supply) .rival-links {padding-top:6px}
 @media (min-width:530px) and (max-height:500px) {
-  .home .rival-modes:has(.bond-guide) {grid-template-columns:1fr 1.16fr;gap:8px}
-  .home .rival-modes:has(.bond-guide) > button[data-action] {grid-column:auto;padding:4px;min-width:0}
-  .home .rival-modes:has(.bond-guide) > button.primary[data-action] {grid-column:1/-1}
-  .home .rival-modes:has(.bond-guide) > button.bounty-launch[data-action] {
-    grid-template-columns:1fr;gap:3px;padding:6px;text-align:center;justify-items:center
-  }
-  .home .rival-modes:has(.bond-guide) .bounty-launch :is(.rival-seal,.bounty-pay span,.bounty-pay small) {display:none}
-  .home .rival-modes:has(.bond-guide) .bounty-copy {font-size:11px}
-  .home .rival-modes:has(.bond-guide) .bounty-copy strong {font-size:13px}
-  .home .rival-modes:has(.bond-guide) .bounty-pay b {font-size:11px}
-  .home .rival-modes:has(.bond-guide) .bounty-open {grid-row:3;padding:4px 13px;font-size:12px}
-  .home .rival-modes .bond-guide button.bond-choice[data-action] {padding:5px 6px;gap:2px}
-  .home .rival-modes .bond-counter {flex-direction:row;align-items:center}
-  .home .rival-modes .bond-counter .bond-back {min-width:auto}
-  .home .rival-modes .bond-counter small {font-size:11px}
   .bond-matrix {grid-template-columns:repeat(4,minmax(0,1fr))}
   .outcome .bond-exam {padding:5px}
   .outcome .bond-exam .bond-intel {margin:2px 0;line-height:1.25}
@@ -138,16 +121,6 @@
   .outcome .bond-counter .bond-choice small {font-size:11px}
   .outcome .outcome-overview:has(.bond-guide) > .rival-advice {padding:5px 7px}
   .outcome-overview:has(.bond-guide) .rival-power {font-size:12px;gap:2px 7px}
-  .home .rival-modes .bond-exam {display:grid;align-items:center;gap:2px 8px;padding:4px 7px}
-  .home .rival-modes .bond-exam .bond-matrix {grid-column:2;grid-row:1 / 4;margin:0;gap:8px}
-  .home .rival-modes .bond-exam .bond-intel {margin:0}
-  .home .rival-modes .bond-exam :is(.bond-intel,.bond-caption) {font-size:11px;line-height:1.15}
-  .home .rival-modes:has(.bond-guide) > button:is(.primary,.ranked)[data-action] {gap:2px;padding-block:3px}
-  .home .rival-modes:has(.bond-guide) .rival-intel {padding-top:1px}
-  .home .rival-modes:has(.bond-guide) .rival-intel small {font-size:10.5px;line-height:1.2}
-  .home .rival-modes .bond-exam button.bond-choice[data-action] {padding:2px 0}
-  .home .rival-modes .bond-exam button.bond-choice[data-action] strong {font-size:12px}
-  .home .rival-modes .bond-exam button.bond-choice[data-action] small {font-size:10px}
   .outcome .outcome-overview:has(.bond-guide) .outcome-summary :is(p,h2) {font-size:12px;line-height:1.15;margin:3px 0}
   .outcome .outcome-overview:has(.bond-guide) .outcome-summary h2 {font-size:16px}
   .outcome .outcome-overview:has(.bond-guide) .outcome-summary .income {line-height:1.2;margin:3px 0;gap:2px 6px}
@@ -171,14 +144,4 @@
 }
 @media(min-width:1000px) and (min-height:501px) and (max-height:950px) {
   .hub .arena-column:has(.bond-exam) .feature {min-height:clamp(180px,21dvh,230px);padding-block:12px}
-}
-
-@media(max-width:800px) and (orientation:portrait) {
-  .home .rival-modes:has(.bond-exam) {order:-2}
-}
-@media(max-width:360px) and (max-height:620px) {
-  .home .rival-modes:has(.bond-exam) .bond-exam {padding:5px}
-  .home .rival-modes:has(.bond-exam) .bond-matrix {margin-top:6px}
-  .home .rival-modes:has(.bond-exam) button.bond-choice[data-action] {padding:2px}
-  .home .rival-modes:has(.bond-exam) button:is(.primary,.ranked)[data-action] {gap:4px;padding-block:5px}
 }

@@ -289,8 +289,9 @@ async function queue(c,view) {
   const elapsed=Date.now()-started;
   assert(elapsed>=7900&&elapsed<11000,'unexpected queue prompt time '+elapsed);
   view.waitMs=elapsed;
-  await visibleControls(c,['continue','warmup','minimize','cancel']);
-  assert.match(await c.control('warmup').innerText(),/AI/i);
+  await visibleControls(c,['continue','spar','minimize','cancel']);
+  assert.equal(await c.control('warmup').count(),0);
+  assert.match(await c.control('spar').innerText(),/AI 教官/);
   // Large DPR2 captures can take longer than the 8–10 s prompt window.
   await c.press('continue');
   await c.page.locator('.net-search-title',{hasText:'仅等真人统帅'}).waitFor();

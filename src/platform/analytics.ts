@@ -1,5 +1,4 @@
 import type { BattleSettlementReport, FactionId } from '../types';
-import type { Placement } from '../state/PlayerStore';
 import type { CombatSim } from '../engine/CombatSim';
 
 // The game owns no accounts. An opaque first-party browser ID is the only visitor key.
@@ -17,7 +16,7 @@ const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toStr
 type Row=[number,number,string,string,string,string,string,number,string];
 type Batch={u:string;s:string;rows:Row[]};
 let enabled=false,player='',session='',seq=0,last=0,input=0;
-let match='',finished=false,rating='',abandoned=false;
+let match='',finished=false,abandoned=false;
 let currentSim:CombatSim|undefined;
 let pageName=()=>'hall', faction=():FactionId|''=>'';
 let backlog:Batch[]=[], sending=false,flushRequested=false,failures=0,nextAttempt=0;
@@ -108,13 +107,8 @@ export function privacyEntry(){
  return '<button type="button" class="af-privacy" data-action="privacy">匿名统计 · '+(enabled?'已开启':'已关闭')+'</button>';
 }
 export function privacyPanel(){
- return '<div class="af-policy"><h2>游玩统计</h2><p>用于了解哪些卡好用、哪里容易卡关。本站用一个随机浏览器编号，记录进入时间、前台活跃时长、页面和按钮、出牌、部署提示、战技、破塔、对局结果、奖励领取与自选评价，统计回访。</p><p>数据保存在自有服务器，明细保留 90 天，滚动备份另保留最近 7 份。不采集姓名、聊天、精确位置或设备指纹。关闭后停止发送，清除本机编号和待发送记录，不影响游戏进度。</p>'+
+ return '<div class="af-policy"><h2>游玩统计</h2><p>用于了解哪些卡好用、哪里容易卡关。本站用一个随机浏览器编号，记录进入时间、前台活跃时长、页面和按钮、出牌、部署提示、战技、破塔、对局结果与升级，统计回访。</p><p>数据保存在自有服务器，明细保留 90 天，滚动备份另保留最近 7 份。不采集姓名、聊天、精确位置或设备指纹。关闭后停止发送，清除本机编号和待发送记录，不影响游戏进度。</p>'+
  (privacyLock?'<p>已按浏览器隐私设置关闭统计。</p>':'<button data-action="privacy-change" class="primary">'+(enabled?'关闭统计':'开启统计')+'</button>')+'</div>';
-}
-export function feedback(){
- if(!enabled||!finished||!match)return '';
- const labels=[['fun','🔥 过瘾'],['stuck','🧱 太僵持'],['lag','🐢 卡顿']];
- return '<section class="af-feedback" aria-label="本局体验"><div>'+labels.map(([v,label])=>'<button type="button" data-action="feedback" data-value="'+v+'" aria-pressed="'+(rating===v)+'">'+label+'</button>').join('')+'</div></section>';
 }
 function leaveMatch(reason:'back'|'pagehide'){
  const s=currentSim;
@@ -146,10 +140,8 @@ export const metrics={
    if(!b||b.hasAttribute('disabled'))return;
    const d=b.dataset;
    if(b.closest('dialog.pvp,.net-bg-queue'))return;
-   if(b.closest('dialog.ad')||d.action==='card'||d.action==='feedback'||d.action?.startsWith('privacy'))return;
+   if(d.action==='card'||d.action?.startsWith('privacy'))return;
    const action=d.action||(d.local?'demo-'+d.local:d.study?'study-'+d.study:b.closest('.war-ledger')?'damage-table':'drops');
-   // Reward clicks are logged once at dispatch so receipts can reference their sequence.
-   if(action==='double'||action==='ad-arrow'||action==='training')return;
    const forge = ['upgrade','forge-max','forge-deck','forge-result'].includes(action);
    push('button',action,d.value||b.closest<HTMLElement>('[data-hero],[data-guide]')?.dataset.hero||'',forge ? 13 : 0);
   },true);
@@ -175,13 +167,13 @@ export const metrics={
   setInterval(()=>{if(backlog.length&&enabled&&!document.hidden)void flush()},6000);
  },
  toggle(){choice(!enabled)},
- pvp(action:'open'|'bg'|'warmup'|'rtt'|'room'|'replay'|'match'|'queue-next'|'bot-start'|'bot-preempt'|'bot-win'|'bot-loss'|'bot-draw'|'bot-rematch',n=0){push('button','pvp-'+action,'',n)},
+ pvp(action:'open'|'bg'|'rtt'|'room'|'replay'|'match'|'queue-next'|'bot-start'|'bot-preempt'|'bot-win'|'bot-loss'|'bot-draw'|'bot-rematch',n=0){push('button','pvp-'+action,'',n)},
  pvpEvent(kind:string,id:number|string,ally:boolean,t:number){
   if(match&&!finished&&kind!=='boss_spawn'&&kind!=='breach')push(kind,id,ally?'ally':'enemy',t*1000);
  },
  begin(mode:string,map:string,stage:number,sim?:CombatSim){
   if(!enabled)return;
-  pulse();match=token();finished=abandoned=false;rating='';
+  pulse();match=token();finished=abandoned=false;
   currentSim=sim;
   push('start',mode,map,stage);
   if(sim && stage===1 && (mode==='campaign'||mode==='rapid'))push('opening',sim.rapid?'v3':'v2');
@@ -209,24 +201,6 @@ export const metrics={
  attempt(kind:'no_elixir'|'bad_zone'|'hand_only',id:number,seconds:number){
   if(match&&!finished)push(kind,id,'',seconds*1000);
  },
- // Keep the original action and card ID. n=0 is legacy, 1 is a demo, 2 is a host callback.
- // Screen events reference the original click in this session, even without a match.
- incentive(p:Placement,id:number|undefined,trusted:boolean){
-  if(!enabled || !trusted)return;
-  const source=session;
-  push('button',p==='arrow'?'ad-arrow':p,id??'',window.azerothRewardedVideo?2:1);
-  const click=seq;
-  let closed=false;
-  return (step:'start'|'complete'|'paid'|'cancel'|'blocked'|'error'|'grant-error')=>{
-   if(closed||!enabled||source!==session)return;
-   push('enter','iaa-'+step,click);
-   closed=step!=='start'&&step!=='complete';
-   if(closed || step==='start')void flush();
-  };
- },
- reward(){
-  if(match&&finished){push('reward','double',window.azerothRewardedVideo?'host':'demo');void flush()}
- },
  arrowReminder(reason:'short'|'idle'|'bridge'|'crisis',elapsed:number){
   if(match&&!finished)push('enter','arrow-reminder',reason,elapsed*1000);
  },
@@ -247,5 +221,4 @@ export const metrics={
  select(id:number){if(match&&!finished)push('button','card',id)},
  preview(id:number){push('demo',id)},
  artPage(id:number){push('button','art-page',id)},
- vote(v:string){if(match&&finished&&v!==rating){rating=v;push('vote',v);void flush()}},
 };

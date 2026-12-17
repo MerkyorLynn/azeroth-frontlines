@@ -37,7 +37,7 @@ async function test() {
     await click('guide-red');
     await click('guide-deck');
     await click('skip-guide');
-    await click('launch', 'practice');
+    await click('sigils');
     await page.locator('#field').waitFor();
     assert.equal((await state()).battle.sigils.round, -1);
     await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'practice', sigils: true, ai: false }));

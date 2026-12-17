@@ -29,26 +29,12 @@
 .result-mvp em { font: 800 12px Georgia,serif; color: #ffda79; letter-spacing:.04em }
 .result-mvp small { color:#c6d9eb; font-size:12px; display:block; font-variant-numeric:tabular-nums }
 .outcome .result-highlights button { min-height:40px; font-size:13px; padding:6px 9px; white-space:normal }
-.outcome .result-mvp .result-art, .outcome .result-bonds {
+.outcome .result-mvp .result-art {
   flex: none;
   color:#ffdfa6;
   background:linear-gradient(#563b28,#32251f);
   border:1px solid #dca95896;
 }
-.outcome .result-highlights .result-scout {
-  width:100%;
-  border:0;
-  background:#1c3f534c;
-  color:#a9eafe;
-  box-shadow:none;
-}
-.outcome .result-highlights .result-mvp + .result-scout { border-radius:0 0 9px 9px; border-top:1px solid #dcb57748 }
-.result-scout::after { content:' ▾'; font-size:12px }
-.result-scout[aria-expanded=true]::after { content:' ▴' }
-#result-scout:not([hidden]) {display:grid; gap:6px; padding:8px 12px 10px; font-size:13px; line-height:1.5; color:#d1dde6; text-align:left}
-#result-scout strong {display:flex; flex-wrap:wrap; gap:0 12px; color:#ffe298}
-#result-scout strong span:last-child {color:#ffcf7c}
-#result-scout .result-bonds {justify-self:center}
 @media(max-width:365px){
   .result-mvp {gap:7px;padding-inline:7px}
   .result-mvp > .portrait, .result-mvp > .result-laurel {width:35px;height:35px}
@@ -57,3 +43,19 @@
 }
 
 .modal.gallery .art-options .play-hero[data-action=close] {grid-column:1/-1}
+
+/* Fit the stage-two reward, roster and MVP above the fixed duel controls. */
+@media (min-width:530px) and (max-height:350px) {
+  .outcome-scroll:has(> .result-highlights):has(.starter-guide):has(.promotion) {
+    padding-inline:10px;
+    padding-top:5px;
+  }
+  .outcome .outcome-overview:has(.starter-guide):has(.promotion) {
+    grid-template-columns:minmax(0,41%) minmax(0,1fr);
+    row-gap:5px;
+  }
+  .outcome .outcome-overview:has(.promotion) .starter-guide {padding:4px 6px;margin:0}
+  .outcome .outcome-overview:has(.starter-guide) .promotion {padding:4px 6px;gap:3px}
+  .outcome-overview:has(.starter-guide):has(.promotion) + .result-highlights {margin-block:5px 10px}
+  .outcome-overview:has(.starter-guide):has(.promotion) + .result-highlights .result-mvp {padding:4px 10px}
+}

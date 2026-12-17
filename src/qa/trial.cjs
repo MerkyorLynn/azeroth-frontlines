@@ -92,10 +92,9 @@ async function trial() {
       await click('tab', tab);
       await verify(name);
     }
-    await click('preview');
-    await page.waitForTimeout(300);
+    assert.equal(await page.locator('[data-action=preview],[data-action=classic],[data-action=banners-only]').count(),0);
     await shot('practice-options');
-    await click('classic');
+    await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'practice', banners: false, ai:false }));
     assert.equal(await page.locator('.signal').count(), 0);
     assert.equal((await state()).battle.banners, undefined);
     await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'practice', ai: false }));
@@ -186,12 +185,11 @@ async function trial() {
     await click('again');
     await verify('bg_war');
     assert.equal((await state()).battle.itemUsed, false);
-    await page.evaluate(() => window.__AZEROTH_DEBUG__.go('battle'));
-    await page.evaluate(() => {
-      window.azerothRewardedVideo = () => Promise.resolve(true);
-    });
-    await click('ad-arrow');
-    await page.waitForFunction(() => !window.__AZEROTH_DEBUG__.getState().daily.canClaimArrow);
+    const stock = (await state()).daily.skyArrowCount;
+    await page.evaluate(() => window.__AZEROTH_DEBUG__.forceSettleBattle(true));
+    assert.equal((await state()).daily.skyArrowCount,stock+1);
+    await click('home');
+    assert.equal(await page.locator('[data-action=ad-arrow]').count(),0);
     await page.evaluate(() => window.__AZEROTH_DEBUG__.startBattle({ mode: 'boss_raid', ai: false }));
     await verify('getReward');
     const bossStart = (await starts()).length;

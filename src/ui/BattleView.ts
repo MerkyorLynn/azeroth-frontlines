@@ -4,7 +4,7 @@ import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
 import { BANNER, type CombatSim } from '../engine/CombatSim';
-import { bar, button, disabled, formatTime, portrait, relic } from './common';
+import { bar, button, formatTime, portrait, relic } from './common';
 import { ARENAS } from '../data/arenas';
 import { rivalSettlement } from './Rivals';
 import { skyline } from './Expedition';
@@ -56,7 +56,7 @@ export function victoryPromotion(available: number) {
     </aside>` : '';
 }
 
-export function settlement(r: BattleSettlementReport, ads: number, lesson = '', store?:PlayerStore, available = 0) {
+export function settlement(r: BattleSettlementReport, lesson = '', store?:PlayerStore, available = 0) {
   const drops = rewardDrops(r, store);
   const intel = rivalSettlement(r, store, r.victory ? 0 : available);
   // Preserve the first victory lesson and the staggered conversion prompts.
@@ -64,7 +64,6 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
   const loadout = store && store.faction === r.playerFaction ? bondGuide(store,bondStage(r,store),undefined,'result') : '';
   // A full veteran loadout panel must not push defeat remedies behind the action bar.
   const remediesFirst = !r.victory && r.mode === 'campaign' && r.stageNumber >= 3;
-  const afterRewards = !!(available || r.bountyInvite);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome"><div class="outcome-scroll" tabindex="0" role="region" aria-label="对战结算">
     <div class="outcome-overview"><div class="outcome-summary">
@@ -79,7 +78,7 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
     ${loadout}
     ${remediesFirst ? '' : intel.html}
     ${r.victory ? victoryPromotion(available) : ''}</div>
-    ${afterRewards ? '' : extra}
+    ${extra}
     <details><summary>碎片明细 (${drops.length})</summary><div class="drops-grid">${drops.join('')}</div></details>
     ${
       r.damageStats.length
@@ -93,8 +92,6 @@ export function settlement(r: BattleSettlementReport, ads: number, lesson = '', 
       .join('')}</tbody></table></details>`
         : ''
     }
-    ${button('double', r.rewards.doubled ? '本局奖励已翻倍' : (r.bounty ? '▷ 看广告双倍常规奖励 · ' : '▷ 看广告双倍本局奖励 · ') + ads + '/10', 'green', '', disabled(r.rewards.doubled || ads >= 10))}
-    ${afterRewards ? extra : ''}
     </div>
     <div class="actions">${button('home', '返回大厅')}${button('again', intel.again || (r.victory && r.mode === 'campaign' ? '下一关' : '再来一局'), 'primary')}</div></div>`;
 }

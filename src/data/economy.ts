@@ -21,10 +21,10 @@ export function matchRewards(
   openingCampaign = false,
 ): MatchRewards {
   const drops: Record<number, number> = {},
-    heroShards = victory ? 10 : 5;
+    heroShards = victory ? 12 : 6;
   const start = Math.floor(Math.random() * 8);
   // Preserve the total and the last rare roll. A full team shares at least
-  // six of ten victory shards (three of five even on a loss).
+  // eight of twelve victory shards (four of six even on a loss).
   const teams = openingCampaign ? formation(deck) : undefined;
   const priority = teams ? deck.filter(id => id === FACTION_STARTER_RED[f] || teams.get(id)?.full) : [];
   const focus = priority.length >= 4 ? Math.ceil(heroShards * .6) : 0;
@@ -36,8 +36,8 @@ export function matchRewards(
   const bonus = featured[Math.floor(Math.random() * featured.length)].id;
   drops[bonus] = (drops[bonus] || 0) + 1;
   return {
-    arenaPoints: victory ? 80 + 20 * Math.max(1, Math.min(3, crowns)) : 55 + 10 * Math.min(2, crowns),
-    talentPoints: victory ? 4 : 2,
+    arenaPoints: victory ? 100 + 25 * Math.max(1, Math.min(3, crowns)) : 65 + 12 * Math.min(2, crowns),
+    talentPoints: victory ? 5 : 3,
     heroShards,
     drops,
     trophyDelta: delta,

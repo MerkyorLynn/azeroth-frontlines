@@ -35,8 +35,8 @@ for (const faction of ['horde','alliance']) for(const trial of [false,true])
     const suit=new Set([...trio,hero]);
     for(const win of [false,true]) for(let i=0;i<32;i++){
       const r=matchRewards(faction,s.deck,win,1,0,true);
-      assert.equal(Object.values(r.drops).reduce((a,b)=>a+b,0),win?10:5);
-      assert([...suit].reduce((n,id)=>n+(r.drops[id]||0),0)>=(win?6:3));
+      assert.equal(Object.values(r.drops).reduce((a,b)=>a+b,0),win?12:6);
+      assert([...suit].reduce((n,id)=>n+(r.drops[id]||0),0)>=(win?8:4));
       loot++;
     }
     const sim=new CombatSim(s,{mode:'campaign',stage:1,ai:false,seed:38});

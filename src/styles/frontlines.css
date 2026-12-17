@@ -74,45 +74,9 @@
 :is(.home, .modal) button.green {
   background: linear-gradient(115deg, #b2ffee, #67d5c7);
 }
-.home .scene-actions button {
-  font-size: 15px;
-  padding: 0.87em 1.55em;
-}
-.home .scene-actions .enter-arena {
-  letter-spacing: 0.075em;
-  margin-right: 0.75em;
-}
-.home .scene-actions .scout:not(.unit, .current, .primary) {
-  background: #101b2e91;
-  color: white;
-  border-color: #e6eeff57;
-}
 .home button:hover:not(:disabled, .unit) {
   transform: translateY(-2px);
   filter: brightness(1.12);
-}
-.home .thumbs button[data-action='map'] {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 12px;
-  color: #b4bfd1;
-  transition: transform 0.22s;
-}
-.home .thumbs .chosen[data-action='map'] {
-  color: #ffdc95;
-}
-.home .thumbs .chosen img {
-  outline: 2px solid #f7cc81;
-  outline-offset: 1px;
-  box-shadow: 0 3px 16px #fdc96625;
-}
-.home .thumbs button:not(.chosen) img {
-  opacity: 0.73;
-  transition: opacity 0.3s;
-}
-.home .thumbs button:hover img {
-  opacity: 1;
 }
 .home .modes button[data-action='launch'] {
   border: 1px solid var(--line);
@@ -129,8 +93,7 @@
 .home .modes [data-action='launch']:last-child {
   background: linear-gradient(118deg, #272742, #1f2038);
 }
-.modes small,
-.ladder span {
+.modes small {
   color: #c8cfdd;
 }
 .home .bar,
@@ -228,10 +191,6 @@ button.unit.hs-card {
 @media (max-width: 620px) {
   .home .wallet > span {
     font-size: 13px;
-  }
-  .home .scene-actions button {
-    font-size: 13px;
-    padding: 0.81em 1em;
   }
   .home .brand strong {
     display: none;
@@ -446,16 +405,6 @@ button.unit.hs-card {
   stroke: #521815;
   stroke-width: 0.22;
 }
-
-.modal.preview {
-  border: 1px solid #d3ae7044;
-  box-shadow: 0 12px 48px #020714c7;
-  border-radius: 20px;
-  background: linear-gradient(160deg, #192b40, #0b1020 87%);
-}
-.preview .preview-map {
-  height: clamp(160px, calc(93dvh - 286px), 565px);
-}
 .preview p {
   margin: 14px auto;
   font-size: 13px;
@@ -646,75 +595,6 @@ button.unit.hs-card {
   .hub .arena-column .net-entry button{min-height:34px}
   .net-entry small{display:none}
 }
-.home .hub .arena-column .net-entry{order:-4;flex:none}
-/* With a loadout prompt the campaign and both alternative modes stay together. */
-.home .arena-column:has(.net-entry) .rival-modes:has(.bond-guide){order:-2}
-@media(max-width:520px) and (max-height:700px){
-  .home .hub .rival-modes:has(.bond-counter){grid-template-columns:1fr 1.25fr;gap:8px}
-  .home .hub .rival-modes:has(.bond-counter)>.primary{grid-column:1/-1;padding-block:5px}
-  .home .hub .rival-modes:has(.bond-counter)>.ranked{grid-column:1;gap:3px;padding:5px 3px}
-  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-intel{font-size:10px}
-  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-intel small{display:none}
-  .home .hub .rival-modes:has(.bond-counter)>button.bounty-launch[data-action]{
-    grid-column:2;grid-template-columns:1fr;gap:3px;padding:4px;text-align:center
-  }
-  .home .hub .rival-modes:has(.bond-counter) .bounty-launch :is(.rival-seal,.bounty-copy small,.bounty-pay small,.bounty-pay>span,.bounty-open){display:none}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{padding-top:2px;justify-content:center}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{font-size:10px;line-height:1.2}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-copy{align-items:center;gap:1px;font-size:10px}
-  .home .hub .rival-modes .bond-counter .bond-alert{font-size:12px;line-height:1.15;padding:3px 7px}
-}
-@media (orientation:landscape) and (max-height:510px){
-  .home .hub .arena-column:has(.bond-counter){
-    display:grid;grid-template-columns:minmax(0,1fr) 106px;gap:9px;align-items:start
-  }
-  .home .hub .arena-column:has(.bond-counter)>*{grid-column:1/-1}
-  .home .hub .arena-column:has(.bond-counter) .net-entry{
-    grid-area:1/2;grid-template-columns:1fr;align-self:stretch;margin:0
-  }
-  .home .hub .arena-column:has(.bond-counter) .net-entry button{white-space:normal}
-  .home .hub .arena-column .rival-modes:has(.bond-counter){
-    grid-area:1/1;grid-template-columns:minmax(0,.79fr) minmax(0,1.21fr);gap:8px
-  }
-  .home .hub .rival-modes:has(.bond-counter)>button:is(.primary,.ranked)[data-action]{
-    gap:3px;min-height:36px;padding:2px 4px
-  }
-  .home .hub .rival-modes:has(.bond-counter)>button.bounty-launch[data-action]{
-    grid-column:2;padding:3px 5px;gap:2px 3px
-  }
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{gap:1px;padding-top:1px}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{font-size:11px}
-  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-intel,
-  .home .hub .rival-modes:has(.bond-counter) .bounty-copy small{display:none}
-  .home .hub .rival-modes .bond-counter{gap:8px;grid-template-columns:minmax(0,1fr)}
-  .home .hub .bond-counter .bond-alert{line-height:1.1;font-size:11px;padding:1px 6px;margin:0}
-  .home .hub .bond-counter .bond-alert small{display:none}
-  .home .hub .bond-counter .bond-tools button[data-action]{min-height:30px;padding:3px;font-size:11px}
-  .home .hub .rival-modes .bond-counter button.bond-choice[data-action]{
-    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:2px 4px;min-height:31px
-  }
-  .home .hub .rival-modes .bond-counter button.bond-choice[data-action] strong{font-size:11px;line-height:1.12}
-  .home .hub .rival-modes .bond-counter .bond-choice span.bond-medals{--diameter:18px;margin:0;gap:3px}
-}
-@media (orientation:landscape) and (max-height:360px){
-  .home .hub .bond-counter .bond-choice>small,.home .hub .rival-modes:has(.bond-counter) :is(.bounty-pay small,.rival-intel,.bounty-open){display:none}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{width:auto;font-size:10.5px}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{justify-content:center}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-launch{--seal:20px}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-copy{font-size:10px}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-copy strong{font-size:12px}
-}
-@media(orientation:landscape) and (max-height:360px){
-  .home .hub .rival-modes:has(.bond-counter) button.bounty-launch[data-action]{
-    grid-template-columns:1fr;gap:1px;padding:3px 5px;justify-items:center
-  }
-  .home .hub .rival-modes:has(.bond-counter) :is(.bounty-copy>span,.bounty-pay>span,.bounty-launch .rival-seal){display:none}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay{padding:0;border:0;line-height:1.1}
-  .home .hub .rival-modes:has(.bond-counter) .bounty-pay b{font-size:10px;line-height:1.1}
-  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-mode-head{font-size:12px}
-  .home .hub .rival-modes:has(.bond-counter) .ranked .rival-mode-head small{font-size:10px;margin:0}
-}
-
 /* The beacon reuses the existing two-line shortcut, including compact phones. */
 .home .net-entry button.net-demand[data-action]{
   color:#e0fff2;border-color:#71e1c1;background:linear-gradient(145deg,#195149,#0b3038);

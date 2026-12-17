@@ -84,7 +84,7 @@ async function loss(c,shot){
     const get=s=>{const n=document.querySelector(s);if(!n)throw Error('missing '+s);return n};
     const messages=get('.arrow-supply'), scroll=get('.outcome-scroll'),fixed=get('.outcome>.actions'), row=get('.net-icebreaker');
     const button=['rival-talents','forge-result','rival-bounty','rival-deck'].map(a=>get('.rival-links [data-action='+a+']'));
-    const list=[messages,...button,get('.outcome-scroll [data-action=double]'),...row.querySelectorAll('button'),...fixed.querySelectorAll('button')];
+    const list=[messages,...button,get('.outcome-scroll > details:first-of-type > summary'),...row.querySelectorAll('button'),...fixed.querySelectorAll('button')];
     const box=n=>n.getBoundingClientRect(), top=box(fixed).top, b=box(scroll);
     let overlap=Math.max(0,b.bottom-box(row).top,box(row).bottom-top);
     let overflow=Math.max(0,scroll.scrollWidth-scroll.clientWidth,box(fixed).bottom-innerHeight);
@@ -105,8 +105,8 @@ async function loss(c,shot){
     const advice=get('.rival-advice');
     const space=b.height-(box(button.at(-1)).bottom-box(messages).top);
     scroll.scrollTop+=Math.max(box(advice).top-b.top-3,box(messages).top-b.top-Math.max(2,space-6));
-    const bonus=box(get('.outcome-scroll [data-action=double]'));
-    if(bonus.bottom-box(messages).top+4 <= b.height)scroll.scrollTop+=Math.max(0,bonus.bottom-b.bottom+2);
+    const details=box(get('.outcome-scroll > details:first-of-type > summary'));
+    if(details.bottom-box(messages).top+4 <= b.height)scroll.scrollTop+=Math.max(0,details.bottom-b.bottom+2);
     if(box(messages).top<b.top || box(button.at(-1)).bottom>b.bottom)throw Error('defeat remedies clipped');
     return {overlap,overflow,copy:messages.textContent,buttons:list.length,scroll:scroll.scrollHeight-b.height};
   });

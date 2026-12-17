@@ -129,6 +129,9 @@ async function exercise(a,home,browsers,v,i){
   v.portrait=await checkMedal(a);
   await a.shot('02-instructor');
   await phase(a,'battle',40000);
+  // The 2.5 s greeting can expire while a DPR2 screenshot is being encoded.
+  // Arm its visibility check immediately. monitorFrame retains the tick-zero hand.
+  await Promise.all([banner(a,v),a.shot('03-spar')]);
   const first=a.events.find(e=>e.type==='state').match;
   assert(first.instructor&&first.players[1].name.endsWith(' [AI]'));
   v.botFirst=await firstFrame(a,first.players.flatMap(p=>p.deck).sort((x,y)=>x-y));
@@ -136,8 +139,6 @@ async function exercise(a,home,browsers,v,i){
   assert.match(await a.page.locator('.rtt').innerText(),/排真人中/);
   assert.match(await a.page.locator('.net-duel header b').innerText(),/\[AI 教官\]/);
   v.overlap+=await layout(a,'.net-duel header>*');
-  await a.shot('03-spar');
-  await banner(a,v);
   await deploy(a,0);
   await a.press('emotes');await a.press('emote',2);
   if(live||i===0){

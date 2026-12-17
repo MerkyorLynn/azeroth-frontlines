@@ -3,7 +3,7 @@ import { dialogHost } from './ui/DialogHost';
 import { bindInput } from './ui/AppInput';
 import { launchRoute, clearHallLink, playable } from './ui/Launch';
 import { dailyBounty, TIERS } from './data/rivals';
-import {metrics,privacyEntry,privacyPanel,feedback,isMetricsKey} from './platform/analytics';
+import {metrics,privacyEntry,privacyPanel,isMetricsKey} from './platform/analytics';
 import './styles/insights.css';
 import './styles/main.css';
 import './styles/frontlines.css';
@@ -17,7 +17,6 @@ import './styles/bonds.css';
 import './styles/bond-art.css';
 import './styles/first-command.css';
 import { isBondHero } from './ui/BondArt';
-import { focusBonds, toggleIntel } from './ui/ResultSpotlight';
 import { applyBond, undoBond, bondGuide, allowedBond, bondStage } from './ui/BondLineup';
 import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/Rivals';
 import { hasOrigin, epochStyle, mountArt, stopArt } from './ui/Epoch';
@@ -27,22 +26,22 @@ import { briefing, talentLesson, firstNode, starterPreview } from './ui/FirstBat
 import { warmMotion } from './engine/motion';
 import { SymphonicAudioEngine } from './audio/SymphonicAudioEngine';
 import { ALL_SHEETS, loaded, loadArt, portraits } from './data/sprites';
-import { ARENAS, arenaKey, findArena, ladderArena, type ArenaId } from './data/arenas';
+import { ARENAS, arenaKey, findArena, ladderArena, stageArena, type ArenaId } from './data/arenas';
 import { verifyPowerCeiling, tree } from './data/talents';
 import { UNITS, ROSTER, archetypes, opposite } from './data/units';
 import { CARD_PRICE } from './data/economy';
 import { screenX, screenZ, inRiver, clampGroundPositionOutOfRiver } from './engine/geometry';
 import { type BattleOptions } from './engine/CombatSim';
 import { dismissBootSplash, reportBootProgress } from './platform/minigameAdapter';
-import { playRewarded } from './platform/rewarded';
 import { choices } from './state/DeckPlanner';
-import { memoryStore, PlayerStore, type Placement } from './state/PlayerStore';
+import { memoryStore, PlayerStore } from './state/PlayerStore';
 import type { BattleMode, BattleSettlementReport, FactionId } from './types';
 import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
 import { rewardDrops, settlement, victoryPromotion } from './ui/BattleView';
 import { button, heading, shell, tabs, type Tab } from './ui/common';
-import { hall, hub, preview } from './ui/Expedition';
+import { hall, hub, skyline } from './ui/Expedition';
+import './styles/expedition.css';
 import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
 import { talents } from './ui/Stronghold';
 import { verifyIntegration } from './qa/regression';
@@ -62,7 +61,6 @@ message.setAttribute('role', 'status');
 document.body.append(message);
 let tab: Tab = 'battle',
   rarity = 0,
-  role = '',
   mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
 let cycleUndo: { before:number[]; after:string; faction:FactionId } | undefined;
 function cycleAvailable() {
@@ -134,7 +132,7 @@ let previewFromTalents = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
   if (dialogs.kind === 'gallery' && savedResult && result()) {
-    // Keep the same DOM tree, including details, vote, upgrades and reward state.
+    // Keep the same DOM tree, including details, upgrades and reward state.
     const { panel, button, scroll, top } = savedResult;
     savedResult = viewed = undefined;
     modal('', 'result');
@@ -219,14 +217,14 @@ function render(reset = false, receipt = '') {
   const scroll = reset ? 0 : (scrollPane()?.scrollTop ?? 0);
   const body =
     tab === 'deck'
-      ? lineup(store, rarity, role, cycleAvailable())
+      ? lineup(store, rarity, cycleAvailable())
       : tab === 'talents'
         ? talents(store, heroId)
         : tab === 'honorShop'
-          ? honorShop(store, rarity, role)
+          ? honorShop(store, rarity)
           : tab === 'records'
             ? records(store)
-            : hub(store, mapIndex, rapid);
+            : hub(store, rapid);
   root.innerHTML = shell(store, tab, body);
   if (tab === 'battle' && battleArtStarted) warmMotion(store.deck,store.data.origins);
   if (tab === 'records') {
@@ -248,7 +246,6 @@ function go(t: Tab) {
   leaveBattle();
   tab = t;
   rarity = 0;
-  role = '';
   const tabTrack = t === 'talents' ? 2 : t === 'honorShop' ? 7 : t === 'records' ? 1 : 0;
   sound.playTrack(tabTrack);
   render(true);
@@ -260,14 +257,13 @@ function switchFaction(f: FactionId) {
   cycleUndo = undefined;
   const gifted = store.switchFaction(f);
   rarity = 0;
-  role = '';
   heroId = store.deck[0];
   mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
   render(true);
   if (gifted) toast(`首日${store.theme.name}王牌【${gifted.name}】已赠予入列！`);
 }
 const result = () => battle?.sim.result;
-// The same settlement can be repainted by the optional double reward.
+// Local lineup changes may repaint the same settlement.
 const catchUpMessage = '羁绊编队已上阵 · 补发三位核心名将各 +15 碎片';
 const learned = new WeakMap<BattleSettlementReport, string>();
 const forgeOffered = new WeakSet<BattleSettlementReport>();
@@ -285,7 +281,7 @@ function recordForgeOffer(r: BattleSettlementReport, available: number) {
     metrics.forgeOffer(available);
   }
 }
-// A lineup change is not a second settlement. Preserve the player's vote,
+// A lineup change is not a second settlement. Preserve the player's
 // reward, expanded details and any already-completed promotion receipt.
 // Keep a single equip action. On a retry it belongs beside the other remedies.
 function placeRecovery(r: BattleSettlementReport) {
@@ -321,16 +317,13 @@ function refreshResultBond(panel: HTMLElement, r: BattleSettlementReport) {
   if (lesson) lesson.outerHTML = talentLesson(store,learned.get(r));
   panel.outerHTML = bondGuide(store,bondStage(r,store),undefined,'result');
   placeRecovery(r);
-  const oldIntel = overlay.querySelector<HTMLElement>('#result-scout');
-  if (oldIntel) oldIntel.hidden = true;
-  overlay.querySelector('.result-scout')?.setAttribute('aria-expanded','false');
 }
 function finish(r: BattleSettlementReport) {
   message.classList.remove('show');
   const lesson = (data.firstStep === 'talent' || learned.has(r)) && r.mode === 'campaign' && r.stageNumber === 1;
   metrics.finish(r, lesson && r.victory && data.stage2Lesson === r.playerFaction);
   const available = promotionCount(r);
-  modal(settlement(r, data.adsWatchedToday, lesson && !offerRecovery(r) ? talentLesson(store, learned.get(r)) : '', store, available), 'result');
+  modal(settlement(r, lesson && !offerRecovery(r) ? talentLesson(store, learned.get(r)) : '', store, available), 'result');
   resultNetwork(r);
   placeRecovery(r);
   const receipt = forged.get(r);
@@ -340,7 +333,6 @@ function finish(r: BattleSettlementReport) {
   }
   recordForgeOffer(r,available);
   trackMvp(r);
-  overlay.querySelector('.outcome h2')?.insertAdjacentHTML('afterend', feedback());
   if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
     const other = r.playerFaction === 'horde' ? '联盟' : '部落';
     overlay.querySelector('.outcome-scroll')?.insertAdjacentHTML('beforeend',
@@ -382,7 +374,7 @@ function startBattle(opts: BattleOptions = {}, source?: 'talent') {
       : mode === 'arena'
         ? 1 + ARENAS.indexOf(ladderArena(store.army.rating)) * 10
         : 1);
-  pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ARENAS[mapIndex].id : undefined) };
+  pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ladderArena(store.army.rating).id : undefined) };
   tab = 'battle';
   battle = new BattleController(root, store, pending, sound, finish, toast);
   net?.placeFlag();
@@ -464,29 +456,6 @@ function showDetail(id: number) {
     'details',
   );
 }
-async function ad(p: Placement, trusted: boolean, id?: number) {
-  const r = result();
-  const receipt = metrics.incentive(p, id, trusted);
-  let started = false, completed = false, cancelled = false;
-  const status = await store.watchRewardedAd(p, { id, report: r }, async () => {
-    started = true;
-    receipt?.('start');
-    completed = await playRewarded(p);
-    if (completed) receipt?.('complete');
-    else cancelled = true;
-    return completed;
-  });
-  receipt?.(status.ok ? 'paid' : !started ? 'blocked' : completed ? 'grant-error' : cancelled ? 'cancel' : 'error');
-  if (r && r === result()) {
-    if (p === 'double' && status.ok) metrics.reward();
-    finish(r);
-  }
-  if (!battle) {
-    render();
-    if (p === 'training' && id) showDetail(id);
-  }
-  toast(status.message);
-}
 function enterFaction(faction: typeof store.faction) {
   clearHallLink();
   store.beginGuide(faction);
@@ -552,9 +521,6 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       break;
     case 'privacy': modal(privacyPanel(),'privacy'); break;
     case 'privacy-change': metrics.toggle(); closeModal();render();break;
-    case 'feedback':
-      if(dialogs.kind==='result'){metrics.vote(value);const block=overlay.querySelector('.af-feedback');if(block)block.outerHTML=feedback()}
-      break;
     case 'card-demo':
       if (!guide || dialogs.kind !== 'details' || n !== selected) break;
       metrics.preview(n);
@@ -573,14 +539,10 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'showcase':
       showStage(n, !!btn.closest('.hall'));
       break;
-    case 'result-scout':
-    case 'result-bonds':
     case 'result-art': {
       const r = result();
       if (!r?.victory || dialogs.kind !== 'result' || !overlay.contains(btn)) break;
-      if (a === 'result-scout') toggleIntel(store, r, btn);
-      else if (a === 'result-bonds') focusBonds(btn);
-      else if (r.damageStats.some(v => v.key === r.mvpKey && v.unitId === n)) {
+      if (r.damageStats.some(v => v.key === r.mvpKey && v.unitId === n)) {
         const scroll = btn.closest<HTMLElement>('.outcome-scroll')!;
         savedResult = { panel: overlay.firstElementChild!, button: btn, scroll, top: scroll.scrollTop };
         mvpObserver?.disconnect();
@@ -724,24 +686,14 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       store.save();
       render();
       break;
-    case 'map':
-      mapIndex = n;
-      render();
-      break;
-    case 'preview':
-      modal(preview(n, store.faction, store.unlockAll), 'preview');
-      break;
-    case 'banners-only':
-      startBattle({ mode: 'practice', banners: true });
-      break;
-    case 'classic':
-      startBattle({ mode: 'practice', banners: false });
+    case 'sigils':
+      startBattle({ mode: 'practice', sigils: true });
       break;
     case 'launch':
       startBattle(
         value === 'campaign' && !store.introduced
           ? { mode: 'campaign', stage: 1 }
-          : { mode: value as BattleMode, sigils: value === 'practice' },
+          : { mode: value as BattleMode },
       );
       break;
     case 'result-bounty':
@@ -822,21 +774,8 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       closeModal();
       render();
       break;
-    case 'ad-arrow':
-      void ad('arrow', click.isTrusted);
-      break;
-    case 'double':
-      void ad('double', click.isTrusted);
-      break;
-    case 'training':
-      void ad('training', click.isTrusted, n);
-      break;
     case 'rarity':
       rarity = n;
-      render();
-      break;
-    case 'role':
-      role = value;
       render();
       break;
     case 'bond-fit':
@@ -1058,15 +997,6 @@ bindInput(root, {
 document.addEventListener('keydown', (e) => {
   if (gallery?.keydown(e)) return;
   if (dialogs.trapTab(e)) return;
-  if (e.key === 'Escape' && dialogs.kind === 'result' && !e.repeat) {
-    const trigger = overlay.querySelector<HTMLButtonElement>('.result-scout[aria-expanded="true"]');
-    if (trigger && result()) {
-      e.preventDefault();
-      toggleIntel(store, result()!, trigger);
-      trigger.focus();
-    }
-    return;
-  }
   if (e.key === 'Escape' && dialogs.kind && dialogs.kind !== 'result') {
     e.preventDefault();
     if (!e.repeat) dismissModal();
@@ -1309,7 +1239,7 @@ setInterval(() => {
 const cover = new Image();
 cover.src =
   data.factionChosen && !inHall
-    ? './assets/ui/' + (mapIndex ? ARENAS[mapIndex].id : 'twin-bridges') + '.webp'
+    ? skyline(ARENAS.indexOf(stageArena(store.introduced ? store.army.stage : 1)))
     : './assets/ui/commanders-' + (matchMedia('(max-aspect-ratio: 1/1)').matches ? 'tall' : 'wide') + '.webp?v=26';
 Promise.race([cover.decode().catch(() => {}), new Promise((done) => setTimeout(done, 2600))]).then(() => {
   reportBootProgress(100, '准备就绪');

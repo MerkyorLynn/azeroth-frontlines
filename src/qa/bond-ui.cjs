@@ -71,7 +71,12 @@ console.log('Settlement QA', out);
       const count = rack || stage === 12 ? 5 : stage === 9 || stage === 10 ? 4 : 1;
       assert.equal(await cards.count(),count,tag);
       assert.equal(await box.locator('button[data-action=art-open]').count(),rack ? count : 0,tag);
+      const reveal = async () => {
+        const closed=box.locator('details.bond-library:not([open]) > summary');
+        if(await closed.count()) await closed.tap();
+      };
       const capture=async(label)=>{
+        await reveal();
         await box.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
         await page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame)});
         const medals=await cards.evaluateAll(async nodes=>Promise.all(nodes.map(async button=>{
@@ -106,6 +111,7 @@ console.log('Settlement QA', out);
       const before=await deck();
       await capture(tag);
       for(let i=0;i<count;i++){
+        await reveal();
         const card=cards.nth(i);
         const val=Number(await card.getAttribute('data-value'));
         assert.equal(val,count===1 ? (stage===11 ? 4 : stage-5) : i);
@@ -120,8 +126,10 @@ console.log('Settlement QA', out);
         assert.deepEqual(await deck(),before);
       }
       if(count>=4 && !rack) {
+        await reveal();
         await cards.nth(0).tap();
         const first=await deck();
+        await reveal();
         await cards.nth(count-1).tap();
         assert.notDeepEqual(await deck(),first);
         await box.locator('[data-action=bond-undo]').tap();
@@ -175,9 +183,13 @@ console.log('Settlement QA', out);
       await page.setViewportSize({width,height});
       const stage=[5,6,7,8,5][sizes.findIndex(s=>s[0]===width)];
       await load(stage,0,'resources');
-      const hub=await audit('.hub .rival-modes',':scope > *','entry'+stage);
-      const [campaign,guideRect,ranked]=hub.bounds;
-      assert(campaign[1]+campaign[3]+7.99<=guideRect[1] && guideRect[1]+guideRect[3]+7.99<=ranked[1]);
+      const hub=await audit('.hub .arena-column',':scope > *','entry'+stage);
+      const [campaign,guideRect,network,modes]=hub.bounds;
+      const beside=network[0]>=campaign[0]+campaign[2];
+      assert(campaign[1]+campaign[3]+7.99<=guideRect[1]);
+      if(beside) assert(campaign[0]+campaign[2]+7.99<=network[0]);
+      else assert(guideRect[1]+guideRect[3]+7.99<=network[1]);
+      assert(Math.max(guideRect[1]+guideRect[3],network[1]+network[3])+7.99<=modes[1]);
       await guide('.hub .bond-guide','hub'+stage,stage);
       await page.locator('[data-action=tab][data-value=deck]').tap();
       await rotations(stage);

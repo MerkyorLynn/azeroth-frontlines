@@ -90,9 +90,11 @@ async function run(browser, width, height, index) {
     report.escape.push([from,to || 'closed']);
   };
   const tab = async id => {
-    await tap('tab',id,'nav');
+    await tap('tab',id,id==='records'?'header':'nav');
     await wait('.content.'+id);
-    assert.equal(await page.locator('nav [aria-current=page]').getAttribute('data-value'),id);
+    const active=page.locator('.home > :is(header,nav) [aria-current=page]');
+    assert.equal(await active.count(),1);
+    assert.equal(await active.getAttribute('data-value'),id);
   };
   try {
     await page.goto(fixtureURL+'?hall=1');
@@ -123,7 +125,7 @@ async function run(browser, width, height, index) {
     await wait('.hub .bond-guide');
     await wait('html.has-frames');
     assert.equal((await state()).stage,stage);
-    await shot('03-hub','.hub .rival-modes > *',8);
+    await shot('03-hub','.hub .arena-column > *',8);
     await tab('deck');
     await focus(target('autoDeck'));
     report.rotations = [];
@@ -205,12 +207,11 @@ async function run(browser, width, height, index) {
     await escape('.modal.showcase','.masterwork');
     await painting('live2d');
     await escape('.modal.gallery');
-    await tap('preview',null,'.arena-column');
-    await escape('.modal.preview');
+    assert.equal(await page.locator('.hub [data-action=preview]').count(),0);
 
     for (const victory of [true,false]) {
       const mode = victory ? 'practice' : 'campaign';
-      await tap('launch',mode,'.hub');
+      if (victory) await tap('sigils',null,'.hub'); else await tap('launch',mode,'.hub');
       await wait('#field canvas');
       await page.waitForFunction(() => window.__AZEROTH_DEBUG__.getState().battle?.phase === 'combat');
       if (victory) {

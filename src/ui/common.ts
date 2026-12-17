@@ -4,7 +4,8 @@ import { portraits } from '../data/sprites';
 import { UNITS, isExpansion } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 
-export const tabs = ['battle', 'deck', 'talents', 'honorShop', 'records'] as const;
+const primaryTabs = ['battle', 'deck', 'talents', 'honorShop'] as const;
+export const tabs = [...primaryTabs, 'records'] as const;
 export type Tab = (typeof tabs)[number];
 export const button = (a: string, label: string, cls = '', value: string | number = '', attrs = '') =>
   `<button type="button" class="${cls}" data-action="${a}" data-value="${value}" ${attrs}>${label}</button>`;
@@ -63,12 +64,16 @@ export function shell(s: PlayerStore, tab: Tab, body: string) {
   const count = s.upgradableInDeck;
   const mark = count >= 2 ? '<span class="deck-ready">可升 ' + count + '</span>' : '';
   const d = s.data,
-    labels = ['对战', '卡组', '天赋树', '荣誉商店', '战绩'];
+    labels = ['对战', '卡组', '天赋树', '荣誉商店'];
   return `<div class="home">
     <header><div class="brand">${relic(s.theme.shield)}<strong>艾泽拉斯战线</strong></div>
       ${s.canSwitch ? factionButtons(s) : button('open-guide', '首战引导', 'switcher', '', 'aria-label="继续首战引导"')}
       <div class="wallet"><span>${relic(7)}<small>竞技点</small>${d.arenaPoints}</span>
-      <span>${relic(4)}<small>天赋点</small>${d.talentPoints}</span></div>${muteButton(s)}</header>
+      <span>${relic(4)}<small>天赋点</small>${d.talentPoints}</span></div>${button('tab',
+        '<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a3 3 0 0 1 3 3v2h-4M6 4a3 3 0 0 0-3 3v2h4V7a3 3 0 0 0-1-3M7 9v7m10-9v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 1 3M10 8h4m-4 4h4"/></svg>',
+        'round records-btn' + (tab === 'records' ? ' current' : ''), 'records',
+        'aria-label="战报与交响留声机" title="战报与交响留声机" aria-current="' + (tab === 'records' ? 'page' : 'false') + '"'
+      )}${muteButton(s)}</header>
     <main class="page"><div class="content ${tab}">${body}</div></main>
-    <nav>${tabs.map((id, i) => button('tab', relic([6, s.theme.shield, 4, 7, 5][i]) + '<b>' + labels[i] + '</b>' + (id === 'deck' ? mark : ''), tab === id ? 'current' : '', id, 'aria-current="' + (id === tab ? 'page' : 'false') + '"')).join('')}</nav></div>`;
+    <nav>${primaryTabs.map((id, i) => button('tab', relic([6, s.theme.shield, 4, 7][i]) + '<b>' + labels[i] + '</b>' + (id === 'deck' ? mark : ''), tab === id ? 'current' : '', id, 'aria-current="' + (id === tab ? 'page' : 'false') + '"')).join('')}</nav></div>`;
 }

@@ -173,15 +173,15 @@ export async function verifyIntegration() {
   );
   const loss = sim.settle(false);
   sim.settle(true);
-  check(store.data.arenaPoints === 55 && store.data.talentPoints === 2 && loss.rewards.heroShards === 5, 'loss');
+  check(store.data.arenaPoints === 65 && store.data.talentPoints === 3 && loss.rewards.heroShards === 6, 'loss');
   const second = match().settle(false);
-  check(store.data.arenaPoints === 220 && second.rewards.welcomeBonus === 110, 'two-loss guarantee');
+  check(store.data.arenaPoints === 220 && second.rewards.welcomeBonus === 90, 'two-loss guarantee');
   check(store.redeem('card', 134) && !store.redeem('card', 134) && store.data.arenaPoints === 0, 'gold');
   check(!store.redeem('shards', 144) && !store.redeem('card', 244), 'foreign or locked');
   const win = match();
   win.crowns[0] = 3;
   const report = win.settle(true);
-  check(store.data.arenaPoints === 140 && report.rewards.talentPoints === 4 && report.rewards.heroShards === 10, 'win');
+  check(store.data.arenaPoints === 175 && report.rewards.talentPoints === 5 && report.rewards.heroShards === 12, 'win');
   check(!(await store.watchRewardedAd('double', { report }, async () => false)).ok && !store.day.ads, 'cancel');
   check(
     (await store.watchRewardedAd('double', { report }, paid)).ok &&
@@ -189,16 +189,16 @@ export async function verifyIntegration() {
     'double once',
   );
   check(
-    store.data.arenaPoints === 280 && Object.values(report.rewards.drops).reduce((sum, v) => sum + v, 0) === 20,
+    store.data.arenaPoints === 350 && Object.values(report.rewards.drops).reduce((sum, v) => sum + v, 0) === 24,
     'double drops',
   );
-  check(store.redeem('shards', 134) && store.redeem('talent') && store.data.arenaPoints === 145, 'packs');
+  check(store.redeem('shards', 134) && store.redeem('talent') && store.data.arenaPoints === 215, 'packs');
   for (const victory of [true, false])
     for (const crowns of [0, 1, 2, 3]) {
       const r = matchRewards('horde', store.deck, victory, crowns, 0);
       check(
-        r.arenaPoints === (victory ? [100, 100, 120, 140] : [55, 65, 75, 75])[crowns] &&
-          Object.values(r.drops).reduce((n, q) => n + q, 0) === (victory ? 10 : 5),
+        r.arenaPoints === (victory ? [125, 125, 150, 175] : [65, 77, 89, 89])[crowns] &&
+          Object.values(r.drops).reduce((n, q) => n + q, 0) === (victory ? 12 : 6),
         'payout',
       );
     }
@@ -557,7 +557,7 @@ export function verifyCollection() {
   ).length;
   check(
     owned === 108 &&
-      earned === 210 * 55 + 110 && earned - s.data.arenaPoints === 11520 &&
+      earned === 210 * 65 + 90 && earned - s.data.arenaPoints === 11520 &&
       s.data.horde.cards[151].owned && s.data.alliance.cards[251].owned &&
       s.data.alliance.cards[144].owned &&
       s.data.alliance.cards[145].owned &&

@@ -275,7 +275,7 @@ html.net-queued:has(.net-flag-status) #overlay .modal.result{max-height:calc(100
   .net-clock{font-size:19px}
   .net-clock .radar{width:34px}
   .net-panel .net-explain{font-size:12px;text-align:center}
-  .net-panel:has(.net-search) [data-pvp=cancel]{grid-column:1/-1}
+  .net-panel:has(.net-search):not(:has([data-pvp=continue])) [data-pvp=cancel]{grid-column:1/-1}
   .pvp .net-panel:has(.net-count){gap:5px;padding:7px 10px}
   .net-panel:has(.net-count) header{padding:0 0 4px}
   .net-panel:has(.net-count) header small{display:none}

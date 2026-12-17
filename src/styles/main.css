@@ -355,31 +355,6 @@ td {
 th {
   color: var(--cream);
 }
-.ad {
-  color: var(--cream);
-  padding: 22px;
-  background: #171320;
-  border: 2px solid var(--line);
-  border-radius: 15px;
-  width: min(420px, 95vw);
-}
-.ad::backdrop {
-  background: #060510dc;
-}
-.ad article {
-  padding: 45px 18px;
-  background:
-    linear-gradient(#150f216b, #160d21e3),
-    var(--art-hall, none) center/cover;
-  text-align: center;
-  margin-bottom: 20px;
-}
-.ad progress {
-  display: block;
-  width: 100%;
-  accent-color: var(--gold);
-  margin: 12px 0;
-}
 html:not(.has-royale-100-expansion) .kit-royale-100-expansion::before {
   content: attr(data-placeholder);
   position: absolute;

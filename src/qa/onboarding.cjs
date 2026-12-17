@@ -218,7 +218,7 @@ async function run() {
       const result = await get();
       assert.equal(result.canSwitch, true);
       assert.equal(result.firstStep, 'talent');
-      assert.equal(result.talentPoints - claimed.talentPoints, win ? 4 : 2);
+      assert.equal(result.talentPoints - claimed.talentPoints, win ? 5 : 3);
       await shot('result');
       await click('guide-talents');
       assert.equal(await page.locator('#hero').inputValue(), String(leader));

@@ -71,6 +71,7 @@ console.log('Rivals QA', out);
           await Promise.all(Array.from(document.querySelectorAll('img'), img => img.decode().catch(() => {})));
         });
         await page.waitForTimeout(150);
+        if (name === 'modes') await page.locator('.hub .modes').evaluate(el=>el.scrollIntoView({block:'center'}));
         const measure = () => page.locator(controls).evaluateAll(nodes => nodes.map(el => {
           const b = el.getBoundingClientRect();
           const hit = document.elementFromPoint(b.x + b.width/2, b.y + b.height/2);
@@ -107,13 +108,14 @@ console.log('Rivals QA', out);
     }
 
     await page.goto(base);
-    await page.locator('.rival-modes').waitFor();
+    await page.locator('.arena-column .modes').waitFor();
     assert.equal((await state()).stage, 8);
-    assert.match(await action('launch','campaign').innerText(), /敌军情报/);
-    assert.match(await action('launch','arena').innerText(), /天梯宿敌/);
-    await action('launch', 'arena').locator('.rival-seal .portrait').waitFor();
-    assert.match(await action('bounties').innerText(), /明日零点/);
-    await capture('hub', '.rival-modes button');
+    assert.match(await page.locator('.feature .rival-intel').innerText(), /敌军情报/);
+    assert.match(await action('launch','arena').innerText(), /天梯竞技/);
+    assert.match(await action('launch','arena').locator('small').innerText(), /再赢 \d+ 杯进入|已到达最高赛区/);
+    assert.match(await action('bounties').innerText(), /红卡碎片|明日零点/);
+    await capture('hub', '.campaign-actions button, .net-entry button');
+    await capture('modes', '.modes button');
     await action('bounties').tap();
     const panel = page.locator('.modal.bounties');
     await panel.waitFor();

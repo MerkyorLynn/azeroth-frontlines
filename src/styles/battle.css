@@ -216,7 +216,6 @@
   }
   .outcome-summary .income { font-size: 13px; gap: 4px 9px; }
   .outcome-summary > p { font-size: 12px; }
-  .outcome-overview .af-feedback { margin: 0; }
   .outcome-overview .first-lesson {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

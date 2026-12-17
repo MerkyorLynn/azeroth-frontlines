@@ -146,6 +146,16 @@ export function bondGuide(s: PlayerStore, stage: number, intel?: Rival, where: S
   if (lesson >= 0)
     return '<section class="bond-guide bond-counter"' + attrs + '>' +
       alert + choice(s,lesson,'counter') + undoButton(s) + tools + '</section>';
+  // The full roster stays one tap away. Keep the recommendation and upgrades
+  // beside the campaign without pushing matchmaking below the fold.
+  if (where === 'hub') {
+    const pool = options.map((_,i) => stage > 12 || allowedBond(stage,i) ? choice(s,i,'exam') : '').filter(Boolean);
+    const title = stage > 12 ? '远征整备' : stage === 12 ? '六神终章试炼' : '双红毕业试炼';
+    const info = stage === 10 ? '<div class="bond-caption">双方各一支穿云箭</div>' : '';
+    return '<section class="bond-guide bond-exam"'+attrs+'>'+alert+tools+undoButton(s)+
+      '<details class="bond-library"><summary>'+title+' · 切换羁绊（'+pool.length+' 套）</summary>'+
+      info+'<div class="bond-matrix">'+pool.join('')+'</div></details></section>';
+  }
   if (stage > 12) return '<section class="bond-guide bond-exam"'+attrs+'>'+alert+
     '<div class="bond-head"><strong>✦ 远征整备 · 五套羁绊自由选配</strong>'+undoButton(s)+'</div>'+tools+
     '<div class="bond-matrix">'+options.map((_,i)=>choice(s,i,'exam')).join('')+'</div></section>';

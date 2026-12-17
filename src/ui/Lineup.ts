@@ -10,7 +10,7 @@ import {
 } from '../data/counterMatrix';
 import { art, hasOrigin, skinButton, skinLabel } from './Epoch';
 import type { fieldGuide as guideFor } from '../data/fieldGuide';
-import { UNITS, rarityNames, archetypes, labels, redUnlockDay, isExpansion, isPost } from '../data/units';
+import { UNITS, rarityNames, labels, redUnlockDay, isPost } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { WarcraftArmorType, WarcraftAttackType } from '../types';
 import { button, disabled, energy, galleryLink, heading, portrait } from './common';
@@ -68,12 +68,12 @@ export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
   if (use === 'display') return `<div role="img" data-id="${id}" class="${cls}" ${attrs}>${face}</div>`;
   return button(action, face+(use==='detail'?shardTrack(s,id):''), cls + (c.owned ? '' : ' locked'), slot, attrs);
 }
-function filters(s: PlayerStore, rarity: number, role: string) {
-  return `<div class="filters"><div>${[0, 5, 4, 3, 2, 1].map((r) => button('rarity', r ? rarityNames[r] + ' ' + s.roster.filter((u) => u.rarity === r).length : '全部', r === rarity ? 'selected' : '', r)).join('')}</div>
-    <div>${button('role', '全兵种', role ? '' : 'selected')}${button('role', '✦ 新卡', role === 'expansion' ? 'selected' : 'new-cards', 'expansion', 'aria-pressed="' + (role === 'expansion') + '"')}${archetypes.map((t) => button('role', labels[t], role === t ? 'selected' : '', t)).join('')}</div></div>`;
+function filters(rarity: number) {
+  return `<div class="filters"><div role="group" aria-label="按品质筛选">${[0, 5, 4, 3, 2, 1].map(r =>
+    button('rarity', r ? rarityNames[r] : '全部', r === rarity ? 'selected' : '', r, 'aria-pressed="' + (r === rarity) + '"')
+  ).join('')}</div></div>`;
 }
-const filtered = (s: PlayerStore, r: number, type: string) =>
-  s.roster.filter((u) => (!r || r === u.rarity) && (type === 'expansion' ? isExpansion(u.id) : !type || type === u.archetype));
+const filtered = (s: PlayerStore, r: number) => s.roster.filter(u => !r || r === u.rarity);
 function cycleHint(s: PlayerStore, undo: boolean) {
   if (undo) return `<aside class="cycle-note done"><div><b>周转牌已加入</b><small>红金卡及其位置已保留</small></div>${button('cycle-undo','撤销调整')}</aside>`;
   const plan = s.cyclePlan();
@@ -84,7 +84,7 @@ function cycleHint(s: PlayerStore, undo: boolean) {
     <small>${preview || '红金卡不会自动替换，可手选换出位置。'}</small></div>
     ${preview ? button('cycle','保留红金 · 降至 '+plan.average.toFixed(2)) : alternative}</aside>`;
 }
-export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
+export function lineup(s: PlayerStore, r: number, undo = false) {
   const available=s.deck.filter(id=>s.upgradePlan(id)).length;
   const deck = s.deck.map((id) => UNITS[id]),
     avg = deck.reduce((n, u) => n + u.elixirCost, 0) / 8;
@@ -95,17 +95,10 @@ export function lineup(s: PlayerStore, r: number, type: string, undo = false) {
   ${cycleHint(s,undo)}
   ${bondRack(s)}
   <div class="deck-row">${s.deck.map((id) => unitCard(s, id)).join('')}</div>
-  <div class="coverage"><b>平均圣水 ${avg.toFixed(2)}</b>${archetypes
-    .map((t) => {
-      const n = deck.filter((u) => u.archetype === t).length;
-      return '<span class="' + (n ? '' : 'missing') + '">' + labels[t] + ' ' + n + '</span>';
-    })
-    .join(
-      '',
-    )}${button('study', '演武场', 'study-open', s.faction === 'horde' ? 136 : 244)}${button('matrix', '克制军略图')}</div></section>
+  <div class="coverage"><b>平均圣水 ${avg.toFixed(2)}</b>${button('study', '演武场', 'study-open', s.faction === 'horde' ? 136 : 244)}${button('matrix', '克制军略图')}</div></section>
   <section class="panel">${heading(s.theme.name + '收藏 · ' + s.owned.length + ' / ' + s.roster.length, '<small>' + s.roster.filter(u => !u.isNeutral).length + ' 张阵营专属 + 2 张中立双神</small>')}
-  ${filters(s, r, type)}<div class="grid-cards">${
-    filtered(s, r, type)
+  ${filters(r)}<div class="grid-cards">${
+    filtered(s, r)
       .map((u) => unitCard(s, u.id))
       .join('') || '暂无符合条件的卡牌'
   }</div></section>`;
@@ -128,7 +121,7 @@ function bundles(funds: number, id = 0) {
     ${option(max, '最大可兑 ×'+max, 'maximum')}
   </div>`;
 }
-export function honorShop(s: PlayerStore, r: number, type: string) {
+export function honorShop(s: PlayerStore, r: number) {
   const funds = s.data.arenaPoints;
   const allOpen = s.owned.length === s.roster.length;
   return `<section class="panel">${heading('军需荣誉商店', '<small>指定兑换 · 零随机抽卡</small>')}
@@ -139,9 +132,9 @@ export function honorShop(s: PlayerStore, r: number, type: string) {
     }</p>
     ${s.data.introMatches < 2 ? '<p>新兵补给 · 完成前两场对局后，基础竞技点不足 220 的差额由军需处补足。已完成 ' + s.data.introMatches + ' / 2 场。</p>' : ''}
     ${bundles(funds)}
-    ${filters(s, r, type)}
+    ${filters(r)}
     <div class="grid-cards">${
-      filtered(s, r, type)
+      filtered(s, r)
         .sort((a, b) => Math.abs(a.rarity - 4) - Math.abs(b.rarity - 4))
         .map((u) => {
           const owned = s.army.cards[u.id].owned,
@@ -231,8 +224,7 @@ export function detail(s: PlayerStore, id: number, fieldGuide: typeof guideFor) 
           (plan?button('forge-max','一键升至 Lv.'+plan.to+'（消耗 '+plan.cost+' 碎片）','forge-max',id):'') +
           button('equip', s.deck.includes(id) ? '已上阵' : '替换上阵', 'primary', id, disabled(s.deck.includes(id))) +
           button('tree', '查看天赋', '', id) +
-          button('shards', '碎片 +15 · 🏆 ' + SHARD_PRICE, '', id, disabled(s.data.arenaPoints < SHARD_PRICE)) +
-          button('training', '▷ 特训 · 9 碎片 + 4 天赋点', '', id, disabled(s.data.adsWatchedToday >= 10))
+          button('shards', '碎片 +15 · 🏆 ' + SHARD_PRICE, '', id, disabled(s.data.arenaPoints < SHARD_PRICE))
         : u.rarity === 5
           ? button(
               'redeem',

@@ -154,9 +154,6 @@
   .outcome:has(>.net-icebreaker:not([hidden])) .outcome-scroll:has(>.outcome-overview :is(.promotion,.promotion-done)) > details:not([open]) {
     display:inline-block;vertical-align:top;width:48%;margin-top:9px;
   }
-  .outcome:has(>.net-icebreaker:not([hidden])) .outcome-scroll:has(>.outcome-overview :is(.promotion,.promotion-done)) > .green[data-action=double] {
-    display:block;margin:9px auto 0;
-  }
 }
 @media (max-width:360px), (max-height:640px) and (orientation:portrait){
   .outcome .outcome-overview:has(.starter-guide) .promotion {min-height:0;padding:6px;gap:4px}
@@ -182,8 +179,7 @@
   background:linear-gradient(90deg,#aa631930,transparent)}
 .bond-alert small,.home .bond-guide .bond-alert small {font:400 12px/1.35 system-ui;color:#fcd6a0}
 .bond-tools {display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
-.bond-guide .bond-tools button[data-action],.bond-rack .bond-tools button[data-action],
-.home .rival-modes .bond-tools button[data-action] {
+.bond-guide .bond-tools button[data-action],.bond-rack .bond-tools button[data-action] {
   flex:1 1 116px;min-width:0;white-space:normal;min-height:36px;line-height:1.28;
   padding:7px 6px;font-size:13px;border-radius:9px;display:block;text-align:center;
   color:#a9f9da;background:linear-gradient(#173e40,#0e272e);border:1px solid #64d6bd87;
@@ -209,12 +205,6 @@
   .bond-guide.bond-counter:has(.bond-alert,.bond-tools) .bond-back {justify-self:center}
 }
 @media (min-width:530px) and (max-height:500px) {
-  .home .rival-modes .bond-exam:has(.bond-alert,.bond-tools) {row-gap:8px}
-  .home .rival-modes .bond-exam > :is(.bond-alert,.bond-tools) {grid-column:1;margin-bottom:0}
-  .home .rival-modes .bond-exam:has(.bond-tools) .bond-matrix {grid-row:1 / span 4}
-  .home .rival-modes .bond-exam:has(.bond-alert) .bond-matrix {grid-row:1 / span 5}
-}
-@media (min-width:530px) and (max-height:500px) {
   /* Absorb a long lineup in a third row, without stretching the defeat actions. */
   .outcome .outcome-overview:has(> .bond-exam):has(> .rival-advice) {
     grid-template-rows:max-content max-content auto;
@@ -230,9 +220,6 @@
 }
 .rival-power .arrow-supply > span {display:inline-block}
 @media (orientation:landscape) and (max-height:350px) {
-  .outcome-scroll:has(.arrow-supply) > .green[data-action=double] {
-    min-height:31px;margin-top:3px;padding-block:4px;font-size:12px;
-  }
   .outcome-scroll:has(.arrow-supply) > details {margin-top:4px}
 }
 /* Use the complete width for rescue actions below both short-screen columns. */
@@ -257,19 +244,6 @@
   .outcome .outcome-overview:has(> .bond-exam):has(.arrow-supply):has([data-action=rival-bounty].primary) > .rival-advice .rival-power {grid-area:auto}
 }
 /* Keep veteran preparation and both launch destinations above the map preview. */
-.home .arena-column .rival-modes:has(> .starter-guide) {order:-2}
-@media (min-width:530px) and (max-height:500px) {
-  .home .rival-modes:has(> .starter-guide) {grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
-  .home .rival-modes:has(> .starter-guide) .bounty-launch .bounty-pay span {display:block}
-  .home .rival-modes:has(> .starter-guide) > button.ranked[data-action] {grid-column:1/-1}
-  .home .rival-modes:has(> .starter-guide) > button.primary[data-action] {grid-area:1/1/2/2}
-  .home .rival-modes:has(> .starter-guide) > button.bounty-launch[data-action] {grid-area:1/2/2/3}
-}
-.home .rival-modes:has(> .starter-guide) > button.ranked {order:1}
-@media (max-width:380px) and (max-height:650px) {
-  .home .rival-modes:has(> .starter-guide) > button.primary[data-action] {order:-2}
-  .home .rival-modes:has(> .starter-guide) > button.bounty-launch[data-action] {order:-1}
-}
 /* Pair the deck and forge on short screens, including the optional vote row. */
 @media (min-width:530px) and (max-height:420px) {
   .outcome .outcome-overview:has(>.starter-guide):has(>.promotion,>.promotion-done):not(:has(.bounty-invite,.command-lesson)) {
@@ -286,7 +260,7 @@
   }
 }
 @media (max-width:360px) and (max-height:640px) {
-  .outcome .outcome-overview:has(>.promotion,>.promotion-done) .outcome-summary :is(h2,p,.income,.af-feedback) {
+  .outcome .outcome-overview:has(>.promotion,>.promotion-done) .outcome-summary :is(h2,p,.income) {
     margin-block:3px;
   }
   .outcome .outcome-overview:has(>.promotion,>.promotion-done) .starter-state small {display:none}

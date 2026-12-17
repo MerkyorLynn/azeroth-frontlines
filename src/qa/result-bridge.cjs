@@ -58,21 +58,14 @@ async function inspect(browser, hero, faction, stage, canInspect, reduced) {
     assert((await card.innerText()).includes('伤害 ' + mvp.damageDealt));
     assert.equal(await button('result-art').count(), Number(canInspect));
     const before = await snapshot();
-    await button('result-scout').tap();
-    await page.locator('#result-scout').waitFor();
-    if (stage===4) {
-      assert.equal(await button('result-bonds').count(),1);
-      await button('result-bonds').tap();
-      assert(await page.evaluate(() => document.activeElement.closest('.bond-guide')?.dataset.stage === '5'));
-    } else if (stage===2) {
-      assert.match(await page.locator('#result-scout').innerText(),/第 5 关预告/);
-      assert.equal(await button('result-bonds').count(),1);
-      await button('result-bonds').tap();
-      assert(await page.evaluate(()=>{
-        const t=document.activeElement;
-        return t.closest('.starter-guide')?.dataset.stage==='3' &&
-          t.matches('summary,.restore-core') && t.getBoundingClientRect().height>0;
-      }));
+    assert.equal(await page.locator('#result-scout,.result-scout,[data-action=result-scout],[data-action=result-bonds]').count(),0);
+    if(stage===4||stage===2){
+      const guide=page.locator('.outcome .bond-guide[data-stage="'+(stage+1)+'"]');
+      assert.equal(await guide.count(),1);
+      const option=guide.locator('summary:visible,button:enabled:visible').first();
+      await option.scrollIntoViewIfNeeded();
+      await option.focus();
+      assert(await option.evaluate(e=>e===document.activeElement&&e.getBoundingClientRect().height>0));
     }
     if (hero===136) {
       for (const [width,height] of [[320,568],[360,640],[390,844],[568,320],[1280,800],[1920,1080]]) {
@@ -81,13 +74,13 @@ async function inspect(browser, hero, faction, stage, canInspect, reduced) {
         await page.evaluate(async () => {await document.fonts.ready; await new Promise(requestAnimationFrame);});
         const geometry = await card.evaluate(el => {
           const pane = el.closest('.outcome-scroll');
-          const buttons = Array.from(document.querySelectorAll('.outcome .actions button, .result-mvp button, .result-scout'));
+          const buttons = Array.from(document.querySelectorAll('.outcome .actions button, .result-mvp button'));
           const hit = buttons.every(b => {
             const r = b.getBoundingClientRect();
             return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
           });
           const rect = el.querySelector('button').getBoundingClientRect();
-          const gap = document.querySelector('.result-scout').getBoundingClientRect().top - rect.bottom;
+          const gap = el.parentElement.nextElementSibling.querySelector('summary').getBoundingClientRect().top - rect.bottom;
           return { hit, gap, overflow:Math.max(el.scrollWidth-el.clientWidth,pane.scrollWidth-pane.clientWidth) };
         });
         assert(geometry.hit && geometry.gap >= 8 && geometry.overflow <= 1, JSON.stringify({width,height,geometry}));
@@ -126,14 +119,12 @@ async function inspect(browser, hero, faction, stage, canInspect, reduced) {
         await button('result-art').waitFor();
         assert(await button('result-art').evaluate(el => document.activeElement === el));
         assert(await page.locator('.outcome details').first().evaluate(el => el.open));
-        assert.equal(await button('result-scout').getAttribute('aria-expanded'),'true');
+        assert.equal(await page.locator('.result-mvp').count(),1);
         assert.equal(await page.locator('.masterwork,.epoch-canvas').count(),0);
         assert(await page.locator('.outcome-scroll').evaluate(el => Math.abs(el.scrollTop - window.scrollAtOpen) <= 2));
       }
     }
-    await page.keyboard.press('Escape');
-    assert.equal(await button('result-scout').getAttribute('aria-expanded'),'false');
-    assert(await button('result-scout').evaluate(el=>el === document.activeElement));
+    assert.equal(await page.locator('.result-scout,#result-scout').count(),0);
     assert.deepEqual(await snapshot(),before);
     await button('again').tap();
     await page.waitForFunction(s => window.__AZEROTH_DEBUG__.getState().battle?.stage === s,stage+1);

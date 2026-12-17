@@ -13,13 +13,6 @@ function seal(r: Rival) {
   return `<span class="rival-seal" role="img" aria-label="${leader(r)}">${portrait(r.leader)}</span>`;
 }
 
-/** Keep the intelligence inside the launch target, including the readable warning. */
-export function rivalMode(title: string, subtitle: string, badge: string, rival?: Rival) {
-  return `<span class="rival-mode-head">${badge || (rival ? seal(rival) : '')}
-      <span>${title}<small>${subtitle}</small></span></span>
-    ${rival ? `<span class="rival-intel"><b>${badge ? '敌军情报' : '天梯宿敌'}</b> ${rival.name}<small>${leader(rival)} · ${rival.warning}</small></span>` : ''}`;
-}
-
 function remainingRewards(count: number) {
   return TIERS.slice(count).reduce((sum, tier) => ({
     red:sum.red+tier.red, cards:sum.cards+tier.cards, talents:sum.talents+tier.talents,
@@ -27,22 +20,14 @@ function remainingRewards(count: number) {
 }
 
 export function bountyLauncher(s: PlayerStore) {
-  const { rule, rival, stars: count, tomorrow } = dailyBounty(s);
-  const next = TIERS[count];
-  const remaining = remainingRewards(count);
-  return button('bounties', `
-    ${seal(rival)}
-    <span class="bounty-copy">
-      <strong>每日宿敌悬赏 ${stars(count)}</strong>
-      <span>${rule.name} · ${leader(rival)}</span>
-    </span>
-    <span class="bounty-open">${next?'挑战':'切磋'} ›</span>
-    <span class="bounty-pay">
-      ${next ? `<b>今日可领 · 红卡碎片 +${remaining.red} · 上阵碎片 +${remaining.cards} · 天赋 +${remaining.talents}</b>
-        <span>当前${next.name}阶 · 首通领红卡碎片 +${next.red} · 天赋 +${next.talents}</span>`
-        : '<b>✓ 今日三阶悬赏已全通 · 明日零点轮换</b>'}
-      <small>明日零点　${tomorrow.rule.name} · ${leader(tomorrow.rival)}</small>
-    </span>`, 'bounty-launch');
+  const { stars: count } = dailyBounty(s);
+  const left = remainingRewards(count);
+  const summary = TIERS[count]
+    ? `红卡碎片 +${left.red} · 上阵碎片 +${left.cards} · 天赋 +${left.talents}`
+    : '今日三阶悬赏已全通 · 明日零点轮换';
+  return button('bounties', `<span class="bounty-copy">
+    <strong>每日宿敌悬赏 ${stars(count)}</strong><small>${summary}</small>
+  </span>`, 'bounty-launch');
 }
 
 type Schedule = ReturnType<typeof dailyBounty>;

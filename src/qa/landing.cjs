@@ -134,10 +134,8 @@ console.log('QA',out);
    await settle();
    assert.equal(await arrows(),startArrows);
    assert.match(await page.locator('.arrow-credit').innerText(),/穿云箭 \+1/);
-   assert.equal(await page.locator('.af-feedback button').count(),3);
-   await action('feedback','fun').tap();await snap('result');
-   await action('feedback','stuck').tap();
-   if(h){await action('double').tap();await page.waitForFunction(()=>document.querySelector('[data-action=double]').disabled,{},{timeout:12000})}
+   assert.equal(await page.locator('.af-feedback,[data-action=feedback],[data-action=double]').count(),0);
+   await snap('result');
    assert.equal(await arrows(),startArrows);
    const invite=page.locator('.pace-invite,[data-action=try-rapid]');
    assert.equal(await invite.count(),0);
@@ -165,7 +163,7 @@ console.log('QA',out);
       if(h) await snap(step+'-'+width+'x'+height);
       await pane.evaluate(el=>{ for(const d of el.querySelectorAll('details'))d.open=true; el.scrollTop=el.scrollHeight; });
       assert.deepEqual(await check(),top);
-      assert(await action('double').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.outcome .actions').getBoundingClientRect().top+1));
+      assert(await pane.evaluate(el=>el.lastElementChild.getBoundingClientRect().bottom<=document.querySelector('.outcome .actions').getBoundingClientRect().top+1));
       await pane.evaluate(el=>{ for(const d of el.querySelectorAll('details'))d.open=false; el.scrollTop=0; });
     }
    };
@@ -198,10 +196,10 @@ console.log('QA',out);
    await page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(false));
    assert.equal(await invite.count(),0);
    await action('home').tap();
-   await page.waitForSelector('.try-seals');
+   await page.waitForSelector('.bridge-mode');
    await checkPace();
    await snap('seals');
-   await action('launch','practice').tap();
+   await action('sigils').tap();
    assert((await state()).sigils);assert.equal((await state()).towers[3].hp,2100);
    await page.evaluate(()=>window.__AZEROTH_DEBUG__.startBattle({mode:'campaign',stage:1,ai:false}));
    await action('teach-deploy').tap();
@@ -217,7 +215,8 @@ console.log('QA',out);
    await page.evaluate(()=>window.__AZEROTH_DEBUG__.go('battle'));
    await page.waitForTimeout(6400);
    const kinds=events.map(row=>row[2]);
-   for(const key of ['opening','no_elixir','bad_zone','hand_only','checkpoint','deploy','vote',...(h?['reward']:[])])
+   assert(!kinds.includes('vote')&&!kinds.includes('reward'));
+   for(const key of ['opening','no_elixir','bad_zone','hand_only','checkpoint','deploy','finish'])
      assert(kinds.includes(key),key);
    assert.equal(kinds.filter(k=>k==='hand_only').length,1);
    assert.equal(kinds.filter(k=>k==='bad_zone').length,1);

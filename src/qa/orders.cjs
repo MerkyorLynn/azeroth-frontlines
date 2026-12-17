@@ -27,28 +27,48 @@ async function run(){
    const tapCard=i=>button(card(i));
    const state=()=>page.locator('.order-seal').isVisible();
    const shot=label=>page.screenshot({timeout:30000,path:path.join(out,label+'-'+width+'x'+height+'.png')});
-   await page.evaluate(()=>window.__AZEROTH_DEBUG__.startBattle({mode:'campaign',stage:1,ai:false,rapid:false}));
+   // Only the first 1.2 s after a 2-cost opener distinguish a 6-cost
+   // reservation from a 7-cost rejection. Drive that boundary in one DOM
+   // task, through hit-tested controls, without changing elixir or clocks.
+   const edge=await page.evaluate(mobile=>{
+     const debug=window.__AZEROTH_DEBUG__;
+     debug.startBattle({mode:'campaign',stage:1,ai:false,rapid:false});
+     const b=()=>debug.getState().battle;
+     const visible=sel=>!!document.querySelector(sel)?.checkVisibility({visibilityProperty:true});
+     function hit(sel,u=.5,v=.5){
+       const el=document.querySelector(sel),r=el.getBoundingClientRect();
+       const clientX=r.x+r.width*u,clientY=r.y+r.height*v;
+       const target=document.elementFromPoint(clientX,clientY);
+       if(!el.contains(target))throw Error('covered '+sel+' by '+target?.className);
+       for(const type of ['pointerdown','pointerup'])target.dispatchEvent(new PointerEvent(type,{
+         bubbles:true,isPrimary:true,pointerId:1,pointerType:mobile?'touch':'mouse',clientX,clientY
+       }));
+     }
+     const select=i=>hit('.hand [data-action="card"][data-value="'+i+'"]');
+     const hand=b().hand.slice();
+     select(0);hit('#field',.3,.72);
+     select(3);
+     const six={clock:visible('.fee-clock.reservable'),order:visible('.order-seal'),
+       note:document.querySelector('.drop-note')?.textContent,guide:document.querySelector('#guide')?.textContent};
+     select(0);
+     const seven={clock:visible('.fee-clock:not(.reservable)'),rescue:visible('.arrow-rescue'),
+       note:visible('.drop-note'),energy:b().energy,elapsed:b().elapsed};
+     hit('#field',.72,.79);
+     return {hand,drawn:b().hand[0],six,seven,far:visible('.order-seal')};
+   },mobile);
+   assert.equal(edge.hand[3],244);
+   assert.equal(edge.drawn,144);
+   assert(edge.six.clock&&!edge.six.order,JSON.stringify(edge));
+   assert.match(edge.six.note,/点草地预约出兵/);
+   assert.match(edge.six.guide,/点草地预约/);
+   assert(edge.seven.energy<3.5&&edge.seven.clock&&edge.seven.rescue&&!edge.seven.note,JSON.stringify(edge));
+   assert(!edge.far,'far deficit');
+   // Use native browser input and the real frame clock for the entire order lifecycle.
    await page.locator('#field canvas').waitFor();
    const f=await page.locator('#field').boundingBox();
    const land=(u,v)=>mobile?page.touchscreen.tap(f.x+f.width*u,f.y+f.height*v):page.mouse.click(f.x+f.width*u,f.y+f.height*v);
-   assert.equal((await sim()).hand[3],244);
    assert.equal(await page.locator('.battle-hud button[data-action="exit"]').count(),1);
    assert.equal(await page.locator('.battle-hud button:not([data-action="exit"],.storm-toggle)').count(),0);
-   await tapCard(0);await land(.3,.72);
-   await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle.hand[0]===144);
-   // First miss: a six-cost card is immediately reservable after the opener.
-   await tapCard(3);
-   assert(!await state());
-   assert(await page.locator('.fee-clock.reservable').isVisible());
-   assert.match(await page.locator('.drop-note').textContent(),/点草地预约出兵/);
-   assert.match(await page.locator('#guide').textContent(),/点草地预约/);
-   // A second miss triggers the existing first-battle rescue. Do not stack prompts.
-   await tapCard(0);
-   assert((await sim()).energy<3.5);
-   assert(await page.locator('.fee-clock:not(.reservable)').isVisible());
-   assert(await page.locator('.arrow-rescue').isVisible());
-   assert(!await page.locator('.drop-note').isVisible());
-   await land(.72,.79);assert(!await state(),'far deficit');
    await tapCard(3);
    assert(await page.locator('.fee-clock.reservable').isVisible());
    await land(.34,.28);assert(!await state(),'enemy zone');
@@ -97,7 +117,7 @@ async function run(){
    await page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
    assert.equal(await page.locator('.order-seal').count(),0);
    await isolated();await page.close();
-   report.cases.push({width,height,ratio,boxes});
+   report.cases.push({width,height,ratio,boxes,edge});
    console.log('PASS',width,height,'elapsed ratio',ratio.toFixed(3),'gap',boxes.gap);
   }
   assert.deepEqual(report.errors,[]);

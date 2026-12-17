@@ -27,9 +27,6 @@
   .home .panel {
     padding: 14px;
   }
-  .hub .thumbs {
-    gap: 4px;
-  }
   .modes button {
     font-size: 16px;
     gap: 3px;
@@ -154,29 +151,6 @@
   .home .feature {
     min-height: clamp(228px, 33dvh, 294px);
   }
-  .scene-name {
-    margin-top: 0;
-  }
-  .scene-name small,
-  .scene-name span {
-    font-size: 11px;
-  }
-  .scene-name h1 {
-    font-size: 31px;
-  }
-  .hub .thumbs {
-    gap: 5px;
-  }
-  .thumbs img {
-    height: 43px;
-    border-radius: 6px;
-  }
-  .thumbs b {
-    font-size: 10px;
-  }
-  .scene-actions p {
-    font-size: 11px;
-  }
   .feature {
     padding: 19px;
   }
@@ -191,14 +165,6 @@
   }
   .modes small {
     font-size: 10px;
-  }
-  .home .ladder {
-    gap: 8px;
-    font-size: 11px;
-    padding: 0 3px;
-  }
-  .ladder small {
-    font-size: 11px;
   }
   .home .supplies {
     gap: 9px 11px;
@@ -244,7 +210,6 @@
     gap: 6px;
     justify-content: start;
   }
-  .coverage span,
   .coverage b,
   .coverage button,
   .filters button,

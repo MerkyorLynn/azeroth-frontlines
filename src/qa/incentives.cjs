@@ -33,11 +33,6 @@ console.log('QA',out);
  });
  const tap=(action,id)=>page.locator('[data-action="'+action+'"]'+(id?'[data-value="'+id+'"]':'')).first().tap();
  const state=()=>page.evaluate(()=>window.__AZEROTH_DEBUG__.getState());
- const ads=n=>page.waitForFunction(n=>window.__AZEROTH_DEBUG__.getState().daily.adsWatchedToday===n,n);
- const host=mode=>page.evaluate(value=>{window.azerothRewardedVideo=async()=>{
-   if(value==='error')throw Error('fixture');
-   return value==='pay';
- }},mode);
  const shot=label=>page.screenshot({path:path.join(out,label+'.png')});
  const tip=page.locator('.counter-call');
  try{
@@ -46,26 +41,25 @@ console.log('QA',out);
    await tap('guide-sortie');
    await page.waitForSelector('#field canvas');
    assert(await page.evaluate(()=>[0,1].every(i=>window.__AZEROTH_DEBUG__.deploy(i,4.2,3+i))));
-   await page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
-   await tap('double');
-   await page.locator('dialog.ad button').tap();
-   await ads(0);
-   await tap('double');
-   await ads(1);
+   const before=await state();
+   await page.evaluate(()=>{
+     window.adCalls=0;
+     window.azerothRewardedVideo=async()=>{window.adCalls++;return true};
+   });
+   const reportWin=await page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
+   const after=await state();
+   assert.equal(reportWin.rewards.heroShards,12);
+   assert.equal(after.arenaPoints-before.arenaPoints,reportWin.rewards.arenaPoints);
+   assert.equal(after.daily.skyArrowCount,before.daily.skyArrowCount+1);
+   assert.equal(await page.locator('[data-action=double],.af-feedback,.ad').count(),0);
    await tap('home');
-   await host('cancel');
-   await tap('ad-arrow');
-   await host('pay');
-   await tap('ad-arrow');
-   await ads(2);
+   assert.equal(await page.locator('[data-action=ad-arrow]').count(),0);
    await tap('tab','deck');
    await tap('detail',201);
-   for(const value of ['error','cancel','pay','pay']){
-     await host(value);
-     await tap('training');
-   }
-   await ads(4);
-   await page.waitForTimeout(250);
+   assert.equal(await page.locator('[data-action=training]').count(),0);
+   assert.equal((await state()).daily.adsWatchedToday,0);
+   assert.equal(await page.evaluate(()=>window.adCalls),0);
+   await tap('close');
    const start=async (stage,inventory=2)=>{
      await page.evaluate(([stage,n])=>{
        const d=window.__AZEROTH_DEBUG__;
@@ -156,25 +150,18 @@ with tempfile.TemporaryDirectory() as tmp:
 `],{input:JSON.stringify(batches),encoding:'utf8'});
    const result=JSON.parse(report);
    console.log(result);
-   for(const [key,g] of Object.entries(result)){
-     const training=key==='training',double=key==='double';
-     assert.equal(g.clicks,training?4:2);
-     assert.equal(g.started,g.clicks);
-     assert.equal(g.completed,training?2:1);
-     assert.equal(g.paid,g.completed);
-     assert.equal(g.cancel,1);
-     assert.equal(g.error,+training);
-     assert.equal(g.demo,+double);
-     assert.equal(g.host,double?0:g.paid);
-     assert.equal(g.pending+g.blocked+g.grant_error+g.legacy,0);
-     assert.equal(g.users,1);
-     assert.equal(g.paid_users,1);
+   for(const name of ['double','ad-arrow','training']){
+     const g=result[name];
+     assert(g,name+' history schema');
+     for(const field of ['clicks','started','completed','paid','cancel','error','demo','host','pending','blocked','grant_error','legacy','users','paid_users'])
+       assert.equal(g[field],0,name+' '+field);
    }
    const rows=batches.flatMap(x=>x.rows);
-   assert.equal(rows.filter(x=>x[2]==='reward').length,1);
-   assert.equal(rows.filter(x=>x[2]==='button' && x[3]==='drops').length,0);
+   assert.equal(rows.filter(x=>x[2]==='finish').length,1);
+   assert.equal(rows.filter(x=>['reward','vote'].includes(x[2])).length,0);
+   assert.equal(rows.filter(x=>x[2]==='button' && ['double','ad-arrow','training'].includes(x[3])).length,0);
    fs.writeFileSync(path.join(out,'incentives.json'),report);
-   console.log('PASS isolated client receipts, retry dedup and one visit');
+   console.log('PASS one isolated settlement, duplicate batch dedup and no ads or votes');
  }catch(e){await shot('failure');console.log(errors);throw e}
  finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
