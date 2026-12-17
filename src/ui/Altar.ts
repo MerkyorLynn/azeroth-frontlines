@@ -51,5 +51,10 @@ export function records(s: PlayerStore) {
             i,
           );
         })
-        .join('')}</div></div></aside></section>`;
+        .join('')}</div></div>
+    <div class="panel guide-panel">${heading('玩法百科与图鉴', relic(6))}
+      <a class="guide-link" href="./guide/" target="_blank" rel="noopener">
+        <span><b>新手指南与十大羁绊图鉴</b><small>护甲克制 · 统帅演示 · 联机规则</small></span>
+        <i aria-hidden="true">›</i>
+      </a></div></aside></section>`;
 }

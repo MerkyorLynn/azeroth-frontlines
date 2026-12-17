@@ -39,7 +39,7 @@ import type { BattleMode, BattleSettlementReport, FactionId } from './types';
 import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
 import { rewardDrops, settlement, victoryPromotion } from './ui/BattleView';
-import { button, heading, shell, tabs, type Tab } from './ui/common';
+import { audioIcon, button, heading, shell, tabs, type Tab } from './ui/common';
 import { hall, hub, skyline } from './ui/Expedition';
 import './styles/expedition.css';
 import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
@@ -52,7 +52,21 @@ const store = new PlayerStore(),
 const route = launchRoute(store);
 let { rapid, inHall } = route;
 const sound = new SymphonicAudioEngine(data.muted, data.factionChosen && !inHall ? 0 : 8);
-sound.onPlayback = (playing) => reflectPlayback(root, playing);
+function syncSoundButton() {
+  const button = root.querySelector<HTMLButtonElement>('button.sound[data-action="mute"]');
+  if (!button) return;
+  const paused = sound.playingIndex < 0;
+  const label = paused ? '开启声音' : '关闭声音';
+  button.title = label;
+  if (button.getAttribute('aria-label') !== label) {
+    button.setAttribute('aria-label', label);
+    button.innerHTML = audioIcon(paused);
+  }
+}
+sound.onPlayback = (playing) => {
+  reflectPlayback(root, playing);
+  syncSoundButton();
+};
 const dialogs = dialogHost(root);
 const { overlay } = dialogs;
 const message = document.createElement('div');
@@ -198,7 +212,7 @@ function mountPageArt() {
   }
 }
 function render(reset = false, receipt = '') {
-  queueMicrotask(()=>{net?.placeFlag();beacon.refresh()});
+  queueMicrotask(()=>{net?.placeFlag();beacon.refresh();syncSoundButton()});
   epochStyle(store);
   document.documentElement.dataset.faction = store.faction;
   if (inHall || !data.factionChosen) {

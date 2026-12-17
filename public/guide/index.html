@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1018" />
+    <title>艾泽拉斯战线：部落与联盟 — 官方玩法百科、十大羁绊图鉴与开源 WebGL2 导览</title>
+    <meta
+      name="description"
+      content="《艾泽拉斯战线：部落与联盟》官方图文导览与新手百科：纯 Three.js + TypeScript 构建的双桥实时策略卡牌网页游戏，手机与电脑浏览器即点即玩，含 108 张双阵营卡牌、十大三英雄羁绊、六大战场、统帅星图、绝境穿云箭与 60Hz 锁步真人实时联机。"
+    />
+    <meta
+      name="keywords"
+      content="艾泽拉斯战线,部落与联盟,实时策略卡牌,双桥攻防,Three.js游戏,WebGL2网页游戏,开源H5游戏,塔防卡牌对战,AI双模型自进化"
+    />
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="艾泽拉斯战线：部落与联盟" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="艾泽拉斯战线：部落与联盟 — 官方玩法百科与 108 卡十大羁绊图鉴" />
+    <meta
+      property="og:description"
+      content="无需下载即点即玩的 Three.js WebGL2 双桥实时策略卡牌游戏：部落与联盟 108 卡收集、十大英雄羁绊、六大战场、真人联机与 10 位 AI 教官无缝抢占陪练。"
+    />
+    <meta property="og:image" content="../assets/ui/warcraft-dual-faction-hall.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta name="twitter:image:alt" content="部落与联盟的统帅在双桥战场两侧对峙" />
+    <meta property="og:image:alt" content="艾泽拉斯战线：部落与联盟双阵营统帅对决主视觉" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="艾泽拉斯战线：部落与联盟 — 官方玩法百科与全卡图鉴" />
+    <meta
+      name="twitter:description"
+      content="查看四类护甲的伤害倍率、十套羁绊阵容和六位统帅的大招演示，再选阵营开战。"
+    />
+    <meta name="twitter:image" content="../assets/ui/warcraft-dual-faction-hall.jpg" />
+    <!--__PUBLIC_ORIGIN_HEAD__-->
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23161c2a'/><path d='M16 46 L32 12 L48 46 L32 38 Z' fill='%23f4c152' stroke='%23fff' stroke-width='2'/></svg>"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "VideoGame",
+            "name": "艾泽拉斯战线：部落与联盟",
+            "alternateName": "Azeroth Frontlines: Horde & Alliance",
+            "inLanguage": "zh-CN",
+            "genre": [
+              "实时策略",
+              "卡牌构筑",
+              "双桥塔防对战"
+            ],
+            "gamePlatform": [
+              "Web Browser",
+              "Mobile Web",
+              "Desktop WebGL2"
+            ],
+            "operatingSystem": "iOS, Android, macOS, Windows, Linux",
+            "playMode": [
+              "SinglePlayer",
+              "MultiPlayer"
+            ],
+            "applicationCategory": "Game",
+            "isAccessibleForFree": true,
+            "license": "https://opensource.org/licenses/MIT",
+            "description": "基于 Three.js (WebGL2) 与 TypeScript 从零构建的双阵营双桥实时策略卡牌对战网页游戏，收录 108 张卡牌、10 组三英雄羁绊、6 大立体战场、统帅星图与 60Hz Lockstep 真人实时联机。"
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "手机上怎么开玩？进度存在哪里？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "用支持 WebGL2 的手机或电脑浏览器打开游戏，无需注册。卡组、关卡和荣誉点保存在当前浏览器的站点数据里。两阵营分别保存进度，切回原阵营即可继续。清除数据、切换设备或换浏览器后，原进度不会自动同步。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "新手第一局怎么出兵？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "先点一张低费近战牌，再点己方桥头的绿色草地。等前排向前走，在它身后放一名远程兵。也可以把牌直接拖到草地上。敌方守卫塔被攻破后，同路对岸桥头也能部署。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "怎样和朋友对战？等不到真人怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "在主城创建好友房，发送链接或 4 位房号。快速匹配时，前台等满 10 秒可自动进入 AI 教官陪练。真人应战后会切到真人备战，未完陪练不计胜负。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #090d16;
+        --bg-soft: #101726;
+        --card: #141d30;
+        --card-hi: #19253d;
+        --line: rgba(235, 192, 109, 0.24);
+        --line-soft: rgba(154, 179, 221, 0.16);
+        --gold: #f0c36a;
+        --gold-bright: #ffe19c;
+        --cyan: #57e6c2;
+        --blue: #6aa9ff;
+        --crimson: #f26d6d;
+        --text: #eef3fc;
+        --muted: #a4b4cf;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        line-height: 1.65;
+
+        -webkit-text-size-adjust: 100%;
+      }
+      a {
+        color: var(--gold-bright);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(9, 13, 22, 0.9);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar-inner {
+        max-width: 1140px;
+        margin: 0 auto;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        font-weight: 800;
+        font-size: 16px;
+        color: var(--gold-bright);
+        letter-spacing: 0.02em;
+      }
+      .brand-crest {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: linear-gradient(145deg, #273452, #121828);
+        border: 1px solid var(--gold);
+        display: inline-grid;
+        place-items: center;
+        color: var(--gold);
+        font-size: 13px;
+      }
+      .quick-nav {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+      .quick-nav a {
+        color: var(--muted);
+        padding: 4px 8px;
+        border-radius: 6px;
+      }
+      .quick-nav a:hover {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.06);
+        text-decoration: none;
+      }
+      .quick-nav .play-pill {
+        background: linear-gradient(180deg, #f6cf79, #d79c35);
+        color: #1a1204;
+        font-weight: 800;
+        padding: 5px 13px;
+        border-radius: 999px;
+      }
+      .quick-nav .play-pill:hover {
+        background: linear-gradient(180deg, #ffe093, #e4a93e);
+        color: #120c02;
+      }
+      .wrap {
+        max-width: 1140px;
+        margin: 0 auto;
+        padding: 20px 16px 56px;
+      }
+      .hero {
+        position: relative;
+        border-radius: 20px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        background:
+          linear-gradient(0deg, #0a101e 0%, rgba(10,16,30,.5) 30%, transparent 62%),
+          linear-gradient(95deg, rgba(9,13,22,.94) 0%, rgba(9,13,22,.79) 45%, rgba(9,13,22,.06) 80%),
+          url("../assets/ui/warcraft-dual-faction-hall.jpg") center / cover no-repeat;
+        padding: 32px 26px;
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5);
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(240, 195, 106, 0.14);
+        border: 1px solid rgba(240, 195, 106, 0.4);
+        color: var(--gold-bright);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .hero h1 {
+        margin: 14px 0 10px;
+        font-size: clamp(24px, 4vw, 38px);
+        line-height: 1.22;
+        letter-spacing: 0.01em;
+      }
+      .hero-lead {
+        max-width: 33em;
+        text-wrap: pretty;
+        margin: 0 0 20px;
+        color: #d6e1f5;
+        font-size: 15.5px;
+      }
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 11px;
+        margin-bottom: 22px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 11px 18px;
+        border-radius: 11px;
+        font-weight: 800;
+        font-size: 14.5px;
+        border: 1px solid transparent;
+        transition: transform 0.12s ease;
+      }
+      .btn:hover {
+        text-decoration: none;
+        transform: translateY(-1px);
+      }
+      .btn-gold {
+        background: linear-gradient(180deg, #fad684 0%, #d89b30 100%);
+        color: #1c1203;
+        box-shadow: 0 6px 20px rgba(240, 195, 106, 0.28);
+      }
+      .btn-cyan {
+        background: rgba(25, 58, 66, 0.88);
+        border-color: rgba(87, 230, 194, 0.55);
+        color: #b7fff0;
+      }
+      .btn-ghost {
+        background: rgba(20, 29, 48, 0.85);
+        border-color: var(--line);
+        color: var(--gold-bright);
+      }
+      .stat-strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 10px;
+      }
+      .stat-box {
+        background: rgba(13, 19, 33, 0.82);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 11px 13px;
+      }
+      .stat-box b {
+        display: block;
+        font-size: 18px;
+        color: var(--gold-bright);
+      }
+      .stat-box span {
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      section.block {
+        margin-top: 32px;
+      }
+      .sec-head {
+        margin-bottom: 15px;
+        border-left: 4px solid var(--gold);
+        padding-left: 12px;
+      }
+      .sec-head h2 {
+        margin: 0;
+        font-size: clamp(19px, 2.6vw, 24px);
+      }
+      .sec-head p {
+        margin: 4px 0 0;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line-soft);
+        border-radius: 14px;
+        padding: 16px;
+      }
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 16.5px;
+        color: var(--gold-bright);
+      }
+      .card p,
+      .card li {
+        font-size: 14px;
+        color: #d2ddef;
+        margin: 0;
+      }
+      .card ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+      .card li + li {
+        margin-top: 5px;
+      }
+      .table-wrap {
+        overflow-x: auto;
+        border-radius: 13px;
+        border: 1px solid var(--line-soft);
+        background: var(--card);
+        margin-top: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        table-layout: fixed;
+      }
+      th,
+      td {
+        padding: 10px 4px;
+        text-align: center;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      th {
+        background: rgba(240, 195, 106, 0.1);
+        color: var(--gold-bright);
+        font-weight: 700;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      .tag {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+      .tag-horde {
+        background: rgba(242, 109, 109, 0.18);
+        color: #ff9d9d;
+        border: 1px solid rgba(242, 109, 109, 0.4);
+      }
+      .tag-alliance {
+        background: rgba(106, 169, 255, 0.18);
+        color: #a9ceff;
+        border: 1px solid rgba(106, 169, 255, 0.4);
+      }
+      .tag-neutral {
+        background: rgba(87, 230, 194, 0.16);
+        color: #9bf7df;
+        border: 1px solid rgba(87, 230, 194, 0.4);
+      }
+      .mythic-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 14px;
+      }
+      .mythic-card {
+        display: flex;
+        gap: 13px;
+        align-items: flex-start;
+        background: linear-gradient(155deg, #182238, #111827);
+        border: 1px solid rgba(240, 195, 106, 0.32);
+        border-radius: 14px;
+        padding: 13px;
+      }
+      .mythic-card img {
+        width: 74px;
+        height: 74px;
+        border-radius: 12px;
+        object-fit: cover;
+        flex-shrink: 0;
+        border: 1.5px solid var(--gold);
+        background: #0d1320;
+      }
+      .mythic-body h3 {
+        margin: 3px 0 5px;
+        font-size: 16px;
+        color: #fff;
+      }
+      .mythic-body p {
+        margin: 0 0 7px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .demo-link {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--cyan);
+      }
+      .bonds-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 13px;
+      }
+      .bond-card {
+        background: var(--card);
+        border: 1px solid var(--line-soft);
+        border-radius: 14px;
+        padding: 14px;
+      }
+      .bond-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 9px;
+      }
+      .bond-top strong {
+        font-size: 16px;
+        color: var(--gold-bright);
+      }
+      .avatars {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 9px;
+        flex-wrap: wrap;
+      }
+      .avatar-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(9, 13, 22, 0.68);
+        border: 1px solid var(--line-soft);
+        border-radius: 999px;
+        padding: 3px 9px 3px 3px;
+        font-size: 12px;
+        color: #e4ecfb;
+      }
+      .avatar-chip img {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        object-fit: cover;
+        background: #0d1320;
+      }
+      .bond-buff {
+        font-size: 12.5px;
+        color: var(--cyan);
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .bond-tip {
+        font-size: 12.8px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .arena-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+      }
+      .arena-card {
+        background: var(--card);
+        border: 1px solid var(--line-soft);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .arena-card img {
+        width: 100%;
+        height: 132px;
+        object-fit: cover;
+        display: block;
+        background: #0d1320;
+      }
+      .arena-info {
+        padding: 12px 14px;
+      }
+      .arena-info strong {
+        display: block;
+        font-size: 15.5px;
+        color: var(--gold-bright);
+      }
+      .arena-info small {
+        display: block;
+        color: var(--cyan);
+        font-size: 12px;
+        margin: 2px 0 5px;
+      }
+      .arena-info p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .faq-list {
+        display: grid;
+        gap: 11px;
+      }
+      details.faq {
+        background: var(--card);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 13px 16px;
+      }
+      details.faq summary {
+        cursor: pointer;
+        font-weight: 700;
+        color: var(--gold-bright);
+        font-size: 15px;
+      }
+      details.faq p {
+        margin: 9px 0 0;
+        font-size: 14px;
+        color: #d3def2;
+      }
+      footer.foot {
+        margin-top: 40px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line-soft);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .site-credit {
+        margin-inline-start: auto;
+        display: grid;
+        justify-items: end;
+        align-self: end;
+        gap: 3px;
+        line-height: 1.55;
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      .site-credit span { color: #efe0c4; letter-spacing: .025em }
+      .site-credit a { color: #bac9dd; text-underline-offset: 3px }
+      .site-credit a:hover { color: var(--gold-bright); text-decoration: underline }
+      caption, .matrix-note { padding: 12px 14px; margin: 0; text-align: left; font-size: 14px }
+      caption, td strong { color: var(--gold-bright); font-weight: 700 }
+      th:first-child { width: 24% }
+      :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px }
+      @media (min-width: 961px) { section[id] { scroll-margin-top: 76px } }
+      @media (max-width: 960px), (max-height: 500px) { .topbar { position: static } }
+      @media (prefers-reduced-motion: reduce) { .btn:hover { transform: none } }
+      @media (max-width: 640px) {
+        .hero {
+          padding: clamp(90px, 29vw, 144px) 16px 16px;
+          background: linear-gradient(180deg, transparent 15%, #101725 94%) center top / 100% 56.25vw no-repeat,
+            url("../assets/ui/warcraft-dual-faction-hall.jpg") center top / 100% auto no-repeat, #101725;
+        }
+        .hero .eyebrow { background: rgba(9,13,22,.83) }
+        .hero h1 { margin: 9px 0; font-size: clamp(23px, 6vw, 30px) }
+        .hero-lead { margin-bottom: 14px }
+        .btn { min-height: 44px; padding: 9px 8px }
+        .cta-row .btn {
+          width: 100%;
+        }
+        .mythic-grid,
+        .bonds-grid,
+        .arena-grid,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+        .topbar { position: static }
+        .topbar-inner { gap: 4px; padding: 8px 16px }
+        .quick-nav { gap: 2px; justify-content: space-between }
+        .quick-nav a { padding: 5px 4px }
+        .stat-strip { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px }
+        .stat-box { padding: 8px }
+        .stat-box b { font-size: 15px }
+        .stat-box span { font-size: 12px }
+        th, td { padding: 9px 1px; font-size: 12px }
+        .mythic-card { gap: 10px }
+        .mythic-card img { width: 62px; height: 76px }
+        .wrap { padding-top: 10px }
+        .hero-lead { font-size: 14px }
+        .cta-row { gap: 8px }
+      }
+      @media (max-height: 450px) and (orientation: landscape) {
+        .topbar-inner { padding-block: 5px }
+        .wrap { padding-top: 6px }
+        .hero { padding: 14px; background: linear-gradient(90deg, #0a101ef5, #0a101ec0 55%, #0a101e20),
+          url("../assets/ui/warcraft-dual-faction-hall.jpg") center 24% / cover no-repeat }
+        .hero .eyebrow { display: none }
+        .hero h1 { margin: 0 0 6px; font-size: 22px }
+        .hero-lead { max-width: 69%; font-size: 13px; margin-bottom: 10px }
+        .cta-row { display: grid; grid-template-columns: repeat(2,1fr); margin-bottom: 12px; gap: 6px }
+        .cta-row .btn { font-size: 13px; padding: 8px 4px; min-height: 40px }
+      }
+      .sec-head h2 { text-wrap: balance }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="../">
+          <span class="brand-crest" aria-hidden="true">⚔</span>
+          <span>艾泽拉斯战线：部落与联盟</span>
+        </a>
+        <nav class="quick-nav" aria-label="导览目录">
+          <a href="#gameplay">核心玩法</a>
+          <a href="#commanders">神话统帅</a>
+          <a href="#bonds">十大羁绊</a>
+          <a href="#arenas">六大战场</a>
+          <a href="#pvp">真人联机</a>
+          <a href="#faq">常见问题</a>
+          <a class="play-pill" href="../">立即开战 ›</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <article>
+        <section class="hero" aria-labelledby="guide-title">
+          <span class="eyebrow">双桥实时策略 · 手机与电脑即点即玩</span>
+          <h1 id="guide-title">艾泽拉斯战线<br />新手指南与羁绊图鉴</h1>
+          <p class="hero-lead">先让盾卫顶住桥头，再把射手放在他身后。守住一路，找机会从另一座桥反攻。用八张牌组出你的第一支远征军。</p>
+          <div class="cta-row">
+            <a class="btn btn-gold" href="../">⚔ 进入游戏 · 继续进度</a>
+            <a class="btn btn-cyan" href="../?pace=quick">⚡ 疾速战役秒开（6.5 费起）</a>
+            <a class="btn btn-ghost" href="#commanders">查看六位统帅</a>
+            <!--__PUBLIC_RSI_LINK__-->
+          </div>
+          <div class="stat-strip" aria-label="核心规格数据">
+            <div class="stat-box">
+              <b>108 张卡牌</b>
+              <span>部落 53 + 联盟 53 + 中立 2</span>
+            </div>
+            <div class="stat-box">
+              <b>10 组三英雄羁绊</b>
+              <span>满编成员技能冷却 −15%</span>
+            </div>
+            <div class="stat-box">
+              <b>6 大立体战场</b>
+              <span>60.0 FPS · 峰值 ≤ 10 Draw Calls</span>
+            </div>
+            <div class="stat-box">
+              <b>60Hz 锁步联机</b>
+              <span>真人匹配 / 好友房 / AI 教官 1s 抢占</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="gameplay" class="block" aria-labelledby="h-gameplay">
+          <div class="sec-head">
+            <h2 id="h-gameplay">一、 三分钟上手双桥攻防</h2>
+            <p>左、右双桥连接双方守卫塔与主堡，常规时间 2 分钟。摧毁对方主堡立即获胜，时间到则比较皇冠数，平局最多加时 1 分钟。</p>
+          </div>
+          <div class="grid-3">
+            <div class="card">
+              <h3>1. 圣水循环与 3.5 费预落子</h3>
+              <ul>
+                <li>点选一张牌，再点己方绿色草地。也可以直接把牌拖到草地上。</li>
+                <li>标准开局 5 费，每 2.4 秒回 1 费。疾速战役开局 6.5 费，每 2 秒回 1 费。60 秒后回费速度翻倍。</li>
+                <li>单机差 <strong>3.5 费以内</strong>时，点草地预约，费用足够后自动出兵。</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>2. 统帅星图与王城守卫</h3>
+              <ul>
+                <li>己方左右守卫塔与主堡随<strong>上阵卡组平均等级</strong>与<strong>统帅星图节点</strong>同步成长。</li>
+                <li>点亮王城守卫分支（石垒、连弩、霜箭、灼羽、铁门、重炮）后，守卫塔附带减速与溅射，<strong>铁门节点在任一守卫塔生命低于 65% 时提前唤醒主堡重炮协防</strong>。</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>3. 一支穿云箭 · 四金驰援</h3>
+              <ul>
+                <li>试玩版单机正常完赛补给一支穿云箭，认输不补。点箭无需圣水。</li>
+                <li>战役前两关开局可用。常规等待 28 秒，若<strong>己方任一塔血量跌破 72% 或至少 3 名敌军深入腹地，可提前放箭</strong>，召来四名金卡英雄分守双桥。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="table-wrap" role="region" aria-label="四维攻击与护甲克制关系表">
+            <table>
+              <caption>四类攻击对不同护甲的基础伤害</caption>
+              <thead>
+                <tr><th scope="col">攻击类型</th><th scope="col">轻甲</th><th scope="col">中甲</th><th scope="col">重甲</th><th scope="col">城防</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">普通近战</th><td>100%</td><td><strong>140%</strong></td><td>75%</td><td>45%</td></tr>
+                <tr><th scope="row">穿刺远程</th><td><strong>150%</strong></td><td>100%</td><td>70%</td><td>30%</td></tr>
+                <tr><th scope="row">魔法奥术</th><td>75%</td><td>85%</td><td><strong>135%</strong></td><td>30%</td></tr>
+                <tr><th scope="row">工程攻城</th><td>65%</td><td>115%</td><td>85%</td><td><strong>185%</strong></td></tr>
+              </tbody>
+            </table>
+            <p class="matrix-note">按行看金色数字。敌人穿重甲，换魔法输出。同样是 100 点基础伤害，魔法能打出 135 点。想拆塔，就让前排护着迫击炮过桥。</p>
+          </div>
+        </section>
+
+        <section id="commanders" class="block" aria-labelledby="h-commanders">
+          <div class="sec-head">
+            <h2 id="h-commanders">二、 六位神话统帅与大招演示</h2>
+            <p>试玩版可直接组队。收集模式首日领取阵营统帅，第 2 天解锁阿尔萨斯，第 3 天解锁伊利丹，第 4 天解锁凯尔与阿莱克丝。</p>
+          </div>
+          <div class="mythic-grid">
+            <article class="mythic-card">
+              <img src="../assets/ui/retina/136-card.webp" alt="希尔瓦娜斯卡牌头像" width="74" height="74" loading="lazy" decoding="async" />
+              <div class="mythic-body">
+                <span class="tag tag-horde">部落首发统帅 · 6 费远程</span>
+                <h3>游侠女王·希尔瓦娜斯</h3>
+                <p>黑蚀沉默箭封锁敌军技能并召唤亡灵骷髅军团掩护过桥，兼具爆发清场与兵线压制。支持「银月城游侠将军」起源皮肤切换。</p>
+                <a class="demo-link" href="../?showcase=136">✦ 观看实机大招演示 ›</a>
+              </div>
+            </article>
+
+            <article class="mythic-card">
+              <img src="../assets/ui/retina/244-card.webp" alt="海潮统帅吉安娜卡牌头像" width="74" height="74" loading="lazy" decoding="async" />
+              <div class="mythic-body">
+                <span class="tag tag-alliance">联盟首发统帅 · 6 费魔法</span>
+                <h3>海潮统帅·吉安娜</h3>
+                <p>召唤潮汐水元素协同推进，释放大范围三重极寒暴风雪冰封敌群，控场与反推一体。支持「达拉然魔法学徒」起源皮肤切换。</p>
+                <a class="demo-link" href="../?showcase=244">✦ 观看实机大招演示 ›</a>
+              </div>
+            </article>
+
+            <article class="mythic-card">
+              <img src="../assets/ui/retina/144-card.webp" alt="巫妖王阿尔萨斯卡牌头像" width="74" height="74" loading="lazy" decoding="async" />
+              <div class="mythic-body">
+                <span class="tag tag-neutral">次日馈赠 · 中立双阵营 · 7 费重坦</span>
+                <h3>巫妖王·阿尔萨斯</h3>
+                <p>霜之哀伤凛冬领域持续减速周围敌军并召唤食尸鬼助战，全游戏最厚重的前线推进支点。支持「洛丹伦圣骑王子」起源皮肤。</p>
+                <a class="demo-link" href="../?showcase=144">✦ 观看实机大招演示 ›</a>
+              </div>
+            </article>
+
+            <article class="mythic-card">
+              <img src="../assets/ui/retina/145-card.webp" alt="恶魔猎手伊利丹卡牌头像" width="74" height="74" loading="lazy" decoding="async" />
+              <div class="mythic-body">
+                <span class="tag tag-neutral">三日馈赠 · 中立双阵营 · 6 费突袭</span>
+                <h3>恶魔猎手·伊利丹</h3>
+                <p>埃辛诺斯战刃闪现切入敌阵后排，恶魔变身释放邪能眼棱贯穿路径敌军，对空对地全能收割。支持「上古猎魔者」起源皮肤。</p>
+                <a class="demo-link" href="../?showcase=145">✦ 观看实机大招演示 ›</a>
+              </div>
+            </article>
+
+            <article class="mythic-card">
+              <img src="../assets/ui/retina/151-card.webp" alt="日怒王子凯尔卡牌头像" width="74" height="74" loading="lazy" decoding="async" />
+              <div class="mythic-body">
+                <span class="tag tag-horde">第 4 天 · 部落 · 6 费烈焰魔法</span>
+                <h3>日怒王子·凯尔</h3>
+                <p>翠绿魔珠环绕引爆烈焰风暴融化集群重甲，阵亡时化作浴火金卵护盾涅槃重生，【日怒鲜血】羁绊绝对核心。</p>
+                <a class="demo-link" href="../?showcase=151">✦ 观看实机大招演示 ›</a>
+              </div>
+            </article>
+
+            <article class="mythic-card">
+              <img src="../assets/ui/retina/251-card.webp" alt="赤龙女皇阿莱克丝卡牌头像" width="74" height="74" loading="lazy" decoding="async" />
+              <div class="mythic-body">
+                <span class="tag tag-alliance">第 4 天 · 联盟 · 6 费空中巨龙</span>
+                <h3>赤龙女皇·阿莱克丝</h3>
+                <p>重甲红龙凌空俯冲喷吐生命烈焰，同时灼烧敌群并治疗友方前排，【龙火圣契】制空与续航双核统帅。</p>
+                <a class="demo-link" href="../?showcase=251">✦ 观看实机大招演示 ›</a>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="bonds" class="block" aria-labelledby="h-bonds">
+          <div class="sec-head">
+            <h2 id="h-bonds">三、 十大羁绊配装图鉴</h2>
+            <p>前两位是核心。再带上第三位即可满编，羁绊成员的技能冷却缩短 15%。让他们并肩上场，触发额外增益。每个阵营首次配齐可领三人各 15 枚碎片。</p>
+          </div>
+          <div class="bonds-grid">
+            <article class="bond-card">
+              <div class="bond-top"><strong>暴风父子</strong><span class="tag tag-alliance">联盟 · 第 5 关克制</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/245.webp" alt="瓦里安" width="26" height="26" loading="lazy" decoding="async" />至高王·瓦里安</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/240.webp" alt="安度因" width="26" height="26" loading="lazy" decoding="async" />圣光国王安度因</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/226.webp" alt="格雷迈恩" width="26" height="26" loading="lazy" decoding="async" />狼王格雷迈恩</span>
+              </div>
+              <div class="bond-buff">✦ 攻疗盾 +15% · 满编并肩攻移速 +12%</div>
+              <p class="bond-tip">瓦里安冲锋扛住首领，安度因后排群体圣光续疗，狼王侧翼撕裂收割。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>血契兄弟</strong><span class="tag tag-horde">部落 · 第 5 关克制</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/134.webp" alt="萨尔" width="26" height="26" loading="lazy" decoding="async" />先知萨尔</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/135.webp" alt="格罗玛什" width="26" height="26" loading="lazy" decoding="async" />格罗玛什</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/143.webp" alt="雷克萨" width="26" height="26" loading="lazy" decoding="async" />雷克萨或杜隆坦</span>
+              </div>
+              <div class="bond-buff">✦ 攻击 +16% 普攻汲取 10% · 满编并肩生命 +14%</div>
+              <p class="bond-tip">第三位任选其一。雷克萨带战熊顶线，想早点出前排可换成 3 费杜隆坦。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>暗夜眷侣</strong><span class="tag tag-alliance">联盟 · 第 6 关破重甲</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/238.webp" alt="玛法里奥" width="26" height="26" loading="lazy" decoding="async" />玛法里奥</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/242.webp" alt="泰兰德" width="26" height="26" loading="lazy" decoding="async" />月神泰兰德</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/227.webp" alt="珊蒂斯" width="26" height="26" loading="lazy" decoding="async" />珊蒂斯或玛维</span>
+              </div>
+              <div class="bond-buff">✦ 伤害 +15% 每秒回血 1.8% · 满编并肩射程 +0.45</div>
+              <p class="bond-tip">第三位任选其一。珊蒂斯从后排掩护，换玛维则可突袭敌方后排。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>银月剑星</strong><span class="tag tag-horde">部落 · 第 6 关破重甲</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/133.webp" alt="萨穆罗" width="26" height="26" loading="lazy" decoding="async" />剑圣萨穆罗</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/142.webp" alt="索兰莉安" width="26" height="26" loading="lazy" decoding="async" />索兰莉安</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/139.webp" alt="洛瑟玛" width="26" height="26" loading="lazy" decoding="async" />洛瑟玛</span>
+              </div>
+              <div class="bond-buff">✦ 攻速与技能伤害 +15% · 满编并肩爆发 +18%</div>
+              <p class="bond-tip">大星术师奥术轰穿重甲，剑圣疾风步切入后排秒拆敌方攻城器。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>白银三杰</strong><span class="tag tag-alliance">联盟 · 第 7 关反疾袭</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/243.webp" alt="乌瑟尔" width="26" height="26" loading="lazy" decoding="async" />光明使者乌瑟尔</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/237.webp" alt="弗丁" width="26" height="26" loading="lazy" decoding="async" />灰烬使者弗丁</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/229.webp" alt="图拉扬" width="26" height="26" loading="lazy" decoding="async" />大主教图拉扬</span>
+              </div>
+              <div class="bond-buff">✦ 护盾 +15% 攻击 +14% · 满编并肩减伤 10%</div>
+              <p class="bond-tip">三重圣盾稳接敌军双路冲锋刺客，圣光裁决聚团反打固若金汤。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>雷霆血蹄</strong><span class="tag tag-horde">部落 · 第 7 关反疾袭</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/127.webp" alt="凯恩血蹄" width="26" height="26" loading="lazy" decoding="async" />凯恩·血蹄</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/140.webp" alt="贝恩血蹄" width="26" height="26" loading="lazy" decoding="async" />贝恩·血蹄</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/126.webp" alt="沃金" width="26" height="26" loading="lazy" decoding="async" />沃金</span>
+              </div>
+              <div class="bond-buff">✦ 生命 +18% 护盾抗控 · 满编并肩每秒回血 1.8%</div>
+              <p class="bond-tip">牛头父子战争践踏震晕双桥突袭，沃金妖术治疗提供超强驻场韧性。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>洛萨之子</strong><span class="tag tag-alliance">联盟 · 第 8 关制空拆炮</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/235.webp" alt="奥蕾莉亚" width="26" height="26" loading="lazy" decoding="async" />奥蕾莉亚</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/234.webp" alt="卡德加" width="26" height="26" loading="lazy" decoding="async" />大法师卡德加</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/233.webp" alt="洛萨" width="26" height="26" loading="lazy" decoding="async" />铁马统帅洛萨</span>
+              </div>
+              <div class="bond-buff">✦ 对空与远程伤害 +16% · 满编并肩攻速 +12% 护盾 +10%</div>
+              <p class="bond-tip">奥蕾莉亚 9.4 格超远万箭风浪搭配卡德加冰奥双控锁死空骑，洛萨重骑顶线。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>邪能之血</strong><span class="tag tag-horde">部落 · 第 8 关制空拆炮</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/138.webp" alt="古尔丹" width="26" height="26" loading="lazy" decoding="async" />古尔丹</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/148.webp" alt="玛诺洛斯" width="26" height="26" loading="lazy" decoding="async" />深渊领主玛诺洛斯</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/128.webp" alt="卡加斯" width="26" height="26" loading="lazy" decoding="async" />卡加斯·刃拳</span>
+              </div>
+              <div class="bond-buff">✦ 对空与技能伤害 +16% · 满编并肩生命 +12% 击杀回血 10%</div>
+              <p class="bond-tip">古尔丹地狱火陨石天罚制空破甲，玛诺洛斯巨躯扛炮，刃拳冲锋收割。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>龙火圣契</strong><span class="tag tag-alliance">联盟 · 第 11 关神话试炼</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/251-card.webp" alt="阿莱克丝" width="26" height="26" loading="lazy" decoding="async" />赤龙女皇·阿莱克丝</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/253.webp" alt="怀特" width="26" height="26" loading="lazy" decoding="async" />绯红神官·怀特</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/252.webp" alt="麦迪" width="26" height="26" loading="lazy" decoding="async" />星界守护·麦迪</span>
+              </div>
+              <div class="bond-buff">✦ 治疗、护盾与魔法伤害 +16% · 满编并肩冷却再减 10% 复生附盾</div>
+              <p class="bond-tip">赤龙女皇空中吐息攻疗一体，麦迪变形术打断集火，怀特复活阵亡主力逆转战局。</p>
+            </article>
+
+            <article class="bond-card">
+              <div class="bond-top"><strong>日怒鲜血</strong><span class="tag tag-horde">部落 · 第 11 关神话试炼</span></div>
+              <div class="avatars">
+                <span class="avatar-chip"><img src="../assets/ui/retina/151-card.webp" alt="凯尔" width="26" height="26" loading="lazy" decoding="async" />日怒王子·凯尔</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/153.webp" alt="兰娜" width="26" height="26" loading="lazy" decoding="async" />猩红女王·兰娜</span>
+                <span class="avatar-chip"><img src="../assets/ui/retina/152.webp" alt="祖尔" width="26" height="26" loading="lazy" decoding="async" />狂血督军·祖尔</span>
+              </div>
+              <div class="bond-buff">✦ 法术与穿刺伤害 +16% · 满编并肩凤凰卵护盾 +25% 汲取 +10%</div>
+              <p class="bond-tip">兰娜鲜血联结强化前线，凯尔烈焰风暴轰炸并浴火重生，祖尔飞斧精准点杀神官。</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="arenas" class="block" aria-labelledby="h-arenas">
+          <div class="sec-head">
+            <h2 id="h-arenas">四、 六大战场与解锁条件</h2>
+            <p>随主线远征关卡与天梯奖杯推进解锁六座经典地貌战场，切换地图不改变兵种克制关系。</p>
+          </div>
+          <div class="arena-grid">
+            <article class="arena-card">
+              <img src="../assets/ui/twin-bridges.webp" alt="边境前线双桥战场" width="360" height="132" loading="lazy" decoding="async" />
+              <div class="arena-info">
+                <strong>1. 边境前线（0+ 杯 · 第 1–10 关）</strong>
+                <small>艾尔文森 × 杜隆塔尔</small>
+                <p>晴朗河谷与石木双桥交锋之地，视野开阔清晰，最适合磨练沉底推进与预落子基本功。</p>
+              </div>
+            </article>
+            <article class="arena-card">
+              <img src="../assets/ui/stranglethorn.webp" alt="古拉巴什丛林战场" width="360" height="132" loading="lazy" decoding="async" />
+              <div class="arena-info">
+                <strong>2. 古拉巴什丛林（200+ 杯 · 第 11–20 关）</strong>
+                <small>荆棘谷巨魔遗迹</small>
+                <p>飞瀑急流与藤蔓石桥，双路节奏加快，适合游侠穿刺与突袭刺客侧翼偷塔。</p>
+              </div>
+            </article>
+            <article class="arena-card">
+              <img src="../assets/ui/ashenvale.webp" alt="星月幽林战场" width="360" height="132" loading="lazy" decoding="async" />
+              <div class="arena-info">
+                <strong>3. 星月幽林（450+ 杯 · 第 21–30 关）</strong>
+                <small>灰谷暗夜圣林</small>
+                <p>幽蓝月华笼罩林间溪流，法术点光源在精灵甲片边缘折射出清冷动态辉光。</p>
+              </div>
+            </article>
+            <article class="arena-card">
+              <img src="../assets/ui/quelthalas.webp" alt="永歌金秋战场" width="360" height="132" loading="lazy" decoding="async" />
+              <div class="arena-info">
+                <strong>4. 永歌金秋（750+ 杯 · 第 31–40 关）</strong>
+                <small>奎尔萨拉斯银月城</small>
+                <p>金枫碧水与奥术浮雕石桥，高阶远程与法术轰炸流派的主场。</p>
+              </div>
+            </article>
+            <article class="arena-card">
+              <img src="../assets/ui/blackrock.webp" alt="冰火熔渊战场" width="360" height="132" loading="lazy" decoding="async" />
+              <div class="arena-info">
+                <strong>5. 冰火熔渊（1100+ 杯 · 第 41–50 关）</strong>
+                <small>黑石熔炉战线</small>
+                <p>炽热熔岩河道映照重甲铁链桥，重坦攻城与空中巨龙火力正面碰撞。</p>
+              </div>
+            </article>
+            <article class="arena-card">
+              <img src="../assets/ui/icecrown.webp" alt="冰冠王座战场" width="360" height="132" loading="lazy" decoding="async" />
+              <div class="arena-info">
+                <strong>6. 冰冠王座（1500+ 杯 · 第 51+ 巅峰）</strong>
+                <small>诺森德极寒巅峰</small>
+                <p>凛冽冰川与黑曜王座巅峰决战舞台，桌面端可额外开启 WebGPU 风暴粒子特效层。</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="pvp" class="block" aria-labelledby="h-pvp">
+          <div class="sec-head">
+            <h2 id="h-pvp">五、 真人对战与教官陪练</h2>
+            <p>想直接开打，选快速匹配。想与朋友切磋，创建好友房后分享链接。</p>
+          </div>
+          <div class="grid-3">
+            <div class="card">
+              <h3>⚔ 真人快速匹配 & 4 位好友房</h3>
+              <p>快速匹配采用服务端 60Hz 锁步，双方统一为 Lv.9 满天赋。好友房可选公平或自由养成，分享 4 位房号即可邀请好友加入或观战。联机完赛后可分享战报回放。</p>
+            </div>
+            <div class="card">
+              <h3>🛡 边打单机边挂旗 & AI 教官 1s 抢占</h3>
+              <p>前台排位 10 秒无人应战，10 位满编羁绊教官之一会以 [AI] 身份登场。陪练期间仍在排队，真人应战后目标是 1 秒内切换到真人备战，再倒计时开战。未完陪练不计胜负。收起排位窗口可边打单机边等真人，不会自动进入陪练。</p>
+            </div>
+            <div class="card">
+              <h3>🏆 双桥夺印、天梯竞技与每日悬赏</h3>
+              <p>双桥夺印要派地面部队站到桥心夺取增益。天梯竞技按奖杯数更换地图。每日悬赏有不同的宿敌法则，出发前读一遍情报，换上克制对手的羁绊。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="faq" class="block" aria-labelledby="h-faq">
+          <div class="sec-head">
+            <h2 id="h-faq">六、 常见问题</h2>
+            <p>本作以 Three.js 和 WebGL2 渲染战场。团队通过匿名的首张牌落地时间、关卡胜率和联机等待时长，持续改进教学、难度与匹配。</p>
+          </div>
+          <div class="faq-list">
+            <details class="faq" open>
+              <summary>手机上怎么开玩？进度存在哪里？</summary>
+              <p>用支持 WebGL2 的手机或电脑浏览器打开游戏，无需注册。卡组、关卡和荣誉点保存在当前浏览器的站点数据里。两阵营分别保存进度，切回原阵营即可继续。清除数据、切换设备或换浏览器后，原进度不会自动同步。</p>
+            </details>
+            <details class="faq" open>
+              <summary>新手第一局怎么出兵？</summary>
+              <p>先点一张低费近战牌，再点己方桥头的绿色草地。等前排向前走，在它身后放一名远程兵。也可以把牌直接拖到草地上。敌方守卫塔被攻破后，同路对岸桥头也能部署。</p>
+            </details>
+            <details class="faq" open>
+              <summary>怎样和朋友对战？等不到真人怎么办？</summary>
+              <p>在主城创建好友房，发送链接或 4 位房号。快速匹配时，前台等满 10 秒可自动进入 AI 教官陪练。真人应战后会切到真人备战，未完陪练不计胜负。</p>
+            </details>
+          </div>
+        </section>
+      </article>
+
+      <footer class="foot">
+        <div>
+          <strong>艾泽拉斯战线：部落与联盟</strong> · MIT Open-Source WebGL2 Strategy Game
+        </div>
+        <div>
+          <a href="../">进入游戏主页</a> ·
+          <a href="../?pace=quick">疾速战役</a> ·
+          <!--__PUBLIC_RSI_FOOTER__-->
+          <a href="#commanders">六位统帅图鉴</a>
+        </div>
+        <!--__PUBLIC_CREDIT__-->
+      </footer>
+    </main>
+  </body>
+</html>

@@ -14,16 +14,19 @@ export function hall(s: PlayerStore) {
   const choose = (h: boolean) => {
     const side = h ? 'horde' : 'alliance';
     const leader = UNITS[FACTION_STARTER_RED[side]];
+    const roster = s.data[side];
+    const label = !s.data.factionChosen ? (h ? '加入部落' : '加入联盟')
+      : roster.stage === 1 && !roster.matches ? '从第1关开始' : `继续第${roster.stage}关`;
     const join = button(
       'choose-faction',
       `
       <span class="standard">${relic(h ? 2 : 3)}</span>
       <span class="allegiance"><strong>${h ? '部落' : '联盟'}</strong>
         <small>${h ? '希尔瓦娜斯' : '吉安娜'}</small></span>
-      <span class="join">加入${h ? '部落' : '联盟'} <i></i></span>`,
+      <span class="join">${label} <i></i></span>`,
       'choice ' + side,
       side,
-      `aria-label="加入${h ? '部落' : '联盟'} · ${leader.name}"`,
+      `aria-label="${h ? '部落' : '联盟'} · ${leader.name} · ${label}"`,
     );
     const show = button('showcase', `
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
@@ -48,7 +51,7 @@ export function hall(s: PlayerStore) {
     </header>
     <section class="choose" aria-label="选择阵营">
       <div class="choices">${choose(true)}${choose(false)}</div>
-      <small>${s.unlockAll ? '试玩版 · ' + Object.keys(UNITS).length + ' 张卡牌全开放' : '双阵营进度独立保存'}<i></i>${s.canSwitch ? '可随时切换阵营' : '第 1 关结束后可切换阵营'}</small>
+      <small>${s.unlockAll && !s.data.factionChosen ? '试玩版 · ' + Object.keys(UNITS).length + ' 张卡牌全开放' : '双阵营进度独立保存'}<i></i>${s.canSwitch ? '可随时切换阵营' : '第 1 关结束后可切换阵营'}</small>
     </section>
   </main>`;
 }

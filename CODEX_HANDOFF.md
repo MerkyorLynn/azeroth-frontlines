@@ -1,5 +1,9 @@
 # 维护指南
 
+## V46 / v0.12 静态玩法百科导览与搜索引擎 / AI 索引支持
+
+先执行 `npm run build` 和 `npm run build:pvp`，再运行 `npm run qa:v46` 与 `npm run qa:v45`。`public/guide/index.html` 与 `public/llms.txt` 为零运行时脚本依赖的静态导览与索引摘要，复用仓内既有 `assets/ui/` 图集懒加载，新增图片资产 `0 B`。开源仓内一律使用相对路径（零私域主机名硬编码）；线上生产静态构建通过环境变量 `VITE_PUBLIC_ORIGIN`（及可选 `VITE_PUBLIC_RSI=1`）注入 `canonical`、`og:url`、绝对 `og:image` 并输出 `dist/sitemap.xml`。战斗模拟、联机协议与线上服务保持不变。
+
 ## V45 / v0.11 主城与结算精简
 
 `npm run qa:v45` 覆盖七种视口的主城四层、联机搜索、单排品质筛选、战报入口与结算。先执行 `npm run build` 和 `npm run build:pvp`。测试使用隔离域名，线上仅更新静态文件。旧存档的历史翻倍、激励台账和战报仍可读取，新界面不再触发广告或投票。奖励计算在 `src/data/economy.ts`，联机协议、战斗数值与线上服务保持不变。

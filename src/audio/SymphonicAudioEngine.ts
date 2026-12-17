@@ -132,8 +132,14 @@ export class SymphonicAudioEngine {
     this.player.addEventListener('error', notify);
     this.player.preload = 'none';
     this.playTrack(track);
-    window.addEventListener('pointerdown', this.unlock, true);
-    window.addEventListener('keydown', this.unlock, true);
+    // The sound button owns its gesture. Capture must not start playback
+    // immediately before the same click toggles it off again.
+    const activate = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('[data-action="mute"]')) return;
+      this.unlock();
+    };
+    window.addEventListener('pointerdown', activate, true);
+    window.addEventListener('keydown', activate, true);
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (document.hidden) {
@@ -190,6 +196,10 @@ export class SymphonicAudioEngine {
     return task;
   }
   toggle() {
+    if (!this.muted && this.player.paused) {
+      this.unlock();
+      return this.muted;
+    }
     this.muted = !this.muted;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.83, this.ctx.currentTime, 0.012);
     if (this.muted) this.player.pause();

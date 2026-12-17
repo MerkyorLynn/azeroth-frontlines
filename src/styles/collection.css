@@ -376,3 +376,46 @@ button.unit.hs-card,
 .tracks button {
   padding: 11px 5px;
 }
+.guide-panel {
+  margin-top: 14px;
+}
+.guide-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(240, 195, 106, 0.35);
+  background: linear-gradient(145deg, rgba(28, 40, 66, 0.92), rgba(16, 24, 41, 0.95));
+  color: #ffe19c;
+  text-decoration: none;
+}
+.guide-link:focus-visible {
+  outline: 2px solid #ffe19c;
+  outline-offset: 3px;
+}
+.guide-link:hover {
+  border-color: #f6cf79;
+  background: linear-gradient(145deg, rgba(36, 51, 82, 0.96), rgba(20, 30, 50, 0.98));
+}
+.guide-link span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.guide-link b {
+  font-size: 13.5px;
+  color: #ffe3a3;
+}
+.guide-link small {
+  font-size: 12px;
+  color: #a9bbd8;
+}
+.guide-link i {
+  font-style: normal;
+  font-size: 18px;
+  color: #f6cf79;
+  flex-shrink: 0;
+}

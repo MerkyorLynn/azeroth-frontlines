@@ -11,8 +11,55 @@
     <meta name="theme-color" content="#0d1018" />
     <link rel="preload" as="image" media="(max-aspect-ratio: 1/1)" href="./assets/ui/commanders-tall.webp?v=26" />
     <link rel="preload" as="image" media="(aspect-ratio > 1/1)" href="./assets/ui/commanders-wide.webp?v=26" />
-    <title>艾泽拉斯战线：部落与联盟</title>
+    <title>艾泽拉斯战线：部落与联盟 — 双桥实时策略卡牌对战网页游戏</title>
+    <meta
+      name="description"
+      content="《艾泽拉斯战线：部落与联盟》是基于 Three.js (WebGL2) 与 TypeScript 构建的开源双桥实时策略卡牌网页游戏，手机与电脑浏览器免下载即点即玩。收录 108 张双阵营卡牌、十大三英雄羁绊、六大战场、统帅星图与公平 60Hz 真人实时联机。"
+    />
+    <meta
+      name="keywords"
+      content="艾泽拉斯战线,部落与联盟,实时策略卡牌,双桥塔防,Three.js游戏,WebGL2网页游戏,开源H5策略游戏"
+    />
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="艾泽拉斯战线：部落与联盟" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="艾泽拉斯战线：部落与联盟 — 免下载即点即玩的 WebGL2 实时策略卡牌对战" />
+    <meta
+      property="og:description"
+      content="部落与联盟 108 卡免费收集、十大三英雄羁绊、六大 60FPS 立体战场、绝境穿云箭与公平 Lv.9 真人实时联机 / AI 教官无缝抢占陪练。"
+    />
+    <meta property="og:image" content="./assets/ui/warcraft-dual-faction-hall.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta name="twitter:image:alt" content="部落与联盟的统帅在双桥战场两侧对峙" />
+    <meta property="og:image:alt" content="艾泽拉斯战线：部落与联盟双阵营统帅对决" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="艾泽拉斯战线：部落与联盟 — WebGL2 实时策略卡牌对战" />
+    <meta
+      name="twitter:description"
+      content="纯 Three.js + TypeScript 打造的双桥实时策略卡牌游戏，零抽卡零广告，手机与桌面即点即玩。"
+    />
+    <meta name="twitter:image" content="./assets/ui/warcraft-dual-faction-hall.jpg" />
+    <!--__PUBLIC_ORIGIN_HEAD__-->
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23161c2a'/><path d='M16 46 L32 12 L48 46 L32 38 Z' fill='%23f4c152' stroke='%23fff' stroke-width='2'/></svg>" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "艾泽拉斯战线：部落与联盟",
+        "alternateName": "Azeroth Frontlines",
+        "inLanguage": "zh-CN",
+        "genre": ["实时策略", "卡牌构筑", "双桥塔防对战"],
+        "gamePlatform": ["Web Browser", "Mobile Web", "Desktop WebGL2"],
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "applicationCategory": "Game",
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "description": "纯 Three.js (WebGL2) + TypeScript 打造的双阵营双桥实时策略卡牌网页游戏，含 108 张卡牌、十大英雄羁绊、六大战场与 60Hz 锁步真人实时联机。"
+      }
+    </script>
   </head>
   <body>
     <div id="boot-splash" class="boot-splash">
@@ -25,6 +72,20 @@
         <div id="boot-status" class="boot-status">正在载入战场</div>
       </div>
     </div>
+    <noscript>
+      <style>
+        #boot-splash, #app { display: none !important }
+        html, body { height: auto !important; overflow: auto !important; background: #0d1018 }
+        body { margin: 0; display: block !important; user-select: text }
+        body > noscript { display: block; padding: 0 14px }
+        noscript a { display: inline-block; padding: 10px 0; line-height: 1.6 }
+      </style>
+      <section style="max-width:720px;margin:24px auto;padding:20px;background:#141d30;color:#eef3fc;border:1px solid #ebc06d;border-radius:12px;font-family:sans-serif;line-height:1.7">
+        <h2>《艾泽拉斯战线：部落与联盟》— WebGL2 双桥实时策略卡牌对战</h2>
+        <p>本作是基于 Three.js (WebGL2) 与 TypeScript 打造的免下载网页实时策略卡牌游戏，收录部落与联盟 108 张卡牌、6 位神话红卡统帅、10 组三英雄本命羁绊、6 大立体战场与公平 Lv.9 真人实时联机对战。运行游戏请开启浏览器 JavaScript。</p>
+        <p><a href="./guide/" style="color:#ffe19c;font-weight:bold">📖 阅读无需脚本的《官方玩法百科、十大羁绊图鉴与六大战场图文导览》 ›</a></p>
+      </section>
+    </noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
