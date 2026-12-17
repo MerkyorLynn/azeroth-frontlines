@@ -7,6 +7,7 @@ import type { ArenaId } from '../data/arenas';
 export const emotes = ['为了部落！','为了联盟！','精彩交锋！','小心桥头！','旗鼓相当！','承让！'];
 export interface Match {
   players: [PvpArmy,PvpArmy];
+  instructor?: boolean;
   seed: number;
   rule: 'fair'|'free';
   arenaId: ArenaId;

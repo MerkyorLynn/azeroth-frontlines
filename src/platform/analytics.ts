@@ -175,7 +175,7 @@ export const metrics={
   setInterval(()=>{if(backlog.length&&enabled&&!document.hidden)void flush()},6000);
  },
  toggle(){choice(!enabled)},
- pvp(action:'open'|'bg'|'warmup'|'rtt'|'room'|'replay'|'match'|'queue-next',n=0){push('button','pvp-'+action,'',n)},
+ pvp(action:'open'|'bg'|'warmup'|'rtt'|'room'|'replay'|'match'|'queue-next'|'bot-start'|'bot-preempt'|'bot-win'|'bot-loss'|'bot-draw'|'bot-rematch',n=0){push('button','pvp-'+action,'',n)},
  pvpEvent(kind:string,id:number|string,ally:boolean,t:number){
   if(match&&!finished&&kind!=='boss_spawn'&&kind!=='breach')push(kind,id,ally?'ally':'enemy',t*1000);
  },

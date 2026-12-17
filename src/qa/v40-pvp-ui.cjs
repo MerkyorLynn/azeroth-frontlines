@@ -104,15 +104,16 @@ async function beginWarm(c){
   });
 }
 
-async function monitorFrame(c){
-  await c.page.evaluate(()=>{
+async function monitorFrame(c,humansOnly=false){
+  await c.page.evaluate(humansOnly=>{
     const log=window.__firstHand={};
     const observer=new MutationObserver(()=>{
       const icons=[...document.querySelectorAll('.net-hand .hs-portrait-well .portrait,.net-hand .upcoming .portrait')];
       // Pre-mounted hands during the countdown are still hidden. Measure the first visible frame.
       if(icons.length!==5||getComputedStyle(icons[0]).visibility!=='visible')return;
+      const {assets,phase,tick,bot}=window.__AZEROTH_DEBUG__.pvp();
+      if(humansOnly&&bot)return;
       observer.disconnect();
-      const {assets,phase,tick}=window.__AZEROTH_DEBUG__.pvp();
       const sources=icons.map(icon=>{
         const id=+(icon.closest('[data-id]')?.dataset.id||0);
         const pseudo=icon.classList.contains('painted')?'::before':'::after';
@@ -125,7 +126,7 @@ async function monitorFrame(c){
       Object.assign(log,{phase,tick,sources,ready:assets?.ready===true,motion:assets?.motion,images:assets?.images});
     });
     observer.observe(document.body,{subtree:true,childList:true});
-  });
+  },humansOnly);
 }
 
 async function handGap(c){
@@ -142,12 +143,12 @@ async function handGap(c){
   return +gap.toFixed(2);
 }
 
-async function firstFrame(c){
+async function firstFrame(c,expected=allCards){
   const data=await c.page.evaluate(()=>window.__firstHand);
   assert(data?.ready&&data.phase==='battle'&&data.tick<=60&&data.sources.length===5&&
     data.sources.every(v=>v.id&&v.visible&&v.file&&v.expected),c.id+' first hand '+JSON.stringify(data));
   const assets=(await c.state()).assets;
-  assert.deepEqual([...new Set(assets.ids)].sort((a,b)=>a-b),allCards,'both decks');
+  assert.deepEqual([...new Set(assets.ids)].sort((a,b)=>a-b),expected,'both decks');
   assert.equal(assets.cards,16);
   assert(assets.motion>=16&&assets.images>=16);
   // The room-to-hand transition is the invariant. Lobby splash and solo

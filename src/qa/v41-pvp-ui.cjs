@@ -253,7 +253,8 @@ async function repeat(browsers,home){
   }finally{await Promise.all([a.finish(),b.finish()])}
 }
 
-withServer(async home=>{
+module.exports={create,life,settle,idle,queued,wake,inventory};
+if(require.main===module)withServer(async home=>{
   const browsers=[];
   try{
     for(let i=0;i<2;i++)browsers.push(await chromium.launch({

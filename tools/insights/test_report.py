@@ -388,6 +388,22 @@ class BountyReportTest(unittest.TestCase):
                      lobby_users=0,lobby_opens=0,room_clicks=0,match_clicks=0,
                      bg_clicks=0,queue_next_clicks=0,warmup_clicks=0,replay_opens=0))
 
+    def test_instructors_separate(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(store,'ROOT',Path(tmp)), patch.object(store,'DB',Path(tmp)/'spar.sqlite3'):
+            store.init()
+            clock=store.now()
+            baseline=store.report(1,clock=clock)
+            for n,events in enumerate([['start','win','rematch','start','preempt'],['start','draw','rematch','start','loss']]):
+                sample={'u':str(n+1)*32,'s':str(n+4)*32,'rows':[
+                    [i+1,clock,'button','pvp-bot-'+a,'','battle','',0,'alliance'] for i,a in enumerate(events)]}
+                store.ingest(sample,clock)
+                store.ingest(sample,clock)
+            actual=store.report(1,clock=clock)
+            self.assertEqual(actual['instructors'],dict(players=2,seats=4,finished=3,wins=1,losses=1,draws=1,preempted=1,rematches=2))
+            self.assertEqual(actual['pvp'],baseline['pvp'])
+            self.assertEqual(actual['modes'],baseline['modes'])
+            self.assertEqual(actual['totals']['starts'],0)
+
     def test_intent_before_any_pvp_match(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(store,'ROOT',Path(tmp)), patch.object(store,'DB',Path(tmp)/'queue.sqlite3'):
             store.init()

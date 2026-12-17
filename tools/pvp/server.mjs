@@ -3,6 +3,7 @@ import { chmodSync, readFileSync } from 'node:fs';
 import { randomInt, randomBytes, createHash } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Lockstep, army } from '../../src/engine/PvpMatch.ts';
+import { Instructor, rotation } from '../../src/engine/PvpInstructors.ts';
 import { ARENAS } from '../../src/data/arenas.ts';
 import { Presence } from './presence.mjs';
 import { archive } from './replays.mjs';
@@ -35,7 +36,7 @@ function beacon(probe){
   for(const w of clients){
     if(w.probe!==probe||w.readyState!==1)continue;
     online++;
-    if(w.side<2&&(w.room?.phase==='battle'||w.room?.phase==='countdown'))playing++;
+    if(w.side<2&&!w.room?.bot&&(w.room?.phase==='battle'||w.room?.phase==='countdown'))playing++;
   }
   const queued=line(probe).size;
   return {online:Math.max(online,queued+playing,probe?0:activity.size),waiting:queued,playing};
@@ -52,8 +53,8 @@ function broadcast(r,m) {
 }
 const reject=(w,reason)=>send(w,{type:'reject',reason});
 function info(r) {
-  return {type:'room',room:r.id,options:r.options,quick:r.quick,phase:r.phase,
-    seats:r.seats.map(p=>p?{army:p.army,ready:p.ready,connected:!!p.ws,rtt:p.ws?.rtt??0}:null),
+  return {type:'room',room:r.id,bot:!!r.bot,options:r.options,quick:r.quick,phase:r.phase,
+    seats:r.seats.map(p=>p?{army:p.army,ready:p.ready,connected:!!p.ws||!!p.bot,rtt:p.ws?.rtt??0}:null),
     spectators:r.watch.size};
 }
 function open(quick=false){
@@ -66,6 +67,7 @@ function open(quick=false){
   return r;
 }
 function remove(r,reason) {
+  if(r.bot)line(r.probe).delete(r.seats[0]?.ws);
   rooms.delete(r.id);
   broadcast(r,{type:'gone',reason});
   for(const w of [...r.watch,...r.seats.map(p=>p?.ws)])if(w)w.room=null;
@@ -88,14 +90,16 @@ function join(w,r,side,a,previous) {
     if(old&&old!==w){old.room=null;old.close(4001)}
   }
   w.room=r;w.side=side;
-  send(w,{type:'seat',side,room:r.id,token:r.seats[side]?.token});
+  send(w,{type:'seat',side,room:r.id,bot:!!r.bot,token:r.bot?undefined:r.seats[side]?.token});
   broadcast(r,info(r));snapshot(w,r);
 }
 function start(r){
   const players=r.seats.map(p=>army(p.army,r.options.rule==='fair'));
-  r.game=new Lockstep({...r.options,players,seed:randomInt(0x7fffffff)});
+  if(r.bot)players[1].name=r.seats[1].army.name;
+  r.game=new Lockstep({...r.options,players,seed:randomInt(0x7fffffff),instructor:r.bot||undefined});
+  if(r.bot)r.driver=new Instructor(r.game);
   r.replay='';r.bytes=0;
-  for(const p of r.seats){p.ready=false;p.lastEmote=-240;p.loaded=!p.ws.preload}
+  for(const p of r.seats){p.ready=!!p.bot;p.lastEmote=-240;p.loaded=p.bot||!p.ws.preload}
   // Older clients have no asset receipt. Only opted-in combatants hold the start.
   r.prepareUntil=r.seats.every(p=>p.loaded)?0:clock()+30000;
   r.start=r.prepareUntil?0:clock()+(labs?80:3000);
@@ -109,6 +113,7 @@ async function finish(r) {
   r.phase='saving';
   const data=r.game.record(),id=secret();
   try{r.bytes=await db.save(id,data);r.replay=id}catch{console.error('Archive failed')}
+  if(rooms.get(r.id)!==r)return;
   r.phase='end';r.updated=clock();
   broadcast(r,{type:'end',tick:data.tick,hash:data.hash,replay:r.replay,bytes:r.bytes});
   broadcast(r,info(r));
@@ -129,10 +134,43 @@ function order(w,m,r,p) {
     case 'surrender':case 'arrow':break;
     default:return reject(w,'invalid');
   }
-  if(!game.apply(c))return reject(w,'invalid');
+  if(!commit(r,p,c))return reject(w,'invalid');
+  if(r.bot&&c.kind==='emote')r.driver.onEmote();
+  if(game.sim.result)void finish(r);
+}
+function commit(r,p,c){
+  if(c.kind==='emote'&&c.tick-p.lastEmote<240)return false;
+  if(!r.game.apply(c))return false;
   if(c.kind==='emote')p.lastEmote=c.tick;
   broadcast(r,{type:'cmd',...c});
-  if(game.sim.result)void finish(r);
+  return true;
+}
+// Keep the real socket in its own lane. No fake WebSocket, disconnect timer,
+// resumption token or surrender is needed for a disposable instructor room.
+function detach(w){
+  const r=w.room;
+  if(!r?.bot || r.seats[0]?.ws!==w)return;
+  rooms.delete(r.id);
+  r.seats[0].ws=null;
+  w.room=null;
+  for(const viewer of r.watch){viewer.room=null;send(viewer,{type:'gone',reason:'陪练结束'})}
+  r.watch.clear();
+}
+function spar(w){
+  if(w.room)detach(w);
+  const r=open(true);
+  w.rotation??=randomInt(30000);
+  const {profile,arenaId}=rotation(w.army.faction,w.rotation,w.round??0);
+  w.round=(w.round??0)+1;
+  r.options.arenaId=arenaId;
+  r.probe=w.probe;r.bot=true;
+  r.seats[1]={army:profile,bot:true,ready:true,loaded:true,lastEmote:-240};
+  join(w,r,0,w.army);
+  start(r);
+}
+function foreground(w,on){
+  w.bg=!on;
+  w.foregroundAt=clock();
 }
 async function receive(w,m) {
   if(!m||typeof m.type!=='string')return reject(w,'invalid');
@@ -142,8 +180,20 @@ async function receive(w,m) {
   }
   if(m.preload===true)w.preload=true;
   const r=w.room,now=clock();
+  const waiting=line(w.probe);
+  if(waiting.has(w)){
+    if(m.type==='cancel'){
+      detach(w);waiting.delete(w);return send(w,{type:'cancelled'});
+    }
+    if(m.type==='bg'){
+      if(m.bg===true&&r?.bot&&r.phase==='countdown'){
+        detach(w);send(w,{type:'queue'});
+      }
+      foreground(w,m.bg===false);return;
+    }
+    if(m.type==='spar'&&(!r||r.phase==='end'))return spar(w);
+  }
   if(!r) {
-    const waiting=line(w.probe);
     if(m.type==='cancel'){waiting.delete(w);return send(w,{type:'cancelled'})}
     if(waiting.has(w))return reject(w,'queued');
     if(m.type==='replay'){
@@ -154,7 +204,7 @@ async function receive(w,m) {
     }
     if(m.type==='resume'||m.type==='join') {
       const room=rooms.get(m.room);
-      if(!room||room.probe!==w.probe)return reject(w,'missing');
+      if(!room||room.probe!==w.probe||(room.bot&&m.type==='resume'))return reject(w,'missing');
       if(m.type==='resume'){
         const i=room.seats.findIndex(p=>p&&p.token===m.token);
         if(i<0||room.seats[i].until&&room.seats[i].until<now)return reject(w,'expired');
@@ -168,18 +218,26 @@ async function receive(w,m) {
       const created=open(); created.probe=w.probe;
       return join(w,created,0,a);
     }
-    if(m.type==='match'){
+    if(m.type==='match'||m.type==='spar'){
       if(now-(w.queuedAt??-Infinity)<500)return reject(w,'queued');
       w.queuedAt=now;
-      w.army=army(m.army,true);
+      w.army=army(m.army??w.army,true);
+      foreground(w,m.bg===false); // old clients never opt into auto-sparring
       let opponent;
       for(const candidate of waiting){
-        if(candidate.readyState===1){opponent=candidate;break}
+        if(candidate!==w&&candidate.readyState===1){opponent=candidate;break}
         waiting.delete(candidate);
       }
-      if(!opponent){waiting.add(w);return send(w,{type:'queue'})}
+      if(!opponent){
+        waiting.add(w);
+        if(m.type==='spar')return spar(w);
+        return send(w,{type:'queue'});
+      }
+      const displaced=opponent.room?.bot;
+      if(displaced)detach(opponent);
       const room=open(true);room.probe=w.probe;
-      waiting.delete(opponent);
+      waiting.delete(opponent);waiting.delete(w);
+      if(displaced)send(opponent,{type:'preempt',by:w.army.name});
       join(opponent,room,0,opponent.army);
       join(w,room,1,w.army);
       return start(room);
@@ -196,8 +254,9 @@ async function receive(w,m) {
     if(r.prepareUntil&&m.seed===r.game.match.seed)p.loaded=true;
     return;
   }
+  if(m.type==='cmd'&&m.seed!==undefined&&m.seed!==r.game?.match.seed)return;
   if(r.phase==='battle'&&m.type==='cmd')return order(w,m,r,p);
-  if(r.phase!=='room'&&r.phase!=='end')return reject(w,'locked');
+  if(r.bot||r.phase!=='room'&&r.phase!=='end')return reject(w,'locked');
   if(m.type==='options'&&w.side===0&&!r.quick){
     if(!['free','fair'].includes(m.rule)||!ARENAS.some(a=>a.id===m.arenaId))return reject(w,'options');
     r.options={rule:m.rule,arenaId:m.arenaId,sigils:m.sigils===true,banners:m.banners===true||m.sigils===true};
@@ -255,6 +314,7 @@ web.on('upgrade',(req,s,head)=>{
       if(counts.get(address)===1)counts.delete(address);else counts.set(address,counts.get(address)-1);
       clients.delete(w);line(probe).delete(w);
       const r=w.room;if(!r)return;
+      if(r.bot&&w.side===0)return detach(w);
       r.watch.delete(w);
       const p=r.seats[w.side];
       if(p?.ws===w){p.ws=null;p.ready=false;p.until=clock()+15000}
@@ -271,7 +331,7 @@ setInterval(()=>{for(const w of clients){
 function step(r,now){
   if(r.phase==='countdown' && r.prepareUntil){
     if(now>=r.prepareUntil)return remove(r,'战场资源准备超时，请检查网络后重试');
-    if(r.seats.every(p=>p.loaded&&p.ws?.readyState===1)){
+    if(r.seats.every(p=>p.loaded&&(p.bot||p.ws?.readyState===1))){
       r.prepareUntil=0;
       const ms=labs?80:3000;
       r.start=now+ms;
@@ -294,12 +354,16 @@ function step(r,now){
     broadcast(r,info(r));
   }
   if(r.phase!=='battle'){
-    if(now-r.updated>(r.phase==='end'?180000:600000))remove(r);
+    if(!r.bot&&now-r.updated>(r.phase==='end'?180000:600000))remove(r);
     return;
   }
   const g=r.game,s=g.sim;
   const target=Math.min(g.tick+12,Math.floor((now-r.start)*.06*(labs?8:1)));
   while(g.tick<target&&!s.result){
+    if(r.bot){
+      const p=r.seats[1],c=r.driver.next(p.lastEmote);
+      if(c&&!commit(r,p,c))throw Error('invalid instructor command');
+    }
     g.advance(g.tick+1);
     if(labs)broadcast(r,{type:'audit',tick:g.tick,units:s.units.map(a=>[a.x,a.z,a.hp]),towerHp:s.towers.map(a=>a.hp),elixir:s.elixir,crowns:s.crowns,hash:g.hash()});
     if(g.tick%30===0)broadcast(r,{type:'sync',tick:g.tick,hash:g.hash(),unitCount:s.units.length,
@@ -310,6 +374,10 @@ function step(r,now){
 }
 setInterval(()=>{
   const now=clock();
+  for(const lane of [waiting,testWaiting])for(const w of lane){
+    if(w.readyState!==1||w.bg||w.room||now-w.foregroundAt<10000)continue;
+    try{spar(w)}catch{lane.delete(w);reject(w,'busy')}
+  }
   for(const r of rooms.values()){
     try{step(r,now)}catch{console.error('Room aborted');remove(r)}
   }

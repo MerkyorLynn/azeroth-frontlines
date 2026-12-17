@@ -40,7 +40,7 @@ dialog.pvp {
 .net-row>*{flex:1 1 0}
 .pvp :focus-visible{outline:2px solid #80eeff;outline-offset:2px}
 .pvp button.lit,.pvp button[aria-pressed=true]{color:#b0ffed;border-color:#74ddc8;background:#124547}
-.pvp .gold{background:linear-gradient(125deg,#ffe3a8,#dc984c);color:#321b0e;font-weight:bold;border-color:#ffe3b0}
+.pvp .net-panel button.gold{background:linear-gradient(125deg,#ffe3a8,#dc984c);color:#321b0e;font-weight:bold;border-color:#ffe3b0}
 .pvp button:disabled{opacity:.65}
 .net-deck,.net-presets{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
 .net-presets{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
@@ -250,3 +250,37 @@ html.net-queued.net-field{--queue-space:calc(46px + env(safe-area-inset-bottom))
 html.net-queued:has(.net-flag-status) .net-bg-queue{display:none}
 html.net-queued:has(.net-flag-status) #overlay .scrim{bottom:0}
 html.net-queued:has(.net-flag-status) #overlay .modal.result{max-height:calc(100dvh - 24px)}
+
+/* A fixed numeral inside the rotating ring keeps the final seconds legible. */
+.net-search{display:grid;justify-items:center;gap:15px;margin:8px 0}
+.net-search .net-ping{margin-top:5px;font-size:13px}
+.net-clock{display:grid;place-items:center;color:#ffe1a2;font:700 36px/1 Georgia,serif}
+.net-clock>*{grid-area:1/1}
+.net-clock .radar{width:clamp(68px,13dvh,110px)}
+.net-explain{font-size:14px;line-height:1.65;color:#d2ddec;text-align:left}
+.net-seeking{color:#92f3c7;font-size:13px}
+.net-arrival{padding:9px;color:#ffe4a3;line-height:1.5;font-weight:700;border-block:1px solid #bd8849;
+  background:linear-gradient(90deg,transparent,#74441999,transparent)}
+.net-duel header .rtt{white-space:nowrap}
+.net-vs>div{min-width:0}
+@media(max-height:680px){
+  .net-search{margin:0;gap:8px}
+  .net-explain{font-size:13px;line-height:1.45}
+  .net-panel:has(.net-search){gap:8px;padding:12px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .pvp .net-panel:has(.net-search){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .net-search{grid-column:1/-1;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:15px}
+  .net-search .net-ping{margin:0;font-size:11px}
+  .net-clock{font-size:19px}
+  .net-clock .radar{width:34px}
+  .net-panel .net-explain{font-size:12px;text-align:center}
+  .net-panel:has(.net-search) [data-pvp=cancel]{grid-column:1/-1}
+  .pvp .net-panel:has(.net-count){gap:5px;padding:7px 10px}
+  .net-panel:has(.net-count) header{padding:0 0 4px}
+  .net-panel:has(.net-count) header small{display:none}
+  .net-arrival{padding:3px;font-size:12px;line-height:1.3}
+  .net-count{height:34px;font-size:28px}
+  .net-panel:has(.net-count) .net-vs img{max-width:38px}
+  .net-panel:has(.net-seeking) :is(.net-versus,.net-seeking){font-size:11px}
+}

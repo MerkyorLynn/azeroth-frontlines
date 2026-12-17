@@ -468,7 +468,19 @@ def report(span=7, uid='', offset=0, clock=None):
             count(CASE WHEN v='pvp-warmup' THEN 1 END) warmup_clicks,
             count(CASE WHEN v='pvp-replay' THEN 1 END) replay_opens
             FROM net_events WHERE d BETWEEN ? AND ? AND k='button' AND v LIKE 'pvp-%'""",limits)[0])
-        return dict(pvp=pvp,bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
+        # Practice uses button events only. Never create a synthetic match or
+        # count a real opponent arriving in the middle of practice as a loss.
+        instructors=get("""SELECT
+            count(DISTINCT CASE WHEN v='pvp-bot-start' THEN u END) players,
+            count(CASE WHEN v='pvp-bot-start' THEN 1 END) seats,
+            count(CASE WHEN v IN ('pvp-bot-win','pvp-bot-loss','pvp-bot-draw') THEN 1 END) finished,
+            count(CASE WHEN v='pvp-bot-win' THEN 1 END) wins,
+            count(CASE WHEN v='pvp-bot-loss' THEN 1 END) losses,
+            count(CASE WHEN v='pvp-bot-draw' THEN 1 END) draws,
+            count(CASE WHEN v='pvp-bot-preempt' THEN 1 END) preempted,
+            count(CASE WHEN v='pvp-bot-rematch' THEN 1 END) rematches
+            FROM net_events WHERE d BETWEEN ? AND ? AND k='button' AND v LIKE 'pvp-bot-%'""",limits)[0]
+        return dict(pvp=pvp,instructors=instructors,bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
           incentives=incentive_funnel(c,limits),progression=progression(c,limits),
           invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=totals,quality=quality_counts(c,limits),

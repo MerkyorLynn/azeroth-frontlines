@@ -22,12 +22,15 @@ const out = process.env.AF_QA_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'af-p
 const sizes = [[320,568],[568,320],[375,600],[390,844],[844,390],[1360,860],[1920,1080]];
 const report = { transport:live?'WSS':'loopback', cases:[], errors:[] };
 const loopback = '127.0.0.1';
-const dist = path.resolve('dist');
+// Parallel runs may pin a separate, already built offline bundle.
+const dist = path.resolve(process.env.AF_PVP_DIST || 'dist');
+if(!live&&process.env.AF_PVP_DIST)assert(fs.existsSync(path.join(dist,'index.html')),'missing pinned client');
 if(!live&&!fs.existsSync(path.join(dist,'index.html')))
   require('node:child_process').execFileSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});
 fs.mkdirSync(out, { recursive:true });
-const flagSuite=process.argv[1]?.endsWith('v41-pvp-ui.cjs');
-const write = () => fs.writeFileSync(path.join(out,flagSuite?'v41-ui.json':beaconSuite?'v40-ui.json':'v39-ui.json'), JSON.stringify(report,null,2));
+const instructorSuite=process.argv[1]?.endsWith('v43-pvp-bot-ui.cjs');
+const flagSuite=instructorSuite||process.argv[1]?.endsWith('v41-pvp-ui.cjs');
+const write = () => fs.writeFileSync(path.join(out,instructorSuite?'v43-ui.json':flagSuite?'v41-ui.json':beaconSuite?'v40-ui.json':'v39-ui.json'), JSON.stringify(report,null,2));
 
 async function until(check, label, timeout=15000) {
   const start = Date.now();
@@ -282,14 +285,16 @@ async function queue(c,view) {
   await phase(c,'queue');
   await visibleControls(c,['minimize','cancel']);
   await c.shot('03-search');
-  await c.control('continue').waitFor({timeout:18000});
+  await c.page.locator('.net-search-title',{hasText:'暂时无人应战'}).waitFor({timeout:18000});
   const elapsed=Date.now()-started;
   assert(elapsed>=7900&&elapsed<11000,'unexpected queue prompt time '+elapsed);
   view.waitMs=elapsed;
   await visibleControls(c,['continue','warmup','minimize','cancel']);
   assert.match(await c.control('warmup').innerText(),/AI/i);
-  await c.shot('04-empty-queue');
+  // Large DPR2 captures can take longer than the 8–10 s prompt window.
   await c.press('continue');
+  await c.page.locator('.net-search-title',{hasText:'仅等真人统帅'}).waitFor();
+  await c.shot('04-empty-queue');
   await phase(c,'queue');
   await c.press('cancel');
   await phase(c,'lobby');
