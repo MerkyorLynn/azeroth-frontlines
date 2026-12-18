@@ -158,6 +158,14 @@ export class Battlefield3D {
           if (!this.disposed && eligible()) this.storm=controls(
             host,gpu,this.renderer.domElement,this.camera,sim,eligible,
             () => this.troops.stageReady && this.architecture.textureReady,
+            () => {
+              // A flare can deploy the very first units. Compile the instanced
+              // sprite and impact programs before that draw, without a dummy frame.
+              for (const batch of this.scene.children) {
+                if (batch instanceof T.InstancedMesh && batch.material instanceof T.ShaderMaterial)
+                  this.renderer.compile(batch, this.camera, this.scene);
+              }
+            },
           );
         }).catch(()=>{}); // Optional enhancement. A chunk failure must not interrupt combat.
       };

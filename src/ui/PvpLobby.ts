@@ -17,7 +17,7 @@ type Options={rule:'fair'|'free';arenaId:string;banners:boolean;sigils:boolean};
 type Packet=Partial<Command>&{
   type:string;hash:string;room:string;token:string;online:number;at:number;seats:(Seat|null)[];
   phase:Phase;options:Options;spectators:number;quick:boolean;data:RecordData;
-  ms:number;replay:string;reason:string;bot?:boolean;by?:string;preparing?:boolean;
+  ms:number;replay:string;reason:string;bot?:boolean;by?:string;preparing?:boolean;roomSpar?:boolean;friendWarm?:boolean;friend?:boolean;
 };
 const codename=(s:string)=>Array.from(s.replace(/[^\p{L}\p{N} _-]/gu,'').trim()).slice(0,10).join('');
 const bond=(a:PvpArmy)=>BONDS.filter(b=>b.faction===a.faction&&b.ids.every(id=>a.deck.includes(id))).map(b=>b.name).join(' · ')||'自选阵容';
@@ -46,6 +46,10 @@ export class PvpLobby {
   private opts:Options={rule:'fair',arenaId:ARENAS[0].id,banners:false,sigils:false};
   private quick=false;
   private bot=false;
+  private roomSpar=false;
+  private friendWarm=false;
+  private hostRoom='';
+  private roomNotice='';
   private humanOnly=false;
   private requestedSpar=false;
   private arrival='';
@@ -229,6 +233,11 @@ export class PvpLobby {
     };
     ws.onclose=e=>{
       if(this.socket!==ws||this.phase==='closed'||this.record)return;
+      if(this.friendWarm){
+        this.clearArena();this.bot=this.friendWarm=false;this.tracking='';
+        this.room=this.hostRoom;this.phase='handoff';this.game=undefined;
+        this.panel('正在返回好友房','正在恢复原席位…',false);
+      }
       if(this.bot)return this.fail('陪练连接已断开，已退出真人排位');
       if(e.code===4001)return this.fail('本席位已在其他窗口接管');
       this.offline||=performance.now();
@@ -256,7 +265,7 @@ export class PvpLobby {
     this.alert.textContent=t;this.alert.hidden=false;this.alertUntil=performance.now()+2300;
   }
   private receive(m:Packet){
-    // A minimize and the ten-second server deadline can cross in flight.
+    // A minimize and the six-second server deadline can cross in flight.
     // Do not mount the staged WebGL canvas behind a campaign or gallery.
     if(m.type==='seat'){
       this.ignoreSpar=!!m.bot&&this.phase==='queue'&&(this.background||document.hidden||(this.humanOnly&&!this.requestedSpar)||this.intent==='cancel');
@@ -265,7 +274,8 @@ export class PvpLobby {
     if(this.ignoreSpar && !['seat','queue','preempt','cancelled','gone','pong'].includes(m.type))return;
     if(this.ignoreSpar&&m.type==='seat')return;
     switch(m.type){
-      case 'hello':this.online=m.online;break;
+      case 'hello':this.online=m.online;this.roomSpar=!!m.roomSpar;break;
+      case 'friend-arrived':this.roomNotice='好友已归队 · 双方准备即可开战';break;
       case 'pong':
         this.rtt=Math.max(1,Math.round(performance.now()-m.at));this.online=m.online;
         this.arena?.status(this.rtt,this.spectators);
@@ -277,12 +287,19 @@ export class PvpLobby {
       }
       case 'preempt':
         this.clearArena();
-        if(this.bot&&this.phase!=='end')metrics.pvp('bot-preempt');
+        if(this.bot&&!this.friendWarm&&this.phase!=='end')metrics.pvp('bot-preempt');
         this.bot=false;this.ignoreSpar=false;this.pending=0;this.tracking='';
         this.game=undefined;this.replay='';this.alert.hidden=true;
         // The human seat and state can arrive in separate WebSocket tasks.
         // Retire the instructor's hand and its controls in this same task.
         this.room='';this.phase='handoff';
+        if(m.friend){
+          this.resync=false;this.arrival='';this.friendWarm=false;
+          this.roomNotice=m.by?'好友已入席 · 热身结束，请准备':'热身结束 · 房号已保留';
+          this.panel('好友房',this.roomNotice,false);
+          this.sound.play('rally',.5);
+          break;
+        }
         this.arrival=codename(m.by||'真人统帅');
         this.panel('真人匹配 · Lv.9',this.arrivalBanner(),false);
         this.sound.play('rally',.5);
@@ -291,8 +308,11 @@ export class PvpLobby {
         if(this.bot&&!m.bot){this.clearArena();this.tracking=''}
         this.bot=!!m.bot;this.requestedSpar=false;
         this.expand(true);
-        this.side=Number(m.side);this.room=m.room;this.token=m.token||'';
-        if(this.token)try{sessionStorage.setItem('af.net.'+this.room,this.token)}catch{}
+        this.friendWarm=!!m.friendWarm;
+        if(this.friendWarm)this.hostRoom=this.room;
+        else this.token=m.token||'';
+        this.side=Number(m.side);this.room=m.room;
+        if(!this.friendWarm&&this.token)try{sessionStorage.setItem('af.net.'+this.room,this.token)}catch{}
         if(!this.bot)this.link('room',this.room,true);
         break;
       case 'room':
@@ -362,7 +382,7 @@ export class PvpLobby {
     this.arrival='';
     this.phase=this.record?'replay':'battle';this.started=performance.now()-g.tick*1000/60;
     this.last=performance.now();this.pending=0;
-    if(!this.record&&this.side<2&&this.tracking!==String(g.match.seed)){
+    if(!this.record&&!this.friendWarm&&this.side<2&&this.tracking!==String(g.match.seed)){
       this.tracking=String(g.match.seed);
       if(this.bot)metrics.pvp('bot-start');
       else {
@@ -384,7 +404,7 @@ export class PvpLobby {
         this.pending=performance.now()+1400;
       }
       this.send({type:'cmd',seed:g.match.seed,...c});
-    },!!this.record);
+    },!!this.record,this.friendWarm);
     this.arena.status(this.rtt,this.spectators);
   }
   private local(now:number){
@@ -421,14 +441,14 @@ export class PvpLobby {
       const line=this.body.querySelector('.net-ping');
       if(line)line.textContent=this.connected?
         '● '+this.online+' 位统帅在线　'+this.rtt+' ms'+(this.phase==='queue'?'　已等待 '+elapsed+' 秒':''):'正在连接…';
-      if(this.phase==='queue'&&elapsed>=8&&!this.waiting&&!this.humanOnly){
+      if(this.phase==='queue'&&elapsed>=4&&!this.waiting&&!this.humanOnly){
         this.waiting=true;
         const title=this.body.querySelector('.net-search-title');
         if(title)title.textContent='暂时无人应战';
       }
       const seconds=this.body.querySelector('.net-seconds');
       if(seconds){
-        const left=String(Math.max(0,10-elapsed));
+        const left=String(Math.max(0,6-elapsed));
         if(seconds.textContent!==left)seconds.textContent=left;
       }
       const timer=this.body.querySelector('.net-count');
@@ -469,11 +489,11 @@ export class PvpLobby {
   private search(){
     this.phase='queue';
     this.panel('公平匹配',`<div class="net-search">
-      <div class="net-clock"><div class="radar" aria-hidden="true"></div>${this.humanOnly?'✦':'<strong class="net-seconds">10</strong>'}</div>
+      <div class="net-clock"><div class="radar" aria-hidden="true"></div>${this.humanOnly?'✦':'<strong class="net-seconds">6</strong>'}</div>
       <div><strong class="net-search-title">${this.humanOnly?'仅等真人统帅':this.waiting?'暂时无人应战':'正在优先寻觅真人统帅…'}</strong>
       <div class="net-ping"></div></div></div>
       <p class="net-explain">${this.humanOnly?'已关闭本次自动陪练。收起窗口后仍可等待真人应战。':
-        '10 秒内未匹配到真人，AI 教官将自动陪练。陪练时继续排真人，有人应战即刻切换。'}</p>
+        '6 秒内未匹配到真人，AI 教官将自动陪练。陪练时继续排真人，有人应战即刻切换。'}</p>
       ${key('minimize','收起窗口 · 边打战役 / 逛原画边排','','gold')}
       ${key('spar','立即召请 AI 教官陪练')}
       ${this.humanOnly?'':key('continue','只等真人')}
@@ -498,7 +518,11 @@ export class PvpLobby {
     this.phase='room';
     const o=this.opts,p=this.seats[this.side],locked=this.side===0?'':'disabled';
     const top=this.body.querySelector('.net-panel')?.scrollTop||0;
+    if(!this.seats[1] && this.roomNotice.includes('准备'))this.roomNotice='';
+    const warm=this.side===0&&!this.seats[1]&&this.roomSpar;
     this.panel('好友房 · '+this.room,`${this.vs()}
+      ${warm?'<button class="net-practice" data-pvp="room-spar"><b>⚔ 先跟教官练手</b><small>好友入房自动切回</small></button>':
+        this.roomNotice?'<div role="status" class="net-reunion">'+this.roomNotice+'</div>':''}
       ${key('room-copy','复制好友约战链接　↗')}
       <div class="net-row">
         <select aria-label="对战规则" data-pvp="rule" ${locked}>
@@ -509,7 +533,7 @@ export class PvpLobby {
       <div class="net-row">${(['sigils','banners'] as const).map((a,i)=>
         `<button data-pvp="${a}" ${locked} aria-pressed="${o[a]}">${o[a]?'✓ ':''}${i?'冲锋旗':'双桥夺印'}</button>`).join('')}</div>
       ${p?this.nickname()+this.presets()+key('ready',p.ready?'已准备 · 取消':'准备就绪','','gold'):'<b>旁观席 · 等待开战</b>'}`);
-    this.body.querySelector('.net-panel')!.scrollTop=top;
+    this.body.querySelector('.net-panel')!.scrollTop=this.roomNotice?0:top;
   }
   private arrivalBanner(){
     return `<div class="net-arrival" role="status">⚔ 真人统帅【${this.arrival}】已应战！<br>教官退场，即将切入真人对决</div>`;
@@ -517,6 +541,7 @@ export class PvpLobby {
   private reveal(){
     this.panel(this.bot?'锦标赛陪练 · Lv.9':this.quick?'真人匹配 · Lv.9':this.opts.rule==='fair'?'锦标赛 · Lv.9':'自由养成',
       (this.arrival?this.arrivalBanner():
+        this.friendWarm?'<div class="net-seeking">好友房 '+this.hostRoom+' · 好友入房自动切回</div>':
         this.bot?'<div class="net-seeking">● AI 教官陪练 · 仍在排真人</div>':'')+
       this.vs()+'<span class="net-count loading">整备中</span><p>'+this.game!.sim.arena.name+' · 交锋在即</p>',false);
   }
@@ -615,6 +640,10 @@ export class PvpLobby {
         this.send({type:'spar'});break;
       case 'cancel':
         this.intent=a;this.send({type:'cancel'});break;
+      case 'room-spar':
+        if(!this.roomSpar||this.requestedSpar||this.side!==0||this.phase!=='room'||this.seats[1]||!this.connected)return;
+        this.requestedSpar=true;this.roomNotice='';
+        this.send({type:'room-spar',room:this.room,army:this.selection()});break;
       case 'room-copy':this.link('room',this.room);break;
       case 'replay-copy':this.link('replay',this.replay);break;
       case 'again':this.game=new Lockstep(this.record!.match);this.speed=1;this.fight();break;
@@ -632,6 +661,9 @@ export class PvpLobby {
   }
   private clearArena(){this.staged?.remove();this.staged=undefined;this.arena?.destroy();this.arena=undefined}
   private closeOrAsk(){
+    if(this.friendWarm&&this.connected){
+      this.send({type:'room-return',room:this.room});return;
+    }
     if(this.phase==='countdown'&&this.connected)return;
     if(this.phase==='battle'&&this.side<2){
       const ask=this.body.querySelector('.net-confirm');
@@ -651,7 +683,7 @@ export class PvpLobby {
   }
   snapshot(){
     const g=this.game,s=this.arena?.view.sim;
-    return {phase:this.phase,bot:this.bot,instructor:this.game?.match.instructor,background:this.background,assets:this.assets.state,connected:this.connected,side:this.side,room:this.room,tick:g?.tick||0,
+    return {phase:this.phase,bot:this.bot,friendWarm:this.friendWarm,instructor:this.game?.match.instructor,background:this.background,assets:this.assets.state,connected:this.connected,side:this.side,room:this.room,tick:g?.tick||0,
       spectators:this.spectators,spectator:this.side>1,hash:g?.hash(),rtt:this.rtt,replay:this.replay,
       reserved:!!this.arena?.orders.order.active,elixir:s?.elixir,crowns:s?.crowns,
       sim:s&&{units:s.units.map(a=>({id:a.unit?.id,x:a.x,z:a.z,hp:a.hp,side:a.side}))}};

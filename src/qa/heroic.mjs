@@ -34,7 +34,7 @@ for (const side of ['horde','alliance']) for(const rapid of [false,true]){
   assert(restored.data.deployTaught);
   const replay=new CombatSim(restored,{stage:1,ai:false});
   assert.equal(replay.finishPlacementLesson(),undefined);
-  assert.equal(replay.energy,5);
+  assert.equal(replay.energy,5.5);
   const next=new CombatSim(fresh(side),{stage:1,ai:false});
   [next.queue[3],next.queue[6]]=[next.queue[6],next.queue[3]];
   for(let i=0;i<2;i++){

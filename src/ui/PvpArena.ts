@@ -33,14 +33,14 @@ export class PvpArena {
   muted=false;
 
   constructor(private root:HTMLElement,readonly game:Lockstep,readonly seat:number,
-    private audio:SymphonicAudioEngine,private send:(x:Partial<Command>)=>void,private replay=false){
+    private audio:SymphonicAudioEngine,private send:(x:Partial<Command>)=>void,private replay=false, private friendWarm=false){
     const side=seat===1?1:0, sign=side?-1:1;
     this.view=new PvpView(game.sim,side);
     const s=this.view.sim, players=game.match.players, observer=seat>1||replay;
     this.teams=formation(s.deck);
     root.innerHTML=`<section class="net-duel" data-bottom="${s.bannerFaction(0)}" data-top="${s.bannerFaction(1)}">
       <header><span class="rtt"></span><div class="net-bubble top" hidden></div><b>${game.match.instructor?'[AI 教官] '+players[1-side].name.replace(' [AI]',''):players[1-side].name}</b><strong class="score"></strong>
-        ${key(observer?'close':'surrender',observer?'退出':'认输')}</header>
+        ${key(observer?'close':'surrender',observer?'退出':friendWarm?'返回':'认输')}</header>
       <div class="net-table"><div id="field" class="pvp-field"></div>
       <div class="cast-title"></div>
 
@@ -145,9 +145,9 @@ export class PvpArena {
     this.bubbles[i]=performance.now()+2500;
   }
   status(rtt:number,n:number){
-    this.q('.audience').textContent=this.replay?'战报回放':'👁 '+n+' 人观战中';
+    this.q('.audience').textContent=this.replay?'战报回放':this.friendWarm?'教官热身 · 好友入房即切回':'👁 '+n+' 人观战中';
     const el=this.q('.rtt');
-    el.textContent=this.replay?'回放':this.seat>1?'实时观战':this.game.match.instructor?'● 排真人中 '+rtt+' ms':'● '+rtt+' ms';
+    el.textContent=this.replay?'回放':this.seat>1?'实时观战':this.friendWarm?'● 等好友':this.game.match.instructor?'● 排真人中 '+rtt+' ms':'● '+rtt+' ms';
     el.classList.toggle('slow',rtt>150);
   }
   render(dt:number){

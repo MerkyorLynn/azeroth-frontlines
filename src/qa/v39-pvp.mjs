@@ -215,7 +215,7 @@ async function transport(){
     assert.equal((await fetch(u,{headers:{'x-af-probe':'bad'}})).status,403);
   }
   const idle=await connect('queue');
-  assert.deepEqual(idle.events[0],{type:'hello',online:1,waiting:0,playing:0});
+  assert.deepEqual(idle.events[0],{type:'hello',roomSpar:true,online:1,waiting:0,playing:0});
   const sample=army('horde','旅人');
   await idle.message('queue',{type:'match',army:sample});
   const waiting={online:1,waiting:1,playing:0};

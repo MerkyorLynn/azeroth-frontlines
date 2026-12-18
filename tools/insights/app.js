@@ -25,6 +25,16 @@ function qualityView(){
   rows.map(([label,r])=>[label,r.users,r.interactive,r.interactive_players,ratio(r.interactive_players,r.interactive),r.bad_zone]))+
   '<p>报表使用第三行，访客按浏览器去重。保留有进站记录的零点击访问。跨日对局回查开局，迟到的开局补报后自动恢复。残片也可能来自网络丢包。</p>';
 }
+function distribution(){
+ if(!data.sources||!data.devices)return '';
+ const labels={direct:'直接访问',same:'站内跳转',ios:'iOS',android:'Android',harmony:'鸿蒙',mac:'macOS',win:'Windows',
+  linux:'Linux',other:'其他',wechat:'微信',zhihu:'知乎',douyin:'抖音',qq:'QQ',bilibili:'哔哩哔哩',weibo:'微博',
+  browser:'浏览器','touch-sm':'触屏 · 小屏','touch-lg':'触屏 · 大屏',desk:'桌面'};
+ const label=v=>Object.hasOwn(labels,v)?labels[v]:v;
+ return '<h2>访客来源与终端机型分布</h2><p>按访次归因，各行独立去重。同一访客从多个入口参战会出现在多行。</p>'+
+  table('来源域名','来源 UV 访次 参战人数',data.sources.map(r=>[label(r.source),r.users,r.visits,r.players]))+
+  table('终端机型','系统 容器 交互档位 UV 访次 参战人数',data.devices.map(r=>[label(r.os),label(r.container),label(r.viewport),r.users,r.visits,r.players]));
+}
 function overview(){
  const t=data.totals;
  const dates=Array.from({length:data.span},(_,i)=>new Date(Date.parse(data.since)+86400000*i).toISOString().slice(0,10));
@@ -37,7 +47,7 @@ function overview(){
  tile('结算局数',t.games,'开局 '+t.starts+' · 认输 '+t.surrenders)+tile('人均活跃',t.users?duration(t.active/t.users/1000):'—','对战活跃 '+duration(t.fighting/1000))+
  tile('平均局长',t.games?duration(t.duration/t.games):'—','按结算时长统计')+'</div>'+
  '<article><h2>每日活跃人数</h2><div class="spark">'+days.map(d=>'<i title="'+d.d+' · '+d.users+' 人" style="height:'+Math.max(1,d.users*100/max)+'%"></i>').join('')+'</div><div class="bar"><small>'+data.since+'</small><small>'+data.day+'</small></div></article>'+
- qualityView()+table('每日明细','日期 DAU 访问 开战人数 交互访客 交互开战人数 交互开战率 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.interactive||0,d.interactive_players||0,ratio(d.interactive_players,d.interactive),d.starts,d.games,d.wins,duration(d.active/1000)]))
+ distribution()+qualityView()+table('每日明细','日期 DAU 访问 开战人数 交互访客 交互开战人数 交互开战率 开局 结算 胜局 活跃时长',days.reverse().map(d=>[d.d,d.users,d.visits,d.players,d.interactive||0,d.interactive_players||0,ratio(d.interactive_players,d.interactive),d.starts,d.games,d.wins,duration(d.active/1000)]))
 }
 function desc(r){
  if(r.k==='enter'&&r.v==='forge-paid')return '强化完成 · '+r.x.split(':')[1]+' 张 · 上阵均级 '+r.n/8;
@@ -165,7 +175,7 @@ async function load(){
  el('note').className='';el('note').textContent='正在更新…';el('csv').disabled=true;
  try{
   const q=new URLSearchParams({days:el('period').value,user:person,offset:String(offset)});
-  const res=await fetch('/api/report?'+q,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+  const res=await fetch('/api/report?'+q,{cache:'no-store',signal:AbortSignal.timeout(60000)});
   if(!res.ok)throw Error();
   const rows=await res.json();if(ticket!==seq)return;
   if(person) details=rows;else data=rows;

@@ -27,12 +27,11 @@ async function run(){
    const tapCard=i=>button(card(i));
    const state=()=>page.locator('.order-seal').isVisible();
    const shot=label=>page.screenshot({timeout:30000,path:path.join(out,label+'-'+width+'x'+height+'.png')});
-   // Only the first 1.2 s after a 2-cost opener distinguish a 6-cost
-   // reservation from a 7-cost rejection. Drive that boundary in one DOM
-   // task, through hit-tested controls, without changing elixir or clocks.
-   const edge=await page.evaluate(mobile=>{
+   // The same two-cost opener leaves exactly 3.5 on stage one, 3 on stage two.
+   // Read each boundary in a single DOM task without altering clocks or elixir.
+   const boundary=stage=>page.evaluate(({mobile,stage})=>{
      const debug=window.__AZEROTH_DEBUG__;
-     debug.startBattle({mode:'campaign',stage:1,ai:false,rapid:false});
+     debug.startBattle({mode:'campaign',stage,ai:false,rapid:false});
      const b=()=>debug.getState().battle;
      const visible=sel=>!!document.querySelector(sel)?.checkVisibility({visibilityProperty:true});
      function hit(sel,u=.5,v=.5){
@@ -51,11 +50,24 @@ async function run(){
      const six={clock:visible('.fee-clock.reservable'),order:visible('.order-seal'),
        note:document.querySelector('.drop-note')?.textContent,guide:document.querySelector('#guide')?.textContent};
      select(0);
-     const seven={clock:visible('.fee-clock:not(.reservable)'),rescue:visible('.arrow-rescue'),
+     const seven={eligible:visible('.fee-clock.reservable'),clock:visible('.fee-clock:not(.reservable)'),rescue:visible('.arrow-rescue'),
        note:visible('.drop-note'),energy:b().energy,elapsed:b().elapsed};
      hit('#field',.72,.79);
      return {hand,drawn:b().hand[0],six,seven,far:visible('.order-seal')};
-   },mobile);
+   },{mobile,stage});
+   const opening=await boundary(1);
+   assert.equal(opening.drawn,144);
+   assert.equal(opening.seven.energy,3.5);
+   assert(opening.seven.eligible && opening.far && opening.seven.rescue,JSON.stringify(opening));
+   assert(opening.six.clock&&!opening.six.order,JSON.stringify(opening));
+   assert.match(opening.six.note,/点草地预约出兵/);
+   assert.match(opening.six.guide,/点草地预约/);
+   await isolated();
+   await page.reload();
+   await page.locator('.hub').waitFor();
+   await page.locator('#boot-splash').waitFor({state:'hidden'});
+   const edge=await boundary(2);
+   assert.equal(edge.seven.energy,3);
    assert.equal(edge.hand[3],244);
    assert.equal(edge.drawn,144);
    assert(edge.six.clock&&!edge.six.order,JSON.stringify(edge));
@@ -117,7 +129,7 @@ async function run(){
    await page.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
    assert.equal(await page.locator('.order-seal').count(),0);
    await isolated();await page.close();
-   report.cases.push({width,height,ratio,boxes,edge});
+   report.cases.push({width,height,ratio,boxes,opening,edge});
    console.log('PASS',width,height,'elapsed ratio',ratio.toFixed(3),'gap',boxes.gap);
   }
   assert.deepEqual(report.errors,[]);

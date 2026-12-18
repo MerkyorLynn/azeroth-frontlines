@@ -72,7 +72,7 @@ console.log('QA',out);
    await card.tap();
    await page.waitForSelector('.fee-clock');
    const selectedAt=(await state()).elapsed;
-   assert.equal((await state()).towers[3].hp,1155);
+   assert.equal((await state()).towers[3].hp,980);
    assert.equal(await page.locator('.drop-grid:visible').count(),1);
    await snap('charge');
    // This arm measures the standard post-placement lesson. The two misses

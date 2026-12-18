@@ -102,7 +102,7 @@ async function exercise(a,home,browsers,v,i){
   await a.press('match');
   await phase(a,'queue');
   await visibleControls(a,['minimize','spar','cancel']);
-  assert.match(await a.page.locator('.net-seconds').textContent(),/^(10|9)$/);
+  assert.match(await a.page.locator('.net-seconds').textContent(),/^(6|5)$/);
   v.overlap+=await layout(a,panel);
   // The transient quick-room packet must never build the friend deck editor,
   // even when the browser cache would mask its duplicate portrait requests.
@@ -118,7 +118,7 @@ async function exercise(a,home,browsers,v,i){
   assert(start.bot&&start.instructor);
   const queue=a.events.find(x=>x.type==='queue'),seat=a.events.find(x=>x.type==='seat');
   v.autoMs=seat.when-queue.when;
-  assert(v.autoMs>=9800&&v.autoMs<13000,'auto-entry '+v.autoMs);
+  assert(v.autoMs>=5800&&v.autoMs<9000,'auto-entry '+v.autoMs);
   assert.match(await a.page.locator('.net-panel h2').innerText(),/锦标赛陪练/);
   v.overlap+=await layout(a,panel);
   assert.equal(await a.page.evaluate(()=>{

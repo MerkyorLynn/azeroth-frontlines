@@ -287,15 +287,25 @@ async function queue(c,view) {
   await c.shot('03-search');
   await c.page.locator('.net-search-title',{hasText:'暂时无人应战'}).waitFor({timeout:18000});
   const elapsed=Date.now()-started;
-  assert(elapsed>=7900&&elapsed<11000,'unexpected queue prompt time '+elapsed);
+  assert(elapsed>=3900&&elapsed<6000,'unexpected queue prompt time '+elapsed);
   view.waitMs=elapsed;
-  await visibleControls(c,['continue','spar','minimize','cancel']);
-  assert.equal(await c.control('warmup').count(),0);
-  assert.match(await c.control('spar').innerText(),/AI 教官/);
-  // Large DPR2 captures can take longer than the 8–10 s prompt window.
+  // Inspect the same frame for all controls before the six-second auto transition.
+  const controls=await c.page.locator('[data-pvp]:visible').evaluateAll(nodes=>nodes.map(el=>{
+    const {x,y,width:w,height:h}=el.getBoundingClientRect();
+    return {key:el.dataset.pvp,text:el.innerText,x,y,w,h,ok:w>0&&h>0&&x>=-1&&y>=-1&&
+      x+w<=innerWidth+1&&y+h<=innerHeight+1&&el.contains(document.elementFromPoint(x+w/2,y+h/2))};
+  }));
+  for(const key of ['continue','spar','minimize','cancel']){
+    const button=controls.find(b=>b.key===key);
+    assert(button?.ok,c.id+' unreachable control '+key+' '+JSON.stringify(button));
+  }
+  assert(!controls.some(b=>b.key==='warmup'));
+  assert.match(controls.find(b=>b.key==='spar').text,/AI 教官/);
+  // Large DPR2 captures can take longer than the 4–6 s prompt window.
   await c.press('continue');
   await c.page.locator('.net-search-title',{hasText:'仅等真人统帅'}).waitFor();
   await c.shot('04-empty-queue');
+  await sleep(Math.max(0,6250-(Date.now()-started)));
   await phase(c,'queue');
   await c.press('cancel');
   await phase(c,'lobby');

@@ -83,7 +83,7 @@ try{
     const ws=new WebSocket(url.replace('http:','ws:'),{origin,headers:{'User-Agent':ua}});
     sockets.push(ws);
     const [msg]=await once(ws,'message',{signal:AbortSignal.timeout(5000)});
-    assert.deepEqual(JSON.parse(String(msg)),{type:'hello',online:n,waiting:0,playing:0});
+    assert.deepEqual(JSON.parse(String(msg)),{type:'hello',roomSpar:true,online:n,waiting:0,playing:0});
     await check(n);
     if (ua==='alpha') {
       // The HTTP listener can start before the SQLite worker opens the file.

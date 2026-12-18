@@ -79,6 +79,9 @@ def validate(batch,clock):
         if k=='start' and v not in MODES:raise ValueError
         if k=='finish' and v not in ('surrender','win','loss','draw'):raise ValueError
         if k=='time' and (v not in ('battle','browse') or n>20000):raise ValueError
+        if i==1 and k=='enter' and v==p and not m:
+            domain=source(x) if device(n) else HISTORY
+            x='' if domain==HISTORY else domain
         if t<clock-2*DAY:continue
         if t>clock+60000:t=clock
         decoded.append((uid,sid,i,t,day(t),k,v,x,p,alias(m) if m else '',n,f))
@@ -130,26 +133,66 @@ def unit_event(k, v, x, m):
 
 def report_views(c):
     """Read only main; TEMP objects are private to this single report snapshot."""
-    # Lookup by browser and match over all retained days. A delayed start repairs
-    # this classification on the next read. Never suppress a whole browser.
     c.execute("""CREATE TEMP TABLE missing(u TEXT,m TEXT,PRIMARY KEY(u,m)) WITHOUT ROWID""")
     c.execute("""INSERT INTO missing SELECT u,m FROM main.events WHERE m<>''
                  EXCEPT SELECT u,m FROM main.events WHERE k='start' AND m<>''""")
     c.create_function("unit_event", 4, unit_event, deterministic=True)
-    c.execute("""CREATE TEMP VIEW matched_events AS SELECT u,s,i,t,d,
-                 CASE WHEN k='enter' THEN unit_event(k,v,x,m) ELSE k END AS k,
-                 CASE WHEN k='enter' AND unit_event(k,v,x,m)!='enter' THEN substr(v,6,3) ELSE v END AS v,
+    c.execute("""CREATE TEMP TABLE matched_events(
+                 u TEXT, s TEXT, i INTEGER, t INTEGER, d TEXT, k TEXT, v TEXT, x TEXT, p TEXT,
+                 m TEXT, n INTEGER, f TEXT, PRIMARY KEY(u,s,i)) WITHOUT ROWID""")
+    c.execute("""INSERT INTO matched_events SELECT u,s,i,t,d,
+                 CASE WHEN k='enter' AND v GLOB 'unit:*' THEN unit_event(k,v,x,m) ELSE k END AS k,
+                 CASE WHEN k='enter' AND v GLOB 'unit:*' AND unit_event(k,v,x,m)!='enter' THEN substr(v,6,3) ELSE v END AS v,
                  x,p,m,n,f FROM main.events e
                  WHERE e.m='' OR NOT EXISTS
                  (SELECT 1 FROM missing x WHERE x.u=e.u AND x.m=e.m)""")
-    # Only an unanchored, late-sequence lifecycle tail. Do not infer a bot from
-    # dwell time, zero taps, a lost enter, or from a single date's events.
     c.execute("""CREATE TEMP TABLE tails(u TEXT,s TEXT,PRIMARY KEY(u,s)) WITHOUT ROWID""")
     c.execute("""INSERT INTO tails SELECT u,s FROM matched_events GROUP BY u,s
                  HAVING min(i)>1 AND max(m<>'')=0 AND max(k IN ('exit','hide'))=1
                  AND max(k NOT IN ('time','exit','hide'))=0""")
-    c.execute("""CREATE TEMP VIEW net_events AS SELECT e.* FROM matched_events e
+    c.execute("""CREATE TEMP TABLE net_events(
+                 u TEXT, s TEXT, i INTEGER, t INTEGER, d TEXT, k TEXT, v TEXT, x TEXT, p TEXT,
+                 m TEXT, n INTEGER, f TEXT, PRIMARY KEY(u,s,i)) WITHOUT ROWID""")
+    c.execute("""INSERT INTO net_events SELECT e.* FROM matched_events e
                  WHERE NOT EXISTS (SELECT 1 FROM tails x WHERE x.u=e.u AND x.s=e.s)""")
+    c.execute("""CREATE INDEX temp.ne_time ON net_events(d,k,u)""")
+    c.execute("""CREATE INDEX temp.ne_match ON net_events(u,m,k,v)""")
+
+# Session headers alone carry attribution. Unit envelopes retain their own decoding.
+SYSTEMS = ('ios','android','harmony','mac','win','linux','other')
+CONTAINERS = ('wechat','zhihu','douyin','qq','bilibili','weibo','browser')
+INPUTS = ('touch-sm','touch-lg','desk')
+HISTORY = '未记录/历史'
+HOSTNAME = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]')
+
+def device(n):
+    if not 1000 <= n < 2000: return None
+    a,b,c = n//100%10,n//10%10,n%10
+    if not 1 <= a <= len(SYSTEMS) or not 1 <= b <= len(CONTAINERS) or not 1 <= c <= len(INPUTS): return None
+    return SYSTEMS[a-1],CONTAINERS[b-1],INPUTS[c-1]
+
+def source(x):
+    x=x.lower().removeprefix('www.').removesuffix('.')
+    return x if x in ('same','direct') or (len(x)<=40 and HOSTNAME.fullmatch(x)) else HISTORY
+
+def attribution(c,limits):
+    # Filter by activity, follow the original header even across midnight.
+    visits=c.execute("""WITH session AS (
+      SELECT u,s,max(k='start') AS played FROM net_events WHERE d BETWEEN ? AND ? GROUP BY u,s
+    ) SELECT a.u,a.s,a.played,h.x,h.n FROM session a LEFT JOIN net_events h
+    ON h.u=a.u AND h.s=a.s AND h.i=1 AND h.k='enter' AND h.v=h.p AND h.m=''""",limits)
+    sources,devices={},{}
+    for u,s,played,x,n in visits:
+        group=device(n or 0)
+        for groups,key in ((sources,(source(x) if group else HISTORY,)),(devices,group or (HISTORY,'',''))):
+            users,sessions,players=groups.setdefault(key,(set(),set(),set()))
+            users.add(u)
+            sessions.add(s)
+            if played: players.add(u)
+    def rows(groups,fields):
+        return [dict(zip(fields,key),users=len(users),visits=len(sessions),players=len(players))
+                for key,(users,sessions,players) in sorted(groups.items(),key=lambda r:(-len(r[1][0]),r[0]))]
+    return rows(sources,['source']), rows(devices,['os','container','viewport'])
 
 def quality_counts(c,limits):
     """Same transaction and distinct-user denominators at all three steps."""
@@ -480,7 +523,8 @@ def report(span=7, uid='', offset=0, clock=None):
             count(CASE WHEN v='pvp-bot-preempt' THEN 1 END) preempted,
             count(CASE WHEN v='pvp-bot-rematch' THEN 1 END) rematches
             FROM net_events WHERE d BETWEEN ? AND ? AND k='button' AND v LIKE 'pvp-bot-%'""",limits)[0]
-        return dict(pvp=pvp,instructors=instructors,bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
+        sources,devices=attribution(c,limits)
+        return dict(sources=sources,devices=devices,pvp=pvp,instructors=instructors,bad_zone_compare=bad_zone_comparison(c,limits),talent_return=talent_return(c,limits),
           incentives=incentive_funnel(c,limits),progression=progression(c,limits),
           invites=invites,invites_since=current,invite_cutover=INVITE_CUTOVER,samples=samples,openings=openings,risks=risks,day=today,since=since,ts=ms,daily=daily,cohorts=cohorts,votes=votes,modes=modes,
           totals=totals,quality=quality_counts(c,limits),

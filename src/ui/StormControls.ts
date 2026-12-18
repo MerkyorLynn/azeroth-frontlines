@@ -29,7 +29,7 @@ canvas.webgpu-storm[hidden],.storm-tools output:empty {display:none!important}
 `;
 export function controls(
   host:HTMLElement, gpu:GPU, surface:HTMLCanvasElement, camera:OrthographicCamera,
-  sim:CombatSim, eligible:()=>boolean, stageReady:()=>boolean,
+  sim:CombatSim, eligible:()=>boolean, stageReady:()=>boolean, prepareBatches:()=>void,
 ) {
   const stage=host.closest<HTMLElement>('.showcase-body');
   const hero=Number(stage?.dataset.hero);
@@ -109,6 +109,7 @@ export function controls(
       if (!adapter || adapter.info?.isFallbackAdapter || (adapter as GPUAdapter & {isFallbackAdapter?:boolean}).isFallbackAdapter)
         throw new Error('No hardware adapter');
       if (!current()) return false;
+      prepareBatches();
       const {createStorm}=await import('../engine/WebGpuMythicStorm');
       if (!current()) return false;
       const value=await createStorm(gpu,adapter,surface,camera,sim,BANK,BRIDGE_X,session.signal,fail,fps);

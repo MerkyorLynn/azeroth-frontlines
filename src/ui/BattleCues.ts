@@ -100,7 +100,8 @@ export class BattleCues {
     const side = e.from instanceof Actor && e.from.side === 1 ? 1 : 0;
     if (this.sim.elapsed - this.shown[side] < 1.42) return;
     this.shown[side] = this.sim.elapsed;
-    const painting = this.images.get(id)?.src ?? new URL(this.painting(id), document.baseURI).href;
+    const image = this.images.get(id);
+    const painting = image?.src ?? new URL(this.painting(id), document.baseURI).href;
     const name = UNITS[id].name.split('·').pop();
     const skill = SKILLS[id].name;
     this.panels[side]?.remove();
@@ -109,6 +110,14 @@ export class BattleCues {
       <i aria-hidden="true" class="cast-glint"></i>
       <div><small><b>${side ? '敌' : '我'}</b> ${name}</small><strong>${skill.replace(/.*·/, part => '<span>'+part+'</span>')}</strong></div></aside>`);
     this.panels[side] = this.stage.lastElementChild as HTMLElement;
+    // A long battle can outlive the compositor's decoded image cache. Keep
+    // the title and animation live while the full-size portrait decodes again.
+    if (image?.complete && image.naturalWidth && typeof image.decode === 'function') {
+      const plate = this.panels[side]!.firstElementChild as HTMLElement;
+      plate.style.visibility = 'hidden';
+      const show = () => { if (plate.isConnected) plate.style.visibility = ''; };
+      void image.decode().then(show, show);
+    }
   }
   update(hint: string) {
     const s = this.sim,

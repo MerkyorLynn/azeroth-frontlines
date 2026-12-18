@@ -418,5 +418,49 @@ class BountyReportTest(unittest.TestCase):
                      lobby_users=2,lobby_opens=3,room_clicks=1,match_clicks=2,
                      bg_clicks=1,queue_next_clicks=2,warmup_clicks=1,replay_opens=1))
 
+    def test_attribution(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(store,'ROOT',Path(tmp)), patch.object(store,'DB',Path(tmp)/'sources.sqlite3'):
+            store.init()
+            t=store.now()
+            for idx,(u,host,code,play) in enumerate([
+                (1,'WWW.Ref.Example',1111,True),(1,'ref.example',1111,False),
+                (2,'ref.example',1573,True),(3,'',0,False),(4,'bad:port',1212,False)
+            ],1):
+                match=str(idx)*32
+                rows=[[1,t,'enter','hall',host,'hall','',code,'']]
+                if play:
+                    rows.extend([[2,t,'start','campaign','','battle',match,1,'alliance'],
+                                 [3,t,'enter','unit:251:deploy','ally','battle',match,1,'alliance']])
+                batch=dict(u=str(u)*32,s=str(idx)*32,rows=rows)
+                if idx==5:self.assertEqual(store.validate(batch,t)[0][7],'')
+                store.ingest(batch,t)
+                store.ingest(batch,t)
+            report=store.report(1,clock=t)
+            self.assertEqual(report['sources'],[dict(source='ref.example',users=2,visits=3,players=2),
+                dict(source=store.HISTORY,users=2,visits=2,players=0)])
+            mobile=next(row for row in report['devices'] if row['os']=='ios')
+            self.assertEqual(mobile,dict(os='ios',container='wechat',viewport='touch-sm',users=1,visits=2,players=1))
+            self.assertEqual(sum(row['visits'] for row in report['devices']),5)
+            self.assertEqual(report['totals']['starts'],2)
+            self.assertEqual(report['sources'],store.report(1,clock=t)['sources'])
+            self.assertEqual(sum(x['total'] for x in report['units']),2)
+            with store.open_db(True) as c:
+                store.report_views(c)
+                self.assertEqual(c.execute("SELECT count(*) FROM net_events WHERE k='deploy' AND v='251' AND x='ally'").fetchone()[0],2)
+                self.assertEqual(c.execute("SELECT count(*) FROM temp.sqlite_master WHERE type='index' AND name IN ('ne_time','ne_match')").fetchone()[0],2)
+            midnight=t-(t+8*3600000)%store.DAY+store.DAY
+            mixed=dict(u='a'*32,s='f'*32,rows=[
+                [1,midnight-1,'enter','hall','direct','hall','',1673,''],
+                [2,midnight,'enter','hall','second.example','hall','',1111,''],
+                [3,midnight+1,'start','arena','','battle','a'*32,1,'horde']])
+            for _ in range(2):store.ingest(mixed,midnight+10)
+            today=store.report(1,clock=midnight+10)
+            self.assertEqual(today['sources'],[dict(source='direct',users=1,visits=1,players=1)])
+            self.assertEqual(today['devices'],[dict(os='linux',container='browser',viewport='desk',users=1,visits=1,players=1)])
+            for x in ['bad..example','bad.example:80','127.0.0.1','x.y/path','-x.example','x.example?arg','a'*40+'.test']:
+                self.assertEqual(store.source(x),store.HISTORY)
+            for code in [0,1101,1782,2000,1114]:
+                self.assertIsNone(store.device(code))
+
 if __name__ == '__main__':
     unittest.main()

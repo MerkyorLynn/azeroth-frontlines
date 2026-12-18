@@ -284,3 +284,29 @@ html.net-queued:has(.net-flag-status) #overlay .modal.result{max-height:calc(100
   .net-panel:has(.net-count) .net-vs img{max-width:38px}
   .net-panel:has(.net-seeking) :is(.net-versus,.net-seeking){font-size:11px}
 }
+
+.pvp .net-panel .net-practice,.net-reunion{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  background:linear-gradient(105deg,#0e353d,#13273d);
+  border:1px solid #6ebbb0;border-radius:9px;color:#acffe9;
+  font-size:14px;white-space:nowrap;line-height:1.35;padding:9px 6px
+}
+.net-practice small{font-size:12px;color:#d1ebee;letter-spacing:0}
+.net-practice b{letter-spacing:0}
+.net-reunion{color:#ffde94;border-color:#ba9455}
+@media(max-width:380px),(max-height:420px){
+ .pvp .net-panel .net-practice,.net-reunion{gap:6px;font-size:12px;padding:6px 3px}
+ .net-practice small{font-size:11px}
+}
+
+@media(max-height:680px) and (orientation:portrait){
+ .pvp .net-panel:has([data-pvp=ready]){padding:8px 10px;gap:6px;font-size:13px}
+ .net-panel:has([data-pvp=ready]) header small{display:none}
+ .net-panel:has([data-pvp=ready]) .net-vs img{max-width:34px}
+ .net-panel:has([data-pvp=ready]) .net-vs>div{gap:1px;line-height:1.2}
+ .net-panel:has([data-pvp=ready]) .net-presets{gap:5px 8px}
+ .net-panel:has([data-pvp=ready]) :is(button,input,select){min-height:34px;padding-block:4px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .net-panel:has([data-pvp=ready]):has(.net-practice,.net-reunion) .net-presets{grid-row:span 2}
+}

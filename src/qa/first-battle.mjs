@@ -29,7 +29,7 @@ for(const unlock of [true,false]) for(const faction of ['horde','alliance']){
       bastion:sim.boss || (mode==='campaign' && stage>=11),
       fortifiedGuards:stage>=10 && (mode==='campaign' || sim.boss),
     });
-    const hp=(mode==='campaign' && [0,1155,1470][stage]) || stats.guard.hp;
+    const hp=(mode==='campaign' && [0,980,1470][stage]) || stats.guard.hp;
     assert.deepEqual(sim.towers.map(t=>t.hp),[2100,2100,3600,hp,hp,stats.king.hp]);
     if(mode==='campaign') {
       assert.equal(sim.advanced,stage>=3);
@@ -37,13 +37,13 @@ for(const unlock of [true,false]) for(const faction of ['horde','alliance']){
       if(stage===3)assert.equal(sim.towers[3].hp,2181);
     }
     assert(sim.towers.every(t=>t.hp===t.maxHp));
-    assert.equal(sim.energy,5);
-    assert.equal(sim.secondsToAfford(6),2.4);
-    sim.elapsed=59;
+    assert.equal(sim.energy,sim.openingSiege?5.5:5);
+    assert(Math.abs(sim.secondsToAfford(6)-(sim.openingSiege?.925:2.4))<1e-8);
+    sim.elapsed=59; sim.elixir[0]=5;
     assert(Math.abs(sim.secondsToAfford(6)-1.7)<1e-8);
     sim.elapsed=61;
     assert.equal(sim.secondsToAfford(6),1.2);
-    sim.elapsed=8;
+    sim.elapsed=8;sim.elixir[0]=sim.openingSiege?5.5:5;
     const events=[];
     sim.onMetric=(...args)=>events.push(args);
     sim.damage(sim.keeps[0],sim.towers[3],99999);
@@ -52,7 +52,7 @@ for(const unlock of [true,false]) for(const faction of ['horde','alliance']){
     assert(sim.units.every(a=>a.reinforcement&&a.x<0&&a.z>1.6&&a.ledger.key==='relief'));
     sim.damage(sim.keeps[0],sim.towers[4],99999);
     assert.equal(sim.units.length,expected);
-    assert.equal(sim.energy,5);
+    assert.equal(sim.energy,sim.openingSiege?5.5:5);
     assert.deepEqual(events,[['breach',1,0],['breach',2,0]]);
   }
 }

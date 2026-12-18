@@ -1,3 +1,4 @@
+import { firstAllianceDuel } from '../data/rivals';
 import { FIRST_BOND_WINDOW, BONDS, formation, type HeroBond } from '../data/bonds';
 import { BridgeSigils, SIGILS, sealSeconds, type Sigil } from './Sigils';
 import { findArena, ladderArena, stageArena, type Arena, type ArenaId } from '../data/arenas';
@@ -303,6 +304,8 @@ function before(threats: Actor[], depth: number) {
 export class CombatSim {
   arena: Arena;
   readonly stage: number;
+  private readonly openingDrill: boolean;
+  private readonly entranceGap: number;
   readonly mode: BattleMode;
   readonly factions: [FactionId, FactionId];
   readonly towers: Actor[] = [];
@@ -398,7 +401,9 @@ export class CombatSim {
         : stageArena(this.stage);
     this.boss = (this.mode === "campaign" && this.stage % 5 === 0) || this.mode === 'boss_raid';
     this.rapid = !!opts.rapid && store.unlockAll && this.mode === 'campaign' && !this.boss;
+    this.openingDrill = this.mode === 'campaign' && this.stage === 1;
     if (this.rapid) this.elixir.fill(6.5);
+    else if (this.openingDrill) this.elixir[0] = 5.5;
     this.bossId =
       this.mode==='boss_raid' && opts.bossId && (UNITS[opts.bossId]?.faction === foe || UNITS[opts.bossId]?.isNeutral)
         ? opts.bossId
@@ -410,6 +415,10 @@ export class CombatSim {
       mask:guest.masks[0], variant:opts.pvp!.seed
     } : opponent(store,this.mode,this.stage,foe,tier,daily,opts.seed,this.bossId);
     this.enemy=plan;
+    // The first arena tile covers many matches. Only the first actual visit
+    // gets a response window between the first two paid orders.
+    const entry = firstAllianceDuel(store,this.mode,this.stage);
+    this.entranceGap = entry ? 5 : 0;
     this.supportGap=this.supportInterval();
     this.matchVariant=plan.variant;
     if(!opts.pvp && opts.seed==null && opts.ai!==false)store.takeVariant(this.enemy.deck);
@@ -422,6 +431,7 @@ export class CombatSim {
     this.queues = [this.deck.slice(), this.enemy.deck.slice()];
     if(this.mode==='campaign' && this.stage<=2) this.nextAI=4.5;
     if(daily || this.mode==='arena') this.nextAI=DOCTRINES[this.enemy.rival!.id].delay;
+    if(entry) this.nextAI=Math.max(4.5,this.nextAI);
     if(this.mode==='campaign' && this.stage===5) this.nextAI=1;
     if(this.mode==='campaign' && this.stage===6) this.nextAI=2.6;
     this.command = store.army.command;
@@ -455,7 +465,7 @@ export class CombatSim {
         a.maxHp = a.hp = stats.hp;
         // Only the enemy flank towers in the first two campaign missions are weakened.
         if (side && !king && this.mode === 'campaign' && this.stage <= 2)
-          a.maxHp = a.hp = [1155, 1470][this.stage - 1];
+          a.maxHp = a.hp = [980, 1470][this.stage - 1];
         a.active = !king;
         a.atk = stats.atk;
         a.interval = stats.interval;
@@ -506,10 +516,19 @@ export class CombatSim {
     const bonus = (lit(command, 7) ? 0.02 : 0) + (double && lit(command, 9) ? 0.02 : 0);
     return (double ? 2 : 1) * (1 + bonus) / (this.rapid ? 2 : 2.4);
   }
+  private drillRate(normal: number) {
+    return normal * (this.rapid ? 2 / 1.50 : 2.4 / 1.85);
+  }
   secondsToAfford(cost: number) {
     const missing = Math.max(0, cost - this.energy);
     const untilDouble = Math.max(0, this.doubleAt - this.elapsed);
     const normal = this.incomeRate(0, false);
+    if (this.openingDrill && this.elapsed < 45) {
+      const seconds = 45 - this.elapsed;
+      const boosted = this.drillRate(normal);
+      if (missing <= seconds * boosted) return missing / boosted;
+      return seconds + (missing - seconds * boosted) / normal;
+    }
     return missing <= untilDouble * normal ? missing / normal :
       untilDouble + (missing - untilDouble * normal) / this.incomeRate(0, true);
   }
@@ -749,6 +768,8 @@ export class CombatSim {
       this.partners.set(right, left);
     }
     this.elixir[side] -= cost;
+    if (side && this.entranceGap && this.elapsed < 18 && !left.boss)
+      this.nextSupport = this.elapsed + this.entranceGap;
     this.spent[side] += cost;
     if (side && this.sixGodTrial && !this.trialLane && id === this.enemy.rival?.leader)
       this.trialLane = laneAt(x);
@@ -760,6 +781,8 @@ export class CombatSim {
     this.onMetric?.('deploy', id, side);
     if (side === 1 && left.boss && !left.reinforcement && this.bossSpawnAt === undefined) {
       this.bossSpawnAt = this.elapsed;
+      if (this.mode === 'campaign' && this.stage === 10 && this.factions[0] === 'alliance' && countLit(this.command)<3)
+        this.nextSupport = this.elapsed + 5;
       this.enemyFlareLockUntil = Math.max(this.enemyFlareLockUntil, this.elapsed +
         Math.max(this.bossGap, this.mode === 'campaign' && this.stage <= 8 ? 8 : 5));
       this.onMetric?.('boss_spawn', id, side);
@@ -928,6 +951,7 @@ export class CombatSim {
     if (this.stage === 10) {
       if (echo) return 2;
       const player = playerTalents(this.store);
+      if (!alliance && player.playerCmdNodes < 3) return 8;
       if (player.echo) return alliance ? 8.5 : 7;
       return alliance ? 10 : Math.max(6, 7.5 - player.playerCoreNodes);
     }
@@ -2287,7 +2311,10 @@ export class CombatSim {
   private frame(dt: number) {
     const double = this.elapsed >= this.doubleAt;
     for (const side of SIDES) {
-      this.elixir[side] = Math.min(10, this.elixir[side] + dt * this.incomeRate(side, double));
+      const rate = this.incomeRate(side, double);
+      const opening = this.openingDrill && !side && this.elapsed < 45 ? Math.min(dt,45-this.elapsed) : 0;
+      const income = opening ? opening * this.drillRate(rate) + (dt - opening) * rate : dt * rate;
+      this.elixir[side] = Math.min(10, this.elixir[side] + income);
     }
     this.elapsed += dt;
     this.magic.tick(dt);

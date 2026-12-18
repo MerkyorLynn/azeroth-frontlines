@@ -314,7 +314,7 @@ function tutorialDeck(side:FactionId,rand:(n:number)=>number) {
 export function siegeColumn(stage:number, seed:number) {
   return stage===9 && seed%5 < 4;
 }
-type Selection={seed:number;boss?:number;f:FactionId;stage:number;mode:string;caster:boolean;armor:boolean;daily?:number;twins:boolean};
+type Selection={firstArena?:boolean;seed:number;boss?:number;f:FactionId;stage:number;mode:string;caster:boolean;armor:boolean;daily?:number;twins:boolean};
 // The first trial showcases all four recruits. The exam keeps both faction
 // commanders, rotating the shared mythic and the supporting cast on rematch.
 function trial(plan:ArmyPlan, f:FactionId, stage:number, rand:(n:number)=>number): ArmyPlan {
@@ -457,6 +457,15 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     place(start.find(k=>UNITS[k].spawnCount===2 && !UNITS[k].isFlying),1);
   }
   if(schoolId!=null)place(start.find(k=>signature(schoolId,k)),DOCTRINES[schoolId].open);
+  if(opts.firstArena && schoolId!=null) {
+    // Scout with a cheap visible ground unit. Retain the same eight cards
+    // and reserve the doctrine's assassin for the counterpush.
+    const front = start.find(k=>{
+      const u=UNITS[k];
+      return u.elixirCost<=3 && !u.isFlying && !u.assassinDash && !u.buildingOnly && !u.chargeTrait;
+    });
+    place(front,DOCTRINES[schoolId].open);
+  }
   if(boss)place(boss,2);
   const rival=plan.rival;
   if(!rival)return {...plan,deck:start};
@@ -483,12 +492,17 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   return {...plan,deck:start,rival:{...rival,leader,name,tip,warning:(dual?'双红压阵':head.label)+' · '+(dual?head.label:next.label)}};
 }
 
+export function firstAllianceDuel(s:PlayerStore,mode:string,stage:number){
+  return mode==='arena' && stage===1 && s.faction==='alliance' && !s.army.ladderRuns && s.army.rating<150;
+}
+
 export function opponent(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:number,daily?:ReturnType<typeof dailyBounty>,seed?:number,customBoss?:number): ArmyPlan & {variant:number} {
   const plan=strategy(s,mode,stage,foe,tier,daily);
   const boss=mode==='boss_raid' || (mode==='campaign' && stage%5===0)
     ? (mode==='boss_raid'?customBoss:undefined) ?? RAID_BOSSES[s.faction][Math.max(0,Math.floor(stage/5)-1)%6] : undefined;
   const key=(seed??s.data.matchVariant)>>>0;
-  const selection={boss,f:foe,mode,stage,...(plan.counter?threats(s):{caster:false,armor:false}),daily:daily?.rival.leader,twins:daily?.rule.id==='bridges'};
+  const firstArena=firstAllianceDuel(s,mode,stage);
+  const selection={firstArena,boss,f:foe,mode,stage,...(plan.counter?threats(s):{caster:false,armor:false}),daily:daily?.rival.leader,twins:daily?.rule.id==='bridges'};
   for(let n=0;;n++){
     const variant=(key+Math.imul(n,0x7f4a7c15))>>>0;
     const drawn=compose(plan,{...selection,seed:variant});

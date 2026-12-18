@@ -157,10 +157,12 @@ export async function verifyIntegration() {
   const match = () => new CombatSim(store, { ai: false });
   const sim = match(),
     paid = async () => true;
+  const openingEnergy = sim.energy;
+  check(openingEnergy === 5.5, 'standard opening energy');
   check(
     sim.fireSkyArrow() &&
       !sim.fireSkyArrow() &&
-      sim.energy === 5 &&
+      sim.energy === openingEnergy &&
       sim.units.filter(u => !u.summonName).length === 4 &&
       new Set(sim.units.filter(u => !u.summonName).map(u => u.unit!.id)).size === 4 &&
       sim.units.every(u => u.unit!.rarity === 4 && u.reinforcement && u.ledger?.key.startsWith('arrow')) &&
@@ -302,6 +304,7 @@ export async function verifyIntegration() {
   const duel = match(),
     king = duel.keeps[1];
   check(!king.active && !duel.canDeploy(0, -4, -3) && king.z === -KING_Z && duel.towers[0].z === PRINCESS_Z, 'tower');
+  check(duel.stage === 2 && duel.energy === 5, 'stage two keeps standard income');
   check(duel.deploy(0, 4, 2) && duel.units.length === 2 && duel.energy === 3, 'squad');
   const air = duel.spawn(1, 247, 0, 0)!;
   duel.damage(duel.units[0], air, 99999);

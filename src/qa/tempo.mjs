@@ -166,8 +166,17 @@ for(const faction of ['horde','alliance']) {
     const sim=match(faction,{mode,stage,rapid:true},unlocked);
     const fast=mode==='campaign' && stage!==5 && unlocked;
     assert.equal(sim.rapid,fast);const open=fast?6.5:5;
-    assert.deepEqual(sim.elixir,[open,open+Number(Boolean(sim.enemy.command & 64))]);
-    assert.equal(sim.secondsToAfford(6),fast?0:2.4);
+    assert.deepEqual(sim.elixir,[sim.openingSiege&&!fast?5.5:open,open+Number(Boolean(sim.enemy.command & 64))]);
+    assert(Math.abs(sim.secondsToAfford(6)-(fast?0:sim.openingSiege?.925:2.4))<1e-9);
+    if(sim.openingSiege){
+      sim.elapsed=44.5;sim.elixir.fill(5);
+      const normal=fast?2:2.4, boosted=fast?1.50:1.85;
+      const due=.5+(1-.5/boosted)*normal;
+      assert(Math.abs(sim.secondsToAfford(6)-due)<1e-9);
+      for(let i=0;i<Math.round(due*60);i++)sim.tick(1/60);
+      assert(Math.abs(sim.energy-6)<.012);
+      assert(Math.abs(sim.elixir[1]-(5+Math.round(due*60)/60/normal))<.012);
+    }
     sim.elapsed=59;sim.elixir.fill(4);
     const waiting=sim.secondsToAfford(6);
     assert(Math.abs(waiting-(fast?2.5:2.9))<1e-9);

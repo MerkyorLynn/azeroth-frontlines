@@ -49,11 +49,41 @@ async function checkCastArt(page) {
     sim.elapsed += 2;
     cues.update('');
     const cleared = !root.querySelector('.myth-cue');
+    const img = new Image();
+    img.src = samples.find(s => s.id === 136 && s.origin).path;
+    await img.decode();
+    cues.images.set(136, img);
+    const release = [];
+    img.decode = () => new Promise((resolve, reject) => release.push({resolve, reject}));
+    function recast() {
+      sim.elapsed += 2;
+      sim.onFx({ signature: 136 });
+      return root.querySelector('.myth-cue.ally .portrait');
+    }
+    const first = recast(), second = recast();
+    const deferred = second.style.visibility === 'hidden' && !!root.querySelector('.myth-cue strong');
+    release[0].resolve();
+    await Promise.resolve();
+    const separate = !first.isConnected && second.style.visibility === 'hidden';
+    release[1].reject(new Error('decode unavailable'));
+    await Promise.resolve();
+    const fallback = second.style.visibility === '';
+    const third = recast();
+    release[2].resolve();
+    await Promise.resolve();
+    const restored = third.style.visibility === '';
+    const last = recast();
+    cues.destroy();
+    release[3].resolve();
+    await Promise.resolve();
+    const disposed = !last.isConnected && !root.querySelector('.myth-cue') && !cues.images.size;
     root.remove();
-    return { samples, badge, cleared };
+    return { samples, badge, cleared, deferred, separate, fallback, restored, disposed };
   });
   assert.equal(result.badge, '30px');
   assert(result.cleared);
+  assert(result.deferred && result.separate && result.fallback && result.restored && result.disposed);
+  console.log('PASS async portrait decode, replacement, fallback, success and disposal');
   assert.equal(result.samples.length, 16);
   for (const s of result.samples) {
     assert(s.width === 340 && Math.abs(s.height - 410) < 1, JSON.stringify(s));

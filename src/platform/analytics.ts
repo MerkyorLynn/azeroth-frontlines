@@ -79,6 +79,30 @@ function pulse(){
  }
  last=document.hidden?0:now;
 }
+// One header per session. Only domain labels and a small enumeration leave this device.
+export function sourceHost(ref:string, origin:string) {
+ if(!ref)return 'direct';
+ try {
+  const u=new URL(ref);
+  if(u.protocol!=='https:'&&u.protocol!=='http:')return '';
+  if(u.origin===origin)return 'same';
+  const name=u.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'');
+  if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(name))return '';
+  const parts=name.split('.');
+  while(parts.length>2&&parts.join('.').length>40)parts.shift();
+  return parts.join('.').length<=40?parts.join('.'):'';
+ } catch {return ''}
+}
+// 1xyz = format, system, container, input class. Append only.
+export function deviceClass(ua:string,touch:boolean,shortEdge:number){
+ const os=/harmonyos|openharmony/i.test(ua)?3:
+  /iphone|ipad|ipod/i.test(ua)||touch&&/macintosh/i.test(ua)?1:
+  /android/i.test(ua)?2:/mac os|macintosh/i.test(ua)?4:/windows/i.test(ua)?5:/linux/i.test(ua)?6:7;
+ const host=/micromessenger|wechat/i.test(ua)?1:/zhihu/i.test(ua)?2:
+  /aweme|douyin|musical_ly/i.test(ua)?3:/\b(?:m?qqbrowser|qq)\//i.test(ua)?4:
+  /bilibili/i.test(ua)?5:/weibo/i.test(ua)?6:7;
+ return 1000+os*100+host*10+(touch?(shortEdge<600?1:2):3);
+}
 function start(){
  if(!supported||privacyLock||enabled)return;
  try{
@@ -90,7 +114,12 @@ function start(){
    if(Array.isArray(data))backlog=data.filter(b=>b?.u===id&&Array.isArray(b.rows)&&b.rows.length<=48).slice(-16);
   }catch{backlog=[]}
   enabled=true;input=performance.now();last=document.hidden?0:input;
-  push('enter',pageName());save();
+  let host='', device=0;
+  try{
+   host=sourceHost(document.referrer,location.origin);
+   device=deviceClass(navigator.userAgent||'',navigator.maxTouchPoints>0,Math.min(window.innerWidth,window.innerHeight));
+  }catch{ /* Optional context must never suppress the session header. */ }
+  push('enter',pageName(),host,device);save();
  }catch{enabled=false}
 }
 function stop(){
@@ -107,7 +136,7 @@ export function privacyEntry(){
  return '<button type="button" class="af-privacy" data-action="privacy">匿名统计 · '+(enabled?'已开启':'已关闭')+'</button>';
 }
 export function privacyPanel(){
- return '<div class="af-policy"><h2>游玩统计</h2><p>用于了解哪些卡好用、哪里容易卡关。本站用一个随机浏览器编号，记录进入时间、前台活跃时长、页面和按钮、出牌、部署提示、战技、破塔、对局结果与升级，统计回访。</p><p>数据保存在自有服务器，明细保留 90 天，滚动备份另保留最近 7 份。不采集姓名、聊天、精确位置或设备指纹。关闭后停止发送，清除本机编号和待发送记录，不影响游戏进度。</p>'+
+ return '<div class="af-policy"><h2>游玩统计</h2><p>用于了解哪些卡好用、哪里容易卡关。本站用一个随机浏览器编号，记录进入时间、前台活跃时长、页面和按钮、出牌、部署提示、战技、破塔、对局结果与升级，统计回访。含来源域名与屏幕机型大类，不采集完整网址或设备指纹。</p><p>数据保存在自有服务器，明细保留 90 天，滚动备份另保留最近 7 份。不采集姓名、聊天、精确位置或设备指纹。关闭后停止发送，清除本机编号和待发送记录，不影响游戏进度。</p>'+
  (privacyLock?'<p>已按浏览器隐私设置关闭统计。</p>':'<button data-action="privacy-change" class="primary">'+(enabled?'关闭统计':'开启统计')+'</button>')+'</div>';
 }
 function leaveMatch(reason:'back'|'pagehide'){

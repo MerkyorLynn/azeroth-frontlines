@@ -197,7 +197,18 @@ for(const faction of ['alliance','horde']){
         const fits=[pool.dive.includes(lead.id),lead.roleClass==='tank' && lead.elixirCost>=4,lead.healerFollow,
           lead.elixirCost<=3,deck.filter(k=>UNITS[k].rarity===5).length===2,lead.isFlying,lead.buildingOnly,
           lead.elixirCost<=3 && !lead.isFlying];
-        assert(fits[rival.id],JSON.stringify({seed,rival,deck}));
+        if(faction==='alliance' && !s.army.ladderRuns && s.army.rating<150 && stage===1){
+          // Same doctrine after a full rotation, without the first-match grace.
+          s.army.ladderRuns=DOCTRINES.length;
+          const veteran=opponent(s,mode,stage,enemy,0,daily,seed);
+          s.army.ladderRuns=0;
+          assert.deepEqual([...veteran.deck].sort(),[...deck].sort());
+          assert.equal(rival.id,0);
+          assert(pool.dive.includes(veteran.deck[DOCTRINES[rival.id].open]));
+          const scout=unit=>unit.elixirCost<=3&&!unit.isFlying&&!unit.assassinDash&&!unit.buildingOnly&&!unit.chargeTrait;
+          if(deck.some(id=>scout(UNITS[id])))assert(scout(lead));
+          else assert(fits[rival.id]);
+        }else assert(fits[rival.id],JSON.stringify({seed,rival,deck}));
       }
       if(mode==='campaign'){
         for(const k of deck)campaign.add(k);
