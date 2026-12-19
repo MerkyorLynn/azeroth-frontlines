@@ -9,7 +9,7 @@ import { Battlefield } from '../engine/Battlefield';
 import { skyline } from './Expedition';
 import { ARENAS, findArena, type ArenaId } from '../data/arenas';
 import { Battlefield3D } from '../engine/Battlefield3D';
-import { CombatSim, type BattleOptions } from '../engine/CombatSim';
+import { SoloCombatSim, type BattleOptions } from '../engine/CombatSim';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
@@ -18,7 +18,7 @@ import { battleView } from './BattleView';
 import { BattleHud } from './BattleHud';
 
 export class BattleController {
-  sim: CombatSim;
+  sim: SoloCombatSim;
   private field: Battlefield3D | Battlefield;
   private host: HTMLElement;
   private input = new AbortController();
@@ -67,7 +67,7 @@ export class BattleController {
     private finish: (r: BattleSettlementReport) => void,
     private toast: (msg: string) => void,
   ) {
-    this.sim = new CombatSim(store, opts);
+    this.sim = new SoloCombatSim(store, opts);
     const { mode, stage, deck } = this.sim;
     if (mode === 'campaign' && stage >= 5 &&
         BONDS.some(b => b.stage === stage && b.ids.includes(deck[0]) && b.ids.includes(deck[1])))

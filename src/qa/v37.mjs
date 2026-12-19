@@ -44,7 +44,7 @@ for (const faction of ['alliance','horde']) {
   for (const t of g.towers) assert.equal(t.hp,t.maxHp);
   for (const stage of [1,2]) {
     const g=sim(stage,'campaign',player(faction));
-    assert.equal(g.towers[3].hp,stage===1?980:1470);
+    assert.equal(g.towers[3].hp,stage===1?(faction==='horde'?900:600):1470);
     assert.equal(g.skyArrowWait,0);
     assert(g.fireSkyArrow());
   }

@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import assert from 'node:assert/strict';
-const {CombatSim,PlayerStore,BANNER,memoryStore,UNITS,WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X}=await import('data:text/javascript;base64,'+Buffer.from((await build({stdin:{contents:"export {WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X} from './src/engine/geometry';export {CombatSim,BANNER} from './src/engine/CombatSim';export {PlayerStore,memoryStore} from './src/state/PlayerStore';export {UNITS} from './src/data/units'",resolveDir:process.cwd()},platform:'node',bundle:true,write:false,format:'esm'})).outputFiles[0].text).toString('base64'))
+const {CombatSim,PlayerStore,BANNER,memoryStore,UNITS,WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X}=await import('data:text/javascript;base64,'+Buffer.from((await build({stdin:{contents:"export {WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X} from './src/engine/geometry';export {SoloCombatSim as CombatSim,BANNER} from './src/engine/CombatSim';export {PlayerStore,memoryStore} from './src/state/PlayerStore';export {UNITS} from './src/data/units'",resolveDir:process.cwd()},platform:'node',bundle:true,write:false,format:'esm'})).outputFiles[0].text).toString('base64'))
 
 function match(faction, options={}, unlocked=true) {
   const store=new PlayerStore(()=>'2026-12-13',memoryStore(),unlocked);

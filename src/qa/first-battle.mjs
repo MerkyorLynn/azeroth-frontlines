@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const mod = (
   await build({
     stdin: {
-      contents: `export { CombatSim } from './src/engine/CombatSim';
+      contents: `export { SoloCombatSim as CombatSim } from './src/engine/CombatSim';
     export { strongholdStats, countLit } from './src/data/talents';
     export { PlayerStore, memoryStore } from './src/state/PlayerStore';`,
       resolveDir: process.cwd(),
@@ -29,7 +29,7 @@ for(const unlock of [true,false]) for(const faction of ['horde','alliance']){
       bastion:sim.boss || (mode==='campaign' && stage>=11),
       fortifiedGuards:stage>=10 && (mode==='campaign' || sim.boss),
     });
-    const hp=(mode==='campaign' && [0,980,1470][stage]) || stats.guard.hp;
+    const hp=(mode==='campaign' && [0,faction==='horde'?900:600,1470][stage]) || stats.guard.hp;
     assert.deepEqual(sim.towers.map(t=>t.hp),[2100,2100,3600,hp,hp,stats.king.hp]);
     if(mode==='campaign') {
       assert.equal(sim.advanced,stage>=3);

@@ -2424,3 +2424,15 @@ export class CombatSim {
     return this.result;
   }
 }
+
+// Single-player initialization stays out of the shared lockstep bundle.
+export class SoloCombatSim extends CombatSim {
+  constructor(store: PlayerStore, opts: BattleOptions = {}) {
+    super(store, opts);
+    if (this.mode !== 'campaign' || this.stage !== 1) return;
+    const hp = this.rapid ? 525 : store.faction === 'horde' ? 900 : 600;
+    for (const tower of this.towers) {
+      if (tower.side === 1 && tower.type === 'guard') tower.maxHp = tower.hp = hp;
+    }
+  }
+}

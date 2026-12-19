@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const code=(await build({stdin:{contents:`
 export { PlayerStore, memoryStore } from './src/state/PlayerStore';
-export { CombatSim } from './src/engine/CombatSim';
+export { SoloCombatSim as CombatSim } from './src/engine/CombatSim';
 export { cardMask, commandMask } from './src/data/rivals';
 export { UNITS, FIRST_BATTLE_DECK } from './src/data/units'`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'})).outputFiles[0].text;
 const {PlayerStore,memoryStore,CombatSim,cardMask,commandMask,UNITS,FIRST_BATTLE_DECK}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
