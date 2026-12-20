@@ -1,3 +1,5 @@
+import { CHAMPION_GHOSTS } from '../data/champions';
+import { championDuel, type ChallengeSelection } from '../engine/ChampionDuel';
 import { PvpAssets } from './PvpAssets';
 import { PvpArena, medal, key } from './PvpArena';
 import { Lockstep, type Command, type RecordData } from '../engine/PvpMatch';
@@ -140,7 +142,7 @@ export class PvpLobby {
   }
   private pending=0;
   private get connected(){return this.socket?.readyState===WebSocket.OPEN}
-  constructor(private store:PlayerStore,private sound:SymphonicAudioEngine,private exit:(background:boolean)=>void,initial:string,private onLayer:(active:boolean,matched?:boolean)=>void){
+  constructor(private store:PlayerStore,private sound:SymphonicAudioEngine,private exit:(background:boolean)=>void,initial:string,private onLayer:(active:boolean,matched?:boolean)=>void,private challenge:(selection:ChallengeSelection)=>void){
     this.wsUrl.protocol=location.protocol==='https:'?'wss:':'ws:';
     const q=new URL(location.href).searchParams;
     this.room=q.get('room')||'';
@@ -242,7 +244,7 @@ export class PvpLobby {
       if(e.code===4001)return this.fail('本席位已在其他窗口接管');
       this.offline||=performance.now();
       if(performance.now()-this.offline>15000)return this.fail('连接超时，请重新进入');
-      if(!this.root.querySelector('.net-connection'))
+      if(this.phase!=='lobby'&&!this.root.querySelector('.net-connection'))
         this.root.insertAdjacentHTML('beforeend','<aside class="net-connection">连接中断 · 正在重连…</aside>');
       this.retry=window.setTimeout(()=>this.connect(),650);
     };
@@ -254,6 +256,12 @@ export class PvpLobby {
   }
   private fail(message:string){
     if(this.background){this.closeOrAsk();return}
+    if(this.phase==='lobby' && !this.room && !this.replay) {
+      this.socket?.close();this.socket=undefined;
+      this.root.querySelector('.net-connection')?.remove();
+      this.offline ||= performance.now();
+      return;
+    }
     this.clearArena();this.socket?.close();this.socket=undefined;
     this.phase='closed';this.root.querySelector('.net-connection')?.remove();
     this.panel('未能继续',`<p>${message}</p>${key('close','返回大厅')}`);
@@ -440,7 +448,7 @@ export class PvpLobby {
       if(this.staged)this.arena?.render(0);
       const line=this.body.querySelector('.net-ping');
       if(line)line.textContent=this.connected?
-        '● '+this.online+' 位统帅在线　'+this.rtt+' ms'+(this.phase==='queue'?'　已等待 '+elapsed+' 秒':''):'正在连接…';
+        '● '+this.online+' 位统帅在线　'+this.rtt+' ms'+(this.phase==='queue'?'　已等待 '+elapsed+' 秒':''):this.offline && this.phase==='lobby'?'联机中断 · 可离线挑战守擂台':'正在连接…';
       if(this.phase==='queue'&&elapsed>=4&&!this.waiting&&!this.humanOnly){
         this.waiting=true;
         const title=this.body.querySelector('.net-search-title');
@@ -478,13 +486,21 @@ export class PvpLobby {
   }
   private lobby(){
     this.humanOnly=false;this.requestedSpar=false;this.phase='lobby';this.queuedArmy=undefined;this.preload([this.selection()]);
+    const today=Math.floor(Date.parse(this.store.bountyDate())/86400000)%CHAMPION_GHOSTS.length;
     this.panel('真人实时联机',`<div class="net-ping"></div>${this.nickname()}
       <div class="net-deck">${this.selection().deck.map(medal).join('')}</div>
       <p>锦标赛 · Lv.9 满天赋　/　穿云箭每人 1 支</p>
       ${key('match','⚔　开始匹配真人','','gold')}
       ${key('create','好友开房　›')}
       <div class="net-row"><input aria-label="房号" inputmode="numeric" maxlength="4" placeholder="输入 4 位房号">
-      ${key('join','加入 / 旁观')}</div>`);
+      ${key('join','加入 / 旁观')}</div>
+      <section class="champion-ring">
+        <strong>🏆 巅峰守擂台 · 挑战六大冠军残影</strong>
+        <small>已破擂 ${this.store.clearedCount}/6 · 在线自动挂旗，真人优先</small>
+        ${key('champion','今日守擂冠军 · '+CHAMPION_GHOSTS[today].name.split(' · ')[0],today,'gold')}
+        <div>${CHAMPION_GHOSTS.map(({name,faction},i)=>key('champion',
+          ((this.store.data.championsCleared>>i)&1?'✓ ':'')+name.replace(' · ','<br>')+'<small> · '+(faction==='horde'?'部落':'联盟')+'</small>',i)).join('')}</div>
+      </section>`);
   }
   private search(){
     this.phase='queue';
@@ -622,6 +638,17 @@ export class PvpLobby {
       return;
     }
     switch(a){
+      case 'champion': {
+        if(this.phase!=='lobby'||!CHAMPION_GHOSTS[+v])return;
+        if(this.connected) {
+          this.queuedArmy=this.selection();
+          this.queueAt=performance.now();
+          this.send({type:'match',army:this.queuedArmy,bg:true});
+          this.search();this.minimize();
+        } else this.closeOrAsk();
+        this.challenge({index:+v,create:championDuel});
+        break;
+      }
       case 'create':case 'match':case 'join':{
         const room=this.body.querySelector<HTMLInputElement>('[inputmode]')?.value;
         if(a==='join'&&!/^\d{4}$/.test(room||''))return this.warn('请输入 4 位数字房号');

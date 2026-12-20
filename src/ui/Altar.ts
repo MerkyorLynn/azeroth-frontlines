@@ -1,3 +1,5 @@
+import { honor } from '../data/veteran';
+import { scout } from './Veteran';
 import { tracks } from '../audio/SymphonicAudioEngine';
 import { bondMilestones } from '../config/brand';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -23,9 +25,14 @@ export function reflectPlayback(root: HTMLElement, playing: number) {
 export function records(s: PlayerStore) {
   const a = s.army,
     d = s.data;
+  const {rank,stages,wins,collected}=honor(s);
   const history = d.history.filter((h) => h.playerFaction === s.faction);
   const unlocked = s.theme.bonds.filter((_, i) => a.wins >= bondMilestones[i]).length;
   return `<section class="records-layout"><div class="panel">
+    <section class="veteran-honor"><strong>远征总军阶 · ${rank}</strong>
+      <span>双阵营远征 ${stages} 关 · ${wins} 胜</span><span>神话专精 ${collected}/6 · 已破擂 ${s.clearedCount}/6</span>
+      ${button('reroll-preview','天梯宿敌 · '+scout(s)+'<br>↻ 免费换图换对手')}
+    </section>
     ${heading(s.theme.name + '战报', '<small>' + a.matches + ' 场 · ' + a.wins + ' 胜 · ' + a.rating + ' 杯</small>')}
     ${
       history

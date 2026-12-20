@@ -1,3 +1,4 @@
+import { ARENAS, ladderArena } from './arenas';
 import { SKILLS } from './skills';
 import { countLit, strongholdStats } from './talents';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -14,6 +15,7 @@ export const TIERS = [
 ] as const;
 export type BountyResult = {
   date:string; tier:number; rule:Law; stars:number;
+  sundayBonus?: {redId:number;red:number;talents:number};
   reward?: {red:number; cards:number; talents:number; redId:number; cardId:number};
 };
 
@@ -52,7 +54,13 @@ function describe(id:number,side:FactionId):Rival {
   return {id,leader:d[side][0],name:d.name,warning:d.warning,tip:d.tip};
 }
 function arenaTheme(s:PlayerStore) {
-  return describe(s.army.ladderRuns % DOCTRINES.length,opposite(s.faction));
+  return describe((s.army.ladderRuns+s.data.tacticalOffset) % DOCTRINES.length,opposite(s.faction));
+}
+export function tacticalPreview(s:PlayerStore, practice=false) {
+  const base=ARENAS.indexOf(ladderArena(s.army.rating));
+  const arena=ARENAS[(base+s.data.tacticalOffset)%ARENAS.length];
+  const rival=practice ? describe(s.data.tacticalOffset%DOCTRINES.length,opposite(s.faction)) : arenaTheme(s);
+  return {arena,rival};
 }
 export function dailyBounty(s:PlayerStore) {
   const at = (day:number) => {
@@ -67,7 +75,7 @@ export function dailyBounty(s:PlayerStore) {
   return {...today,stars:s.data.bounties[today.date]??0,tomorrow:at(day+1)};
 }
 
-function threats(s:PlayerStore) {
+export function threats(s:Pick<PlayerStore,'deck'>) {
   const units = s.deck.map(id=>UNITS[id]);
   return {
     caster: units.some(u=>u.id===244 || (u.attackRange>=4 && u.rarity>=4 && !u.artillery)),
@@ -107,6 +115,11 @@ function campaignTheme(s:PlayerStore,stage:number,teaching:boolean): Rival|undef
   const foe=opposite(s.faction);
   if(stage===3 || stage===4)return describe(1,foe);
   if(teaching && stage>=5 && stage<=8)return {...lessons[stage-5],leader:foe==='horde'?136:244};
+  if(stage>=13){
+    const rival=describe((stage-13)%DOCTRINES.length,foe);
+    rival.warning=(stage%5===0?'章节统领警报 · ':'')+'双红协同 · '+rival.warning;
+    return rival;
+  }
   const {caster,armor}=threats(s);
   const rival=describe(caster?0:armor?7:[1,3,5,6,2][stage%5],foe);
   if(caster&&armor) {
@@ -115,12 +128,6 @@ function campaignTheme(s:PlayerStore,stage:number,teaching:boolean): Rival|undef
     rival.tip='让前排先过桥，手里留 2 费。刺客贴近法师时放护卫，敌方法师露头后再让重甲进场。';
   }
   if(stage===9 || stage===10) rival.warning='双红压阵 · '+rival.warning;
-  if(stage>=13){
-    rival.name=foe==='horde'?'暗影双锋':'冰冠双神军';
-    rival.leader=foe==='horde'?136:244;
-    rival.warning='双红协同 · 弱侧突袭';
-    rival.tip='保留 3 费防守空路。让近战护住后排，逼对方先交控制再分路进攻。';
-  }
   return rival;
 }
 const bits=(order:number[],n:number)=>order.slice(0,n).reduce((mask,i)=>mask|(1<<i),0);
@@ -190,6 +197,10 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
       ladder || tier===0 ? 1 : 0,legend?6:daily?tier+2:band>=10?4:2,legend);
     return {rival,deck,level:clampLevel(level),...talents,counter:!!daily || band>=3};
   }
+  if(mode==='practice'){
+    const {rival}=tacticalPreview(s,true);
+    return {deck:[...DOCTRINES[rival.id][foe]],rival,level:fromLegacy(1+Math.floor((stage-1)/2)),mask:0,command:0,counter:false};
+  }
   const campaign=mode==='campaign'||mode==='boss_raid';
   const rival=campaign?campaignTheme(s,mode==='boss_raid'?Math.max(stage,5):stage,mode==='campaign'):undefined;
   if(!rival) return {deck:[...GOLDEN_DECK[foe]], level:campaign?1:fromLegacy(1+Math.floor((stage-1)/2)),mask:0,command:0,counter:false};
@@ -227,6 +238,7 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   const talents=mirror(player,bastion ? 2 : nodes,bastion ? 2 : cmdBase,margin,lead,master,cardLead);
   if (bastion && stage >= 11) return {deck:[],rival,counter,level:examLevel,...talents};
   let deck:number[]=[...DOCTRINES[rival.id][foe]];
+  if(mode==='campaign' && master) return {deck,rival,counter,level,...talents};
   if(mode==='campaign' && counter && stage<20 && caster && armor){
     deck=mixedCounter(stage,h);
   } else if(counter){
@@ -363,7 +375,7 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   const dual=campaign && (stage===9 || stage===10);
   if(dual && !pinned.includes(god))pinned.push(god);
   // Arena identity comes from the lead role, never from the original array index.
-  const schoolId=mode==='arena'?plan.rival?.id:undefined;
+  const schoolId=mode==='arena'||mode==='practice'||master?plan.rival?.id:undefined;
   const signature=(style:number,k:number)=>{
     const u=UNITS[k];
     switch(style){
@@ -488,6 +500,7 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   const focus=campaign && stage>=9 && stage<13;
   const label=DOCTRINES[head.id];
   const name=dual?(stage===9?'双红毕业前哨':'双红毕业终考'):focus?(head.id===7?'破甲法师团':label.name):rival.name;
+  if(master)return {...plan,deck:start,rival:{...rival,leader}};
   const tip=focus && [2,5,6].includes(head.id)?label.tip:rival.tip;
   return {...plan,deck:start,rival:{...rival,leader,name,tip,warning:(dual?'双红压阵':head.label)+' · '+(dual?head.label:next.label)}};
 }

@@ -1,3 +1,4 @@
+import { counterSlot } from '../data/veteran';
 import { FIRST_BOND_WINDOW, formation } from '../data/bonds';
 import { campaignIntel, type Rival } from '../data/rivals';
 import { UNITS } from '../data/units';
@@ -150,9 +151,14 @@ export function bondGuide(s: PlayerStore, stage: number, intel?: Rival, where: S
   // beside the campaign without pushing matchmaking below the fold.
   if (where === 'hub') {
     const pool = options.map((_,i) => stage > 12 || allowedBond(stage,i) ? choice(s,i,'exam') : '').filter(Boolean);
+    const slot=stage>=13 && intel ? counterSlot(intel.id) : -1;
+    const bond=options[slot];
+    const ready=bond && formation(s.deck).get(bond.ids[0])?.full;
+    const chip=bond ? button('bond','✦ 当关针对推荐 · '+bond.name+(ready?' ✓':' ›'),'counter-chip',slot,
+      disabled(!!ready || !bondPlan(s,slot))) : '';
     const title = stage > 12 ? '远征整备' : stage === 12 ? '六神终章试炼' : '双红毕业试炼';
     const info = stage === 10 ? '<div class="bond-caption">双方各一支穿云箭</div>' : '';
-    return '<section class="bond-guide bond-exam"'+attrs+'>'+alert+tools+undoButton(s)+
+    return '<section class="bond-guide bond-exam"'+attrs+'>'+alert+tools+undoButton(s)+chip+
       '<details class="bond-library"><summary>'+title+' · 切换羁绊（'+pool.length+' 套）</summary>'+
       info+'<div class="bond-matrix">'+pool.join('')+'</div></details></section>';
   }

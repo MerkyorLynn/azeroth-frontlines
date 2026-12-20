@@ -1,3 +1,5 @@
+import { duty } from '../data/veteran';
+import { callName, dutySeat } from './Veteran';
 import { dailyBounty, TIERS, type Rival } from '../data/rivals';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -20,13 +22,15 @@ function remainingRewards(count: number) {
 }
 
 export function bountyLauncher(s: PlayerStore) {
-  const { stars: count } = dailyBounty(s);
+  const { stars: count, rule, date } = dailyBounty(s);
+  const today=duty(date);
+  const call=today.length===6?'周日六神集结'+(count?'':' · 额外诸神礼袋'):'今日值班 · '+callName(today[0]);
   const left = remainingRewards(count);
   const summary = TIERS[count]
     ? `红卡碎片 +${left.red} · 上阵碎片 +${left.cards} · 天赋 +${left.talents}`
     : '今日三阶悬赏已全通 · 明日零点轮换';
   return button('bounties', `<span class="bounty-copy">
-    <strong>每日宿敌悬赏 ${stars(count)}</strong><small>${summary}</small>
+    <strong>每日宿敌悬赏 ${stars(count)}</strong><small>${call} · ${rule.name}<br>${summary}</small>
   </span>`, 'bounty-launch');
 }
 
@@ -38,7 +42,7 @@ function forecast(today: Schedule, rolled = false) {
     <small>首通领红卡碎片与天赋补给</small></span></div>`;
 }
 
-export function bountyPanel(s: PlayerStore): string {
+export function bountyPanel(s: PlayerStore, selected?:number): string {
   const today = dailyBounty(s);
   const { rival, stars: count, rule } = today;
   const current = TIERS[count];
@@ -53,6 +57,7 @@ export function bountyPanel(s: PlayerStore): string {
         <span>${leader(rival)} · ${rival.name}</span><small>${rival.warning}</small>
       </div>
     </section>
+    ${dutySeat(s,selected)}
     <section class="bounty-tiers" aria-label="选择悬赏难度">
       <p>${count === TIERS.length ? '今日悬赏已制服 · 重战不重复发放首通奖励' : '逐阶挑战 · 每阶每日可领一次首通奖励'}</p>
       <div class="bounty-row bounty-legend" aria-hidden="true"><span>难度</span><span>红卡碎片</span><span>上阵卡碎片</span><span>天赋点</span><span>状态</span></div>
@@ -149,6 +154,7 @@ export function rivalSettlement(r: BattleSettlementReport, store?: PlayerStore, 
        <span>${UNITS[reward.cardId].name}碎片 +${reward.cards}</span>
        <span>天赋点 +${reward.talents}</span></p>`
       : r.victory ? `<p>${rolled ? '本轮悬赏已结束' : '本阶首通奖励已领，重战不重复发放'}</p>` : ''}
+    ${bounty.sundayBonus?`<p class="mastery">诸神集结礼袋 · ${UNITS[bounty.sundayBonus.redId].name}碎片 +30 · 天赋点 +6</p>`:''}
     ${advice}
     ${today ? forecast(today, rolled) : ''}
   </div>`;

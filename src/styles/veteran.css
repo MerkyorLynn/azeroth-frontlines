@@ -1,0 +1,74 @@
+.mastery,.veteran-honor strong {color:#ffe08c;text-shadow:0 1px 3px #472000}
+.veteran-honor,.duty-seat,.gift-options {display:grid;gap:7px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.veteran-honor,.duty-seat {
+  padding:12px;border:1px solid #ac834d;border-radius:12px;text-align:center;
+  background:linear-gradient(115deg,#442a32,#191729 60%,#192942);color:#f4dcad
+}
+.veteran-honor {margin-bottom:18px;font-size:14px}
+.duty-seat summary {font-size:13px;cursor:pointer;color:#eee2cd}
+.duty-picks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.modal .duty-seat button {min-width:0;min-height:32px;font-size:13px;padding:4px 1px;letter-spacing:0;line-height:1.25}
+.modal .duty-seat .duty-picks button[aria-pressed=true] {box-shadow:inset 0 0 0 1px #ffdc89}
+.modal .duty-seat .duty-picks button[aria-pressed=true],.home .feature .leap,.home .bond-guide .counter-chip {
+  background:#513221;border:1px solid #dca855;color:#ffe394
+}
+.home .feature .leap,.home .bond-guide .counter-chip {position:relative;min-height:30px;padding:4px 8px;font-size:13px}
+.home .bond-guide .counter-chip {width:100%;margin:2px 0}
+.home .bond-guide .counter-chip:disabled {opacity:1}
+.outcome .actions:has([data-action=reroll-next]) {display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px}
+.outcome .tactical-action {display:grid;min-width:0}
+.outcome .actions:has([data-action=reroll-next]) button {min-width:0;font-size:clamp(12px,3.2vw,16px);letter-spacing:0;padding:4px 0}
+@media(max-height:820px) {
+  .modal.bounties .bounty-board {gap:6px}
+  .duty-seat {gap:3px;padding:6px;font-size:14px}
+}
+@media(max-width:365px) {
+  .modal.bounties:not(.gallery):not(.study) {padding:8px}
+  .modal.bounties .bounty-board {gap:4px}
+  .modal.bounties .duty-seat {gap:2px;padding:3px}
+  .modal.bounties .duty-picks button {min-height:26px;font-size:12px}
+  .modal.bounties .bounty-forecast {padding-top:2px}
+}
+@media(min-width:520px) and (max-height:500px){
+  .modal.bounties .bounty-board {grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);align-items:center}
+  .modal.bounties .bounty-command {grid-area:2/1;display:flex;text-align:left}
+  .modal.bounties .duty-seat {grid-area:3/1/5/2;padding:4px;gap:2px}
+  .modal.bounties .bounty-tiers {grid-area:2/2/4/3}
+  .modal.bounties .bounty-board .bounty-fight.primary {grid-area:4/2/5/3}
+  .modal.bounties .bounty-forecast {grid-area:5/1/6/3}
+  .modal.bounties .duty-picks button {min-height:25px;font-size:11px}
+}
+@media(min-height:821px){.modal.bounties .bounty-board {gap:9px}}
+@media(max-width:365px),(max-height:365px) {
+  .modal.bounties .bounty-command {padding:2px;gap:6px;line-height:1.22;--seal:32px}
+  .bounty-command div>small,.bounty-tiers>p,.bounty-board .bounty-forecast small,.bounty-fight span {display:none}
+  .modal.bounties .bounty-command strong {font-size:15px}
+  .modal.bounties .bounty-command p {margin:2px 0;font-size:11px}
+  .modal.bounties .bounty-tiers {gap:3px}
+  .modal.bounties .bounty-forecast {padding-top:2px;line-height:1.15;font-size:11px}
+  .modal.bounties .bounty-forecast b {display:inline}
+  .modal.bounties .duty-seat {font-size:12px;line-height:1.18}
+  .modal.bounties .duty-seat summary,.modal.bounties .duty-seat button {font-size:11px}
+  .modal.bounties .duty-seat button {min-height:26px}
+  .modal.bounties .bounty-fight.primary {min-height:30px;padding:3px}
+  .modal.bounties .bounty-fight span {display:none}
+  .modal .bounty-tiers button.bounty-row {min-height:33px;padding-block:2px}
+}
+@media(min-width:520px) and (max-height:500px){
+  .modal.bounties:not(.gallery):not(.study) {padding:6px 10px}
+  .modal.bounties .bounty-board {gap:3px 8px}
+  .modal.bounties .bounty-command {gap:5px;padding:1px}
+  .modal.bounties .bounty-header {min-height:26px}
+  .modal.bounties .bounty-header h2 {font-size:18px}
+  .modal.bounties .bounty-forecast {--seal:22px}
+  .modal.bounties .duty-seat {padding:2px}
+}
+@media(max-width:365px),(max-height:500px) {
+  .outcome .bounty-result {padding:5px;margin:3px 0;font-size:12px}
+  .outcome .bounty-result p {margin:3px 0}
+  .outcome .bounty-forecast {padding-top:3px;line-height:1.2;--seal:22px}
+  .outcome .bounty-forecast small {display:none}
+}
+@media (hover:none), (prefers-reduced-motion:reduce) {
+  .home button:hover:not(:disabled,.unit) {transform:none}
+}

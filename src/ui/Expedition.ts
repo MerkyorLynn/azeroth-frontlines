@@ -1,3 +1,4 @@
+import { giftLabel, scout } from './Veteran';
 import { bondGuide } from './BondLineup';
 import { ARENAS, ladderArena, stageArena } from '../data/arenas';
 import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '../data/units';
@@ -65,8 +66,9 @@ function redGiftBox(s: PlayerStore) {
     otherRed = UNITS[FACTION_STARTER_RED[other]],
     otherOwned = d[other].cards[otherRed.id].owned;
   if (s.reds.every((u) => s.army.cards[u.id].owned)) {
-    return `<section class="gift-box">${galleryLink(s.reds[0].id, true)}<div><small>每日赠礼</small>
-      <h3>${s.day.gift ? '今日补给已领取' : '红卡强化'}</h3>
+    const best=s.recommendedGiftRed();
+    return `<section class="gift-box">${galleryLink(best, true)}<div><small>每日赠礼 · 推荐补给</small>
+      <h3>${s.day.gift ? '今日补给已领取' : giftLabel(s,best)}</h3>
       ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
   }
   if (d.loginDays <= 1) {
@@ -111,6 +113,7 @@ export function hub(s: PlayerStore, rapid = false) {
         ${intel ? `<div class="rival-intel"><b>敌军情报</b> ${intel.name}<small>${UNITS[intel.leader].name} · ${intel.warning}</small></div>`
           : s.unlockAll && d.firstStep==='paused' ? button('open-guide','继续首战引导 ›','resume-guide')
           : `<p class="rally-tip">${stage===1?'前排先行，远程跟进掩护':'攻城兵擅长突破敌方城防'}</p>`}
+        ${s.leapTarget ? button('veteran-leap','⚡ 老兵跨阵营直通令 · 第 '+s.leapTarget+' 关 ›','leap') : ''}
         <div class="campaign-actions">
           ${s.unlockAll ? '<div class="campaign-pace">'+paceControl(rapid)+'<small>首领关固定标准</small></div>' : ''}
           ${button('launch', '<span class="march-cta">'+(stage<=2?'立即出征':'继续远征')+' ›</span>',
@@ -124,8 +127,8 @@ export function hub(s: PlayerStore, rapid = false) {
         <button type="button" data-action="network" data-value="create">好友开房</button>
       </div>
       <div class="modes">
-        ${button('sigils', '<span>双桥夺印<small>抢占桥心 · 圣水、援兵与冰封</small></span>', 'bridge-mode')}
-        ${button('launch', '<span>天梯竞技 <em>'+army.rating+' 杯</em><small>'+rankLabel+'</small></span>', 'ranked', 'arena')}
+        ${button('sigils', '<span>双桥夺印<small>下一战 · '+scout(s,true)+'</small></span>', 'bridge-mode')}
+        ${button('launch', '<span>天梯竞技 <em>'+army.rating+' 杯</em><small>下一战 · '+scout(s)+'<br>'+rankLabel+'</small></span>', 'ranked', 'arena')}
         ${bountyLauncher(s)}
       </div>
     </div>

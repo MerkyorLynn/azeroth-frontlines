@@ -1,8 +1,11 @@
 import { deckPlans, choices, starterDeck } from './DeckPlanner';
-import { TIERS } from '../data/rivals';
+import { dutyDeck, duty, factionReds, mythics, needsRedShards, order, shardBalance } from '../data/veteran';
+import type { ArenaId } from '../data/arenas';
+import { tacticalPreview, TIERS } from '../data/rivals';
 import { FACTION_THEMES } from '../config/brand';
 import {
   STARTERS,
+  opposite,
   ROSTER,
   UNITS,
   NEUTRAL_IDS,
@@ -128,6 +131,8 @@ function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
     (num(s.horde?.wins) > 0 || num(s.alliance?.wins) > 0 || (Array.isArray(s.days) && s.days.some((d:Day)=>num(d?.wins)>0)));
   const deployCount = s.deployTaught === true || veteran ? 2 : num(s.deployCount, 2);
   return {
+    championsCleared: num(s.championsCleared,63),
+    tacticalOffset: num(s.tacticalOffset,23),
     matchVariant: num(s.matchVariant,0xffffffff),
     lastOpponents: (Array.isArray(s.lastOpponents)?s.lastOpponents:[])
       .filter((key:unknown)=>typeof key==='string' && /^\d{3}(,\d{3}){7}$/.test(key)).slice(-8) as string[],
@@ -223,6 +228,15 @@ export class PlayerStore {
       if (floor > merged.level) merged.legacyFloor = floor;
       this.data[source].cards[id] = this.data[other].cards[id] = merged;
     }
+  }
+  rerollTacticalFoe(previous?:ArenaId) {
+    this.data.matchVariant=(this.data.matchVariant+1)>>>0;
+    // Six maps and eight doctrines repeat together after 24 advances.
+    this.data.tacticalOffset=(this.data.tacticalOffset+1)%24;
+    // Losing a rank can cancel the first map advance.
+    if(previous && tacticalPreview(this).arena.id===previous)
+      this.data.tacticalOffset=(this.data.tacticalOffset+1)%24;
+    this.save();
   }
   takeVariant(deck:number[]) {
     this.data.lastOpponents=[...this.data.lastOpponents.slice(-7),deck.slice().sort().join()];
@@ -391,6 +405,22 @@ export class PlayerStore {
       this.muster(true);
     this.save();
     return gifted;
+  }
+  get leapTarget() {
+    const stage=this.data[opposite(this.faction)].stage;
+    if (!this.introduced || this.army.stage>4 || stage<6) return 0;
+    return stage>=13 ? 9 : 5;
+  }
+  leapSecondaryFaction() {
+    const target=this.leapTarget;
+    if (!target) return '';
+    const a=this.army;
+    if (!a.starterBondGranted) this.muster(true);
+    a.stage=target;
+    a.deck=this.recommendedDeck();
+    const bond=choices(this).find(b=>b.ids.every(id=>a.deck.includes(id)));
+    this.save();
+    return '老兵直通第 '+target+' 关 · 已配装'+(bond?'【'+bond.name+'】':'')+'主力编队';
   }
   claimOtherStarterRed() {
     const other: FactionId = this.faction === 'horde' ? 'alliance' : 'horde';
@@ -624,6 +654,42 @@ export class PlayerStore {
   get reds() {
     return [UNITS[FACTION_STARTER_RED[this.faction]], UNITS[DAY2_RED_ID], UNITS[DAY3_RED_ID], UNITS[FACTION_TRIAL_RED[this.faction]]];
   }
+  equipDuty(id:number, date:string) {
+    if (date!==this.bountyDate() || !duty(date).includes(id)) return false;
+    const {faction}=order(id,this.faction);
+    const deck=dutyDeck(id,faction);
+    if (!deck.every(k=>this.data[faction].cards[k]?.owned)) return false;
+    if (faction!==this.faction) {
+      if (!this.canSwitch) return false;
+      this.switchFaction(faction);
+    }
+    return this.applyDeck(deck);
+  }
+  clearChampion(index:number) {
+    if (!Number.isInteger(index) || index<0 || index>=6) return;
+    this.refresh();
+    this.data.championsCleared|=1<<index;
+    this.save();
+  }
+  get clearedCount() {
+    return this.data.championsCleared.toString(2).replaceAll('0','').length;
+  }
+  redArmy(id:number,f=this.faction) {
+    return this.data[order(id,f).faction];
+  }
+  mostNeeded(ids:readonly number[], f=this.faction) {
+    const gap=(id:number)=>Math.max(0,-shardBalance(this.redArmy(id,f),id));
+    const used=(id:number)=>Number(this.data.history.some(r=>Array.isArray(r.deck)&&r.deck.includes(id)));
+    return [...ids].sort((a,b)=>gap(b)-gap(a)||used(a)-used(b))[0];
+  }
+  recommendedGiftRed() {
+    const f=this.faction, other=opposite(f);
+    const today=duty(this.bountyDate());
+    const lead=today.length===1 ? today[0] : this.mostNeeded(factionReds(f));
+    return [lead,145,FACTION_TRIAL_RED[f],144,FACTION_STARTER_RED[f]].find(id=>needsRedShards(this.army,id))
+      ?? [FACTION_STARTER_RED[other],FACTION_TRIAL_RED[other]].find(id=>needsRedShards(this.data[other],id))
+      ?? lead;
+  }
   claimGift(id?: number) {
     this.refresh();
     const d = this.data;
@@ -654,12 +720,13 @@ export class PlayerStore {
       return '';
     }
     if (this.day.gift) return '';
-    const hero = this.reds.find((u) => u.id === id) ?? this.reds[0];
-    this.army.cards[hero.id].shards += 45;
+    const hero = UNITS[id && mythics.includes(id) ? id : this.recommendedGiftRed()];
+    const target=this.redArmy(hero.id);
+    target.cards[hero.id].shards += 45;
     d.talentPoints += 12;
     this.day.gift = true;
     this.save();
-    return hero.name + ' · 专属碎片 +45 · 天赋点 +12';
+    return (target!==this.army ? '跨阵营入账 · ' : '') + hero.name + ' · 专属碎片 +45 · 天赋点 +12';
   }
   // Separate from the completed tutorial. A different faction cannot consume this invitation.
   get stage2Ready() {
@@ -745,9 +812,12 @@ export class PlayerStore {
       const tier = TIERS[receipt.tier];
       receipt.stars = stars;
       delete receipt.reward;
+      delete receipt.sundayBonus;
       if (r.victory && tier && receipt.tier === stars && r.reason !== '认输') {
         const {red,cards,talents} = tier;
-        const redId = FACTION_STARTER_RED[r.playerFaction];
+        const deployed=r.deck.filter(id=>UNITS[id].rarity===5);
+        const redId=[...deployed,...factionReds(r.playerFaction)].find(id=>needsRedShards(a,id))
+          ?? deployed[0] ?? FACTION_STARTER_RED[r.playerFaction];
         const candidates = r.deck.filter(id=>id!==redId);
         const cardId = candidates[stars % candidates.length];
         a.cards[redId].shards += red;
@@ -757,6 +827,14 @@ export class PlayerStore {
         this.day.heroShards += red + cards;
         receipt.reward = {red,cards,talents,redId,cardId};
         receipt.stars = d.bounties[receipt.date] = stars + 1;
+        if (!stars && duty(receipt.date).length===6) {
+          const id=this.mostNeeded(mythics,r.playerFaction);
+          receipt.sundayBonus={redId:id,red:30,talents:6};
+          this.redArmy(id,r.playerFaction).cards[id].shards+=30;
+          d.talentPoints+=6;
+          this.day.talentPoints+=6;
+          this.day.heroShards+=30;
+        }
       }
     }
     // Capture first clear before advancing the campaign. A reward redraw reuses this receipt.

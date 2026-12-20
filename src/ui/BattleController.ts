@@ -1,3 +1,4 @@
+import type { Challenge } from '../engine/ChampionDuel';
 import { BONDS } from '../data/bonds';
 import { canReserve, MAX_RESERVE } from '../engine/DeploymentOrder';
 import { BattleOrders } from './BattleOrders';
@@ -66,13 +67,14 @@ export class BattleController {
     private audio: SymphonicAudioEngine,
     private finish: (r: BattleSettlementReport) => void,
     private toast: (msg: string) => void,
+    private challenge?:Challenge,
   ) {
-    this.sim = new SoloCombatSim(store, opts);
+    this.sim = challenge?.sim ?? new SoloCombatSim(store, opts);
     const { mode, stage, deck } = this.sim;
     if (mode === 'campaign' && stage >= 5 &&
         BONDS.some(b => b.stage === stage && b.ids.includes(deck[0]) && b.ids.includes(deck[1])))
       this.lessonSlot = 0;
-    root.innerHTML = battleView(this.sim);
+    root.innerHTML = battleView(this.sim,challenge?.name);
     this.host = root.querySelector<HTMLElement>('#field')!;
     try {
       this.field = new Battlefield3D(this.host, this.sim, audio, toast);
@@ -569,7 +571,8 @@ export class BattleController {
     }
     this.accumulator += dt;
     while (this.accumulator >= 1 / 60) {
-      this.sim.tick(1 / 60);
+      if(this.challenge)this.challenge.step();
+      else this.sim.tick(1 / 60);
       this.accumulator -= 1 / 60;
       if (this.sim.result) break;
       if (this.orders.order.active) this.checkOrder();

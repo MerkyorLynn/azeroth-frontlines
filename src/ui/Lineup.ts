@@ -1,3 +1,4 @@
+import { masteryBadge } from './Veteran';
 import { BONDS } from '../data/bonds';
 import { bondPortrait } from './BondArt';
 import { bondRack } from './BondLineup';
@@ -37,6 +38,7 @@ const counterTable = `<aside class="panel matrix">
 export function shardTrack(s:PlayerStore,id:number){
   const c=s.army.cards[id];
   if(!c?.owned)return '';
+  if(c.level===MAX_LEVEL)return '<span class="shard-track full">'+masteryBadge(s,id,true)+'</span>';
   const cost=shardCost(c.level,UNITS[id].rarity), ready=cost>0&&c.shards>=cost;
   const label=cost?c.shards+' / '+cost:'♛ 满级';
   return `<span class="shard-track ${!cost?'full':ready?'ready':''}" style="--fill:${cost?Math.min(1,c.shards/cost):1}" aria-label="${ready?'可升级，':''}${label}" title="${ready?'可升级 · ':''}${label}">${ready?'<b>▲</b>':''}${label}</span>`;
@@ -210,7 +212,7 @@ export function detail(s: PlayerStore, id: number, fieldGuide: typeof guideFor) 
      ${button('guide-pair', portrait(guide.partner) + '<span>搭配 ' + partner.name + '　›</span>', 'ally', guide.partner)}</div>
      <p>${guide.play}</p><p><strong>留意</strong>${guide.caution}</p>
      </section>
-     <footer>${c.owned ? 'Lv.' + c.level + ' / ' + MAX_LEVEL : '尚未拥有'}　专属碎片 ${c.shards}${cost ? ' / ' + cost : ''}</footer>
+     <footer>${c.owned ? 'Lv.' + c.level + ' / ' + MAX_LEVEL : '尚未拥有'} ${masteryBadge(s,id)}　专属碎片 ${c.shards}${cost ? ' / ' + cost : ''}</footer>
    </div>
     <div class="actions">${
       c.owned

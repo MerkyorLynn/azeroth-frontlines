@@ -12,7 +12,7 @@ import { income } from './Altar';
 import type { PlayerStore } from '../state/PlayerStore';
 import { shardTrack, unitCard } from './Lineup';
 
-export function battleView(s: CombatSim) {
+export function battleView(s: CombatSim, champion?:string) {
   const flag = (lane: number) =>
     button(
       'banner',
@@ -25,7 +25,7 @@ export function battleView(s: CombatSim) {
     <img class="backdrop" alt="" src="${skyline(ARENAS.indexOf(s.arena))}">
     <div class="battle-hud">
       <span class="cast-title" aria-live="polite"></span>
-      ${button('exit', '认输')}<div class="map-label"><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : s.title}</small></div>
+      ${button('exit', '认输')}<div class="map-label"><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : champion ?? s.title}</small></div>
       <div class="score">${relic(1)}<b id="crowns">0 – 0</b></div><strong id="timer">02:00</strong>
     </div>
     <div id="field"></div>
@@ -63,7 +63,7 @@ export function settlement(r: BattleSettlementReport, lesson = '', store?:Player
   const extra = store && store.faction === r.playerFaction && !lesson ? resultSpotlight(r) : '';
   const loadout = store && store.faction === r.playerFaction ? bondGuide(store,bondStage(r,store),undefined,'result') : '';
   // A full veteran loadout panel must not push defeat remedies behind the action bar.
-  const remediesFirst = !r.victory && r.mode === 'campaign' && r.stageNumber >= 3;
+  const remediesFirst = !!r.bounty || (!r.victory && r.mode === 'campaign' && r.stageNumber >= 3);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));
   return `<div class="outcome"><div class="outcome-scroll" tabindex="0" role="region" aria-label="对战结算">
     <div class="outcome-overview"><div class="outcome-summary">
@@ -93,5 +93,5 @@ export function settlement(r: BattleSettlementReport, lesson = '', store?:Player
         : ''
     }
     </div>
-    <div class="actions">${button('home', '返回大厅')}${button('again', intel.again || (r.victory && r.mode === 'campaign' ? '下一关' : '再来一局'), 'primary')}</div></div>`;
+    <div class="actions">${button('home', '返回大厅')}${r.mode==='arena'||r.mode==='practice'?`<span class="tactical-action">${button('reroll-next','↻ 换对手再战')}</span>`:''}${button('again', intel.again || (r.victory && r.mode === 'campaign' ? '下一关' : '再来一局'), 'primary')}</div></div>`;
 }

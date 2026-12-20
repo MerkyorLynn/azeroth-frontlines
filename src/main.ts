@@ -1,8 +1,10 @@
+import type { ChallengeSelection } from './engine/ChampionDuel';
 import { PvpBeacon } from './ui/PvpBeacon';
 import { dialogHost } from './ui/DialogHost';
 import { bindInput } from './ui/AppInput';
 import { launchRoute, clearHallLink, playable } from './ui/Launch';
-import { dailyBounty, TIERS } from './data/rivals';
+import { giftOptions } from './ui/Veteran';
+import { dailyBounty, tacticalPreview, TIERS } from './data/rivals';
 import {metrics,privacyEntry,privacyPanel,isMetricsKey} from './platform/analytics';
 import './styles/insights.css';
 import './styles/main.css';
@@ -42,6 +44,7 @@ import { rewardDrops, settlement, victoryPromotion } from './ui/BattleView';
 import { audioIcon, button, heading, shell, tabs, type Tab } from './ui/common';
 import { hall, hub, skyline } from './ui/Expedition';
 import './styles/expedition.css';
+import './styles/veteran.css';
 import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
 import { talents } from './ui/Stronghold';
 import { verifyIntegration } from './qa/regression';
@@ -85,6 +88,7 @@ let swapId = 0,
   selected = 0;
 let battle: BattleController | undefined,
   pending: BattleOptions = {};
+let rematch: ChallengeSelection|undefined;
 let messageTimer = 0;
 function toast(text: string) {
   message.textContent = text;
@@ -254,6 +258,7 @@ function leaveBattle() {
   message.classList.remove('show');
   battle?.destroy();
   battle = undefined;
+  rematch = undefined;
   closeModal();
 }
 function go(t: Tab) {
@@ -372,7 +377,7 @@ function resultNetwork(r:BattleSettlementReport){
     <button type="button" data-action="network" data-pvp="queue-next" title="匹配成功时自动切入真人对决，未结束的单机局不计负并返还用箭">⚔ 挂旗求战 · 边打${next}</button>
     <button type="button" data-action="network" data-pvp="friend-now" data-value="create">好友约战 ↗</button></div>`);
 }
-function startBattle(opts: BattleOptions = {}, source?: 'talent') {
+function startBattle(opts: BattleOptions = {}, source?: 'talent', selection?:ChallengeSelection) {
   if (opts.mode != null && !playable(opts.mode)) return;
   if((net&&!net.background)||netOpening)return;
   beacon.stop();
@@ -388,9 +393,18 @@ function startBattle(opts: BattleOptions = {}, source?: 'talent') {
       : mode === 'arena'
         ? 1 + ARENAS.indexOf(ladderArena(store.army.rating)) * 10
         : 1);
-  pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode === 'practice' ? ladderArena(store.army.rating).id : undefined) };
+  pending = { ...opts, rapid:opts.rapid ?? rapid, stage, mode, arenaId: opts.arenaId ?? (mode==='practice'||mode==='arena' ? tacticalPreview(store,mode==='practice').arena.id : undefined) };
   tab = 'battle';
-  battle = new BattleController(root, store, pending, sound, finish, toast);
+  rematch=selection;
+  const challenge=selection?.create(store,selection.index);
+  battle = new BattleController(root,store,pending,sound,report=>{
+    if(challenge) {
+      if(report.victory)store.clearChampion(challenge.index);
+      report.stageTitle='巅峰守擂台 · '+challenge.name+(report.victory?' · 已破擂':'');
+    }
+    finish(report);
+  },toast,challenge);
+  if(challenge) toast('巅峰守擂台 · '+challenge.name+' · Lv.9 满天赋');
   net?.placeFlag();
   const sim=battle.sim;
   if(sim.enemy.rival){
@@ -485,7 +499,7 @@ function nextBattle(){
   } else if (pending.mode === 'arena') startBattle({ mode: 'arena' });
   else if (result()?.victory && pending.mode === 'campaign')
     startBattle({ mode: 'campaign', stage: result()!.stageNumber + 1 });
-  else startBattle(pending);
+  else startBattle(pending,undefined,rematch);
 }
 function action(btn: HTMLButtonElement, click: MouseEvent) {
   const a = btn.dataset.action!,
@@ -724,9 +738,48 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       fight?.scrollIntoView({block:'nearest'});
       break;
     }
+    case 'veteran-leap':
+      if (!battle && !dialogs.kind && tab==='battle') {
+        const message=store.leapSecondaryFaction();
+        if(message){ cycleUndo=undefined; render(); toast(message); }
+      }
+      break;
+    case 'reroll-preview':
+      if(!battle && tab==='records') {
+        store.rerollTacticalFoe();
+        render();
+        root.querySelector<HTMLElement>('[data-action=reroll-preview]')?.focus();
+      }
+      break;
+    case 'reroll-next':
+      if(dialogs.kind==='result' && result() && (pending.mode==='arena'||pending.mode==='practice')) {
+        store.rerollTacticalFoe(battle?.sim.arena.id);
+        const next=rematch && {...rematch,index:(rematch.index+1)%6};
+        startBattle({mode:pending.mode,sigils:pending.sigils,banners:pending.banners},undefined,next);
+      }
+      break;
+    case 'duty-pick':
+    case 'duty-start': {
+      if(dialogs.kind!=='bounties'||battle||!overlay.contains(btn))break;
+      store.refresh();
+      const today=dailyBounty(store);
+      if(today.date!==shownDay || a==='duty-pick' || !store.equipDuty(n,shownDay)) {
+        shownDay=today.date;
+        modal(bountyPanel(store,n),'bounties');
+        overlay.querySelector<HTMLElement>('[data-action=duty-pick][aria-pressed=true]')?.focus();
+        break;
+      }
+      cycleUndo=undefined; rarity=0; heroId=store.deck[0];
+      document.documentElement.dataset.faction=store.faction;
+      epochStyle(store);
+      mapIndex=ARENAS.indexOf(ladderArena(store.army.rating));
+      startBattle({mode:'bounty',stage:1,tier:Math.min(today.stars,TIERS.length-1)});
+      break;
+    }
     case 'bounties':
       if (!battle) {
         store.refresh();
+        shownDay=store.bountyDate();
         modal(bountyPanel(store),'bounties');
       }
       break;
@@ -777,8 +830,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (!n && store.reds.every((u) => store.army.cards[u.id].owned)) {
         modal(
           heading('选择红卡专属碎片') +
-            '<div class="actions">' +
-            store.reds.map((u) => button('gift', u.name, 'primary', u.id)).join('') +
+            '<div class="gift-options">' + giftOptions(store) +
             '</div>',
         );
         break;
@@ -1161,7 +1213,7 @@ async function network(initial=''){
       }
       else mountPageArt();
       beacon.refresh();
-    });
+    },selection=>startBattle({mode:'practice'},undefined,selection));
     if(flag&&result()&&dialogs.kind==='result')resultNetwork(result()!);
   }catch{toast('暂时无法打开联机，请稍后重试')}
   finally{netOpening=false;beacon.refresh()}
