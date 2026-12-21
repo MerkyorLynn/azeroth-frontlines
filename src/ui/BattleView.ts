@@ -1,6 +1,6 @@
 import { resultDispatch } from './Dispatch';
 import { resultSpotlight } from './ResultSpotlight';
-import { bondGuide, bondStage } from './BondLineup';
+import { resultBondGuide } from './BondLineup';
 import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
@@ -62,7 +62,7 @@ export function settlement(r: BattleSettlementReport, lesson = '', store?:Player
   const intel = rivalSettlement(r, store, r.victory ? 0 : available);
   // Preserve the first victory lesson and the staggered conversion prompts.
   const extra = store && store.faction === r.playerFaction && !lesson ? resultSpotlight(r) : '';
-  const loadout = store && store.faction === r.playerFaction ? bondGuide(store,bondStage(r,store),undefined,'result') : '';
+  const loadout = store && store.faction === r.playerFaction ? resultBondGuide(store,r) : '';
   // A full veteran loadout panel must not push defeat remedies behind the action bar.
   const remediesFirst = !!r.bounty || (!r.victory && r.mode === 'campaign' && r.stageNumber >= 3);
   const maxDmg = Math.max(1, ...r.damageStats.map((v) => v.damageDealt));

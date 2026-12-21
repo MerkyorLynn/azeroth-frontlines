@@ -58,15 +58,18 @@ export function unitCard(s: PlayerStore, id: number, use: CardUse = 'detail') {
         ? redHint || '🏆 ' + CARD_PRICE[u.rarity]
         : role + ' · ' + (c.owned ? 'Lv.' + c.level : redHint || '未拥有'),
     { action, slot } = typeof use === 'string' ? { action: 'detail', slot: id } : use;
+  const armor = ARMOR_TYPE_META[u.armorType], attack = ATTACK_TYPE_META[u.attackType];
+  const counter = isPost(id) ? '' : `<i class="hs-counter" aria-hidden="true" style="--attack:${attack.color}">${armor.short[0]}·<b>${attack.short[0]}</b></i>`;
   const face = `<span class="hs-portrait-well">${portrait(id, u.kit)}</span>
     <span class="hs-frame" aria-hidden="true" style="background-position:${(u.rarity - 1) * 25}% 0"></span>
-    ${energy(u.elixirCost)}
+    ${counter}${energy(u.elixirCost)}
     <b class="hs-name" style="--letters:${u.name.length}">${u.name}</b>
     <small class="hs-sub">${subtitle}</small>
     <b class="hs-atk">${atk}</b><b class="hs-hp${hp >= 1000 ? ' four-digits' : ''}">${hp}</b>
     ${u.spawnCount === 2 ? '<em>×2</em>' : ''}`;
   const cls = 'unit hs-card q' + u.rarity;
-  const attrs = `aria-label="${u.name}，${rarityNames[u.rarity]}，${u.elixirCost} 圣水，${subtitle}，攻击 ${atk}，生命 ${hp}${u.spawnCount === 2 ? '，双人小队' : ''}"`;
+  const title = counter ? `title="${armor.label} · ${attack.label}（${attack.bestAgainst}）" ` : '';
+  const attrs = title + `aria-label="${u.name}，${rarityNames[u.rarity]}，${u.elixirCost} 圣水，${subtitle}，攻击 ${atk}，生命 ${hp}${u.spawnCount === 2 ? '，双人小队' : ''}"`;
   if (use === 'display') return `<div role="img" data-id="${id}" class="${cls}" ${attrs}>${face}</div>`;
   return button(action, face+(use==='detail'?shardTrack(s,id):''), cls + (c.owned ? '' : ' locked'), slot, attrs);
 }

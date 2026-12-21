@@ -49,6 +49,7 @@ export class BattleHud {
   private readonly signals: { button: HTMLButtonElement; count: HTMLElement; lane: number; shown: number }[];
   hand!: HTMLElement;
   cards!: HTMLButtonElement[];
+  private titles: string[] = [];
   private readonly states = new Int8Array(4);
   private readonly teams: ReturnType<typeof formation>;
   private second = -1;
@@ -89,6 +90,7 @@ export class BattleHud {
   private bindHand() {
     this.hand = this.panel.querySelector<HTMLElement>('.hand')!;
     this.cards = Array.from(this.hand.querySelectorAll<HTMLButtonElement>('[data-action="card"]'));
+    this.titles = this.cards.map(card=>card.title);
     this.states.fill(-1);
   }
   deal() {
@@ -195,11 +197,12 @@ export class BattleHud {
             (missing ? '出兵后还缺 ' + missing + ' 人' : cue === PAIR ? '打出即觉醒' : '出兵可并肩');
           card.dataset.resonance = missing ? '缺' + missing + '人' : cue === PAIR ? '即觉醒' : '并肩';
           card.setAttribute('aria-description', description);
-          card.title = description;
+          card.title = this.titles[i] ? this.titles[i]+' · '+description : description;
         } else {
           delete card.dataset.resonance;
           card.removeAttribute('aria-description');
-          card.removeAttribute('title');
+          if (this.titles[i]) card.title = this.titles[i];
+          else card.removeAttribute('title');
         }
       }
       this.states[i] = state;

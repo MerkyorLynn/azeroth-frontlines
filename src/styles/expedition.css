@@ -143,3 +143,25 @@
   .home .hub .bond-alert small {font-size:11px}
   .home .hub .bond-tools button[data-action] {font-size:12px;padding:5px 4px}
 }
+
+.feature .counter-line {display:flex;align-items:center;gap:7px;grid-column:1/-1;margin-top:2px}
+.counter-cue {font-size:clamp(11px,1vw,13px);font-style:normal;color:#a9ffe5}
+.home .feature button.intel-matrix {
+  flex:none;min-height:26px;padding:2px 9px;border-radius:18px;font-size:12px;
+  background:#111d30df;border:1px solid #a3d9e994;color:#c7f6ff;line-height:1.25
+}
+.outcome .outcome-overview .counter-retry {grid-column:1/-1;text-align:center;min-width:0;padding:7px}
+.outcome .counter-retry .counter-chip {
+  width:100%;font-size:13px;line-height:1.35;white-space:normal;min-height:36px;padding:5px;
+  background:linear-gradient(#593722,#392318);border:1px solid #dca855;color:#ffe394;opacity:1
+}
+.outcome .counter-retry .counter-chip:disabled {filter:none;color:#b9fbe0;background:#113133;border-color:#6dbaa0}
+.counter-retry > small {display:block;color:#b4f4df;margin-top:5px;text-wrap:balance}
+.outcome .counter-retry summary {cursor:pointer;color:#ffe0ac;padding:6px;font-size:13px}
+.outcome .counter-retry .bond-matrix {display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:5px}
+.outcome .counter-retry .bond-choice {min-width:0;padding:5px}
+.outcome .counter-retry .bond-matrix:has(>:nth-child(4):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:530px){
+  .outcome .counter-retry .bond-matrix:has(>:nth-child(4):last-child) {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.outcome .counter-retry .bond-back {margin-top:5px}

@@ -419,3 +419,10 @@ button.unit.hs-card,
   color: #f6cf79;
   flex-shrink: 0;
 }
+
+.hs-card .hs-counter {
+  left:50%; top:56%; transform:translate(-50%,-50%); z-index:1; pointer-events:none;
+  background:#101725f2; border:1px solid #d5b982ad; border-radius:1em; color:#ffe7ba;
+  white-space:nowrap; font:700 clamp(9px,10.5cqi,14px)/1.22 sans-serif; padding:0 .35em;
+}
+.hs-counter b {color:var(--attack)}

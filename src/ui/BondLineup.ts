@@ -121,10 +121,15 @@ export function bondRack(s: PlayerStore) {
     '<div class="bond-options">' + choices(s).map((_,i) => choice(s,i,'rack')).join('') + '</div></section>';
 }
 
+export function resultBondGuide(s: PlayerStore, r: BattleSettlementReport) {
+  const lost = r.mode==='campaign' && r.stageNumber>=13 && !r.victory && r.reason!=='平局';
+  return bondGuide(s,bondStage(r,s),lost ? r.rival ?? campaignIntel(s,r.stageNumber) : undefined,'result');
+}
+
 export function bondGuide(s: PlayerStore, stage: number, intel?: Rival, where: Surface = 'hub') {
   if (!allowedBond(stage) || (stage === 1 && !s.pastIntro)) return '';
   const alert = bondAlert(s), tools = prepare(s,where,stage);
-  if (stage > 12 && where === 'result' && !alert && !restorePoint(s)) return '';
+  if (stage > 12 && where === 'result' && !intel && !alert && !restorePoint(s)) return '';
   if (stage === 1 && !alert && !restorePoint(s) && !tools) return '';
   const attrs = ' data-stage="' + stage + '" data-faction="' + s.faction + '"';
   const options = choices(s);
@@ -161,6 +166,19 @@ export function bondGuide(s: PlayerStore, stage: number, intel?: Rival, where: S
     return '<section class="bond-guide bond-exam"'+attrs+'>'+alert+tools+undoButton(s)+chip+
       '<details class="bond-library"><summary>'+title+' · 切换羁绊（'+pool.length+' 套）</summary>'+
       info+'<div class="bond-matrix">'+pool.join('')+'</div></details></section>';
+  }
+  if (stage > 12 && intel) {
+    const slot=counterSlot(intel.id), b=options[slot];
+    const ready=formation(s.deck).get(b.ids[0])?.full;
+    const available=!!bondPlan(s,slot);
+    const label=ready ? '✓ 已装备当关推荐【'+b.name+'】'
+      : '✦ 当关针对推荐 · '+(available?'一键启用':'尚未集齐')+'【'+b.name+'】';
+    const chip=button('bond',label,'counter-chip',slot,disabled(!!ready || !available));
+    const pool=options.flatMap((_,i)=>ready && i===slot ? [] : [choice(s,i,'exam')]);
+    return '<section class="bond-guide counter-retry"'+attrs+'>'+alert+chip+
+      (ready?'<small>可一键强化、点亮天赋，或尝试下方备选流派</small>':'')+
+      '<details class="bond-library"'+(ready || !available?' open':'')+'><summary>切换其他羁绊（'+pool.length+' 套）</summary>'+
+      '<div class="bond-matrix">'+pool.join('')+'</div></details>'+undoButton(s)+'</section>';
   }
   if (stage > 12) return '<section class="bond-guide bond-exam"'+attrs+'>'+alert+
     '<div class="bond-head"><strong>✦ 远征整备 · 五套羁绊自由选配</strong>'+undoButton(s)+'</div>'+tools+

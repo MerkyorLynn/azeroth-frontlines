@@ -32,21 +32,21 @@ export const LAWS: readonly Law[] = [
 // Paired hostile rosters keep ordinary campaign and ladder deployments faction-legal.
 // Opening slot, delay, rotation and preferred lane differ independently of progression.
 export const DOCTRINES = [
-  {name:'银月猎法团',warning:'潜行切后 · 沉默控场',tip:'把射手留在塔下。等对方刺客现身，再在射手身侧补近战护卫。',
+  {name:'银月猎法团',warning:'潜行切后 · 沉默控场',tip:'射手守塔，穿刺打轻甲 150% 并减速。刺客现身时贴身补护卫。',
     horde:[136,102,108,103,110,133,104,115],alliance:[236,202,207,204,215,244,206,210],open:3,delay:2.8,interval:1.35},
   {name:'黑石铁壁军',warning:'沉底重甲 · 远程护航',tip:'让前排把重甲引到中路，在另一侧放法师集火。魔法对重甲造成 135% 伤害。',
     horde:[127,101,103,115,122,128,118,109],alliance:[225,206,201,207,220,215,214,203],open:0,delay:3.7,interval:2.1},
-  {name:'洛丹伦圣光卫',warning:'护盾前锋 · 持续治疗',tip:'治疗者过桥后从侧翼切入。优先打断治疗，再处理护盾。',
+  {name:'洛丹伦圣光卫',warning:'护盾前锋 · 持续治疗',tip:'侧翼先切治疗者，再用魔法集火重甲前锋，伤害 135%。',
     horde:[142,117,111,104,135,101,115,110],alliance:[240,217,214,206,243,201,210,215],open:1,delay:2.5,interval:1.8},
-  {name:'邪能疾袭队',warning:'低费轮转 · 两路突袭',tip:'保留两费小队守空路。主力解决第一波后跟上后排反推。',
+  {name:'邪能疾袭队',warning:'低费轮转 · 两路突袭',tip:'留两费守空路。穿刺打轻甲 150% 并减速，接住突袭再反推。',
     horde:[138,110,114,104,107,122,108,113],alliance:[245,215,203,206,222,247,207,217],open:1,delay:1,interval:.93},
-  {name:'冰冠双神军',warning:'双红压阵 · 冰霜控场',tip:'两路错峰推进，不要把后排挤在一起。冰霜领域出现后，从另一座桥进攻。',
+  {name:'冰冠双神军',warning:'双红压阵 · 冰霜控场',tip:'魔法打重甲 135%。后排分散站位，等冰霜领域落下再走另一桥。',
     horde:[144,104,136,108,101,114,110,122],alliance:[144,206,244,207,201,203,215,247],open:0,delay:4.6,interval:2.35},
-  {name:'蛮锤风暴团',warning:'空中绕阵 · 远程掩护',tip:'让重甲吸引飞兵，在副塔射程内布置两名对空单位，分开站位。',
+  {name:'蛮锤风暴团',warning:'空中绕阵 · 远程掩护',tip:'塔下分开放两名对空兵。轻甲怕穿刺 150%，重甲怕魔法 135%。',
     horde:[129,122,103,104,149,108,110,115],alliance:[224,220,204,206,212,207,215,247],open:1,delay:1.45,interval:1.2},
-  {name:'破城先遣队',warning:'攻城抢塔 · 强拆弱侧',tip:'攻城兵只打建筑。别在它面前堆盾兵，改从侧后部署高伤单位。',
+  {name:'破城先遣队',warning:'攻城抢塔 · 强拆弱侧',tip:'重炮打城防 185%。等它过桥，从侧后派近战拆炮，普通打中甲 140%。',
     horde:[135,150,114,104,103,110,108,124],alliance:[233,246,203,206,204,215,207,219],open:2,delay:1.7,interval:1.55},
-  {name:'守望者伏军',warning:'后手拦截 · 伺机反攻',tip:'用低费兵试探，保留圣水。等敌军反扑过桥后，再让后排在塔下接战。',
+  {name:'守望者伏军',warning:'后手拦截 · 伺机反攻',tip:'低费试探，留圣水防反扑。塔下用穿刺打轻甲，150% 伤害并减速。',
     horde:[145,103,115,104,141,110,122,108],alliance:[145,204,207,206,236,215,247,210],open:2,delay:4.2,interval:1.65},
 ] as const;
 function describe(id:number,side:FactionId):Rival {
@@ -110,6 +110,15 @@ function lessonDeck(stage:number, f:FactionId, boss:number|undefined, rand:(n:nu
   return [...cards.slice(0,4),...shuffle(cards.slice(4),rand)];
 }
 
+// Graduation results retain the original lesson copy even when a later
+// doctrine with the same name gets more specific counterplay advice.
+const examTips:Record<number,string>={
+  0:'把射手留在塔下。等对方刺客现身，再在射手身侧补近战护卫。',
+  2:'治疗者过桥后从侧翼切入。优先打断治疗，再处理护盾。',
+  5:'让重甲吸引飞兵，在副塔射程内布置两名对空单位，分开站位。',
+  6:'攻城兵只打建筑。别在它面前堆盾兵，改从侧后部署高伤单位。',
+  7:'用低费兵试探，保留圣水。等敌军反扑过桥后，再让后排在塔下接战。',
+};
 function campaignTheme(s:PlayerStore,stage:number,teaching:boolean): Rival|undefined {
   if(stage<3)return;
   const foe=opposite(s.faction);
@@ -122,6 +131,7 @@ function campaignTheme(s:PlayerStore,stage:number,teaching:boolean): Rival|undef
   }
   const {caster,armor}=threats(s);
   const rival=describe(caster?0:armor?7:[1,3,5,6,2][stage%5],foe);
+  if(teaching && examTips[rival.id])rival.tip=examTips[rival.id];
   if(caster&&armor) {
     rival.name='反法暗影团';
     rival.warning='突进切后 · 魔法破重甲';
@@ -138,8 +148,9 @@ export function playerTalents(s:PlayerStore) {
   const counts=cards.map(countLit).sort((a,b)=>b-a);
   const mean=counts.reduce((sum,n)=>sum+n,0)/Math.max(counts.length,1);
   const cores=((counts[0]??0)+(counts[1]??0))/2;
+  const echoCards=cards.filter(m=>!!(m&(1<<11))).length;
   return {playerCoreNodes:(mean+cores)/2,playerCmdNodes:countLit(s.army.command&0x3ffff),
-    spring:!!(s.army.command&(1<<6)),echo:cards.some(m=>!!(m&(1<<11)))};
+    spring:!!(s.army.command&(1<<6)),echo:echoCards>0,echoCards};
 }
 function deckPowerLevel(s: PlayerStore) {
   return s.deck.reduce((sum, id) => sum + s.powerLevel(id), 0) / s.deck.length;
@@ -150,15 +161,18 @@ export function alliedStronghold(s: PlayerStore) {
   return { level, playerCoreNodes, ...strongholdStats(level, playerCoreNodes, s.army.command) };
 }
 // Freeze at entry. The AI never reads unspent currency, the next draw or future upgrades.
-function mirror(player:ReturnType<typeof playerTalents>, base:number, cmdBase:number, margin:number, lead:number, veteran=false, cardLead=lead) {
+function mirror(player:ReturnType<typeof playerTalents>, base:number, cmdBase:number, margin:number, lead:number, policy:'standard'|'lesson'|'master'|'legend', cardLead=lead) {
   const {playerCoreNodes:core,playerCmdNodes:cmd,spring,echo}=player;
   const band=(baseline:number,actual:number,cap:number)=>
     Math.min(cap,Math.floor(actual+lead+Number(cap===18)),Math.max(baseline,Math.round(actual-margin)));
   const n=Math.min(band(base,core,12),Math.floor(core+cardLead)), stars=band(cmdBase,cmd,18);
-  const refund=echo || veteran;
+  // The first twelve campaign lessons keep their original unlock order.
+  const veteran=policy==='legend' || policy==='master';
+  const refund=policy==='legend' || (echo && (core>=7.5 || player.echoCards>=2));
+  const prioritize=policy==='lesson' ? echo && core>=8 : refund;
   // An unlocked capstone must keep every prerequisite in its branch.
   // One specialist with Echo does not imply the entire deck can refund.
-  const cardOrder=echo && n>=4 && (veteran || core>=8)?[8,9,10,11,0,4,1,2,3,5,6,7]:[0,4,1,2,3,5,6,7,8,9,10,11];
+  const cardOrder=prioritize && n>=4?[8,9,10,11,0,4,1,2,3,5,6,7]:[0,4,1,2,3,5,6,7,8,9,10,11];
   const commandOrder=spring?[6,12,13,14,15,16,17,7,8,9,10,11,0,1,2,3,4,5]
     :[12,13,14,15,16,17,6,7,8,9,10,11,0,1,2,3,4,5];
   return {
@@ -194,7 +208,7 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
     const legend=!!daily && tier===2;
     const ladder = !daily;
     const talents=mirror(player, ladder ? Math.min(n,11) : n, n>=10 ? (ladder ? 17 : 18) : n,
-      ladder || tier===0 ? 1 : 0,legend?6:daily?tier+2:band>=10?4:2,legend);
+      ladder || tier===0 ? 1 : 0,legend?6:daily?tier+2:band>=10?4:2,legend?'legend':'standard');
     return {rival,deck,level:clampLevel(level),...talents,counter:!!daily || band>=3};
   }
   if(mode==='practice'){
@@ -234,8 +248,16 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   const ceiling = (stage === 9 ? 5.2 : 5.5) + (mean - 6) / 6;
   const examLevel = Math.max(floor, Math.min(stage === 9 ? mean : mean - Math.min(.5, margin), ceiling));
   const lead=master?18:stage>10?5:chapter && stage<=7?1:2;
-  const cardLead=mode==='campaign' && master && stage<20?0:lead;
-  const talents=mirror(player,bastion ? 2 : nodes,bastion ? 2 : cmdBase,margin,lead,master,cardLead);
+  const cardLead=mode==='campaign' && master
+    ? (stage<20 ? 0 : Math.min(12,2+Math.floor((stage-20)*1.5)))
+    : lead;
+  // Pace the first five post-exam stages for lightly trained decks. The
+  // target rises four nodes per five stages, without capping trained mirrors.
+  const target=mode==='campaign' && stage>=22
+    ? Math.min(nodes,Math.max(Math.floor(player.playerCoreNodes*2),5+Math.ceil((stage-20)*.8)))
+    : nodes;
+  const talents=mirror(player,bastion ? 2 : target,bastion ? 2 : cmdBase,margin,lead,
+    master?'master':mode==='campaign'?'lesson':'standard',cardLead);
   if (bastion && stage >= 11) return {deck:[],rival,counter,level:examLevel,...talents};
   let deck:number[]=[...DOCTRINES[rival.id][foe]];
   if(mode==='campaign' && master) return {deck,rival,counter,level,...talents};
@@ -376,6 +398,21 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   if(dual && !pinned.includes(god))pinned.push(god);
   // Arena identity comes from the lead role, never from the original array index.
   const schoolId=mode==='arena'||mode==='practice'||master?plan.rival?.id:undefined;
+  // Reserve the school's own mythics before random specialists. The paid
+  // boss counts toward the same two slots and is placed in hand last.
+  if(schoolId!=null){
+    const reds:number[]=DOCTRINES[schoolId][f].filter(k=>UNITS[k].rarity===5);
+    if(!boss && (schoolId===2 || schoolId===5))reds.push(FACTION_TRIAL_RED[f]);
+    for(const k of [...reds,god,144,145,FACTION_TRIAL_RED[f]]){
+      if(pinned.filter(id=>UNITS[id].rarity===5).length===2)break;
+      if(!pinned.includes(k))pinned.push(k);
+    }
+    if(schoolId===6)pinned.push(f==='horde'?150:246);
+    // A cheap archer covers the bridge while the guard and healer screen Illidan.
+    if(master && schoolId===7){
+      for(const k of (f==='horde'?[104,103,142]:[206,204,240]))if(!pinned.includes(k))pinned.push(k);
+    }
+  }
   const signature=(style:number,k:number)=>{
     const u=UNITS[k];
     switch(style){
@@ -385,7 +422,7 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
       case 3:return u.elixirCost<=3;
       case 4:return u.rarity===5;
       case 5:return u.isFlying;
-      case 6:return u.buildingOnly;
+      case 6:return k===150 || k===246;
       default:return u.elixirCost<=3 && !u.isFlying;
     }
   };
@@ -417,12 +454,14 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   // Each deal keeps its doctrine, with fresh specialists and a different draw order.
   for(let attempt=0;attempt<128;attempt++) {
     const d=[...pinned];
-    const add=(k:number)=>{if(!d.includes(k)&&d.length<8)d.push(k)};
-    if(schoolId!=null && schoolId!==4){
+    const add=(k:number)=>{
+      if(!d.includes(k) && d.length<8 && (schoolId==null || UNITS[k].rarity!==5))d.push(k);
+    };
+    if(schoolId!=null && schoolId!==4 && schoolId!==6){
       const fav=ROSTER[f].filter(u=>signature(schoolId,u.id)).map(u=>u.id);
       if(fav.length)add(roll(fav));
     }
-    if(twins || dual || master || schoolId===4){
+    if(twins || dual){
       if(!d.some(k=>UNITS[k].rarity===5))add(god);
       if(d.filter(k=>UNITS[k].rarity===5).length<2)add(d.includes(god)?(d.includes(144)?145:144):god);
     }
@@ -450,13 +489,18 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     // Deterministic constrained fallback for unusual custom raid leaders.
     const d=[...pinned];
     const add=(k:number)=>{if(!d.includes(k)&&d.length<8)d.push(k)};
-    if(school)add(f==='horde'?134:245);
+    if(schoolId!=null){
+      // Keep a cheap signature plus tank, dive, magic and anti-air on a bad draw.
+      const support=f==='horde'?[102,117,111,103,144,122,150,104]:[202,217,213,204,144,247,246,206];
+      if(!d.some(k=>signature(schoolId,k)))add(support[schoolId]);
+      for(const k of (f==='horde'?[103,108,102,104,105,101]:[204,207,202,206,201,205]))add(k);
+    } else if(school)add(f==='horde'?134:245);
     else if(!d.some(k=>UNITS[k].rarity===5))add(god);
     if((master||twins||dual)&&d.filter(k=>UNITS[k].rarity===5).length<2)add(d.includes(god)?144:god);
     for(const k of (f==='horde'?[117,102,108,104,101,school?109:122,110,105]:[217,202,207,206,201,school?210:247,215,205]))add(k);
     deck=d;
   }
-  if(campaign && stage>=3 && stage<=10 && !match(deck))throw new Error('Illegal campaign roster '+stage+' '+deck);
+  if((schoolId!=null || (campaign && stage>=3 && stage<=10)) && !match(deck))throw new Error('Illegal campaign roster '+stage+' '+deck);
   const start=shuffle(deck,rand);
   const place=(id:number|undefined,slot:number)=>{
     if(!id)return;
@@ -479,9 +523,15 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
     place(front,DOCTRINES[schoolId].open);
   }
   if(boss)place(boss,2);
+  // The boss owns slot 2. Keep a two-cost archer ready for the first
+  // intercept so the ambush can save elixir for Illidan or the boss.
+  if(master && schoolId===7 && boss){
+    if(boss!==145)place(145,1);
+    place(f==='horde'?104:206,3);
+  }
   const rival=plan.rival;
   if(!rival)return {...plan,deck:start};
-  const leader=boss??daily??start.filter(k=>roles.leader.includes(k)).sort((a,b)=>UNITS[b].rarity-UNITS[a].rarity)[0];
+  const leader=boss??daily??(schoolId===7?145:undefined)??start.filter(k=>roles.leader.includes(k)).sort((a,b)=>UNITS[b].rarity-UNITS[a].rarity)[0];
   // Scout the actual eight. A threat in the opening hand matters more than a
   // similar option at the bottom of the deck. Never advertise a missing unit.
   const formations=[
@@ -501,7 +551,7 @@ function compose(plan:ArmyPlan, opts:Selection):ArmyPlan {
   const label=DOCTRINES[head.id];
   const name=dual?(stage===9?'双红毕业前哨':'双红毕业终考'):focus?(head.id===7?'破甲法师团':label.name):rival.name;
   if(master)return {...plan,deck:start,rival:{...rival,leader}};
-  const tip=focus && [2,5,6].includes(head.id)?label.tip:rival.tip;
+  const tip=focus && [2,5,6].includes(head.id)?examTips[head.id]:rival.tip;
   return {...plan,deck:start,rival:{...rival,leader,name,tip,warning:(dual?'双红压阵':head.label)+' · '+(dual?head.label:next.label)}};
 }
 
@@ -527,4 +577,16 @@ export function arenaRival(s:PlayerStore){
 }
 export function campaignIntel(s:PlayerStore,stage:number){
   return stage<3?undefined:opponent(s,'campaign',stage,opposite(s.faction),0).rival;
+}
+
+// Describe the actual draw, including a rematch's changed support cards.
+export function counterBrief(deck:readonly number[]) {
+  const units=deck.map(id=>UNITS[id]);
+  if(deck.includes(150) || deck.includes(246))return '💣重炮攻城 · 近战绕后拆炮';
+  if(units.filter(u=>u.isFlying).length>=2)return '🪽多路空袭 · 留射手或法师防空';
+  const count=(armor:string)=>units.filter(u=>u.armorType===armor).length;
+  const heavy=count('heavy'), light=count('light');
+  if(count('medium')>Math.max(heavy,light))return '⚔中甲密集 · 普通攻击 140%';
+  if(heavy>=light)return '🛡重甲前排 · 魔法破甲 135%';
+  return (units.some(u=>u.assassinDash)?'轻甲切后':'轻甲居多')+' · 穿刺 150% 减速';
 }

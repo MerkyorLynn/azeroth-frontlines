@@ -1,3 +1,4 @@
+import {stageContract} from './v51-contract.mjs';
 import {dailyContract,switchContract,legacyContract} from './dispatch-contract.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -157,5 +158,7 @@ for(const path of readdirSync('src',{recursive:true}).filter(p=>/\.(?:[cm]?js|ts
 console.log('PASS 6 stats opt-in/denial and source credential pattern scan');
 dailyContract();switchContract();legacyContract();
 console.log('PASS 7 dispatch day, v4 round trip, atomic switch and leap');
+stageContract();
+console.log('PASS 8 five boss gates, Echo, flare windows, eight doctrines and talent curve');
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

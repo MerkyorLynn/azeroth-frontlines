@@ -64,4 +64,4 @@ export function dutyDeck(id:number,f:FactionId) {
   if(f==='alliance' && id===145) return [238,242,203,206,227,201,145,247];
   return formations[id].slice();
 }
-export const counterSlot=(style:number)=>[2,1,4,2,0,3,1,0][style];
+export const counterSlot=(style:number)=>[2,3,4,0,4,3,1,1][style];

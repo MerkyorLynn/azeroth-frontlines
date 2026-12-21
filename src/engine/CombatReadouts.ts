@@ -36,7 +36,9 @@ export class CombatReadouts {
     const priority = plain ? (tower(b) ? 2 : 1) : e.signature || impact ? 4 : 3;
     const x = screenX(b.x),
       y = screenZ(b.z) - lift(b);
-    const size = plain ? clamp(this.width * 0.031, 10, 14) : clamp(this.width * 0.035, 11, 14);
+    const tier = plain && !healing ? e.tier : undefined;
+    const scale = tier === 'counter' ? 1.12 : tier === 'resist' ? .88 : 1;
+    const size = plain ? clamp(this.width * 0.031, 10, 14) * scale : clamp(this.width * 0.035, 11, 14);
     const w = this.width,
       h = this.height;
     const signature = !!e.signature;
@@ -132,6 +134,8 @@ export class CombatReadouts {
     dest.until = now + duration / 1000;
     dest.priority = priority;
     el.classList.toggle('number', plain);
+    el.classList.toggle('counter', tier === 'counter');
+    el.classList.toggle('resist', tier === 'resist');
     el.classList.toggle('signature', !!e.signature || impact);
     if (el.textContent !== label) el.textContent = label;
     // Keep the plaque in the existing label pool. Clear overrides on slot reuse.

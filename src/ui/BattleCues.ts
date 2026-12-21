@@ -11,7 +11,33 @@ const glyphs = {
   frost:
     'M12 1V23M2 6L22 18M2 18L22 6M8 3L12 7L16 3M8 21L12 17L16 21M3 11L7 9L6 5M18 19L17 15L21 13M3 13L7 15L6 19M18 5L17 9L21 11',
 };
+const advantages = {
+  magic:'🔮魔法破重甲 135%', pierce:'🏹穿刺破轻甲 150%',
+  normal:'⚔普通破中甲 140%', siege:'💣攻城破城防 185%',
+};
 export class BattleCues {
+  private taughtCounter = false;
+  private taughtResist = false;
+  private resisted = 0;
+  private cueAt = -Infinity;
+  private cue = '';
+  private teach(e: Effect) {
+    const {sim} = this;
+    if (sim.opts.pvp || (sim.mode !== 'campaign' && sim.mode !== 'bounty') || !e.playerAttack) return;
+    const weak = e.tier === 'resist' && (e.playerAttack === 'normal' || e.playerAttack === 'pierce')
+      && e.from instanceof Actor && e.from.armor === 'heavy';
+    this.resisted = weak ? this.resisted + 1 : 0;
+    if (sim.elapsed - this.cueAt < 8) return;
+    if (!this.taughtCounter && e.tier === 'counter') {
+      this.cue = advantages[e.playerAttack];
+      this.taughtCounter = true;
+    } else if (!this.taughtResist && this.resisted >= 4 &&
+        !sim.units.some(a=>!a.side && a.hp>0 && a.unit?.attackType==='magic')) {
+      this.cue = '🛡重甲抗箭 · 换法师破甲';
+      this.taughtResist = true;
+    } else return;
+    this.cueAt = sim.elapsed;
+  }
   private seals: HTMLElement[] = [];
   private stage: HTMLElement;
   private readonly shown = [-10, -10];
@@ -43,6 +69,7 @@ export class BattleCues {
     const render = sim.onFx;
     sim.onFx = (e) => {
       render?.(e);
+      if (e.playerAttack && !(this.taughtCounter && this.taughtResist)) this.teach(e);
       if (e.signature) this.cast(e);
       if (!this.awakened && e.kind === 'hit' && e.text?.startsWith('✦ 羁绊 · ') &&
           e.from instanceof Actor && e.from.side === 0 && e.from.bond) {
@@ -132,6 +159,7 @@ export class BattleCues {
       this.salute.remove();
       this.salute = undefined;
     }
+    if (s.elapsed - this.cueAt < 2.4) hint = this.cue;
     if (!event) return hint;
     const active = event.active(s.elapsed),
       next = event.next;

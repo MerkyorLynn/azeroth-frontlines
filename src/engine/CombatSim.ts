@@ -86,6 +86,8 @@ export type Effect = {
   signature?: number;
   chain?: boolean;
   sourceId?: number;
+  tier?: 'counter' | 'resist';
+  playerAttack?: UnitDefinition['attackType'];
 };
 export const other = (i: Side): Side => (i ? 0 : 1);
 export const tint = (f: FactionId) => (f === 'horde' ? '#ff5735' : '#48caff');
@@ -756,7 +758,7 @@ export class CombatSim {
       if (guaranteed-cost < UNITS[this.bossId].elixirCost) return false;
     }
     if (side && this.boss && id === this.bossId && this.bossSpawnAt === undefined &&
-        this.elapsed < this.chapterRecovery) return false;
+        this.elapsed < Math.max(18, this.chapterRecovery)) return false;
     const pair = UNITS[id].spawnCount === 2;
     const center = pair ? this.formationCenter(side, x, z, .4) : x;
     const first = pair ? center - .4 : x, second = pair ? center + .4 : undefined;
@@ -809,7 +811,7 @@ export class CombatSim {
     if (!this.opts.pvp && side && !this.boss && !(this.sixGodTrial && this.counterFlareReady())) return false;
     if (!this.opts.pvp && side) {
       if (this.elapsed < this.enemyFlareLockUntil ||
-          (this.mode === 'campaign' && this.stage === 5 && !this.bossFlareReady())) return false;
+          (this.mode === 'campaign' && (this.stage === 5 || this.stage >= 20) && !this.bossFlareReady())) return false;
       // nextAI alone is bypassed by reserveBoss when fully funded.
       const rest = this.mode === 'campaign' && this.stage <= 8 ? 6.5 :
         this.supportGap && (!this.boss || this.bossSpawnAt !== undefined) ? 8 : 4.5;
@@ -935,9 +937,10 @@ export class CombatSim {
   // Space follow-ups to the paid boss or opening pair. In particular the
   // Alliance relief squad fields multiple tanks alongside a healer.
   private supportInterval() {
+    const echo = lit(this.enemy.mask, 11);
+    if (this.boss && this.stage >= 20 && !echo) return 3.5;
     if (this.mode !== 'campaign') return 0;
     const alliance = this.factions[1] === 'alliance';
-    const echo = lit(this.enemy.mask, 11);
     // Let the player answer the first tank/escort before the next paid wave.
     if (this.stage === 3 || this.stage === 4) return 5;
     if (this.stage === 5) {
@@ -1299,8 +1302,13 @@ export class CombatSim {
   // Both sides have one flare. The first boss reserves it for the counterpush.
   private bossFlareReady() {
     if (this.elapsed < this.enemyFlareLockUntil) return false;
-    if (this.mode !== 'campaign' || this.stage >= 20) return true;
+    if (this.mode !== 'campaign') return true;
     const keep = this.keeps[1];
+    if (this.stage >= 20) {
+      return this.bossSpawnAt !== undefined && this.elapsed >= this.bossSpawnAt + 12 &&
+        (keep.hp <= keep.maxHp * .55 || this.enemyTowerLow(.55, 5) ||
+          this.elapsed >= (lit(this.enemy.mask, 11) ? 48 : 64));
+    }
     if (this.stage <= 8) {
       return this.bossSpawnAt !== undefined && this.elapsed >= this.bossSpawnAt + 14 &&
         (keep.hp <= keep.maxHp * .6 || this.enemyTowerLow(.55, 5) ||
@@ -1415,6 +1423,9 @@ export class CombatSim {
     const q = this.queues[1];
     let slot = 0, best = -Infinity, backup = -1, affordable = 0;
     for (let i = 0; i < 4; i++) {
+      // Master defenses must not retry a reserved boss after a tactical
+      // order failed. Leave the first twelve scripted openings untouched.
+      if (this.boss && this.stage >= 13 && this.elapsed < 18 && q[i] === this.bossId) continue;
       const u = UNITS[q[i]], score = this.responseScore(u, threat);
       if (score > best) { slot = i; best = score; }
       if (u.elixirCost <= this.elixir[1] && score > affordable) { backup = i; affordable = score; }
@@ -1601,12 +1612,15 @@ export class CombatSim {
     b.hitX = (b.x - a.x) / impulseDistance;
     b.hitZ = (b.z - a.z) / impulseDistance;
     b.flash = 0.14;
+    const tier = label ? undefined : counter >= 1.35 ? 'counter' : b.unit && counter <= .75 ? 'resist' : undefined;
     this.onFx?.({
       kind: 'hit',
       from: b,
       sourceId: strike === 'skill' ? a.unit?.id : undefined,
       text: label + Math.ceil(amount),
-      color: label || counter > 1 ? '#ffda65' : '#fff6e4',
+      tier,
+      playerAttack: !a.side && b.side && !label ? a.unit?.attackType : undefined,
+      color: tier === 'counter' ? '#ffd84d' : tier === 'resist' ? '#9db0c8' : label || counter > 1 ? '#ffda65' : '#fff6e4',
     });
     if (b.hp > 0) return;
     if (b.summonName === '烈焰凤凰' && !b.hatchAt) {

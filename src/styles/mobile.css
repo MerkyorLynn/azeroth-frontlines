@@ -340,3 +340,11 @@
     padding: 6px;
   }
 }
+
+/* Fit the eight equipped cards between the header and navigation in landscape. */
+@media (min-width: 760px) and (max-height: 480px) {
+  .deck-row {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

@@ -5,7 +5,7 @@ import { ARENAS, ladderArena, stageArena } from '../data/arenas';
 import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '../data/units';
 import { ARROW_GUARD, factionTitle } from '../engine/CombatSim';
 import type { PlayerStore } from '../state/PlayerStore';
-import { campaignIntel } from '../data/rivals';
+import { counterBrief, opponent } from '../data/rivals';
 import { bountyLauncher } from './Rivals';
 import { talentLesson, paceControl } from './FirstBattle';
 import { button, heading, muteButton, galleryLink, relic } from './common';
@@ -100,7 +100,9 @@ function redGiftBox(s: PlayerStore) {
 export function hub(s: PlayerStore, rapid = false) {
   const { data: d, faction: f, army } = s;
   const stage = s.introduced ? army.stage : 1;
-  const campaign = stageArena(stage), intel = campaignIntel(s, stage);
+  const campaign = stageArena(stage);
+  const foe = stage >= 3 ? opponent(s,'campaign',stage,opposite(f),0) : undefined;
+  const intel = foe?.rival;
   const ranked = ladderArena(army.rating), next = ARENAS[ARENAS.indexOf(ranked) + 1];
   const rankLabel = next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达最高赛区';
   return `${d.firstStep === 'talent' ? talentLesson(s) : ''}
@@ -111,7 +113,8 @@ export function hub(s: PlayerStore, rapid = false) {
         ${galleryLink(s.commander.id)}
         <div class="expedition-title"><span>${relic(s.theme.shield)}${factionTitle(f)}</span>
           <h1>第 ${stage} 关 · ${campaign.name}</h1></div>
-        ${intel ? `<div class="rival-intel"><b>敌军情报</b> ${intel.name}<small>${UNITS[intel.leader].name} · ${intel.warning}</small></div>`
+        ${intel && foe ? `<div class="rival-intel"><b>敌军情报</b> ${intel.name}<small>${UNITS[intel.leader].name} · ${intel.warning}</small>
+          <span class="counter-line"><em class="counter-cue">${counterBrief(foe.deck)}</em>${button('matrix','克制表','intel-matrix')}</span></div>`
           : s.unlockAll && d.firstStep==='paused' ? button('open-guide','继续首战引导 ›','resume-guide')
           : `<p class="rally-tip">${stage===1?'前排先行，远程跟进掩护':'攻城兵擅长突破敌方城防'}</p>`}
         ${s.leapTarget ? button('veteran-leap','⚡ 老兵跨阵营直通令 · 第 '+s.leapTarget+' 关 ›','leap') : ''}

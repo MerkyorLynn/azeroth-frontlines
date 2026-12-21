@@ -257,3 +257,8 @@
   height: 5px;
   margin-top: 2px;
 }
+
+.floating.number.counter {
+  text-shadow: 0 1px 2px #1b1010, 1px 0 #341500, -1px 0 #341500, 0 -1px #341500;
+}
+.floating.number.resist { text-shadow: 0 1px 2px #091726, 0 0 2px #091726; }

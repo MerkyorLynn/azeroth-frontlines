@@ -22,7 +22,7 @@ import './styles/bonds.css';
 import './styles/bond-art.css';
 import './styles/first-command.css';
 import { isBondHero } from './ui/BondArt';
-import { applyBond, undoBond, bondGuide, allowedBond, bondStage } from './ui/BondLineup';
+import { applyBond, undoBond, resultBondGuide, allowedBond, bondStage } from './ui/BondLineup';
 import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/Rivals';
 import { hasOrigin, epochStyle, mountArt, stopArt } from './ui/Epoch';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
@@ -346,7 +346,7 @@ function refreshResultBond(panel: HTMLElement, r: BattleSettlementReport) {
   }
   const lesson = overview.querySelector('.command-lesson');
   if (lesson) lesson.outerHTML = talentLesson(store,learned.get(r));
-  panel.outerHTML = bondGuide(store,bondStage(r,store),undefined,'result');
+  panel.outerHTML = resultBondGuide(store,r);
   placeRecovery(r);
 }
 function finish(r: BattleSettlementReport) {
