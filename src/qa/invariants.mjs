@@ -1,3 +1,4 @@
+import {dailyContract,switchContract,legacyContract} from './dispatch-contract.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readdirSync,readFileSync} from 'node:fs';
@@ -154,5 +155,7 @@ for(const path of readdirSync('src',{recursive:true}).filter(p=>/\.(?:[cm]?js|ts
   assert(!sensitive.test(fixture?text.replace(/\b192\.0\.2\.[134]\b/g,'example.test'):text),'sensitive pattern in '+path);
 }
 console.log('PASS 6 stats opt-in/denial and source credential pattern scan');
+dailyContract();switchContract();legacyContract();
+console.log('PASS 7 dispatch day, v4 round trip, atomic switch and leap');
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

@@ -8,3 +8,5 @@ export const CHAMPION_GHOSTS = [
   {name:'红龙圣契 · 永生护盾阵', faction:'alliance', deck:dutyDeck(251,'alliance')},
   {name:'暗夜月神 · 猎法双锋阵', faction:'alliance', deck:dutyDeck(145,'alliance')},
 ] as const;
+
+export const championIndex = (date: string) => Math.floor(Date.parse(date)/86400000) % CHAMPION_GHOSTS.length;

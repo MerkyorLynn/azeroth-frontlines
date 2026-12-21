@@ -129,7 +129,11 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
     await tap(p,'guide-sortie');
     await p.waitForSelector('#boot-splash',{state:'detached'});
     for(const id of ids){
-      await p.evaluate(()=>window.__AZEROTH_DEBUG__.startBattle({mode:'practice',ai:false,banners:false}));
+      // Seed 27 puts the scripted supporting troops in the actual practice decks.
+      // Off-deck mythics still use staging. Keep the cold volley on its original draw.
+      await p.evaluate(id=>window.__AZEROTH_DEBUG__.startBattle({
+        mode:'practice',ai:false,banners:false,seed:id?27:undefined
+      }),id);
       await p.waitForFunction(()=>window.__AZEROTH_DEBUG__.inspect(c=>{
         const g=c.field.snapshot().motion;
         return g.loaded===g.requested&&g.loaded>0;
@@ -144,11 +148,14 @@ async function battle(browser,width,height,dpr,ids,reduce=false){
           window.volley=s.units.filter(a=>a.arrowGuard&&!a.summonName).length;
         }else{
           const side=id===136||id===145?1:0;
+          const support=side?[204,206]:[103,108];
+          if(![...support,201,101].every(unit=>s.queues.some(deck=>deck.includes(unit))))
+            throw Error('Cast fixture requires its supporting troops in the practice decks');
           const ranged=id===136||id===244;
           const lane=side?4.2:-4.2;
           const a=s.spawn(side,id,lane,(side?-1:1)*(ranged?3.15:.71));
-          const b=s.spawn(1-side,side?204:103,lane,side?-.76:.76);
-          s.spawn(1-side,side?206:108,lane+.75,side?-2.16:2.16);
+          const b=s.spawn(1-side,support[0],lane,side?-.76:.76);
+          s.spawn(1-side,support[1],lane+.75,side?-2.16:2.16);
           s.spawn(0,201,-lane,3.4);
           s.spawn(1,101,-lane,-4.2);
           for(const unit of s.units){unit.age=2;unit.hp=unit.maxHp=3000;}

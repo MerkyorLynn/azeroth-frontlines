@@ -3,6 +3,9 @@ import { PvpBeacon } from './ui/PvpBeacon';
 import { dialogHost } from './ui/DialogHost';
 import { bindInput } from './ui/AppInput';
 import { launchRoute, clearHallLink, playable } from './ui/Launch';
+import { duty } from './data/veteran';
+import { championIndex } from './data/champions';
+import { dispatchPanel } from './ui/Dispatch';
 import { giftOptions } from './ui/Veteran';
 import { dailyBounty, tacticalPreview, TIERS } from './data/rivals';
 import {metrics,privacyEntry,privacyPanel,isMetricsKey} from './platform/analytics';
@@ -45,6 +48,7 @@ import { audioIcon, button, heading, shell, tabs, type Tab } from './ui/common';
 import { hall, hub, skyline } from './ui/Expedition';
 import './styles/expedition.css';
 import './styles/veteran.css';
+import './styles/dispatch.css';
 import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
 import { talents } from './ui/Stronghold';
 import { verifyIntegration } from './qa/regression';
@@ -149,7 +153,7 @@ let previewFromHall = false;
 let previewFromTalents = false;
 const partnerTrail: number[] = [];
 function dismissModal() {
-  if (dialogs.kind === 'gallery' && savedResult && result()) {
+  if ((dialogs.kind === 'gallery' || dialogs.kind === 'dispatch') && savedResult && result()) {
     // Keep the same DOM tree, including details, upgrades and reward state.
     const { panel, button, scroll, top } = savedResult;
     savedResult = viewed = undefined;
@@ -158,7 +162,7 @@ function dismissModal() {
     resultNetwork(result()!);
     scroll.scrollTop = top;
     button.focus({ preventScroll: true });
-    metrics.resultBridge('back', Number(button.dataset.value));
+    if (button.dataset.action === 'result-art') metrics.resultBridge('back', Number(button.dataset.value));
     trackMvp(result()!);
     return;
   }
@@ -215,6 +219,16 @@ function mountPageArt() {
     toggle.classList.add('discover-era');
   }
 }
+function showDispatch() {
+  store.markDispatchSeen();
+  if (data.bounties[store.bountyDate()]) root.querySelector('.dispatch-entry')?.classList.remove('unread');
+  modal(dispatchPanel(store), 'dispatch');
+}
+function autoDispatch() {
+  if (!battle && !inHall && data.factionChosen && tab === 'battle' && !dialogs.kind &&
+      !net && !netOpening && !route.battle && route.showcase === null && route.motion === null &&
+      !netLink.has('room') && !netLink.has('replay') && store.shouldAutoDispatch()) showDispatch();
+}
 function render(reset = false, receipt = '') {
   queueMicrotask(()=>{net?.placeFlag();beacon.refresh();syncSoundButton()});
   epochStyle(store);
@@ -250,6 +264,7 @@ function render(reset = false, receipt = '') {
     root.querySelector('.content')?.insertAdjacentHTML('afterbegin',privacyEntry());
   }
   scrollPane().scrollTop = scroll;
+  autoDispatch();
 }
 function leaveBattle() {
   document.querySelector('.forge-toast')?.remove();
@@ -273,11 +288,8 @@ function switchFaction(f: FactionId) {
   if (f !== 'horde' && f !== 'alliance') return;
   leaveBattle();
   sound.playTrack(0);
-  cycleUndo = undefined;
   const gifted = store.switchFaction(f);
-  rarity = 0;
-  heroId = store.deck[0];
-  mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
+  syncLineup();
   render(true);
   if (gifted) toast(`首日${store.theme.name}王牌【${gifted.name}】已赠予入列！`);
 }
@@ -352,11 +364,6 @@ function finish(r: BattleSettlementReport) {
   }
   recordForgeOffer(r,available);
   trackMvp(r);
-  if (r.mode === 'campaign' && r.stageNumber === 1 && r.reason !== '认输' && store.unlockAll) {
-    const other = r.playerFaction === 'horde' ? '联盟' : '部落';
-    overlay.querySelector('.outcome-scroll')?.insertAdjacentHTML('beforeend',
-      '<p class="switch-tip">返回大厅，点顶部 ⇄ 体验' + other + '的 ' + ROSTER[opposite(store.faction)].length + ' 张牌</p>');
-  }
 }
 function resultNetwork(r:BattleSettlementReport){
   const actions=overlay.querySelector('.outcome > .actions');
@@ -501,6 +508,40 @@ function nextBattle(){
     startBattle({ mode: 'campaign', stage: result()!.stageNumber + 1 });
   else startBattle(pending,undefined,rematch);
 }
+function syncLineup() {
+  cycleUndo = undefined;
+  rarity = 0;
+  heroId = store.deck[0];
+  mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
+}
+function startDuty(stars: number) {
+  syncLineup();
+  document.documentElement.dataset.faction = store.faction;
+  epochStyle(store);
+  startBattle({mode:'bounty',stage:1,tier:Math.min(stars,TIERS.length-1)});
+}
+function rememberResult(button: HTMLButtonElement) {
+  const scroll = button.closest<HTMLElement>('.outcome-scroll')!;
+  savedResult = { panel: overlay.firstElementChild!, button, scroll, top: scroll.scrollTop };
+  mvpObserver?.disconnect();
+}
+function nudgeSortie() {
+  const button = root.querySelector<HTMLElement>('[data-action=guide-sortie]');
+  if (!button) return;
+  button.classList.remove('sortie-nudge');
+  void button.offsetWidth;
+  button.classList.add('sortie-nudge');
+}
+async function challengeToday(button: HTMLButtonElement) {
+  try {
+    const { championDuel } = await import('./engine/ChampionDuel');
+    if (!button.isConnected || netOpening || (net && !net.background)) return;
+    startBattle({mode:'practice'}, undefined, {index:championIndex(store.bountyDate()), create:championDuel});
+    if (!net && navigator.onLine) void network('queue-next');
+  } catch {
+    toast('守擂台加载失败，请稍后再试');
+  }
+}
 function action(btn: HTMLButtonElement, click: MouseEvent) {
   const a = btn.dataset.action!,
     value = btn.dataset.value ?? '',
@@ -509,6 +550,44 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   if (gallery && a.startsWith('art-')) return gallery.select(a, value);
   store.daily();
   switch (a) {
+    case 'dispatch':
+      if (dialogs.kind === 'result' && result() && overlay.contains(btn)) rememberResult(btn);
+      else if (battle || dialogs.kind || !root.contains(btn)) break;
+      showDispatch();
+      break;
+    case 'dispatch-close':
+      if (dialogs.kind === 'dispatch') dismissModal();
+      break;
+    case 'dispatch-switch':
+    case 'dispatch-switch-leap':
+    case 'dispatch-duty':
+    case 'dispatch-champion': {
+      if (!overlay.contains(btn) || (dialogs.kind !== 'dispatch' && dialogs.kind !== 'result') ||
+          netOpening || (net && !net.background)) break;
+      store.refresh();
+      if (a === 'dispatch-switch') {
+        if (store.canSwitch) switchFaction(opposite(store.faction));
+      } else if (a === 'dispatch-switch-leap') {
+        const notice = store.switchAndLeap();
+        if (notice) {
+          syncLineup();
+          go('battle');
+          toast(notice);
+        }
+      } else if (a === 'dispatch-champion') {
+        void challengeToday(btn);
+      } else {
+        const today = dailyBounty(store), ids = duty(today.date);
+        if (today.date === value && ids.length === 1 && store.equipDuty(ids[0], today.date)) {
+          startDuty(today.stars);
+        } else {
+          if (battle) go('battle');
+          shownDay = today.date;
+          modal(bountyPanel(store), 'bounties');
+        }
+      }
+      break;
+    }
     case 'withdraw-flag':
       if(dialogs.kind==='result'&&overlay.contains(btn))net?.cancelBackground();
       break;
@@ -544,6 +623,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if (store.unlockAll && !battle) {
         rapid = !rapid;
         render();
+        nudgeSortie();
         root.querySelector<HTMLButtonElement>('[data-action="pace"]')?.focus({preventScroll:true});
       }
       break;
@@ -571,9 +651,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       const r = result();
       if (!r?.victory || dialogs.kind !== 'result' || !overlay.contains(btn)) break;
       if (r.damageStats.some(v => v.key === r.mvpKey && v.unitId === n)) {
-        const scroll = btn.closest<HTMLElement>('.outcome-scroll')!;
-        savedResult = { panel: overlay.firstElementChild!, button: btn, scroll, top: scroll.scrollTop };
-        mvpObserver?.disconnect();
+        rememberResult(btn);
         void openGallery(n);
       }
       break;
@@ -615,6 +693,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       const panel = btn.closest<HTMLElement>('.muster-deck');
       if (!battle && panel && root.contains(panel) && store.selectStarterBond(n)) {
         panel.innerHTML = starterPreview(store);
+        nudgeSortie();
         panel.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
       }
       break;
@@ -769,11 +848,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         overlay.querySelector<HTMLElement>('[data-action=duty-pick][aria-pressed=true]')?.focus();
         break;
       }
-      cycleUndo=undefined; rarity=0; heroId=store.deck[0];
-      document.documentElement.dataset.faction=store.faction;
-      epochStyle(store);
-      mapIndex=ARENAS.indexOf(ladderArena(store.army.rating));
-      startBattle({mode:'bounty',stage:1,tier:Math.min(today.stars,TIERS.length-1)});
+      startDuty(today.stars);
       break;
     }
     case 'bounties':
@@ -1269,10 +1344,12 @@ if (
   store.switchFaction(faction);
 else if (route.battle) store.switchFaction(store.faction);
 heroId = store.deck[0];
+const netLink=new URL(location.href).searchParams;
+// The initial session header samples the current dialog, including a quick dismissal.
+autoDispatch();
 metrics.init(()=>dialogs.kind||(battle?'field':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
  ()=>data.factionChosen?store.faction:'');
 render();
-const netLink=new URL(location.href).searchParams;
 // Allow the first hub beacon and visible artwork to get ahead of the large
 // static battlefield sheets and deck. Direct battle and replay links start now.
 const bootHub = !!root.querySelector('.hub [data-pvp=open]');
@@ -1300,6 +1377,7 @@ setInterval(() => {
   if ((store.daily()||changed) && !battle){
     render();
     if(dialogs.kind==='bounties')modal(bountyPanel(store),'bounties');
+    if(changed && dialogs.kind==='dispatch' && data.dispatchSeenDate !== next) showDispatch();
   }
 }, 1000);
 const cover = new Image();

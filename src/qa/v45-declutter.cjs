@@ -270,6 +270,10 @@ async function legacy(browser){
       if(cycle)await page.reload();
       await page.locator('.hub').waitFor();
       await page.locator('#boot-splash').waitFor({state:'hidden'});
+      // The historical day makes this a returning account. Dismiss once, then verify the reload.
+      const dispatch = page.locator('.modal.dispatch');
+      assert.equal(await dispatch.count(), cycle === 0 ? 1 : 0);
+      if (!cycle) await dispatch.locator(button('dispatch-close')).click();
       await enterTab(page,'records');
       const state=await page.evaluate(()=>{
         const api=window.__AZEROTH_DEBUG__;

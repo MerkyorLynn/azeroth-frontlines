@@ -1,3 +1,4 @@
+import { dutyName } from './Dispatch';
 import { art,skinButton } from './Epoch';
 import { ARENAS } from '../data/arenas';
 import { UNITS } from '../data/units';
@@ -65,6 +66,7 @@ export function briefing(s: PlayerStore, receipt = '', rapid = false) {
           ${starterPreview(s)}
         </section>
         <div class="muster-go">
+          ${s.unlockAll ? '<span class="dispatch-intro">双阵营 108 牌随时可 ⇄ 切换 · 今日值班'+dutyName(s.bountyDate())+'可免费借阵</span>' : ''}
           ${s.unlockAll ? paceControl(rapid) : ''}
           <div class="muster-reward">${gift || (!s.unlockAll && !s.army.starterBondGranted) ? '统帅 +45 · 天赋 +12' : '统帅已入列'}${s.army.starterBondGranted ? '' : ' · 羁绊三人各 +15 碎片'}</div>
           ${button(s.unlockAll ? 'guide-sortie':'guide-red',(s.unlockAll?'领取统帅与羁绊，立即出征':'领取统帅与羁绊')+'<i aria-hidden="true"></i>','brief-primary',hero.id)}

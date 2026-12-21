@@ -45,6 +45,13 @@ async function viewport(browser,width,height){
       // A weekday has no picker. Both the compact and expanded grids need independent hit targets.
       for(let day=20;day<=26;day++){
         await p.clock.setFixedTime(new Date('2026-12-'+day+'T11:00:00Z'));
+        // Wait for the day rollover before tapping the hub underneath its daily dialog.
+        if(day===20) assert.equal((await state()).modal,'');
+        else {
+          await p.locator('.modal.dispatch').waitFor();
+          assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).dispatchSeenDate,key),'2026-12-'+day);
+          await click('dispatch-close');
+        }
         await click('bounties');
         assert.equal(await p.locator('.duty-picks button').count(),day===20?6:0);
         await shot('day-'+day,'[data-action=duty-start],.bounty-fight,.duty-picks button,.bounty-row');

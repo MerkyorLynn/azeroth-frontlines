@@ -1,4 +1,4 @@
-import { CHAMPION_GHOSTS } from '../data/champions';
+import { CHAMPION_GHOSTS, championIndex } from '../data/champions';
 import { championDuel, type ChallengeSelection } from '../engine/ChampionDuel';
 import { PvpAssets } from './PvpAssets';
 import { PvpArena, medal, key } from './PvpArena';
@@ -486,7 +486,7 @@ export class PvpLobby {
   }
   private lobby(){
     this.humanOnly=false;this.requestedSpar=false;this.phase='lobby';this.queuedArmy=undefined;this.preload([this.selection()]);
-    const today=Math.floor(Date.parse(this.store.bountyDate())/86400000)%CHAMPION_GHOSTS.length;
+    const today=championIndex(this.store.bountyDate());
     this.panel('真人实时联机',`<div class="net-ping"></div>${this.nickname()}
       <div class="net-deck">${this.selection().deck.map(medal).join('')}</div>
       <p>锦标赛 · Lv.9 满天赋　/　穿云箭每人 1 支</p>

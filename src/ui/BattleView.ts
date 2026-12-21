@@ -1,3 +1,4 @@
+import { resultDispatch } from './Dispatch';
 import { resultSpotlight } from './ResultSpotlight';
 import { bondGuide, bondStage } from './BondLineup';
 import { FACTION_THEMES } from '../config/brand';
@@ -79,6 +80,7 @@ export function settlement(r: BattleSettlementReport, lesson = '', store?:Player
     ${remediesFirst ? '' : intel.html}
     ${r.victory ? victoryPromotion(available) : ''}</div>
     ${extra}
+    ${store ? resultDispatch(r, store) : ''}
     <details><summary>碎片明细 (${drops.length})</summary><div class="drops-grid">${drops.join('')}</div></details>
     ${
       r.damageStats.length

@@ -131,6 +131,7 @@ function restore(storage: Storage, unlockAll: boolean, migrated?:()=>void) {
     (num(s.horde?.wins) > 0 || num(s.alliance?.wins) > 0 || (Array.isArray(s.days) && s.days.some((d:Day)=>num(d?.wins)>0)));
   const deployCount = s.deployTaught === true || veteran ? 2 : num(s.deployCount, 2);
   return {
+    dispatchSeenDate: String(s.dispatchSeenDate ?? ''),
     championsCleared: num(s.championsCleared,63),
     tacticalOffset: num(s.tacticalOffset,23),
     matchVariant: num(s.matchVariant,0xffffffff),
@@ -187,6 +188,16 @@ export class PlayerStore {
   // Keep the pre-existing local daily rewards and their migration untouched.
   bountyDate() {
     return this.today === localDate ? new Date(Date.now()+28800000).toISOString().slice(0,10) : this.today();
+  }
+  shouldAutoDispatch() {
+    return this.introduced && this.data.factionChosen && this.data.loginDays >= 2 &&
+      this.data.dispatchSeenDate !== this.bountyDate();
+  }
+  markDispatchSeen() {
+    const date = this.bountyDate();
+    if (this.data.dispatchSeenDate === date) return;
+    this.data.dispatchSeenDate = date;
+    this.save();
   }
   get faction() {
     return this.data.faction;
@@ -390,7 +401,7 @@ export class PlayerStore {
     this.data.firstStep = 'paused';
     this.save();
   }
-  switchFaction(f: FactionId) {
+  private selectFaction(f: FactionId) {
     if (this.unlockAll && f !== this.faction && ['red', 'deck', 'ready'].includes(this.data.firstStep))
       this.data.firstStep = 'red';
     if (this.data.firstStep === 'talent' && f !== this.faction) this.data.firstStep = 'done';
@@ -403,13 +414,32 @@ export class PlayerStore {
     if ((this.introduced || this.data.firstStep === 'paused') && this.army.stage === 1 &&
         !this.army.starterBondGranted && STARTERS[f].every((id,i)=>this.deck[i]===id))
       this.muster(true);
+    return gifted;
+  }
+  switchFaction(f: FactionId) {
+    const gifted = this.selectFaction(f);
     this.save();
     return gifted;
   }
+  private targetFor(f: FactionId) {
+    const stage = this.data[opposite(f)].stage;
+    if (!this.introduced || this.data[f].stage > 4 || stage < 6) return 0;
+    return stage >= 13 ? 9 : 5;
+  }
   get leapTarget() {
-    const stage=this.data[opposite(this.faction)].stage;
-    if (!this.introduced || this.army.stage>4 || stage<6) return 0;
-    return stage>=13 ? 9 : 5;
+    return this.targetFor(this.faction);
+  }
+  get switchLeapTarget() {
+    return this.targetFor(opposite(this.faction));
+  }
+  get canSwitchAndLeap() {
+    return this.switchLeapTarget > 0;
+  }
+  switchAndLeap() {
+    if (!this.canSwitchAndLeap) return '';
+    // Only leapSecondaryFaction persists, after both the deck and stage are ready.
+    this.selectFaction(opposite(this.faction));
+    return this.leapSecondaryFaction();
   }
   leapSecondaryFaction() {
     const target=this.leapTarget;

@@ -1,0 +1,71 @@
+.home .supplies button.dispatch-entry {
+  position:relative; grid-column:1/-1; display:block; width:100%; min-width:0;
+  text-align:left; padding:9px 12px; white-space:normal; line-height:1.45;
+  background:linear-gradient(105deg,#54402c80,#202e43); border:1px solid #ebbd7155;
+}
+.dispatch-entry.unread::after {
+  content:''; position:absolute; top:7px; right:7px; width:6px; height:6px;
+  border-radius:50%; background:#ffd582; box-shadow:0 0 6px #ffb638;
+}
+.supplies .dispatch-entry strong {color:#ffe2a8;font-size:14px}
+.dispatch-entry small,.dispatch small {display:block;font-size:12px;color:#d4dfef}
+.dispatch-entry em {margin-left:6px;font-size:11px;font-style:normal;color:#ffdd87}
+.modal.dispatch {
+  width:min(476px,calc(100vw - 24px)); padding:18px; display:grid; gap:10px;
+  background:radial-gradient(ellipse at top left,#413637,#1e2c43 48%,#10192b);
+  border-color:#d9ad695e; line-height:1.45;
+}
+.dispatch header {padding-right:36px}
+.dispatch h2 {font-size:clamp(16px,4.4vw,21px);color:#ffe6ac;margin:0 0 3px}
+.dispatch section {
+  border-radius:12px; padding:10px 12px; background:#0d192c91; border:1px solid #b9ceef29;
+}
+.dispatch section:first-of-type {border-color:#deb57461;background:#3f30286b}
+.dispatch section strong {font-size:15px;color:#ffe4ab}
+.dispatch section small {margin:2px 0 8px}
+.modal.dispatch button:not(.close) {
+  width:100%; min-height:40px; font-size:14px; line-height:1.35;
+  padding:7px 6px; white-space:normal; text-wrap:balance;
+}
+.modal.dispatch section button:not(.primary) {background:#304666;border-color:#82a4ce66}
+.outcome .dispatch-strip {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px;
+  margin:8px auto; padding:7px; font-size:13px; color:#f9dda3; line-height:1.4;
+  background:linear-gradient(110deg,#4935258a,#2034508a); border:1px solid #dfb66952; border-radius:10px;
+}
+.dispatch-strip strong {text-wrap:balance}
+.outcome .dispatch-strip button {min-height:38px; font-size:13px; padding:5px 7px; white-space:normal}
+.outcome .dispatch-strip:has(button + button) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.outcome .dispatch-strip:has(button + button) strong {grid-column:1/-1}
+@media(min-width:760px) {
+  .outcome .dispatch-strip:has(button + button) {grid-template-columns:minmax(0,1fr) auto auto}
+  .outcome .dispatch-strip:has(button + button) strong {grid-column:auto}
+}
+.dispatch-intro {
+  color:#ffe2a9; font-size:clamp(10px,2.84vw,13px); text-wrap:balance; line-height:1.45;
+  padding:2px 8px; border-radius:18px; background:#1a1d2ed9; border:1px solid #f4ce892e;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .muster .brief-primary.sortie-nudge {animation:sortie-glow 1s ease-in-out}
+  @keyframes sortie-glow {50% {box-shadow:0 0 0 3px #ffe599ab,0 0 23px #ffb539c7;filter:brightness(1.12)}}
+}
+@media(max-width:480px),(max-height:620px) {
+  .modal.dispatch {padding:12px;gap:6px}
+  .dispatch section {padding:6px 8px}
+  .dispatch section small {margin:1px 0 5px}
+  .dispatch section strong {font-size:14px}
+  .modal.dispatch button:not(.close) {font-size:13px;min-height:36px}
+}
+@media(max-height:480px) and (orientation:landscape) {
+  .modal.dispatch {width:min(760px,calc(100vw - 24px));grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dispatch header,.dispatch > [data-action=dispatch-close] {grid-column:1/-1}
+  .dispatch section {display:flex;flex-direction:column;justify-content:space-between}
+  .dispatch section button {margin-top:auto}
+  .dispatch-intro {font-size:10px;padding:1px 4px}
+  .muster .muster-leader:has(+ .muster-deck + .muster-go .dispatch-intro) p {display:none}
+}
+@media(max-width:365px) {
+  .dispatch-intro {padding-inline:3px}
+  .outcome .dispatch-strip {font-size:12px;gap:4px;padding:4px}
+  .outcome .dispatch-strip button {font-size:12px; padding-inline:4px}
+}

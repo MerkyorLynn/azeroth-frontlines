@@ -1,3 +1,4 @@
+import { dispatchEntry } from './Dispatch';
 import { giftLabel, scout } from './Veteran';
 import { bondGuide } from './BondLineup';
 import { ARENAS, ladderArena, stageArena } from '../data/arenas';
@@ -134,6 +135,7 @@ export function hub(s: PlayerStore, rapid = false) {
     </div>
     <aside class="supplies panel">
       ${heading('王牌与军需')}
+      ${dispatchEntry(s)}
       ${redGiftBox(s)}
       <div class="supply"><h3>一支穿云箭 <b>× ${d.skyArrowCount}</b></h3>
         <p class="arrow-roll">${ARROW_GUARD[f].map(id=>UNITS[id].name).join(' · ')}</p>
