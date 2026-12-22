@@ -562,8 +562,10 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     case 'dispatch-switch-leap':
     case 'dispatch-duty':
     case 'dispatch-champion': {
-      if (!overlay.contains(btn) || (dialogs.kind !== 'dispatch' && dialogs.kind !== 'result') ||
-          netOpening || (net && !net.background)) break;
+      const fromShop = tab === 'honorShop' && !battle && !dialogs.kind && root.contains(btn) &&
+        btn.closest('.cross-supply-banner') && (a === 'dispatch-switch' || a === 'dispatch-switch-leap');
+      const fromDialog = overlay.contains(btn) && (dialogs.kind === 'dispatch' || dialogs.kind === 'result');
+      if ((!fromShop && !fromDialog) || netOpening || (net && !net.background)) break;
       store.refresh();
       if (a === 'dispatch-switch') {
         if (store.canSwitch) switchFaction(opposite(store.faction));
@@ -571,7 +573,7 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         const notice = store.switchAndLeap();
         if (notice) {
           syncLineup();
-          go('battle');
+          go(fromShop ? 'honorShop' : 'battle');
           toast(notice);
         }
       } else if (a === 'dispatch-champion') {

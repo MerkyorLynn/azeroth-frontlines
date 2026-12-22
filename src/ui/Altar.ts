@@ -3,7 +3,8 @@ import { scout } from './Veteran';
 import { tracks } from '../audio/SymphonicAudioEngine';
 import { bondMilestones } from '../config/brand';
 import type { PlayerStore } from '../state/PlayerStore';
-import type { MatchRewards } from '../types';
+import type { BattleSettlementReport, MatchRewards } from '../types';
+import { UNITS } from '../data/units';
 import { bar, button, heading, relic } from './common';
 
 export function income(r: MatchRewards) {
@@ -12,6 +13,13 @@ export function income(r: MatchRewards) {
     ${r.skyArrow ? '<small class="arrow-credit">完赛补给 · 穿云箭 +1</small>' : ''}
     ${r.welcomeBonus ? '<small>新兵补贴 +' + r.welcomeBonus + ' 竞技点</small>' : ''}
     ${r.trophyDelta ? ' <small>奖杯 ' + (r.trophyDelta > 0 ? '+' : '') + r.trophyDelta + '</small>' : ''}${r.doubled ? ' <small>已双倍</small>' : ''}`;
+}
+
+export function milestoneBadge(m: BattleSettlementReport['milestone']) {
+  if (!m || !UNITS[m.redId]) return '';
+  const title = m.stage === 100 ? '👑 百关诸神大考首通礼袋' :
+    m.grand ? '👑 第 '+m.stage+' 关诸神试炼首通' : '✦ 第 '+m.stage+' 关巅峰统领首通';
+  return `<div class="milestone"><strong>${title}</strong><i> · </i><span>【${UNITS[m.redId].name}】碎片 +${m.red}</span> · <span>天赋 +${m.talents} · 竞技点 +${m.arena}</span></div>`;
 }
 
 export function reflectPlayback(root: HTMLElement, playing: number) {
@@ -25,11 +33,12 @@ export function reflectPlayback(root: HTMLElement, playing: number) {
 export function records(s: PlayerStore) {
   const a = s.army,
     d = s.data;
-  const {rank,stages,wins,collected}=honor(s);
+  const {rank,stages,wins,collected,nextRank}=honor(s);
   const history = d.history.filter((h) => h.playerFaction === s.faction);
   const unlocked = s.theme.bonds.filter((_, i) => a.wins >= bondMilestones[i]).length;
   return `<section class="records-layout"><div class="panel">
     <section class="veteran-honor"><strong>远征总军阶 · ${rank}</strong>
+      ${nextRank ? '<small>再积 '+nextRank.remaining+' 荣耀晋升【'+nextRank.name+'】</small>' : ''}
       <span>双阵营远征 ${stages} 关 · ${wins} 胜</span><span>神话专精 ${collected}/6 · 已破擂 ${s.clearedCount}/6</span>
       ${button('reroll-preview','天梯宿敌 · '+scout(s)+'<br>↻ 免费换图换对手')}
     </section>
@@ -40,7 +49,7 @@ export function records(s: PlayerStore) {
           (
             r,
           ) => `<article class="record"><div class="split"><b class="${r.victory ? 'win' : ''}">${r.reason === '平局' ? '平局' : r.victory ? '胜利' : '落败'}　${r.stageTitle || (r.mode === 'chess' ? '皇家战棋' : '历史对局')}</b>
-      <small>${r.date ?? ''} · ${r.durationSec ?? '—'} 秒</small></div>${income(r.rewards)}</article>`,
+      <small>${r.date ?? ''} · ${r.durationSec ?? '—'} 秒</small></div>${income(r.rewards)}${milestoneBadge(r.milestone)}</article>`,
         )
         .join('') || '<p>完成对战后，可在这里查看每局的资源收入。</p>'
     }</div>

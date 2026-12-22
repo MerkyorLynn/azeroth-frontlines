@@ -72,3 +72,36 @@
 @media (hover:none), (prefers-reduced-motion:reduce) {
   .home button:hover:not(:disabled,.unit) {transform:none}
 }
+
+.feature:has(.law-tag) .expedition-title > span {justify-self:start}
+.feature .law-tag {
+  display:inline-block;vertical-align:middle;white-space:nowrap;
+  color:#ffe194;background:#261c18dc;border:1px solid #edb95799;
+  padding:1px 6px;border-radius:5px;font-size:.94em;line-height:1.35;font-weight:700;font-style:normal;
+}
+.home .hub .feature .rival-intel:has(.law-tag) {display:block;max-width:100%}
+.feature .rival-intel:has(.law-tag) b {display:inline}
+.milestone {
+  margin-top:6px;padding:6px 9px;line-height:1.55;font-size:clamp(12px,1.4vw,14px);
+  color:#ffecb3;border:1px solid #c39447;border-radius:8px;text-wrap:balance;
+  background:linear-gradient(110deg,#382816,#52351e,#302014);text-shadow:0 1px 3px #241408;
+}
+.milestone strong {color:#ffda70}
+.milestone > span,.cross-supply-banner strong span {white-space:nowrap}
+@media(max-width:520px) {
+  .milestone strong {display:block}
+  .milestone > i {display:none}
+}
+.veteran-honor > small {color:#acebdc}
+.cross-supply-banner {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:12px 0;padding:10px 14px;border:1px solid #468e8c;border-radius:10px;
+  background:linear-gradient(115deg,#112d39,#162337);color:#baf6e9;line-height:1.5;font-size:14px;
+}
+.home .cross-supply-banner button[data-action] {
+  flex:none;white-space:normal;max-width:100%;font-size:14px;line-height:1.4;padding:7px 12px;
+}
+@media(max-width:720px) {
+  .cross-supply-banner {display:grid;gap:6px;text-align:center;text-wrap:balance;font-size:13px;padding:8px}
+  .home .cross-supply-banner button[data-action] {font-size:13px;padding-inline:5px}
+}

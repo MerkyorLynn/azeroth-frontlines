@@ -1,3 +1,4 @@
+import {endgameContract,endgameFixture} from './v52-contract.mjs';
 import {stageContract} from './v51-contract.mjs';
 import {dailyContract,switchContract,legacyContract} from './dispatch-contract.mjs';
 import assert from 'node:assert/strict';
@@ -160,5 +161,7 @@ dailyContract();switchContract();legacyContract();
 console.log('PASS 7 dispatch day, v4 round trip, atomic switch and leap');
 stageContract();
 console.log('PASS 8 five boss gates, Echo, flare windows, eight doctrines and talent curve');
+const coverage = await endgameContract(await endgameFixture());
+console.log('PASS 9 endgame rotation, rule isolation, first clears, double and ranks',coverage);
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

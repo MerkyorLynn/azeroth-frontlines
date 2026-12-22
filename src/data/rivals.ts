@@ -29,6 +29,11 @@ export const LAWS: readonly Law[] = [
   {id:'spring',name:'复苏之泉',description:'双方治疗量提高 35%。集中火力先击倒治疗者。'},
 ];
 
+export function campaignLaw(stage: number): Law | undefined {
+  if (stage < 61) return;
+  return stage % 25 === 0 ? LAWS[3] : LAWS[(stage - 61) % LAWS.length];
+}
+
 // Paired hostile rosters keep ordinary campaign and ladder deployments faction-legal.
 // Opening slot, delay, rotation and preferred lane differ independently of progression.
 export const DOCTRINES = [
@@ -127,6 +132,11 @@ function campaignTheme(s:PlayerStore,stage:number,teaching:boolean): Rival|undef
   if(stage>=13){
     const rival=describe((stage-13)%DOCTRINES.length,foe);
     rival.warning=(stage%5===0?'章节统领警报 · ':'')+'双红协同 · '+rival.warning;
+    const law=teaching && campaignLaw(stage);
+    if(law){
+      const alert=stage%100===0?'百关诸神大考':stage%25===0?'诸神试炼警报':'法则';
+      rival.warning=alert+' · '+law.name+' · '+rival.warning;
+    }
     return rival;
   }
   const {caster,armor}=threats(s);
@@ -565,7 +575,8 @@ export function opponent(s:PlayerStore,mode:string,stage:number,foe:FactionId,ti
     ? (mode==='boss_raid'?customBoss:undefined) ?? RAID_BOSSES[s.faction][Math.max(0,Math.floor(stage/5)-1)%6] : undefined;
   const key=(seed??s.data.matchVariant)>>>0;
   const firstArena=firstAllianceDuel(s,mode,stage);
-  const selection={firstArena,boss,f:foe,mode,stage,...(plan.counter?threats(s):{caster:false,armor:false}),daily:daily?.rival.leader,twins:daily?.rule.id==='bridges'};
+  const twins=daily?.rule.id==='bridges' || (mode==='campaign' && campaignLaw(stage)?.id==='bridges');
+  const selection={firstArena,boss,f:foe,mode,stage,...(plan.counter?threats(s):{caster:false,armor:false}),daily:daily?.rival.leader,twins};
   for(let n=0;;n++){
     const variant=(key+Math.imul(n,0x7f4a7c15))>>>0;
     const drawn=compose(plan,{...selection,seed:variant});

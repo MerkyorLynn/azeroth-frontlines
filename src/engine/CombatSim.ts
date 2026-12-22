@@ -1,4 +1,4 @@
-import { firstAllianceDuel } from '../data/rivals';
+import { campaignLaw, firstAllianceDuel, type Law } from '../data/rivals';
 import { FIRST_BOND_WINDOW, BONDS, formation, type HeroBond } from '../data/bonds';
 import { BridgeSigils, SIGILS, sealSeconds, type Sigil } from './Sigils';
 import { findArena, ladderArena, stageArena, type Arena, type ArenaId } from '../data/arenas';
@@ -323,6 +323,7 @@ export class CombatSim {
   readonly rapid: boolean;
   readonly enemy: ArmyPlan;
   readonly bounty?: BountyResult;
+  readonly rule?: Law;
   readonly doubleAt: number;
   readonly tactics = { flank:0, dive:0, breaker:0, screen:0, escort:0, rush:0 };
   readonly elixir = [5, 5];
@@ -392,15 +393,16 @@ export class CombatSim {
     const f = store.faction, foe = opts.pvp?.players[1].faction ?? daily?.faction ?? opposite(f);
     const tier=Number.isInteger(opts.tier) && daily && opts.tier!>=0 && opts.tier!<=Math.min(2,daily.stars) ? opts.tier! : 0;
     if (daily) this.bounty={date:daily.date, tier, rule:daily.rule, stars:daily.stars};
-    this.doubleAt=daily?.rule.id==='arcane'?30:60;
+    this.rule = daily?.rule ?? (!opts.pvp && this.mode === 'campaign' ? campaignLaw(this.stage) : undefined);
+    this.doubleAt=this.rule?.id==='arcane'?30:60;
 
     this.factions = [f, foe];
-    if ((this.hasBanners && opts.sigils) || daily?.rule.id === "bridges") this.sigils = new BridgeSigils();
+    if ((this.hasBanners && opts.sigils) || this.rule?.id === 'bridges') this.sigils = new BridgeSigils();
     this.arena = opts.arenaId
       ? findArena(opts.arenaId)
       : this.mode === 'arena'
         ? ladderArena(store.army.rating)
-        : stageArena(this.stage);
+        : stageArena(this.mode === 'campaign' ? this.stage : Math.min(this.stage, 60));
     this.boss = (this.mode === "campaign" && this.stage % 5 === 0) || this.mode === 'boss_raid';
     this.rapid = !!opts.rapid && store.unlockAll && this.mode === 'campaign' && !this.boss;
     this.openingDrill = this.mode === 'campaign' && this.stage === 1;
@@ -437,10 +439,11 @@ export class CombatSim {
     if(this.mode==='campaign' && this.stage===5) this.nextAI=1;
     if(this.mode==='campaign' && this.stage===6) this.nextAI=2.6;
     this.command = store.army.command;
+    const trial = this.stage === 100 ? '百关诸神试炼' : this.stage % 25 === 0 ? '诸神里程试炼' : this.rule?.name;
     this.title = this.bounty ? TIERS[tier].name+' · '+this.bounty.rule.name :
       this.mode==='arena' ? '天梯 · '+this.enemy.rival!.name :
       this.mode === 'campaign'
-        ? factionTitle(f) + ' · 第 ' + this.stage + ' 关'
+        ? factionTitle(f) + ' · 第 ' + this.stage + ' 关' + (this.rule ? ' · ' + trial : '')
         : this.mode === 'boss_raid'
           ? '首领 · ' + UNITS[this.bossId].name
           : (opts.location ?? (this.sigils ? '双桥夺印' : this.hasBanners ? '冲锋旗试炼' : names[this.mode]));
@@ -631,7 +634,7 @@ export class CombatSim {
     a.speed =
       u.moveSpeed *
       (1 + (a.has(6) ? 0.05 : 0) + ((u.isFlying && a.cmd(16)) || (u.archetype === 'melee' && a.cmd(12)) ? 0.06 : 0));
-    const law=this.bounty?.rule.id;
+    const law=this.rule?.id;
     if (law==='shadow' && (u.assassinDash || u.archetype==='ranged')) a.speed*=1.15;
     if (law==='wings' && u.isFlying) a.speed*=1.2;
     if (law==='aegis' && u.archetype==='melee' && !u.isFlying) a.shield+=.1*a.maxHp;
@@ -1527,7 +1530,7 @@ export class CombatSim {
     if (b.hp <= 0 || a.side !== b.side || b.maxHp <= b.hp || b.fixed) return;
     if (a.bonded(0)) amount *= 1.15;
     if (a.bonded(9)) amount *= 1.16;
-    const restored = Math.min(b.maxHp - b.hp, amount * (this.bounty?.rule.id==='spring'?1.35:1));
+    const restored = Math.min(b.maxHp - b.hp, amount * (this.rule?.id==='spring'?1.35:1));
     b.hp += restored;
     if (a.ledger) a.ledger.healingDone += restored;
     this.onFx?.({ kind: 'heal', from: a, to: b, color: '#62ffb8', text: '+' + Math.round(restored) });
@@ -1544,7 +1547,7 @@ export class CombatSim {
     }
     // Legendary relief is for clearing the lane. Player-deployed heroes retain full siege damage.
     if (a.arrowGuard && !b.unit) raw *= 0.25;
-    if (this.bounty?.rule.id==='breaker' && (a.unit?.attackType==='magic'||a.unit?.attackType==='siege')) raw*=1.25;
+    if (this.rule?.id==='breaker' && (a.unit?.attackType==='magic'||a.unit?.attackType==='siege')) raw*=1.25;
     if (a.bonded(0) || a.bonded(1)) raw *= 1.15;
     if (a.bonded(2)) raw *= 1.14;
     if (a.bonded(3)) raw *= 1.16;
@@ -1890,7 +1893,7 @@ export class CombatSim {
       secondary = cleave ? 0.55 : 0.62,
       limit = Infinity;
     if (awake) {
-      a.skillCD = skillCooldown(spec, u.rarity, a.has(3)) * (a.bondFull ? .85 : 1) * (this.bounty?.rule.id==='arcane'?.8:1);
+      a.skillCD = skillCooldown(spec, u.rarity, a.has(3)) * (a.bondFull ? .85 : 1) * (this.rule?.id==='arcane'?.8:1);
       if (a.ledger?.key !== 'relief') this.onMetric?.('skill', id, a.side);
       if (id === 244) this.storms.push({ source: a, x: b.x, z: b.z, next: this.elapsed + stormDelay, left: 2 });
       if (id === 144) {

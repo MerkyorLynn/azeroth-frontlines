@@ -519,8 +519,10 @@ export function verifyCombat() {
     knight = charge.spawn(1, 249, -4.2, -10)!;
   charge.tick(2);
   check(knight.charged, 'knight charge');
-  const boss = new CombatSim(store, { stage: 61, ai: false });
-  check(boss.arena.id === 'icecrown' && boss.stage === 61, 'endless');
+  for (const [stage, arena] of [[60, 'icecrown'], [61, 'durotar_elwynn'], [75, 'icecrown']] as const) {
+    const sim = new CombatSim(store, { stage, ai: false });
+    check(sim.arena.id === arena && sim.stage === stage, 'endless ' + stage);
+  }
   const lane = make();
   lane.spawn(0, 143, 0, 4);
   check(lane.units.length === 2 && lane.units[1].summonName === '米莎', 'companion');

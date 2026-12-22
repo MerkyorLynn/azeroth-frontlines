@@ -38,6 +38,10 @@ export function mastery(a:Army,id:number) {
   const stars=c.owned && (c.level===MAX_LEVEL || overflow>0) ? milestones.filter(n=>n<=overflow).length : 0;
   return {stars,overflow,next:milestones[stars]};
 }
+const ranks = [
+  [0,'新锐卫兵'], [12,'先锋百夫长'], [30,'荣耀督军'], [60,'双阵营统帅'],
+  [120,'艾泽拉斯大元帅'], [200,'远征霸主'], [320,'六神共主'], [500,'艾泽拉斯不朽传奇'],
+] as const;
 export function honor(s:PlayerStore) {
   const {horde,alliance}=s.data;
   const stages=horde.stage+alliance.stage, wins=horde.wins+alliance.wins;
@@ -46,8 +50,10 @@ export function honor(s:PlayerStore) {
     return a?.cards[u.id]?.owned && mastery(a,u.id).stars;
   });
   const score=wins+stages+masters.length;
-  const rank=score>=120?'艾泽拉斯大元帅':score>=60?'双阵营统帅':score>=30?'荣耀督军':score>=12?'先锋百夫长':'新锐卫兵';
-  return {rank,stages,wins, collected:masters.filter(u=>mythics.includes(u.id)).length};
+  const index=ranks.findIndex(([min])=>min>score);
+  const rank=ranks[(index<0?ranks.length:index)-1][1];
+  const nextRank=index<0?undefined:{name:ranks[index][1],remaining:ranks[index][0]-score};
+  return {rank,nextRank,stages,wins,collected:masters.filter(u=>mythics.includes(u.id)).length};
 }
 
 // Neutral commanders have a different formation in each faction.

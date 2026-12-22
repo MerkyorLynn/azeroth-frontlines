@@ -10,7 +10,12 @@ export const ARENAS = [
 ] as const;
 export type Arena = (typeof ARENAS)[number];
 export type ArenaId = Arena['id'];
-export const stageArena = (stage: number) => ARENAS[Math.min(5, Math.max(0, Math.floor((stage - 1) / 10)))];
+export const stageArena = (stage: number) =>
+  stage <= 60
+    ? ARENAS[Math.min(5, Math.max(0, Math.floor((stage - 1) / 10)))]
+    : stage % 25 === 0
+      ? ARENAS[5]
+      : ARENAS[Math.floor((stage - 61) / 5) % ARENAS.length];
 export const ladderArena = (cups: number) => ARENAS.filter((a) => cups >= a.cups).pop() ?? ARENAS[0];
 export const findArena = (id?: string) => ARENAS.find((a) => a.id === id) ?? ARENAS[0];
 // Arena 1 has two upright paintings with the same gameplay coordinates.

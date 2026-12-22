@@ -68,6 +68,7 @@ export interface BattleSettlementReport {
   usedSkyArrow?: boolean;
   rival?: import('./data/rivals').Rival;
   bounty?: import('./data/rivals').BountyResult;
+  milestone?: { stage: number; redId: number; red: number; talents: number; arena: number; grand: boolean };
   rapid?: boolean;
   bountyInvite?: boolean;
   victory: boolean;

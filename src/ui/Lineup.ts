@@ -11,7 +11,7 @@ import {
 } from '../data/counterMatrix';
 import { art, hasOrigin, skinButton, skinLabel } from './Epoch';
 import type { fieldGuide as guideFor } from '../data/fieldGuide';
-import { UNITS, rarityNames, labels, redUnlockDay, isPost } from '../data/units';
+import { UNITS, rarityNames, labels, redUnlockDay, isPost, opposite } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { WarcraftArmorType, WarcraftAttackType } from '../types';
 import { button, disabled, energy, galleryLink, heading, portrait } from './common';
@@ -126,6 +126,19 @@ function bundles(funds: number, id = 0) {
     ${option(max, '最大可兑 ×'+max, 'maximum')}
   </div>`;
 }
+function crossSupply(s: PlayerStore, funds: number) {
+  if (funds < 220 || !s.canSwitch) return '';
+  const other = opposite(s.faction), name = other === 'horde' ? '部落' : '联盟';
+  const leap = s.switchLeapTarget;
+  if (!leap && !Object.values(s.data[other].cards).some(c => !c.owned)) return '';
+  const text = leap
+    ? `⚡ 共享军需库 · 当前 <span>${funds} 竞技点</span>与 <span>${s.data.talentPoints} 天赋点</span>跨阵营通用`
+    : `⇄ 共享军需库 · 当前 <span>${funds} 竞技点</span>可直接解锁/强化另一阵营卡牌`;
+  return `<aside class="cross-supply-banner"><strong>${text}</strong>${leap
+    ? button('dispatch-switch-leap', '切换'+name+'直通第 '+leap+' 关并武装新军团 ›', 'primary')
+    : button('dispatch-switch', '切换至'+name+'军需处 ›')}</aside>`;
+}
+
 export function honorShop(s: PlayerStore, r: number) {
   const funds = s.data.arenaPoints;
   const allOpen = s.owned.length === s.roster.length;
@@ -136,6 +149,7 @@ export function honorShop(s: PlayerStore, r: number) {
         : '绿卡 60　蓝卡 110　紫卡 170　金卡 220 竞技点（首日领阵营统帅，次日领巫妖王，第 3 天领伊利丹，第 4 天自动解锁日怒王子与赤龙女皇）。已拥有的英雄可兑换指定碎片。'
     }</p>
     ${s.data.introMatches < 2 ? '<p>新兵补给 · 完成前两场对局后，基础竞技点不足 220 的差额由军需处补足。已完成 ' + s.data.introMatches + ' / 2 场。</p>' : ''}
+    ${allOpen ? crossSupply(s, funds) : ''}
     ${bundles(funds)}
     ${filters(r)}
     <div class="grid-cards">${

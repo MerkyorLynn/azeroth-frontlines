@@ -62,6 +62,19 @@ export function resultDispatch(r: BattleSettlementReport, s: PlayerStore) {
       button('dispatch-switch','⇄ 切换'+otherName(s)+'尝鲜 55 张新牌')+button('dispatch','📣 看今日值班活动'));
   if (!r.victory || (stage !== 2 && stage < 5)) return '';
   const date = s.bountyDate(), stars = s.data.bounties[date] ?? 0;
+  if (stage >= 20 && stars) {
+    const pillars: string[] = [];
+    if (s.canSwitchAndLeap)
+      pillars.push(card(`⚡ ${otherName(s)}55 张新牌待开荒 · 共享当前 ${s.data.arenaPoints} 竞技点与天赋，直通第 ${s.switchLeapTarget} 关`,
+        button('dispatch-switch-leap','切换'+otherName(s)+'并直通 ›')));
+    if (!(s.data.championsCleared & (1 << championIndex(date))))
+      pillars.push(card(`🏆 巅峰守擂台已破 ${s.clearedCount}/6 · 零等待单挑今日守擂冠军`,
+        button('dispatch-champion','⚔ 挑战守擂冠军 ›')));
+    if (stage >= 30 && s.army.rating < 450)
+      pillars.push(card(`🏅 天梯竞技当前 ${s.army.rating} 杯 · 6 大赛区 1500 杯冰冠王座待征服`,
+        button('launch','冲击天梯赛区 ›','','arena')));
+    return pillars.length ? pillars[stage % pillars.length] : '';
+  }
   if (stage >= 5 && s.canSwitchAndLeap && (stars || [6,8,10,12,15].includes(stage)))
     return card('⚡ 另一阵营已解锁老兵直通 · 免打新兵关直接进第 '+s.switchLeapTarget+' 关',
       button('dispatch-switch-leap','切换'+otherName(s)+'并直通 ›'));

@@ -5,7 +5,7 @@ import { ARENAS, ladderArena, stageArena } from '../data/arenas';
 import { DAY2_RED_ID, DAY3_RED_ID, FACTION_STARTER_RED, UNITS, opposite } from '../data/units';
 import { ARROW_GUARD, factionTitle } from '../engine/CombatSim';
 import type { PlayerStore } from '../state/PlayerStore';
-import { counterBrief, opponent } from '../data/rivals';
+import { campaignLaw, counterBrief, opponent } from '../data/rivals';
 import { bountyLauncher } from './Rivals';
 import { talentLesson, paceControl } from './FirstBattle';
 import { button, heading, muteButton, galleryLink, relic } from './common';
@@ -103,6 +103,8 @@ export function hub(s: PlayerStore, rapid = false) {
   const campaign = stageArena(stage);
   const foe = stage >= 3 ? opponent(s,'campaign',stage,opposite(f),0) : undefined;
   const intel = foe?.rival;
+  const law = campaignLaw(stage);
+  const warning = law ? intel?.warning.replace(law.name+' · ', '').replace(/^法则 · |章节统领警报 · (?=双红协同)/g, '') : intel?.warning;
   const ranked = ladderArena(army.rating), next = ARENAS[ARENAS.indexOf(ranked) + 1];
   const rankLabel = next ? '再赢 ' + (next.cups - army.rating) + ' 杯进入' + next.name : '已到达最高赛区';
   return `${d.firstStep === 'talent' ? talentLesson(s) : ''}
@@ -113,7 +115,7 @@ export function hub(s: PlayerStore, rapid = false) {
         ${galleryLink(s.commander.id)}
         <div class="expedition-title"><span>${relic(s.theme.shield)}${factionTitle(f)}</span>
           <h1>第 ${stage} 关 · ${campaign.name}</h1></div>
-        ${intel && foe ? `<div class="rival-intel"><b>敌军情报</b> ${intel.name}<small>${UNITS[intel.leader].name} · ${intel.warning}</small>
+        ${intel && foe ? `<div class="rival-intel"><b>敌军情报</b> ${intel.name}${law ? ` <em class="law-tag" title="${law.description}">⚡ ${law.name}</em>` : ''}<small>${UNITS[intel.leader].name} · ${warning}</small>
           <span class="counter-line"><em class="counter-cue">${counterBrief(foe.deck)}</em>${button('matrix','克制表','intel-matrix')}</span></div>`
           : s.unlockAll && d.firstStep==='paused' ? button('open-guide','继续首战引导 ›','resume-guide')
           : `<p class="rally-tip">${stage===1?'前排先行，远程跟进掩护':'攻城兵擅长突破敌方城防'}</p>`}

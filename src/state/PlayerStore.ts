@@ -867,6 +867,22 @@ export class PlayerStore {
         }
       }
     }
+    // The current frontier is the claim boundary. Only ordinary rewards can be doubled.
+    delete r.milestone;
+    const firstMilestone = r.victory && r.reason !== '认输' && r.mode === 'campaign' &&
+      r.stageNumber >= 65 && r.stageNumber % 5 === 0 && r.stageNumber === a.stage;
+    if (firstMilestone) {
+      const grand = r.stageNumber % 25 === 0;
+      const redId = this.mostNeeded(mythics, r.playerFaction);
+      const red = grand ? 45 : 15, talents = grand ? 18 : 8, arena = grand ? 400 : 150;
+      r.milestone = { stage: r.stageNumber, redId, red, talents, arena, grand };
+      this.redArmy(redId, r.playerFaction).cards[redId].shards += red;
+      d.talentPoints += talents;
+      d.arenaPoints += arena;
+      this.day.heroShards += red;
+      this.day.talentPoints += talents;
+      this.day.arenaPoints += arena;
+    }
     // Capture first clear before advancing the campaign. A reward redraw reuses this receipt.
     if (r.mode === 'campaign' && r.victory && r.stageNumber === 3 && a.stage <= 3 &&
         !d.bounties[this.bountyDate()]) r.bountyInvite = true;

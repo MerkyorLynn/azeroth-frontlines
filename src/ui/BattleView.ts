@@ -9,7 +9,7 @@ import { bar, button, formatTime, portrait, relic } from './common';
 import { ARENAS } from '../data/arenas';
 import { rivalSettlement } from './Rivals';
 import { skyline } from './Expedition';
-import { income } from './Altar';
+import { income, milestoneBadge } from './Altar';
 import type { PlayerStore } from '../state/PlayerStore';
 import { shardTrack, unitCard } from './Lineup';
 
@@ -26,7 +26,7 @@ export function battleView(s: CombatSim, champion?:string) {
     <img class="backdrop" alt="" src="${skyline(ARENAS.indexOf(s.arena))}">
     <div class="battle-hud">
       <span class="cast-title" aria-live="polite"></span>
-      ${button('exit', '认输')}<div class="map-label"><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : champion ?? s.title}</small></div>
+      ${button('exit', '认输')}<div class="map-label"><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils && s.mode!=='campaign'?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : champion ?? s.title}</small></div>
       <div class="score">${relic(1)}<b id="crowns">0 – 0</b></div><strong id="timer">02:00</strong>
     </div>
     <div id="field"></div>
@@ -73,7 +73,7 @@ export function settlement(r: BattleSettlementReport, lesson = '', store?:Player
     <p>${r.stageTitle} · ${r.reason} · ${formatTime(r.durationSec)}</p>
     ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
-    ${income(r.rewards)}</div>
+    ${income(r.rewards)}${milestoneBadge(r.milestone)}</div>
     ${lesson}
     ${remediesFirst ? intel.html : ''}
     ${loadout}
