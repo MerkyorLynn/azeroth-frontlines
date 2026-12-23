@@ -5,7 +5,8 @@ import { bindInput } from './ui/AppInput';
 import { launchRoute, clearHallLink, playable } from './ui/Launch';
 import { duty } from './data/veteran';
 import { championIndex } from './data/champions';
-import { dispatchPanel } from './ui/Dispatch';
+import { dispatchPanel, dispatchUpdate } from './ui/Dispatch';
+import { createReleaseWatcher } from './platform/releaseCheck';
 import { giftOptions } from './ui/Veteran';
 import { dailyBounty, tacticalPreview, TIERS } from './data/rivals';
 import {metrics,privacyEntry,privacyPanel,isMetricsKey} from './platform/analytics';
@@ -45,7 +46,7 @@ import { records, reflectPlayback } from './ui/Altar';
 import { BattleController } from './ui/BattleController';
 import { rewardDrops, settlement, victoryPromotion } from './ui/BattleView';
 import { audioIcon, button, heading, shell, tabs, type Tab } from './ui/common';
-import { hall, hub, skyline } from './ui/Expedition';
+import { hall, hub, skyline, supplyUpdate } from './ui/Expedition';
 import './styles/expedition.css';
 import './styles/veteran.css';
 import './styles/dispatch.css';
@@ -222,7 +223,7 @@ function mountPageArt() {
 function showDispatch() {
   store.markDispatchSeen();
   if (data.bounties[store.bountyDate()]) root.querySelector('.dispatch-entry')?.classList.remove('unread');
-  modal(dispatchPanel(store), 'dispatch');
+  modal(dispatchPanel(store, updateReady && releaseIdle()), 'dispatch');
 }
 function autoDispatch() {
   if (!battle && !inHall && data.factionChosen && tab === 'battle' && !dialogs.kind &&
@@ -256,7 +257,7 @@ function render(reset = false, receipt = '') {
           ? honorShop(store, rarity)
           : tab === 'records'
             ? records(store)
-            : hub(store, rapid);
+            : hub(store, rapid, updateReady && releaseIdle());
   root.innerHTML = shell(store, tab, body);
   if (tab === 'battle' && battleArtStarted) warmMotion(store.deck,store.data.origins);
   if (tab === 'records') {
@@ -550,6 +551,12 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   if (gallery && a.startsWith('art-')) return gallery.select(a, value);
   store.daily();
   switch (a) {
+    case 'reload-update':
+      if (click.isTrusted && updateReady && releaseIdle()) {
+        store.save();
+        location.reload();
+      }
+      break;
     case 'dispatch':
       if (dialogs.kind === 'result' && result() && overlay.contains(btn)) rememberResult(btn);
       else if (battle || dialogs.kind || !root.contains(btn)) break;
@@ -1257,6 +1264,25 @@ function getState() {
 }
 let net:import('./ui/PvpLobby').PvpLobby|undefined;
 let netOpening=false;
+let updateReady = false;
+const releaseIdle = () => store.pastIntro && !inHall && data.factionChosen &&
+  !battle && !net && !netOpening && (!dialogs.kind || dialogs.kind === 'dispatch');
+const watcher = createReleaseWatcher({
+  bootAsset: document.querySelector<HTMLScriptElement>('script[type="module"][src*="assets/index-"]')?.getAttribute('src') ?? '',
+  bootDay: store.bountyDate(),
+  isIdle: releaseIdle,
+  onUpdateReady() {
+    updateReady = true;
+    // Preserve the current nodes, scroll position and keyboard focus.
+    root.querySelector('.supplies .dispatch-entry')?.insertAdjacentHTML('beforebegin', supplyUpdate);
+    overlay.querySelector('.dispatch > header')?.insertAdjacentHTML('afterend', dispatchUpdate);
+  },
+});
+function checkOnWake() {
+  if (!document.hidden) void watcher.maybeCheck(store.bountyDate());
+}
+document.addEventListener('visibilitychange', checkOnWake);
+window.addEventListener('pageshow', checkOnWake);
 const beacon=new PvpBeacon(()=>{
   if(net||netOpening)return;
   if(dialogs.kind==='result')return overlay.querySelector<HTMLElement>('[data-pvp=match-now]')??undefined;
@@ -1380,6 +1406,7 @@ setInterval(() => {
     render();
     if(dialogs.kind==='bounties')modal(bountyPanel(store),'bounties');
     if(changed && dialogs.kind==='dispatch' && data.dispatchSeenDate !== next) showDispatch();
+    if (changed) void watcher.maybeCheck(next, true);
   }
 }, 1000);
 const cover = new Image();

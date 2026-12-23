@@ -33,7 +33,9 @@ function switchCard(s: PlayerStore) {
       button('dispatch-switch','⇄ 切换'+name+'体验另一半 55 张牌 ›')}</section>`;
 }
 
-export function dispatchPanel(s: PlayerStore) {
+export const dispatchUpdate = button('reload-update', '✦ 新版本已上线 · 点此刷新领新关卡与活动（进度已保存） ›', 'update-pill');
+
+export function dispatchPanel(s: PlayerStore, updateReady = false) {
   const {date, stars, rule} = dailyBounty(s);
   const sunday = duty(date).length > 1, name = dutyName(date);
   const index = championIndex(date);
@@ -42,6 +44,7 @@ export function dispatchPanel(s: PlayerStore) {
     (TIERS[stars] ? '下一阶 · '+TIERS[stars].name : '三阶已通 · 可再战传说阶');
   return `<header><h2>📣 ${title}</h2>
     <small>${s.data.loginDays > 1 ? honor(s).rank+' · 欢迎归队' : '欢迎加入远征，统帅！'}</small></header>
+    ${updateReady ? dispatchUpdate : ''}
     <section><strong>${sunday ? '六神自由点将' : '今日值班 · '+name}　${rule.name}</strong>
       <small>${reward}</small>
       ${button('dispatch-duty',sunday ? '✦ 前往六神点将台 ›' : '⚡ 免费借阵 · 立即迎战 ›','primary',date)}</section>

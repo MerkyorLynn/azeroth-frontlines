@@ -1,3 +1,4 @@
+import {releaseContract,releaseFixture} from "./v53-contract.mjs";
 import {endgameContract,endgameFixture} from './v52-contract.mjs';
 import {stageContract} from './v51-contract.mjs';
 import {dailyContract,switchContract,legacyContract} from './dispatch-contract.mjs';
@@ -163,5 +164,7 @@ stageContract();
 console.log('PASS 8 five boss gates, Echo, flare windows, eight doctrines and talent curve');
 const coverage = await endgameContract(await endgameFixture());
 console.log('PASS 9 endgame rotation, rule isolation, first clears, double and ranks',coverage);
+await releaseContract(await releaseFixture());
+console.log("PASS 10 release hashes, idle wake, cooldown, cross-day, offline and in-flight guards");
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

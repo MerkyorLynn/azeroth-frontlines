@@ -97,7 +97,10 @@ function redGiftBox(s: PlayerStore) {
     <h3>${s.day.gift ? '今日补给已领取' : '红卡专属补给'}</h3>
     ${s.day.gift ? '<small>明日再来领取</small>' : button('gift', '领 45 碎片和 12 天赋点', 'primary')}</div></section>`;
 }
-export function hub(s: PlayerStore, rapid = false) {
+export const supplyUpdate = button('reload-update',
+  '<strong>✦ 发现线上新版本</strong><small>当前进度已自动保存 · 点此无缝刷新 ›</small>', 'update-pill');
+
+export function hub(s: PlayerStore, rapid = false, updateReady = false) {
   const { data: d, faction: f, army } = s;
   const stage = s.introduced ? army.stage : 1;
   const campaign = stageArena(stage);
@@ -140,6 +143,7 @@ export function hub(s: PlayerStore, rapid = false) {
     </div>
     <aside class="supplies panel">
       ${heading('王牌与军需')}
+      ${updateReady ? supplyUpdate : ''}
       ${dispatchEntry(s)}
       ${redGiftBox(s)}
       <div class="supply"><h3>一支穿云箭 <b>× ${d.skyArrowCount}</b></h3>
