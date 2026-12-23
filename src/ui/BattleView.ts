@@ -5,7 +5,7 @@ import { FACTION_THEMES } from '../config/brand';
 import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
 import { BANNER, type CombatSim } from '../engine/CombatSim';
-import { bar, button, formatTime, portrait, relic } from './common';
+import { bar, button, fullscreenButton, formatTime, portrait, relic } from './common';
 import { ARENAS } from '../data/arenas';
 import { rivalSettlement } from './Rivals';
 import { skyline } from './Expedition';
@@ -27,7 +27,7 @@ export function battleView(s: CombatSim, champion?:string) {
     <div class="battle-hud">
       <span class="cast-title" aria-live="polite"></span>
       ${button('exit', '认输')}<div class="map-label"><b id="arena-title">${s.arena.name}</b><small>${s.rapid?'疾速 · ':''}${s.sigils && s.mode!=='campaign'?'双桥夺印':s.hasBanners ? '冲锋旗试炼' : champion ?? s.title}</small></div>
-      <div class="score">${relic(1)}<b id="crowns">0 – 0</b></div><strong id="timer">02:00</strong>
+      <div class="score">${relic(1)}<b id="crowns">0 – 0</b></div><strong id="timer">02:00</strong>${fullscreenButton()}
     </div>
     <div id="field"></div>
     <div class="console"><div class="battle-tools">

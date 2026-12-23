@@ -42,7 +42,7 @@ const ranks = [
   [0,'新锐卫兵'], [12,'先锋百夫长'], [30,'荣耀督军'], [60,'双阵营统帅'],
   [120,'艾泽拉斯大元帅'], [200,'远征霸主'], [320,'六神共主'], [500,'艾泽拉斯不朽传奇'],
 ] as const;
-export function honor(s:PlayerStore) {
+export function honor(s:Pick<PlayerStore,'data'>) {
   const {horde,alliance}=s.data;
   const stages=horde.stage+alliance.stage, wins=horde.wins+alliance.wins;
   const masters=Object.values(UNITS).filter(u=>{
@@ -53,7 +53,7 @@ export function honor(s:PlayerStore) {
   const index=ranks.findIndex(([min])=>min>score);
   const rank=ranks[(index<0?ranks.length:index)-1][1];
   const nextRank=index<0?undefined:{name:ranks[index][1],remaining:ranks[index][0]-score};
-  return {rank,nextRank,stages,wins,collected:masters.filter(u=>mythics.includes(u.id)).length};
+  return {rank,nextRank,score,stages,wins,collected:masters.filter(u=>mythics.includes(u.id)).length};
 }
 
 // Neutral commanders have a different formation in each faction.

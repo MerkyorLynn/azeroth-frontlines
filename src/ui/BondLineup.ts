@@ -69,7 +69,7 @@ function choice(s: PlayerStore, slot: number, mode: 'rack' | 'counter' | 'exam')
     const prompt = !plan ? '尚未集齐【' + b.name + '】'
       : applied ? '✓ 【' + b.name + '】克制编队已就绪 · ' + average : '一键启用【' + b.name + '】羁绊 ›';
     label = '<strong>' + (applied ? '' : '✦ 第 ' + b.stage + ' 关克制推荐 · ') + prompt +
-      '</strong>' + medals + '<small>敌情：' + b.foeTag + ' → ' + b.counterTip + (b.stage === 5 ? ' · 首次同场压制敌箭 ' + FIRST_BOND_WINDOW + ' 秒' : '') + '</small>' +
+      '</strong>' + medals + '<small>敌情：' + b.foeTag + ' → ' + b.counterTip + (b.stage === 5 ? ' · 任意羁绊双核首次同场，压制敌方穿云箭 ' + FIRST_BOND_WINDOW + ' 秒' : '') + '</small>' +
       (applied ? '<small class="bond-order">首张沉底，第二张跟同路。两人同场激活羁绊</small>' : '');
   } else if (mode === 'exam') {
     label = '<strong>' + (applied ? '✓ ' : '') + b.name + '</strong>' + medals + '<small>' + average + '</small>';

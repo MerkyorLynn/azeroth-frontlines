@@ -6,6 +6,7 @@ import { launchRoute, clearHallLink, playable } from './ui/Launch';
 import { duty } from './data/veteran';
 import { championIndex } from './data/champions';
 import { dispatchPanel, dispatchUpdate } from './ui/Dispatch';
+import { canAdopt, decodeSave, embedded, encodeSave, progressSummary, takeCarry } from './platform/saveTransfer';
 import { createReleaseWatcher } from './platform/releaseCheck';
 import { giftOptions } from './ui/Veteran';
 import { dailyBounty, tacticalPreview, TIERS } from './data/rivals';
@@ -54,10 +55,12 @@ import { detail, lineup, swapMenu, matrix, honorShop } from './ui/Lineup';
 import { talents } from './ui/Stronghold';
 import { verifyIntegration } from './qa/regression';
 
+const carry = takeCarry();
+let receiving = carry !== null;
 const root = document.querySelector<HTMLElement>('#app')!;
 const store = new PlayerStore(),
   data = store.data;
-const route = launchRoute(store);
+const route = launchRoute(store, receiving ? '' : location.search);
 let { rapid, inHall } = route;
 const sound = new SymphonicAudioEngine(data.muted, data.factionChosen && !inHall ? 0 : 8);
 function syncSoundButton() {
@@ -185,6 +188,7 @@ function dismissModal() {
   else closeModal();
 }
 function closeModal() {
+  pendingImport = undefined;
   savedResult = undefined;
   mvpObserver?.disconnect();
   mvpObserver = undefined;
@@ -226,6 +230,7 @@ function showDispatch() {
   modal(dispatchPanel(store, updateReady && releaseIdle()), 'dispatch');
 }
 function autoDispatch() {
+  if (receiving) return;
   if (!battle && !inHall && data.factionChosen && tab === 'battle' && !dialogs.kind &&
       !net && !netOpening && !route.battle && route.showcase === null && route.motion === null &&
       !netLink.has('room') && !netLink.has('replay') && store.shouldAutoDispatch()) showDispatch();
@@ -543,6 +548,69 @@ async function challengeToday(button: HTMLButtonElement) {
     toast('守擂台加载失败，请稍后再试');
   }
 }
+let pendingImport: PlayerStore['data'] | undefined;
+function adoptSave(incoming: PlayerStore['data']) {
+  if (!store.adoptTransfer(incoming)) {
+    closeModal();
+    return toast('存储空间不足，未能导入进度');
+  }
+  syncLineup();
+  if (sound.muted !== data.muted) sound.setMuted(data.muted);
+  receiving = true;
+  go('battle');
+  receiving = false;
+  toast('✓ 已同步远征进度');
+}
+async function receiveSave(code: string, trigger?: HTMLElement) {
+  const incoming = await decodeSave(code,store.unlockAll,store.today);
+  if (trigger && (!trigger.isConnected || dialogs.kind || battle || net || netOpening)) return;
+  if (!incoming) return toast('存档码无效或不完整，已保留本机存档');
+  store.refresh();
+  if (canAdopt(data,incoming)) return adoptSave(incoming);
+  pendingImport = incoming;
+  modal(`<h2>选择要保留的远征进度</h2>
+    <section><h3>当前设备存档</h3><p>${progressSummary(data)}</p></section>
+    <section><h3>携入存档</h3><p>${progressSummary(incoming)}</p></section>
+    <p>导入会替换本机的两个阵营，无法撤销。</p>
+    <div>${button('keep-save','保留本机存档')}${button('confirm-import','确认导入覆盖','primary')}</div>`, 'save-confirm');
+}
+async function exportSave(trigger: HTMLElement, popout: boolean) {
+  store.save();
+  const code = await encodeSave(data);
+  if (!trigger.isConnected) return;
+  if (!code) return toast('无法生成完整迁移码，请换用支持压缩的浏览器');
+  if (popout) {
+    const url = new URL('./',location.href);
+    url.hash = 'carry=' + code;
+    try { window.open(url.href,'_blank','noopener'); }
+    catch { toast('无法打开新窗口，请在战报页复制存档码'); }
+    return;
+  }
+  const field = root.querySelector<HTMLTextAreaElement>('#save-code')!;
+  field.value = code;
+  try {
+    await navigator.clipboard.writeText(code);
+    toast('✓ 已复制存档迁移码');
+  } catch {
+    if (!field.isConnected) return;
+    field.focus();
+    field.select();
+    toast('已选中存档码，请手动复制');
+  }
+}
+document.addEventListener('fullscreenchange', () => {
+  const label = document.fullscreenElement ? '退出全屏' : '全屏';
+  for (const button of root.querySelectorAll<HTMLButtonElement>('.fullscreen')) {
+    button.setAttribute('aria-label',label);
+    button.title = label;
+  }
+});
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { toast('当前窗口不支持全屏'); }
+}
 function action(btn: HTMLButtonElement, click: MouseEvent) {
   const a = btn.dataset.action!,
     value = btn.dataset.value ?? '',
@@ -551,6 +619,23 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   if (gallery && a.startsWith('art-')) return gallery.select(a, value);
   store.daily();
   switch (a) {
+    case 'fullscreen':
+      void toggleFullscreen();
+      break;
+    case 'popout-carry':
+    case 'export-save':
+      if (root.contains(btn) && (a === 'export-save' || embedded())) void exportSave(btn,a === 'popout-carry');
+      break;
+    case 'import-save':
+      if (net || netOpening) return toast('请先退出联机或撤旗');
+      void receiveSave(root.querySelector<HTMLTextAreaElement>('#save-code')!.value.trim(),btn);
+      break;
+    case 'keep-save':
+      if (dialogs.kind === 'save-confirm') closeModal();
+      break;
+    case 'confirm-import':
+      if (dialogs.kind === 'save-confirm' && pendingImport && overlay.contains(btn)) adoptSave(pendingImport);
+      break;
     case 'reload-update':
       if (click.isTrusted && updateReady && releaseIdle()) {
         store.save();
@@ -1372,12 +1457,19 @@ if (
   store.switchFaction(faction);
 else if (route.battle) store.switchFaction(store.faction);
 heroId = store.deck[0];
-const netLink=new URL(location.href).searchParams;
+const netLink=new URLSearchParams(receiving ? '' : location.search);
 // The initial session header samples the current dialog, including a quick dismissal.
 autoDispatch();
 metrics.init(()=>dialogs.kind||(battle?'field':inHall||!data.factionChosen?'hall':['red','deck','ready'].includes(data.firstStep)?'intro-'+data.firstStep:tab),
  ()=>data.factionChosen?store.faction:'');
 render();
+if (carry !== null) {
+  root.inert = true;
+  void receiveSave(carry).finally(() => {
+    receiving = false;
+    root.inert = !!dialogs.kind;
+  });
+}
 // Allow the first hub beacon and visible artwork to get ahead of the large
 // static battlefield sheets and deck. Direct battle and replay links start now.
 const bootHub = !!root.querySelector('.hub [data-pvp=open]');

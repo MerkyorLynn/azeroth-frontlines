@@ -1,3 +1,4 @@
+import { MAX_CODE } from '../platform/saveTransfer';
 import { honor } from '../data/veteran';
 import { scout } from './Veteran';
 import { tracks } from '../audio/SymphonicAudioEngine';
@@ -5,7 +6,7 @@ import { bondMilestones } from '../config/brand';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { BattleSettlementReport, MatchRewards } from '../types';
 import { UNITS } from '../data/units';
-import { bar, button, heading, relic } from './common';
+import { bar, button, heading, popoutButton, relic } from './common';
 
 export function income(r: MatchRewards) {
   if (!r?.drops) return '旧版战报';
@@ -68,6 +69,12 @@ export function records(s: PlayerStore) {
           );
         })
         .join('')}</div></div>
+    <div class="panel save-panel">${heading('存档备份与跨端续玩')}
+      <p>复制迁移码，在另一台设备的战报页粘贴导入。迁移码包含完整进度，请妥善保管。</p>
+      <textarea id="save-code" rows="2" aria-label="存档迁移码" placeholder="在此粘贴存档迁移码" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="${MAX_CODE}"></textarea>
+      <div>${button('export-save','复制存档迁移码')}${button('import-save','导入存档码')}</div>
+      ${popoutButton()}
+    </div>
     <div class="panel guide-panel">${heading('玩法百科与图鉴', relic(6))}
       <a class="guide-link" href="./guide/" target="_blank" rel="noopener">
         <span><b>新手指南与十大羁绊图鉴</b><small>护甲克制 · 统帅演示 · 联机规则</small></span>

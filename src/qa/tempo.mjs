@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import assert from 'node:assert/strict';
-const {CombatSim,PlayerStore,BANNER,memoryStore,UNITS,WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X}=await import('data:text/javascript;base64,'+Buffer.from((await build({stdin:{contents:"export {WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X} from './src/engine/geometry';export {SoloCombatSim as CombatSim,BANNER} from './src/engine/CombatSim';export {PlayerStore,memoryStore} from './src/state/PlayerStore';export {UNITS} from './src/data/units'",resolveDir:process.cwd()},platform:'node',bundle:true,write:false,format:'esm'})).outputFiles[0].text).toString('base64'))
+const {CombatSim,BaseSim,PlayerStore,BANNER,memoryStore,UNITS,WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X}=await import('data:text/javascript;base64,'+Buffer.from((await build({stdin:{contents:"export {WIDTH,DEPTH,EDGE_X,EDGE_Z,BANK,POCKET_DEPTH,BRIDGE_X} from './src/engine/geometry';export {SoloCombatSim as CombatSim,CombatSim as BaseSim,BANNER} from './src/engine/CombatSim';export {PlayerStore,memoryStore} from './src/state/PlayerStore';export {UNITS} from './src/data/units'",resolveDir:process.cwd()},platform:'node',bundle:true,write:false,format:'esm'})).outputFiles[0].text).toString('base64'))
 
 function match(faction, options={}, unlocked=true) {
   const store=new PlayerStore(()=>'2026-12-13',memoryStore(),unlocked);
@@ -166,7 +166,14 @@ for(const faction of ['horde','alliance']) {
     const sim=match(faction,{mode,stage,rapid:true},unlocked);
     const fast=mode==='campaign' && stage!==5 && unlocked;
     assert.equal(sim.rapid,fast);const open=fast?6.5:5;
-    assert.deepEqual(sim.elixir,[sim.openingSiege&&!fast?5.5:open,open+Number(Boolean(sim.enemy.command & 64))]);
+    const recruit=faction==='alliance' && mode==='campaign' && stage===5;
+    const enemyOpen=open+Number(Boolean(sim.enemy.command & 64));
+    assert.deepEqual(sim.elixir,[sim.openingSiege&&!fast?5.5:open,recruit?3:enemyOpen]);
+    if(recruit) {
+      assert(sim.average<4.5);
+      const base=new BaseSim(sim.store,sim.opts);
+      assert.deepEqual(base.elixir,[5,enemyOpen]);
+    }
     assert(Math.abs(sim.secondsToAfford(6)-(fast?0:sim.openingSiege?.925:2.4))<1e-9);
     if(sim.openingSiege){
       sim.elapsed=44.5;sim.elixir.fill(5);

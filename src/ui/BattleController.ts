@@ -10,7 +10,7 @@ import { Battlefield } from '../engine/Battlefield';
 import { skyline } from './Expedition';
 import { ARENAS, findArena, type ArenaId } from '../data/arenas';
 import { Battlefield3D } from '../engine/Battlefield3D';
-import { SoloCombatSim, type BattleOptions } from '../engine/CombatSim';
+import { SoloCombatSim, type CombatSim, type BattleOptions } from '../engine/CombatSim';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { SymphonicAudioEngine } from '../audio/SymphonicAudioEngine';
@@ -19,7 +19,7 @@ import { battleView } from './BattleView';
 import { BattleHud } from './BattleHud';
 
 export class BattleController {
-  sim: SoloCombatSim;
+  sim: CombatSim;
   private field: Battlefield3D | Battlefield;
   private host: HTMLElement;
   private input = new AbortController();

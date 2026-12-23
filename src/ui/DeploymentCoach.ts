@@ -137,21 +137,38 @@ export class DeploymentCoach {
     const btn = this.view.cards[slot];
     if (!btn || !target || !path?.isConnected) return;
     const b = btn.getBoundingClientRect(), f = host.getBoundingClientRect();
-    const x = b.left + b.width / 2, y = b.top + b.height * .36;
+    const sideways = this.view.console.getBoundingClientRect().left >= f.right;
+    const x = b.left + b.width / 2, y = sideways ? b.top - 10 : b.top + b.height * .36;
     const lane = this.anchor?.x ?? (slot < 2 ? -BRIDGE_X : BRIDGE_X);
-    const z = clamp((this.anchor?.z ?? 3.12) + (this.second ? 1.5 : 0), BANK + .85, EDGE_Z - 1.6);
+    const outside = f.width < 270 && f.left > 122;
+    const frontZ = f.height < 200 ? 1.9 : 2.05;
+    const z = clamp((this.anchor?.z ?? frontZ) + (this.second ? 1.45 : 0), BANK + .3, EDGE_Z - 1.6);
     const tx = clamp(screenX(clamp(lane, -EDGE_X, EDGE_X)) * f.width,
       Math.min(43, .24 * f.width), Math.max(f.width - 43, .76 * f.width)) + f.left;
-    const ty = f.top + f.height * screenZ(z);
+    let ty = f.top + f.height * screenZ(z);
+    // Labels use CSS pixels, so a fixed world distance fails on short boards.
+    // A deep first deployment can also require following behind the guard.
+    const radius = target.offsetWidth / 2 + (outside ? 1 : 3);
+    for (const label of host.querySelectorAll('.tower-life:not(.foe)')) {
+      const r = label.getBoundingClientRect();
+      if (tx + radius <= r.left || tx - radius >= r.right || ty + radius <= r.top || ty - radius >= r.bottom) continue;
+      const front = r.top - radius;
+      ty = this.anchor && front <= f.top + f.height * screenZ(this.anchor.z) ? r.bottom + radius : front;
+    }
     const left = tx < f.left + f.width / 2;
-    const bend = tx + (left ? -1 : 1) * f.width * .13;
-    const curve = `M ${x} ${y} C ${x} ${y-38} ${bend} ${Math.max(ty+26,f.bottom)} ${tx} ${ty+12}`;
+    const sign = left ? -1 : 1;
+    const bend = tx + sign * f.width * .13;
+    const rail = left ? f.left + 4 : f.right - 4;
+    const curve = outside
+      ? `M ${x} ${y} Q ${x} ${f.bottom} ${rail} ${f.bottom-12} L ${rail} ${ty+16} Q ${rail} ${ty} ${tx+sign*10} ${ty}`
+      : sideways
+      ? `M ${x} ${y} C ${x-24} ${y-8} ${f.right+20} ${y-8} ${f.right} ${y-8} S ${tx+68} ${ty} ${tx+14} ${ty}`
+      : `M ${x} ${y} C ${x} ${y-38} ${bend} ${Math.max(ty+26,f.bottom)} ${tx} ${ty+12}`;
     if (curve === this.curve) return;
     this.curve = curve;
     // On very short landscape boards there is room beside the board but not inside it.
-    const outside = f.width < 270 && f.left > 122;
-    const container = outside ? root : host;
     for (const node of [this.tip!, this.prompt]) {
+      const container = outside ? root : sideways && node === this.prompt ? this.view.console : host;
       if (node.parentNode !== container) container.append(node);
       node.classList.toggle('board-rail', outside);
       node.style.setProperty('--gutter', f.left + 'px');
@@ -163,7 +180,7 @@ export class DeploymentCoach {
     target.style.top = (ty - f.top) + 'px';
     this.track!.setAttribute('d', curve);
     this.stroke!.setAttribute('d', curve);
-    this.head!.setAttribute('d', `M ${tx-7} ${ty+20} l7 -9 7 9`);
+    this.head!.setAttribute('d', outside ? `M ${tx+sign*17} ${ty-5} l${-sign*6} 5 ${sign*6} 5` : sideways ? `M ${tx+22} ${ty-7} l-9 7 9 7` : `M ${tx-7} ${ty+20} l7 -9 7 9`);
     path.style.setProperty('--route', `path("${curve}")`);
   };
   private clearCharge() {

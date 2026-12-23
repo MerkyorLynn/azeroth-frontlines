@@ -1,3 +1,4 @@
+import {portalContract,portalFixture} from './v54-contract.mjs';
 import {releaseContract,releaseFixture} from "./v53-contract.mjs";
 import {endgameContract,endgameFixture} from './v52-contract.mjs';
 import {stageContract} from './v51-contract.mjs';
@@ -166,5 +167,7 @@ const coverage = await endgameContract(await endgameFixture());
 console.log('PASS 9 endgame rotation, rule isolation, first clears, double and ranks',coverage);
 await releaseContract(await releaseFixture());
 console.log("PASS 10 release hashes, idle wake, cooldown, cross-day, offline and in-flight guards");
+await portalContract(await portalFixture());
+console.log('PASS 11 v4 transfer, carry, all starters, boss timing and base parity');
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

@@ -370,7 +370,7 @@ export class CombatSim {
       this.banners[1].used > 0
     );
   }
-  private nextAI = 1.6;
+  protected nextAI = 1.6;
   private pushLane = -BRIDGE_X;
   private readonly formations: ReturnType<typeof formation>[];
   private readonly partners = new WeakMap<Actor, Actor>();
@@ -761,7 +761,7 @@ export class CombatSim {
       if (guaranteed-cost < UNITS[this.bossId].elixirCost) return false;
     }
     if (side && this.boss && id === this.bossId && this.bossSpawnAt === undefined &&
-        this.elapsed < Math.max(18, this.chapterRecovery)) return false;
+        this.elapsed < Math.max(this.bossEarliest, this.chapterRecovery)) return false;
     const pair = UNITS[id].spawnCount === 2;
     const center = pair ? this.formationCenter(side, x, z, .4) : x;
     const first = pair ? center - .4 : x, second = pair ? center + .4 : undefined;
@@ -794,7 +794,7 @@ export class CombatSim {
     }
     if (side === 1 && this.mode === 'campaign' && this.stage === 5 && this.bossSpawnAt !== undefined) {
       // Once the first boss joins, let players answer each paid wave.
-      const pause = this.elapsed === this.bossSpawnAt ? 6.5 : Math.min(4, this.supportGap);
+      const pause = this.waveRecovery(this.elapsed === this.bossSpawnAt);
       this.chapterRecovery = Math.max(this.chapterRecovery, this.elapsed + pause);
     }
     return true;
@@ -932,10 +932,13 @@ export class CombatSim {
   private advanced = false;
   private committed?: { lead: Actor; lane: number; until: number };
   private nextFlank = 0;
+  protected get bossEarliest() { return 18; }
+  protected waveRecovery(first: boolean) { return first ? 6.5 : Math.min(4, this.supportGap); }
+  protected countersFirstBoss(bond: HeroBond) { return bond.stage === 5; }
   private chapterRecovery = 0;
   private readonly supportGap: number;
   private nextSupport = 0;
-  private enemyFlareLockUntil = 0;
+  protected enemyFlareLockUntil = 0;
   private openingBondAnswered = false;
   // Space follow-ups to the paid boss or opening pair. In particular the
   // Alliance relief squad fields multiple tanks alongside a healer.
@@ -1303,7 +1306,7 @@ export class CombatSim {
     return true;
   }
   // Both sides have one flare. The first boss reserves it for the counterpush.
-  private bossFlareReady() {
+  protected bossFlareReady() {
     if (this.elapsed < this.enemyFlareLockUntil) return false;
     if (this.mode !== 'campaign') return true;
     const keep = this.keeps[1];
@@ -1327,7 +1330,7 @@ export class CombatSim {
     if (keep.hp <= keep.maxHp * (this.stage===10 ? .34 : this.stage===15 ? .45 : .6)) return true;
     return this.stage === 10 && this.elapsed >= 105;
   }
-  private enemyTowerLow(fraction: number, end: number) {
+  protected enemyTowerLow(fraction: number, end: number) {
     for (let i = 3; i < end; i++) if (this.towers[i].hp < this.towers[i].maxHp * fraction) return true;
     return false;
   }
@@ -1335,7 +1338,7 @@ export class CombatSim {
   private readonly threatPool: Actor[][] = [[]];
   private think() {
     if (this.elapsed < this.chapterRecovery) return;
-    const funded=this.boss && this.bossSpawnAt===undefined && this.elapsed>=18 &&
+    const funded=this.boss && this.bossSpawnAt===undefined && this.elapsed>=this.bossEarliest &&
       this.elixir[1]>=UNITS[this.bossId].elixirCost;
     if (!funded && this.elapsed < this.nextAI) return;
     this.nextAI = this.elapsed + 0.5;
@@ -1506,7 +1509,7 @@ export class CombatSim {
     }
     if (newlyActive) {
       // Only a real on-field pairing earns the one-time first-boss counter.
-      if (event.side === 0 && this.mode === 'campaign' && this.stage === 5 && bond.stage === 5 &&
+      if (event.side === 0 && this.mode === 'campaign' && this.stage === 5 && this.countersFirstBoss(bond) &&
           !this.openingBondAnswered && !this.usedArrow[1]) {
         this.openingBondAnswered = true;
         this.enemyFlareLockUntil = Math.max(this.enemyFlareLockUntil, this.elapsed + FIRST_BOND_WINDOW);
@@ -2444,12 +2447,34 @@ export class CombatSim {
 
 // Single-player initialization stays out of the shared lockstep bundle.
 export class SoloCombatSim extends CombatSim {
+  private readonly firstAllianceBoss: boolean;
+
   constructor(store: PlayerStore, opts: BattleOptions = {}) {
     super(store, opts);
+    this.firstAllianceBoss = this.mode === 'campaign' && this.stage === 5 &&
+      store.faction === 'alliance' && this.average < 4.5;
+    if (this.firstAllianceBoss) {
+      this.elixir[1] = 3;
+      this.nextAI = 3.2;
+    }
     if (this.mode !== 'campaign' || this.stage !== 1) return;
     const hp = this.rapid ? 525 : store.faction === 'horde' ? 900 : 600;
     for (const tower of this.towers) {
       if (tower.side === 1 && tower.type === 'guard') tower.maxHp = tower.hp = hp;
     }
+  }
+
+  protected override countersFirstBoss() { return true; }
+
+  // Keep reserving elixir from 18s. Only the actual deployment waits until 26s.
+  protected override get bossEarliest() { return this.firstAllianceBoss ? 26 : super.bossEarliest; }
+  protected override waveRecovery(first: boolean) {
+    return this.firstAllianceBoss ? (first ? 8.5 : 4.6) : super.waveRecovery(first);
+  }
+  protected override bossFlareReady() {
+    if (!this.firstAllianceBoss) return super.bossFlareReady();
+    return this.bossSpawnAt !== undefined && this.elapsed >= this.enemyFlareLockUntil &&
+      this.elapsed >= Math.max(44, this.bossSpawnAt + 14) &&
+      (this.elapsed >= 84 || this.enemyTowerLow(.55, 6));
   }
 }

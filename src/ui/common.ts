@@ -1,3 +1,4 @@
+import { embedded } from '../platform/saveTransfer';
 import { isBondHero, bondPortrait } from './BondArt';
 import { art } from './Epoch';
 import { portraits } from '../data/sprites';
@@ -43,6 +44,14 @@ export const formatTime = (sec: number) =>
   String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
 export const audioIcon = (mute: boolean) =>
   `<svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="${mute ? 'M16 9l6 6m-6 0l6-6' : 'M16 8q4 4 0 8m3-11q7 7 0 14'}"/></svg>`;
+export function fullscreenButton() {
+  const frame = embedded();
+  if (typeof document === 'undefined' || (!frame && !document.fullscreenEnabled)) return '';
+  const label = document.fullscreenElement ? '退出全屏' : '全屏';
+  return button('fullscreen','<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg>',
+    'round fullscreen' + (frame ? ' embedded' : ''),'',`aria-label="${label}" title="${label}"`);
+}
+export const popoutButton = () => embedded() ? button('popout-carry','↗ 独立窗口续玩','popout') : '';
 export const muteButton = (s: PlayerStore) =>
   button('mute', audioIcon(s.data.muted), 'round sound', '', `aria-label="${s.data.muted ? '开启' : '关闭'}声音"`);
 export const relic = (n: number) =>
@@ -73,7 +82,7 @@ export function shell(s: PlayerStore, tab: Tab, body: string) {
         '<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a3 3 0 0 1 3 3v2h-4M6 4a3 3 0 0 0-3 3v2h4V7a3 3 0 0 0-1-3M7 9v7m10-9v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 1 3M10 8h4m-4 4h4"/></svg>',
         'round records-btn' + (tab === 'records' ? ' current' : ''), 'records',
         'aria-label="战报与交响留声机" title="战报与交响留声机" aria-current="' + (tab === 'records' ? 'page' : 'false') + '"'
-      )}${muteButton(s)}</header>
+      )}${fullscreenButton()}${muteButton(s)}</header>
     <main class="page"><div class="content ${tab}">${body}</div></main>
     <nav>${primaryTabs.map((id, i) => button('tab', relic([6, s.theme.shield, 4, 7][i]) + '<b>' + labels[i] + '</b>' + (id === 'deck' ? mark : ''), tab === id ? 'current' : '', id, 'aria-current="' + (id === tab ? 'page' : 'false') + '"')).join('')}</nav></div>`;
 }

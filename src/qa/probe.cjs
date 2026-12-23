@@ -15,7 +15,11 @@ async function probePage(browser, options = {}) {
       } catch { /* Sandboxed frames may have no storage. Keep the network guards. */ }
     }
     // Shut down the transport synchronously, including pagehide and visibilitychange.
-    Object.defineProperty(navigator, 'sendBeacon', { value: () => true });
+    // Chromium may run the context initializer twice on a popup's initial
+    // document. Keep the same non-configurable transport guard in that realm.
+    const blocked = Symbol.for('frontlines.qa.blockedBeacon');
+    if (!navigator[blocked]) Object.defineProperty(navigator, blocked, { value: () => true });
+    Object.defineProperty(navigator, 'sendBeacon', { value: navigator[blocked] });
     const fetch = globalThis.fetch.bind(globalThis);
     globalThis.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href);

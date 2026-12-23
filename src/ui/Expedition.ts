@@ -8,7 +8,7 @@ import type { PlayerStore } from '../state/PlayerStore';
 import { campaignLaw, counterBrief, opponent } from '../data/rivals';
 import { bountyLauncher } from './Rivals';
 import { talentLesson, paceControl } from './FirstBattle';
-import { button, heading, muteButton, galleryLink, relic } from './common';
+import { button, heading, fullscreenButton, popoutButton, muteButton, galleryLink, relic } from './common';
 
 export const skyline = (i: number) => './assets/ui/' + (i ? ARENAS[i].id : 'twin-bridges') + '.webp';
 
@@ -45,7 +45,7 @@ export function hall(s: PlayerStore) {
       (_, i) =>
         `<i style="left:${(i * 37 + 3) % 100}%;bottom:${(i * 19) % 55}%;animation-delay:-${i * 0.57}s;--wind:${i % 2 ? 34 : -31}px"></i>`,
     ).join('')}</div>
-    ${muteButton(s)}${galleryLink(s.commander.id)}
+    ${fullscreenButton()}${muteButton(s)}${galleryLink(s.commander.id)}
     <header class="wordmark">
       <div class="hall-star" aria-hidden="true"><i></i></div>
       <h1>艾泽拉斯战线</h1>
@@ -142,7 +142,7 @@ export function hub(s: PlayerStore, rapid = false, updateReady = false) {
       </div>
     </div>
     <aside class="supplies panel">
-      ${heading('王牌与军需')}
+      ${heading('王牌与军需',popoutButton())}
       ${updateReady ? supplyUpdate : ''}
       ${dispatchEntry(s)}
       ${redGiftBox(s)}

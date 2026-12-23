@@ -28,7 +28,7 @@ export const DAILY_AD_LIMIT = 10,
   KEY = 'azeroth.frontlines.v4';
 export const AD_LIMIT_MESSAGE = '今日激励已达 10/10，明日零点重置。继续对战仍可获得全部基础奖励。';
 export type Placement = 'arrow' | 'double' | 'training';
-const firstSteps = ['choose', 'red', 'deck', 'ready', 'paused', 'talent', 'done'] as const;
+export const firstSteps = ['choose', 'red', 'deck', 'ready', 'paused', 'talent', 'done'] as const;
 export type FirstStep = (typeof firstSteps)[number];
 // Retired modes remain readable in old saves but cannot start new battles.
 type StoredReport = Omit<Report, 'mode'> & { mode: Report['mode'] | 'chess'; date: string };
@@ -265,6 +265,15 @@ export class PlayerStore {
   save() {
     this.syncNeutrals();
     this.storage.set(KEY, JSON.stringify(this.data));
+  }
+  // The candidate has already passed restore() in a separate memory store.
+  // A quota failure can leave the old, readable value in localStorage.
+  adoptTransfer(candidate: PlayerStore['data']) {
+    const json = JSON.stringify(candidate);
+    this.storage.set(KEY,json);
+    if (this.storage.get(KEY) !== json) return false;
+    Object.assign(this.data,candidate);
+    return true;
   }
   refresh() {
     Object.assign(this.data, restore(this.storage, this.unlockAll));

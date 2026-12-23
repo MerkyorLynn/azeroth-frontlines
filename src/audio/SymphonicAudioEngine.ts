@@ -200,7 +200,10 @@ export class SymphonicAudioEngine {
       this.unlock();
       return this.muted;
     }
-    this.muted = !this.muted;
+    return this.setMuted(!this.muted);
+  }
+  setMuted(muted: boolean) {
+    this.muted = muted;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.83, this.ctx.currentTime, 0.012);
     if (this.muted) this.player.pause();
     else this.unlock();

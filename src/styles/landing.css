@@ -218,6 +218,8 @@ button.pace-toggle[aria-pressed=true] i::after {margin-left:12px}
   #field[data-deploy-step] .drop-note {font-size:10px;line-height:1.18;padding:2px 4px;max-width:99%;top:94%}
   .territories>span,.deploy-target span{font-size:10px;padding:1px 4px;letter-spacing:0}
   .territory-home{top:82%}
+  .deploy-target{width:clamp(16px,5dvh,26px)}
+  .duel #field[data-deploy-step] .tower-life:not(.keep,.foe) {line-height:1;padding:0 5px}
 }
 .territories.board-rail>span,.drop-note.board-rail {
   position:fixed;max-width:calc(var(--gutter) - 16px);white-space:normal;
@@ -280,4 +282,14 @@ button.pace-toggle[aria-pressed=true] i::after {margin-left:12px}
     animation: horn-pulse .74s ease-in-out infinite alternate;
   }
   @keyframes horn-pulse { from { opacity:.65;transform:scale(.98) } to { opacity:1;transform:scale(1.045) } }
+}
+
+@media (orientation:landscape) and (min-width:820px) and (min-height:541px) and (max-height:700px) {
+  .duel:has(+ .drop-path:not([hidden])) #guide {padding-left:0;font-size:13px}
+  .duel:has(+ .drop-path:not([hidden])) .hand {margin-top:34px}
+  .duel .console .drop-note {top:-36px;font-size:13px}
+  .duel .territories > span {font-size:12px}
+  .duel .territory-home {top:88%}
+  .duel .deploy-target > span {top:0;left:50%;right:auto;transform:translate(-50%,-118%);font-size:12px}
+  .drop-path .finger {offset-anchor:36% 90%;width:24px;height:26px}
 }

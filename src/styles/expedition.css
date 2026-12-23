@@ -165,3 +165,84 @@
   .outcome .counter-retry .bond-matrix:has(>:nth-child(4):last-child) {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .outcome .counter-retry .bond-back {margin-top:5px}
+
+.hall button.fullscreen,.duel .battle-hud button.fullscreen,.home header button.fullscreen {
+  flex:none;display:grid;place-items:center;padding:0;color:#ffdfa5;
+}
+.hall button.fullscreen {
+  position:absolute;z-index:5;right:calc(max(18px,3vw) + 48px);
+  top:max(18px,4vh,env(safe-area-inset-top));background:#090e2166;border:1px solid #ffeecc52;
+}
+.hall .fullscreen ~ .art-link {right:calc(max(18px,3vw) + 96px)}
+.duel .battle-hud button.fullscreen {width:29px;height:29px;min-height:0}
+.home .heading .popout,.home .save-panel .popout {
+  color:#ffe6ad;border-color:#ecbd6a80;background:#50372270;font-size:12px;
+  padding:5px 9px;line-height:1.4;min-height:30px;white-space:nowrap;
+}
+@media (max-width:430px) {
+  .hall button.fullscreen:not(.embedded),.home header button.fullscreen:not(.embedded),
+  .duel .battle-hud button.fullscreen:not(.embedded) {display:none}
+  .hall .fullscreen:not(.embedded) ~ .art-link {right:calc(max(18px,3vw) + 50px)}
+  .home > header:has(.fullscreen.embedded) {gap:3px;padding-inline:4px}
+  .home > header:has(.fullscreen.embedded) .round {width:28px;height:30px}
+  .home > header:has(.fullscreen.embedded) .switcher {padding-inline:4px;font-size:11px}
+  .duel .battle-hud:has(.fullscreen.embedded) {gap:4px;padding-inline:6px}
+}
+@media (max-width:360px) {
+  .home > header:has(.fullscreen.embedded) .wallet .relic {display:none}
+  .home > header:has(.fullscreen.embedded) .wallet span {padding:2px 3px}
+  .duel .battle-hud:has(.fullscreen.embedded) .score {gap:2px}
+}
+@media (min-width:841px) and (min-height:511px) and (max-height:700px) {
+  .home {grid-template-rows:50px minmax(0,1fr) calc(50px + env(safe-area-inset-bottom))}
+  .home > header {gap:10px;padding-inline:max(14px,(100vw - var(--body))/2)}
+  .home > header .round {width:34px;height:34px}
+  .home > header .brand .relic {width:34px}
+  .home > header .switcher {padding:6px 10px;font-size:13px}
+  .home > nav button[data-action] {font-size:15px}
+  .home > nav .relic {width:26px}
+  .home .page .content.battle {width:96%;margin:9px auto;min-height:calc(100% - 18px);align-items:stretch}
+  .home .hub {gap:12px;grid-template-columns:minmax(0,1fr) clamp(260px,30%,330px)}
+  .home .hub .arena-column {gap:7px}
+  .home .hub .arena-column > .feature {
+    min-height:155px;flex:1 0 auto;padding:10px 16px;gap:5px;border-radius:14px;
+  }
+  .home .feature .war-banner {width:48%;background-position:50% 21%}
+  .home .feature .art-link {height:27px;top:9px;right:10px}
+  .home .expedition-title {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}
+  .expedition-title h1 {font-size:clamp(20px,2.1vw,25px)}
+  .expedition-title span {font-size:13px}
+  .expedition-title .relic {width:21px}
+  .home .feature .rival-intel,.home .feature .rival-intel small,.home .feature .rally-tip {font-size:12px;margin:0}
+  .home .feature .campaign-actions {margin-top:auto}
+  .home .campaign-actions .primary {min-height:36px;font-size:16px;padding:5px 10px}
+  .home .campaign-actions .pace-toggle {font-size:12px;min-height:30px;padding:4px 8px}
+  .home .hub .bond-guide {gap:5px}
+  .home .hub .bond-guide button.bond-choice[data-action] {padding:5px 8px;gap:2px}
+  .home .hub .bond-choice strong {font-size:14px;line-height:1.3}
+  .home .hub .bond-choice span.bond-medals {--diameter:22px;margin:1px 0}
+  .home .hub .bond-guide small {font-size:11px;line-height:1.35}
+  .home .hub .bond-tools button[data-action] {font-size:12px;min-height:29px;padding:4px 6px}
+  .home .hub .bond-exam .bond-tools {margin:0 0 4px}
+  .home .hub .bond-library summary {padding:5px}
+  .home .hub .bond-alert {display:flex;align-items:center;gap:8px;font-size:12px;padding:2px 6px}
+  .home .hub .net-entry button[data-action] {padding:4px;font-size:13px;line-height:1.25}
+  .home .hub .modes > button[data-action] {padding:7px 9px;font-size:14px;line-height:1.35}
+  .home .hub .modes small,.home .hub .bounty-copy > span {font-size:11px;line-height:1.35;margin-top:2px}
+  .home .hub .modes .bounty-copy strong {font-size:14px}
+}
+
+/* Leave room for the longer counter description and the undo button. */
+@media (min-width:841px) and (min-height:511px) and (max-height:575px) {
+  .home {grid-template-rows:44px minmax(0,1fr) calc(44px + env(safe-area-inset-bottom))}
+  .home .page .content.battle {margin-block:5px;min-height:calc(100% - 10px)}
+  .home .hub .arena-column {gap:4px}
+  .home .hub .arena-column > .feature {min-height:130px;padding:6px 12px;gap:3px}
+  .home .campaign-actions .primary {min-height:32px;padding-block:3px}
+  .home .hub .bond-guide button.bond-choice[data-action] {padding:3px 6px;gap:1px}
+  .home .hub .net-entry button[data-action] {min-height:32px;padding-block:2px}
+  .home .hub .net-entry small.network-state {display:inline;margin-left:5px}
+  .home .hub .modes {gap:6px;grid-template-columns:1fr 1.22fr 1.46fr}
+  .home .hub .modes > button[data-action] {padding:4px 5px}
+  .home .hub .modes small,.home .hub .bounty-copy > span {line-height:1.22}
+}
