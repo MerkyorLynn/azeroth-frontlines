@@ -1,7 +1,7 @@
 import { deckPlans, choices, starterDeck } from './DeckPlanner';
 import { dutyDeck, duty, factionReds, mythics, needsRedShards, order, shardBalance } from '../data/veteran';
 import type { ArenaId } from '../data/arenas';
-import { tacticalPreview, TIERS } from '../data/rivals';
+import { CARD_ORDER, COMMAND_ORDER, coreNodes, tacticalPreview, TIERS } from '../data/rivals';
 import { FACTION_THEMES } from '../config/brand';
 import {
   STARTERS,
@@ -18,7 +18,8 @@ import {
   archetypes,
 } from '../data/units';
 import { CARD_PRICE, MAX_LEVEL, SHARD_PRICE, TALENT_PRICE, fromLegacy, shardCost } from '../data/economy';
-import { combatStats, levelAt, lit, tree } from '../data/talents';
+import { combatStats, countLit, FULL_CARD, FULL_COMMAND, levelAt, lit, tree } from '../data/talents';
+import { clamp } from '../engine/geometry';
 import { storageGet, storageSet } from '../platform/minigameAdapter';
 import type { BattleSettlementReport as Report, FactionId, MatchRewards } from '../types';
 
@@ -367,7 +368,7 @@ export class PlayerStore {
     this.save();
     return true;
   }
-  private muster(skip: boolean) {
+  private muster(skip: boolean, keepDeck = false) {
     const a = this.army;
     if (skip && !a.starterBondGranted) a.starterBond = 0;
     const bond = choices(this)[a.starterBond];
@@ -382,7 +383,7 @@ export class PlayerStore {
       this.data.talentPoints += 12;
     }
     a.starterBondGranted = true;
-    a.deck = starterDeck(this);
+    if (!keepDeck) a.deck = starterDeck(this);
   }
   acceptCommander() {
     const faction = this.faction;
@@ -410,7 +411,7 @@ export class PlayerStore {
     this.data.firstStep = 'paused';
     this.save();
   }
-  private selectFaction(f: FactionId) {
+  private selectFaction(f: FactionId, keepDeck = false) {
     if (this.unlockAll && f !== this.faction && ['red', 'deck', 'ready'].includes(this.data.firstStep))
       this.data.firstStep = 'red';
     if (this.data.firstStep === 'talent' && f !== this.faction) this.data.firstStep = 'done';
@@ -422,11 +423,11 @@ export class PlayerStore {
     // Only an untouched roster gets a fallback on switching away from onboarding.
     if ((this.introduced || this.data.firstStep === 'paused') && this.army.stage === 1 &&
         !this.army.starterBondGranted && STARTERS[f].every((id,i)=>this.deck[i]===id))
-      this.muster(true);
+      this.muster(true, keepDeck);
     return gifted;
   }
-  switchFaction(f: FactionId) {
-    const gifted = this.selectFaction(f);
+  switchFaction(f: FactionId, keepDeck = false) {
+    const gifted = this.selectFaction(f, keepDeck);
     this.save();
     return gifted;
   }
@@ -693,16 +694,21 @@ export class PlayerStore {
   get reds() {
     return [UNITS[FACTION_STARTER_RED[this.faction]], UNITS[DAY2_RED_ID], UNITS[DAY3_RED_ID], UNITS[FACTION_TRIAL_RED[this.faction]]];
   }
-  equipDuty(id:number, date:string) {
-    if (date!==this.bountyDate() || !duty(date).includes(id)) return false;
-    const {faction}=order(id,this.faction);
-    const deck=dutyDeck(id,faction);
-    if (!deck.every(k=>this.data[faction].cards[k]?.owned)) return false;
-    if (faction!==this.faction) {
-      if (!this.canSwitch) return false;
-      this.switchFaction(faction);
+  prepareDutyLoan(id: number, date: string) {
+    if (date !== this.bountyDate() || !duty(date).includes(id)) return;
+    const { faction } = order(id, this.faction);
+    const deck = dutyDeck(id, faction);
+    if (!deck.every(k => this.data[faction].cards[k]?.owned)) return;
+    if (faction !== this.faction) {
+      if (!this.canSwitch) return;
+      // A first visit may grant the starter bond, but must keep even the default deck.
+      this.switchFaction(faction, true);
     }
-    return this.applyDeck(deck);
+    return { id, faction, deck };
+  }
+  equipDuty(id: number, date: string) {
+    const loan = this.prepareDutyLoan(id, date);
+    return !!loan && this.applyDeck(loan.deck);
   }
   clearChampion(index:number) {
     if (!Number.isInteger(index) || index<0 || index>=6) return;
@@ -997,4 +1003,86 @@ export class PlayerStore {
       this.busy = false;
     }
   }
+}
+
+export function warbandFloor(store: PlayerStore) {
+  let level = 1, power = 1, core = 0, command = 0;
+  for (const f of ['horde', 'alliance'] as const) {
+    const army = store.data[f];
+    if (army.deck.length !== 8) continue;
+    const cards = army.deck.map(id => army.cards[id]);
+    if (!cards.every(card => card?.owned)) continue;
+    level = Math.max(level, cards.reduce((sum, c) => sum + c.level, 0) / 8);
+    power = Math.max(power, cards.reduce((sum, c) => sum + (c.legacyFloor ?? c.level), 0) / 8);
+    core = Math.max(core, coreNodes(cards.map(c => c.mask & FULL_CARD)));
+    command = Math.max(command, countLit(army.command & FULL_COMMAND));
+  }
+  return {
+    floorLevel: clamp(Math.round(level), 1, MAX_LEVEL),
+    floorPower: clamp(power, 1, MAX_LEVEL),
+    floorCore: clamp(Math.floor(core), 0, 11),
+    floorCmd: clamp(command, 0, 18),
+  };
+}
+
+function syncMask(own: number, limit: number, target: number, nodes: readonly number[]) {
+  let mask = own & limit, count = countLit(mask);
+  for (const i of nodes) {
+    if (count >= target) break;
+    if (lit(mask, i)) continue;
+    mask |= 1 << i;
+    count++;
+  }
+  return mask;
+}
+
+export function dutyLoanStore(store: PlayerStore, dutyId: number): PlayerStore | undefined {
+  if (!duty(store.bountyDate()).includes(dutyId)) return;
+  const { faction } = order(dutyId, store.faction);
+  if (faction !== store.faction) return;
+  const deck = dutyDeck(dutyId, faction);
+  if (deck.length !== 8 || !deck.every(id => store.army.cards[id]?.owned)) return;
+
+  // Freeze the warband at entry. Refresh can replace both armies and their cards.
+  const { floorLevel, floorPower, floorCore, floorCmd } = warbandFloor(store);
+  const level = (id: number) => deck.includes(id) ? Math.max(store.level(id), floorLevel) : store.level(id);
+  const powerLevel = (id: number) => deck.includes(id) ? Math.max(store.powerLevel(id), floorPower) : store.powerLevel(id);
+  const mask = (id: number) => id === 0 ? syncMask(store.army.command, FULL_COMMAND, floorCmd, COMMAND_ORDER)
+    : deck.includes(id) ? syncMask(store.mask(id), FULL_CARD, floorCore, CARD_ORDER) : store.mask(id);
+  const stats = (id: number) => deck.includes(id)
+    ? combatStats(UNITS[id], powerLevel(id), mask(id), mask(0)) : store.stats(id);
+
+  const cards = new Proxy(store.army.cards, {
+    get(_, key) {
+      const id = typeof key === 'string' ? Number(key) : NaN;
+      const live = store.data[faction].cards;
+      if (!deck.includes(id)) return Reflect.get(live, key);
+      return { ...live[id], level: level(id), legacyFloor: powerLevel(id), mask: mask(id) };
+    },
+  });
+  const army = new Proxy(store.army, {
+    get(_, key) {
+      if (key === 'deck') return deck.slice();
+      if (key === 'cards') return cards;
+      if (key === 'command') return mask(0);
+      return Reflect.get(store.data[faction], key);
+    },
+  });
+  const data = new Proxy(store.data, {
+    get: (_, key) => key === faction ? army : Reflect.get(store.data, key),
+  });
+  return new Proxy(store, {
+    get(real, key) {
+      if (key === 'data') return data;
+      if (key === 'army') return army;
+      if (key === 'deck') return deck.slice();
+      if (key === 'level') return level;
+      if (key === 'powerLevel') return powerLevel;
+      if (key === 'mask') return mask;
+      if (key === 'stats') return stats;
+      // All persistence, including saves triggered inside other methods, uses the real receiver.
+      const value = Reflect.get(real, key);
+      return typeof value === 'function' ? value.bind(real) : value;
+    },
+  });
 }

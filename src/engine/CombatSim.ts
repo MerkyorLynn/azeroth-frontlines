@@ -23,7 +23,7 @@ import { RAID_BOSSES, UNITS, opposite, isPost } from '../data/units';
 import { FrontlineMagic } from './FrontlineMagic';
 import { alliedStronghold, playerTalents, siegeColumn, opponent, DOCTRINES, dailyBounty, TIERS, type ArmyPlan, type BountyResult } from '../data/rivals';
 import { combatStats, countLit, FULL_CARD, lit, postRadius, strongholdStats } from '../data/talents';
-import type { PlayerStore } from '../state/PlayerStore';
+import { dutyLoanStore, type PlayerStore } from '../state/PlayerStore';
 import type {
   BattleDamageEntry,
   BattleMode,
@@ -65,6 +65,7 @@ export interface BattleOptions {
   seed?: number;
   mode?: BattleMode;
   tier?: number;
+  dutyId?: number;
   stage?: number;
   stageNumber?: number;
   faction?: FactionId;
@@ -2392,6 +2393,9 @@ export class CombatSim {
       }
       return;
     }
+    this.settleOvertimeTie();
+  }
+  protected settleOvertimeTie() {
     let difference = 0;
     for (const t of this.towers) difference += t.side ? -t.hp : t.hp;
     this.settle(difference > 0, difference === 0 ? '平局' : '加时结束 · 塔群剩余生命判定');
@@ -2447,10 +2451,13 @@ export class CombatSim {
 
 // Single-player initialization stays out of the shared lockstep bundle.
 export class SoloCombatSim extends CombatSim {
+  readonly dutyLoan: boolean;
   private readonly firstAllianceBoss: boolean;
 
   constructor(store: PlayerStore, opts: BattleOptions = {}) {
-    super(store, opts);
+    const loan = opts.mode === 'bounty' && opts.dutyId ? dutyLoanStore(store, opts.dutyId) : undefined;
+    super(loan ?? store, opts);
+    this.dutyLoan = !!loan;
     this.firstAllianceBoss = this.mode === 'campaign' && this.stage === 5 &&
       store.faction === 'alliance' && this.average < 4.5;
     if (this.firstAllianceBoss) {
@@ -2462,6 +2469,25 @@ export class SoloCombatSim extends CombatSim {
     for (const tower of this.towers) {
       if (tower.side === 1 && tower.type === 'guard') tower.maxHp = tower.hp = hp;
     }
+  }
+
+  protected override settleOvertimeTie() {
+    const weakest = [1, 1], overall = [1, 1];
+    for (const side of SIDES) {
+      let hp = 0, max = 0;
+      for (const t of this.towers) {
+        if (t.side !== side || t.hp <= 0 || t.maxHp <= 0) continue;
+        weakest[side] = Math.min(weakest[side], t.hp / t.maxHp);
+        hp += t.hp;
+        max += t.maxHp;
+      }
+      if (max) overall[side] = hp / max;
+    }
+    // First compare progress toward the next crown, then the whole surviving line.
+    let diff = weakest[0] - weakest[1];
+    if (Math.abs(diff) <= 1e-6) diff = overall[0] - overall[1];
+    if (Math.abs(diff) <= 1e-6) this.settle(false, '平局');
+    else this.settle(diff > 0, '加时结束 · 塔防完好率判定');
   }
 
   protected override countersFirstBoss() { return true; }

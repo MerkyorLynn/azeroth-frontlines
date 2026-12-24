@@ -150,16 +150,21 @@ function campaignTheme(s:PlayerStore,stage:number,teaching:boolean): Rival|undef
   if(stage===9 || stage===10) rival.warning='双红压阵 · '+rival.warning;
   return rival;
 }
-const bits=(order:number[],n:number)=>order.slice(0,n).reduce((mask,i)=>mask|(1<<i),0);
-export const cardMask=(n:number)=>bits([0,4,1,2,3,5,6,7,8,9,10,11],n);
-export const commandMask=(n:number)=>bits([12,13,14,15,16,17,6,7,8,9,10,11,0,1,2,3,4,5],n);
-export function playerTalents(s:PlayerStore) {
-  const cards=s.deck.map(id=>s.mask(id)&0xfff);
+const bits=(order:readonly number[],n:number)=>order.slice(0,n).reduce((mask,i)=>mask|(1<<i),0);
+export const CARD_ORDER = [0,4,1,2,3,5,6,7,8,9,10,11] as const;
+export const COMMAND_ORDER = [12,13,14,15,16,17,6,7,8,9,10,11,0,1,2,3,4,5] as const;
+export const cardMask=(n:number)=>bits(CARD_ORDER,n);
+export const commandMask=(n:number)=>bits(COMMAND_ORDER,n);
+export function coreNodes(cards:number[]) {
   const counts=cards.map(countLit).sort((a,b)=>b-a);
   const mean=counts.reduce((sum,n)=>sum+n,0)/Math.max(counts.length,1);
   const cores=((counts[0]??0)+(counts[1]??0))/2;
+  return (mean+cores)/2;
+}
+export function playerTalents(s:PlayerStore) {
+  const cards=s.deck.map(id=>s.mask(id)&0xfff);
   const echoCards=cards.filter(m=>!!(m&(1<<11))).length;
-  return {playerCoreNodes:(mean+cores)/2,playerCmdNodes:countLit(s.army.command&0x3ffff),
+  return {playerCoreNodes:coreNodes(cards),playerCmdNodes:countLit(s.army.command&0x3ffff),
     spring:!!(s.army.command&(1<<6)),echo:echoCards>0,echoCards};
 }
 function deckPowerLevel(s: PlayerStore) {
@@ -182,9 +187,9 @@ function mirror(player:ReturnType<typeof playerTalents>, base:number, cmdBase:nu
   const prioritize=policy==='lesson' ? echo && core>=8 : refund;
   // An unlocked capstone must keep every prerequisite in its branch.
   // One specialist with Echo does not imply the entire deck can refund.
-  const cardOrder=prioritize && n>=4?[8,9,10,11,0,4,1,2,3,5,6,7]:[0,4,1,2,3,5,6,7,8,9,10,11];
+  const cardOrder=prioritize && n>=4?[8,9,10,11,0,4,1,2,3,5,6,7]:CARD_ORDER;
   const commandOrder=spring?[6,12,13,14,15,16,17,7,8,9,10,11,0,1,2,3,4,5]
-    :[12,13,14,15,16,17,6,7,8,9,10,11,0,1,2,3,4,5];
+    :COMMAND_ORDER;
   return {
     mask:bits(cardOrder.filter(i=>i!==11||refund),n),
     command:bits(commandOrder.filter(i=>i<6||i>=12||spring||veteran),stars),
@@ -207,9 +212,12 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
   if(mode==='arena' || daily){
     const rival = daily?.rival ?? arenaTheme(s);
     const band=Math.min(14,Math.floor(s.army.rating/150));
-    const n=daily?[2,6,10][tier]:Math.min(12,band);
+    const n = daily ? [2, 5, 8][tier] : Math.min(12, band);
+    const cmdBase = daily ? [2, 5, 12][tier] : (n >= 10 ? 17 : n);
     // A veteran entering the ladder for the first time still faces trained towers.
-    const level=daily?[Math.max(1,mean-1),Math.max(4,mean),Math.max(7,mean+1)][tier]:Math.max(1+Math.min(band,13), mean-1);
+    const level = daily
+      ? [Math.max(1, mean - 1), Math.max(2.5, mean - 0.25), Math.max(4, mean + 0.25)][tier]
+      : Math.max(1 + Math.min(band, 13), mean - 1);
     const deck:number[]=[...DOCTRINES[rival.id][foe]];
     if(daily?.rule.id==='bridges'){
       const gods = foe==='horde'?[136,145]:[244,144];
@@ -217,8 +225,9 @@ function strategy(s:PlayerStore,mode:string,stage:number,foe:FactionId,tier:numb
     }
     const legend=!!daily && tier===2;
     const ladder = !daily;
-    const talents=mirror(player, ladder ? Math.min(n,11) : n, n>=10 ? (ladder ? 17 : 18) : n,
-      ladder || tier===0 ? 1 : 0,legend?6:daily?tier+2:band>=10?4:2,legend?'legend':'standard');
+    const margin = ladder || daily ? 1 : 0;
+    const lead = legend ? 4 : daily ? tier + 2 : band >= 10 ? 4 : 2;
+    const talents = mirror(player, ladder ? Math.min(n, 11) : n, cmdBase, margin, lead, legend ? 'legend' : 'standard');
     return {rival,deck,level:clampLevel(level),...talents,counter:!!daily || band>=3};
   }
   if(mode==='practice'){

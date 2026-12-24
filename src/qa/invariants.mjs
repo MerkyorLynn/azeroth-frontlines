@@ -1,3 +1,4 @@
+import {lockstepHashes,v55Contract,v55Fixture} from './v55-contract.mjs';
 import {portalContract,portalFixture} from './v54-contract.mjs';
 import {releaseContract,releaseFixture} from "./v53-contract.mjs";
 import {endgameContract,endgameFixture} from './v52-contract.mjs';
@@ -7,7 +8,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readdirSync,readFileSync} from 'node:fs';
 import {game,player,sunday,giftContract,sundayContract,leapContract} from './v49-fixture.mjs';
-const {PlayerStore,memoryStore,Sim,ROSTER,healthy,formation,duty,mastery,army,FIRST_BATTLE_DECK,Lockstep}=game;
+const {PlayerStore,memoryStore,Sim,ROSTER,healthy,formation,duty,mastery,FIRST_BATTLE_DECK}=game;
 const factions=['horde','alliance'];
 const ids=[136,244,144,145,151,251];
 
@@ -133,21 +134,7 @@ for(const f of factions)for(const rapid of [false,true])for(const stage of [1,2]
   assert.equal(guards.length,2);
   for(const t of guards)assert.equal(t.hp,t.maxHp),assert.equal(t.hp,stage===2?1470:rapid?525:f==='horde'?900:600);
 }
-const players=['horde','alliance'].map(faction=>army({name:faction,faction,deck:FIRST_BATTLE_DECK[faction]},true));
-const match={players,seed:49,rule:'fair',arenaId:'ashenvale',banners:false,sigils:false};
-const a=new Lockstep(match),b=new Lockstep(structuredClone(match));
-const hashes=[];
-for(let tick=0;tick<1200;tick++){
-  if(tick%180===0)for(const side of [0,1]){
-    const slot=a.sim.queues[side].findIndex((id,k)=>k<4&&game.UNITS[id].elixirCost<=a.sim.elixir[side]);
-    if(slot<0)continue;
-    const c={tick,side,kind:'deploy',slot,id:a.sim.queues[side][slot],x:4.2,z:side?-6.8:6.8};
-    if(!a.apply(c)||!b.apply(c))throw Error('deployment');
-  }
-  if(!a.advance(tick+1)||!b.advance(tick+1)||a.hash()!==b.hash())throw Error('frame '+tick);
-  if((tick+1)%300===0)hashes.push(a.hash());
-}
-assert.equal(a.log.length,13);
+const hashes = lockstepHashes(game);
 assert.deepEqual(hashes,['1f9171m','ftz556','z191fc','1lj7lp6'],'V48 9ce3238');
 console.log('PASS 5 four guard profiles + stage 2 and 1200 fair frames',hashes);
 
@@ -169,5 +156,7 @@ await releaseContract(await releaseFixture());
 console.log("PASS 10 release hashes, idle wake, cooldown, cross-day, offline and in-flight guards");
 await portalContract(await portalFixture());
 console.log('PASS 11 v4 transfer, carry, all starters, boss timing and base parity');
+v55Contract(await v55Fixture(), hashes);
+console.log('PASS 12 solo overtime, raw lockstep, seven duty days, synced loans and bounty tiers');
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

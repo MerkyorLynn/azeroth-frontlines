@@ -5,7 +5,7 @@
   background:linear-gradient(115deg,#442a32,#191729 60%,#192942);color:#f4dcad
 }
 .veteran-honor {margin-bottom:18px;font-size:14px}
-.duty-seat summary {font-size:13px;cursor:pointer;color:#eee2cd}
+.duty-seat summary {word-break:keep-all;text-wrap:balance;font-size:13px;cursor:pointer;color:#eee2cd}
 .duty-picks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .modal .duty-seat button {min-width:0;min-height:32px;font-size:13px;padding:4px 1px;letter-spacing:0;line-height:1.25}
 .modal .duty-seat .duty-picks button[aria-pressed=true] {box-shadow:inset 0 0 0 1px #ffdc89}
@@ -29,13 +29,23 @@
   .modal.bounties .duty-picks button {min-height:26px;font-size:12px}
   .modal.bounties .bounty-forecast {padding-top:2px}
 }
-@media(min-width:520px) and (max-height:500px){
+@media(min-width:520px) and (max-height:500px), (min-width:820px) and (max-height:820px) {
   .modal.bounties .bounty-board {grid-template-columns:minmax(0,1fr) minmax(0,1.16fr);align-items:center}
+  .modal.bounties .bounty-header {grid-column:1/-1}
   .modal.bounties .bounty-command {grid-area:2/1;display:flex;text-align:left}
-  .modal.bounties .duty-seat {grid-area:3/1/5/2;padding:4px;gap:2px}
+  .modal.bounties .duty-seat {grid-area:3/1/5/2}
   .modal.bounties .bounty-tiers {grid-area:2/2/4/3}
   .modal.bounties .bounty-board .bounty-fight.primary {grid-area:4/2/5/3}
   .modal.bounties .bounty-forecast {grid-area:5/1/6/3}
+}
+@media(min-width:820px) and (min-height:501px) and (max-height:820px) {
+  .modal.bounties:not(.gallery):not(.study) {width:min(940px,100%);padding:16px 20px}
+  .modal.bounties .bounty-board {gap:10px 18px}
+  .modal.bounties .bounty-command {--seal:68px;padding:10px;gap:14px}
+  .modal.bounties .bounty-forecast {padding-top:8px}
+}
+@media(min-width:520px) and (max-height:500px) {
+  .modal.bounties .duty-seat {padding:4px;gap:2px}
   .modal.bounties .duty-picks button {min-height:25px;font-size:11px}
 }
 @media(min-height:821px){.modal.bounties .bounty-board {gap:9px}}

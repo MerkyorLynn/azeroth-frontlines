@@ -64,6 +64,10 @@
   .dispatch-intro {font-size:10px;padding:1px 4px}
   .muster .muster-leader:has(+ .muster-deck + .muster-go .dispatch-intro) p {display:none}
 }
+@media(max-width:380px) {
+  .dispatch h2 {word-break:keep-all;text-wrap:balance}
+  .dispatch section:first-of-type small {letter-spacing:-.04em}
+}
 @media(max-width:365px) {
   .dispatch-intro {padding-inline:3px}
   .outcome .dispatch-strip {font-size:12px;gap:4px;padding:4px}

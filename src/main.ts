@@ -520,11 +520,11 @@ function syncLineup() {
   heroId = store.deck[0];
   mapIndex = ARENAS.indexOf(ladderArena(store.army.rating));
 }
-function startDuty(stars: number) {
+function startDuty(stars: number, dutyId?: number) {
   syncLineup();
   document.documentElement.dataset.faction = store.faction;
   epochStyle(store);
-  startBattle({mode:'bounty',stage:1,tier:Math.min(stars,TIERS.length-1)});
+  startBattle({mode:'bounty',stage:1,tier:Math.min(stars,TIERS.length-1),dutyId});
 }
 function rememberResult(button: HTMLButtonElement) {
   const scroll = button.closest<HTMLElement>('.outcome-scroll')!;
@@ -672,8 +672,8 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
         void challengeToday(btn);
       } else {
         const today = dailyBounty(store), ids = duty(today.date);
-        if (today.date === value && ids.length === 1 && store.equipDuty(ids[0], today.date)) {
-          startDuty(today.stars);
+        if (today.date === value && ids.length === 1 && store.prepareDutyLoan(ids[0], today.date)) {
+          startDuty(today.stars, ids[0]);
         } else {
           if (battle) go('battle');
           shownDay = today.date;
@@ -936,13 +936,13 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       if(dialogs.kind!=='bounties'||battle||!overlay.contains(btn))break;
       store.refresh();
       const today=dailyBounty(store);
-      if(today.date!==shownDay || a==='duty-pick' || !store.equipDuty(n,shownDay)) {
+      if(today.date!==shownDay || a==='duty-pick' || !store.prepareDutyLoan(n,shownDay)) {
         shownDay=today.date;
         modal(bountyPanel(store,n),'bounties');
         overlay.querySelector<HTMLElement>('[data-action=duty-pick][aria-pressed=true]')?.focus();
         break;
       }
-      startDuty(today.stars);
+      startDuty(today.stars, n);
       break;
     }
     case 'bounties':

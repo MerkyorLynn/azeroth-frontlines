@@ -2,7 +2,7 @@ import { duty, dutyDeck, factionReds, mastery, mythics, order } from '../data/ve
 import { BONDS } from '../data/bonds';
 import { UNITS } from '../data/units';
 import { tacticalPreview } from '../data/rivals';
-import type { PlayerStore } from '../state/PlayerStore';
+import { warbandFloor, type PlayerStore } from '../state/PlayerStore';
 import { button, disabled } from './common';
 
 export function masteryBadge(s:PlayerStore,id:number,short=false) {
@@ -41,8 +41,8 @@ export function dutySeat(s:PlayerStore,selected?:number) {
   return `<section class="duty-seat">
     <strong>${sunday?'六神集结 · 诸神巅峰盛典':'今日值班 · '+name}</strong>
     ${sunday?`<div class="duty-picks">${ids.map(k=>button('duty-pick',callName(k),'',k,'aria-label="'+callName(k)+'" aria-pressed="'+(id===k)+'"')).join('')}</div>`:''}
-    <details><summary>${faction!==s.faction?'切换至':''}${faction==='horde'?'部落':'联盟'} · ${bond.name}满编 · 查看 8 张牌</summary><small>${team}</small></details>
-    ${button('duty-start',available(id)?'⚡ 一键配装【'+callName(id)+'】军令并迎战':'军令阵容尚未集齐','primary',id,disabled(!available(id)))}
+    <details><summary>${faction!==s.faction?'切换至':''}${faction==='horde'?'部落':'联盟'} · ${bond.name}满编 · 借阵同步 Lv.${warbandFloor(s).floorLevel}（不改原卡组）</summary><small>${team}</small></details>
+    ${button('duty-start',available(id)?'⚡ 免费借阵【'+callName(id)+'】同步迎战':'军令阵容尚未集齐','primary',id,disabled(!available(id)))}
     ${sunday?'<small>诸神集结礼袋 · '+(s.data.bounties[s.bountyDate()]?'已领':'首通红卡 +30 · 天赋 +6')+'</small>':''}
   </section>`;
 }

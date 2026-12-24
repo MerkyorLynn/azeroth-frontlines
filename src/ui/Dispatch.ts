@@ -40,13 +40,13 @@ export function dispatchPanel(s: PlayerStore, updateReady = false) {
   const sunday = duty(date).length > 1, name = dutyName(date);
   const index = championIndex(date);
   const title = sunday ? '周日六神集结盛典 · 诸神礼袋开启' : '今日军情速报 · '+name+'值班';
-  const reward = sunday ? '红卡碎片 +30 · 天赋 +6'+(stars ? '（已领）' : '（首通）') :
+  const reward = sunday ? (stars ? '已领' : '首通')+'红卡碎片+30 天赋+6' :
     (TIERS[stars] ? '下一阶 · '+TIERS[stars].name : '三阶已通 · 可再战传说阶');
   return `<header><h2>📣 ${title}</h2>
     <small>${s.data.loginDays > 1 ? honor(s).rank+' · 欢迎归队' : '欢迎加入远征，统帅！'}</small></header>
     ${updateReady ? dispatchUpdate : ''}
     <section><strong>${sunday ? '六神自由点将' : '今日值班 · '+name}　${rule.name}</strong>
-      <small>${reward}</small>
+      <small>${reward} · 借阵同步战力，不改原卡组</small>
       ${button('dispatch-duty',sunday ? '✦ 前往六神点将台 ›' : '⚡ 免费借阵 · 立即迎战 ›','primary',date)}</section>
     ${switchCard(s)}
     <section><strong>🏆 巅峰守擂台 · 今日冠军残影</strong>

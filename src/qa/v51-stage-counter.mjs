@@ -15,7 +15,7 @@ stageContract();
 const mutations=[];
 for(const [id,file,original,replacement] of [
   ['M1','data/rivals.ts','Math.min(12,2+Math.floor((stage-20)*1.5))','18'],
-  ['M2','engine/CombatSim.ts','Math.max(18, this.chapterRecovery)','this.chapterRecovery'],
+  ['M2','engine/CombatSim.ts','Math.max(this.bossEarliest, this.chapterRecovery)','this.chapterRecovery'],
   ['M3','data/rivals.ts','core>=7.5 || player.echoCards>=2','core>=7.5 || player.echoCards>=1'],
 ]){
   const source=readFileSync('src/'+file,'utf8');
