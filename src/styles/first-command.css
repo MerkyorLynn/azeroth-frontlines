@@ -73,10 +73,17 @@
   .muster .starter-faces small {font-size:10px}
   .muster .muster-reward {font-size:11px}
 }
-@media (orientation:landscape) and (min-height:661px) and (max-height:850px) {
+@media (orientation:landscape) and (min-height:661px) and (max-height:880px) {
   .muster .muster-body {gap:6px}
   .muster .muster-deck {width:min(100%,46dvh)}
   .muster .starter-faces {margin:4px 0;gap:2px}
+}
+/* Allow for a wrapped commander name and the dispatch notice above the sortie. */
+@media (orientation:portrait) and (max-height:600px) {
+  .muster .brief-cards {max-width:38dvh;margin-inline:auto}
+}
+@media (orientation:landscape) and (min-height:661px) and (max-height:750px) {
+  .muster .brief-cards {max-width:42dvh;margin-inline:auto}
 }
 /* First victory and the campaign share a compact, reversible loadout. */
 .outcome .command-lesson,.starter-guide {
@@ -269,4 +276,88 @@
 @media (orientation:landscape) and (min-width:820px) and (min-height:541px) and (max-height:700px) {
   .duel .console .arrow-lesson,.duel .console .horn-call {bottom:calc(100% + 7px);font-size:12px;padding:6px 10px}
   .duel .console:has(.arrow-lesson,.horn-call,.arrow-rescue) .drop-note {visibility:hidden}
+}
+
+/* Campaign first clears. Keep the next battle first in both reading and tab order. */
+.outcome .outcome-overview:has(> .next-up) {
+  display:flex;flex-direction:column;align-items:stretch;gap:8px;
+}
+.outcome-scroll:has(.next-up) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;
+  align-content:start;scroll-padding-block:14px;padding-bottom:8px;
+}
+.outcome-scroll:has(.next-up) > * {grid-column:1/-1}
+.outcome-scroll:has(.next-up) > details:not([open]) {grid-column:auto;margin-top:0;font-size:14px}
+.outcome .outcome-overview:has(.next-up) .starter-guide + .promotion {margin-top:0}
+.outcome-overview:has(.next-up) .outcome-summary :is(h2,p,.income) {margin-block:4px}
+.outcome .next-up {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;
+  text-align:left;padding:12px;border:1px solid #d9ac59;border-radius:12px;
+  background:linear-gradient(110deg,#47331f 0%,#272333 53%,#182439);
+  box-shadow:inset 0 0 18px #ffce6812;
+}
+.next-up h3 {margin:0;color:#ffe4aa;font:700 18px/1.3 var(--serif)}
+.next-up span {color:#abf0d6;font-size:13px;white-space:nowrap}
+.outcome .next-up p {grid-column:1/-1;margin:0 0 4px;color:#eee2ce;font-size:14px;line-height:1.4}
+.outcome .next-up button {grid-column:1/-1;width:100%;min-height:48px;font-size:18px}
+.outcome:has(.next-up) .actions [data-action=home] {
+  min-width:44px;min-height:44px;padding-inline:12px;background:none;border:none;box-shadow:none;
+  font-size:14px;color:#c6cfdf;text-shadow:none;
+}
+.outcome:has(.next-up) .actions [data-action=home]:hover {text-decoration:underline}
+@media (min-width:820px) and (min-height:541px) {
+  .modal.result:has(.next-up) {width:min(780px,94vw)}
+  .outcome .outcome-overview:has(> .next-up) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .outcome .outcome-overview:has(> .next-up) > * {grid-column:1/-1;min-width:0}
+  .outcome-overview:has(.next-up) .outcome-summary {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 12px}
+  .outcome-overview:has(.next-up) .outcome-summary > .relic {width:34px}
+  .outcome-overview:has(.next-up) .income {flex-basis:100%}
+  .outcome .outcome-overview:has(> .next-up) > .promotion {
+    display:flex;flex-wrap:wrap;margin:0;padding:7px;
+  }
+  .outcome-overview:has(.next-up) .starter-state strong {text-wrap:balance}
+  .outcome .outcome-overview:has(> .next-up):has(.command-lesson) > :is(.command-lesson,.starter-guide) {
+    grid-column:auto;padding:7px 10px;
+  }
+}
+@media (max-height:700px) {
+  .outcome-scroll:has(.next-up) {padding-top:8px}
+  .outcome .next-up {padding:8px 10px;gap:2px 8px}
+  .outcome-overview:has(.next-up) .outcome-summary :is(h2,p,.income) {margin-block:2px}
+  .outcome-overview:has(.next-up) .outcome-summary h2 {font-size:20px}
+  .outcome-overview:has(.next-up) .outcome-summary > .relic {width:30px}
+}
+@media (max-width:520px) {
+  .modal.result:has(.next-up) {height:min(820px,100dvh - 24px);max-height:calc(100dvh - 24px)}
+  .outcome:has(.next-up) .dispatch-strip button {text-wrap:balance}
+}
+@media (max-width:520px) and (max-height:700px) {
+  .outcome .outcome-overview:has(> .next-up) {gap:5px}
+  .outcome-overview:has(.next-up) .outcome-summary :is(h2,p,.income) {margin-block:1px;line-height:1.2}
+  .outcome-overview:has(.next-up) .outcome-summary .income {gap:2px 8px}
+  .outcome-overview:has(.next-up) .starter-state strong {text-wrap:balance}
+  .outcome .outcome-overview:has(.next-up) :is(.promotion,.starter-guide,.command-lesson) {margin:0;padding-block:5px}
+  .outcome .outcome-overview:has(.next-up) .starter-guide details {margin:0}
+  .outcome:has(.next-up) .dispatch-strip {margin-block:5px}
+}
+/* Leave room for the stage-two matchmaking row even at 568 × 320. */
+@media (min-width:530px) and (max-height:540px) {
+  .outcome-scroll:has(.next-up) {padding:4px 10px}
+  .outcome .outcome-overview:has(> .next-up) {flex-flow:row wrap;gap:4px 6px}
+  .outcome-overview:has(.next-up) > :is(.outcome-summary,.next-up,.command-lesson) {flex:0 0 100%}
+  .outcome-overview:has(.next-up) .outcome-summary {
+    display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 10px;
+  }
+  .outcome .outcome-overview:has(.next-up) .outcome-summary :is(p,h2,.income,.arrow-credit) {margin:0;line-height:1.15;font-size:12px}
+  .outcome .outcome-overview:has(.next-up) .outcome-summary h2 {font-size:16px}
+  .outcome .next-up {grid-template-columns:auto minmax(0,1fr) auto;gap:3px 7px;padding:4px 7px}
+  .next-up h3 {font-size:15px}
+  .outcome .next-up p {grid-area:1/2;margin:0;font-size:12px}
+  .outcome .outcome-overview:has(.next-up) > :is(.starter-guide,.promotion,.promotion-done) {
+    flex:1 1 0;min-width:0;margin:0;padding:2px 6px;
+  }
+  .outcome .outcome-overview:has(.next-up) .starter-guide details {margin:0}
+  .outcome .outcome-overview:has(.next-up) .starter-guide + .promotion {align-content:center;row-gap:4px}
 }

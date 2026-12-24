@@ -1,3 +1,4 @@
+import {momentumContract,momentumFixture} from "./v56-contract.mjs";
 import {lockstepHashes,v55Contract,v55Fixture} from './v55-contract.mjs';
 import {portalContract,portalFixture} from './v54-contract.mjs';
 import {releaseContract,releaseFixture} from "./v53-contract.mjs";
@@ -158,5 +159,7 @@ await portalContract(await portalFixture());
 console.log('PASS 11 v4 transfer, carry, all starters, boss timing and base parity');
 v55Contract(await v55Fixture(), hashes);
 console.log('PASS 12 solo overtime, raw lockstep, seven duty days, synced loans and bounty tiers');
+momentumContract(await momentumFixture(), hashes);
+console.log("PASS 13 first victories, V55 replay HTML, early drops and lockstep",hashes);
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

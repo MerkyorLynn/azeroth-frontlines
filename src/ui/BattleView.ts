@@ -6,7 +6,8 @@ import { UNITS } from '../data/units';
 import type { BattleSettlementReport } from '../types';
 import { BANNER, type CombatSim } from '../engine/CombatSim';
 import { bar, button, fullscreenButton, formatTime, portrait, relic } from './common';
-import { ARENAS } from '../data/arenas';
+import { ARENAS, stageArena } from '../data/arenas';
+import { campaignIntel } from '../data/rivals';
 import { rivalSettlement } from './Rivals';
 import { skyline } from './Expedition';
 import { income, milestoneBadge } from './Altar';
@@ -57,7 +58,24 @@ export function victoryPromotion(available: number) {
     </aside>` : '';
 }
 
+export function onboardingVictory(r: BattleSettlementReport, store: PlayerStore) {
+  // Rapid battles also carry the campaign mode in settlement reports.
+  return r.victory && r.mode === 'campaign' && !r.rapid && r.playerFaction === store.faction &&
+    r.stageNumber <= 2 && store.army.stage === r.stageNumber + 1;
+}
+
+function nextUp(stage: number, store: PlayerStore) {
+  const enemy = campaignIntel(store, stage);
+  const hook = enemy ? `迎战${UNITS[enemy.leader].name}率领的${enemy.name}` : '第 5 关迎战首领';
+  return `<section class="next-up">
+      <h3>第 ${stage} 关 · ${stageArena(stage).name}</h3><span>约 1 分钟</span>
+      <p>${hook}</p>
+      ${button('again', `⚔ 继续第 ${stage} 关 ›`, 'primary')}
+    </section>`;
+}
+
 export function settlement(r: BattleSettlementReport, lesson = '', store?:PlayerStore, available = 0) {
+  const next = store && onboardingVictory(r, store) ? nextUp(r.stageNumber + 1, store) : '';
   const drops = rewardDrops(r, store);
   const intel = rivalSettlement(r, store, r.victory ? 0 : available);
   // Preserve the first victory lesson and the staggered conversion prompts.
@@ -73,7 +91,7 @@ export function settlement(r: BattleSettlementReport, lesson = '', store?:Player
     <p>${r.stageTitle} · ${r.reason} · ${formatTime(r.durationSec)}</p>
     ${r.sigils?`<p class="breach-score">夺印　我方 ${r.sigils[0]} 枚　·　敌方 ${r.sigils[1]} 枚</p>`:''}
     ${r.rallies ? `<p class="breach-score">冲锋旗　我方支援 ${r.rallies[0]} 次　·　敌方支援 ${r.rallies[1]} 次</p>` : ''}
-    ${income(r.rewards)}${milestoneBadge(r.milestone)}</div>
+    ${income(r.rewards)}${milestoneBadge(r.milestone)}</div>${next}
     ${lesson}
     ${remediesFirst ? intel.html : ''}
     ${loadout}
@@ -95,5 +113,5 @@ export function settlement(r: BattleSettlementReport, lesson = '', store?:Player
         : ''
     }
     </div>
-    <div class="actions">${button('home', '返回大厅')}${r.mode==='arena'||r.mode==='practice'?`<span class="tactical-action">${button('reroll-next','↻ 换对手再战')}</span>`:''}${button('again', intel.again || (r.victory && r.mode === 'campaign' ? '下一关' : '再来一局'), 'primary')}</div></div>`;
+    <div class="actions">${button('home', next ? '稍后再玩' : '返回大厅')}${r.mode==='arena'||r.mode==='practice'?`<span class="tactical-action">${button('reroll-next','↻ 换对手再战')}</span>`:''}${button('again', intel.again || (r.victory && r.mode === 'campaign' ? '下一关' : '再来一局'), 'primary')}</div></div>`;
 }

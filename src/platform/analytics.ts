@@ -227,8 +227,12 @@ export const metrics={
   void flush();
  },
  leave(){if(match){pulse();if(!finished&&!abandoned)leaveMatch('back');currentSim=undefined;match='';finished=false}},
- attempt(kind:'no_elixir'|'bad_zone'|'hand_only',id:number,seconds:number){
-  if(match&&!finished)push(kind,id,'',seconds*1000);
+ attempt(kind:'no_elixir'|'bad_zone'|'hand_only',id:number,seconds:number,marker:''|'snap'=''){
+  if(!match||finished)return;
+  // Direct attempts require an empty x. The unit envelope keeps the marker
+  // on both rosters without counting a corrected drop as a rejection.
+  if(kind==='bad_zone' && marker==='snap')push('enter',`unit:${id}:bad_zone`,marker,seconds*1000);
+  else push(kind,id,'',seconds*1000);
  },
  arrowReminder(reason:'short'|'idle'|'bridge'|'crisis',elapsed:number){
   if(match&&!finished)push('enter','arrow-reminder',reason,elapsed*1000);

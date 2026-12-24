@@ -139,7 +139,7 @@ console.log('QA',out);
     assert.equal(started.rapid,!h);
     await settle();
     assert.equal(await page.locator('.pace-invite,[data-action=try-rapid]').count(),0);
-    assert.equal(await action('again').innerText(),'下一关');
+    assert.equal(await page.locator('.outcome .actions [data-action=again]').innerText(),'下一关');
     await tap('home');
     await tap('tab','talents');
     assert.equal(await ready.count(),0);

@@ -3,6 +3,7 @@ import { BONDS } from '../data/bonds';
 import { canReserve, MAX_RESERVE } from '../engine/DeploymentOrder';
 import { BattleOrders } from './BattleOrders';
 import { DeploymentCoach } from './DeploymentCoach';
+import { earlyDropFallback } from './EarlyDrop';
 import { metrics } from '../platform/analytics';
 import { BattleCues } from './BattleCues';
 import { WIDTH, DEPTH, BANK, screenX, screenZ, type Point } from '../engine/geometry';
@@ -29,6 +30,7 @@ export class BattleController {
   private frames = 0;
   private accumulator = 0;
   private chosen = -1;
+  private snappedOrder = false;
   private view: BattleHud;
   private aimMarkup = '';
   private readonly distances: number[] = [];
@@ -275,12 +277,20 @@ export class BattleController {
   private place(x: number, y: number) {
     const raw = this.field.ground(...(this.coach.tapLabel(x,y)??[x,y] as const));
     if (!raw) return;
-    const p = this.sim.deploymentPoint(raw);
-    const valid = this.sim.canDeploy(0, p.x, p.z);
+    const projected = this.sim.deploymentPoint(raw);
+    const legal = this.sim.canDeploy(0, projected.x, projected.z);
+    const snap = !legal && this.chosen >= 0 ? earlyDropFallback(this.sim, raw, this.chosen) : undefined;
+    const p = snap ?? projected;
+    const valid = legal || !!snap;
     this.coach.ground(valid, this.chosen, raw);
     if (this.chosen >= 0) {
+      if (snap) {
+        metrics.attempt('bad_zone', this.sim.queue[this.chosen], this.sim.elapsed, 'snap');
+        this.coach.pulseBridge(snap);
+      }
       if (valid && this.sim.secondsToAfford(UNITS[this.sim.queue[this.chosen]].elixirCost)>0) {
         if (!this.orders.reserve(this.chosen, p.x, p.z)) this.toast(`差 ${MAX_RESERVE} 费以内可预约出兵`);
+        else this.snappedOrder = !!snap;
         this.preview();
         this.hud();
         return;
@@ -288,7 +298,7 @@ export class BattleController {
       if (!this.deploy(this.chosen, p.x, p.z)) {
         this.audio.play('deny');
         this.hud();
-      }
+      } else if (snap) this.toast('已就近部署到我方桥头');
     } else this.toast('请先选择出战卡牌');
   }
   private cancelOrder() {
@@ -305,7 +315,10 @@ export class BattleController {
     const o = this.orders.order;
     const state = o.check(this.sim);
     if (state === 'ready' && !this.drag) {
-      if (this.deploy(o.slot, o.x, o.z, true)) return;
+      if (this.deploy(o.slot, o.x, o.z, true)) {
+        if (this.snappedOrder) this.toast('已就近部署到我方桥头');
+        return;
+      }
     } else if (state !== 'expired') return;
     this.orders.clear('expired');
     this.chosen = -1;

@@ -87,12 +87,16 @@ console.log('QA',out);
    await snap('ready');
    const box=await field.boundingBox();
    const pos=v=>({x:box.width*.28,y:box.height*v});
+   // Capture the snapped hero before the first movement tick.
+   await page.evaluate(()=>window.addEventListener('pointerup',()=>{
+    window.dropSnapshot=window.__AZEROTH_DEBUG__.getState().battle;
+   },{once:true}));
    await field.tap({position:pos(.46)});
-   assert.equal((await state()).hand[3],h?136:244);
-   await page.waitForSelector('.blocked-note');
-   assert.match(await page.locator('.blocked-note').innerText(),/左塔/);
-   await snap('blocked');
-   await field.tap({position:pos(.52)});
+   const snapped=await page.evaluate(()=>window.dropSnapshot);
+   const actor=snapped.units.find(u=>u.id===(h?136:244) && u.faction===snapped.playerFaction);
+   assert(actor && Math.abs(actor.x+4.2)<.002 && Math.abs(actor.z-1.64)<.002);
+   assert.equal(await page.locator('.blocked-note').count(),0);
+   await snap('bridge-snap');
    assert.notEqual((await state()).hand[3],h?136:244);
    assert.equal(await page.locator('#field[data-deploy-step="2"]').count(),1);
    await page.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle.energy>=2);
@@ -184,7 +188,7 @@ console.log('QA',out);
    await settle(); assert.equal(await arrows(),startArrows+1);
    assert.equal(await action('guide-talents').count(),0);
    assert.equal(await invite.count(),0);
-   assert.equal(await action('again').innerText(),'下一关');
+   assert.equal(await page.locator('.outcome .actions [data-action=again]').innerText(),'下一关');
    await page.waitForTimeout(350);
    await page.locator('[data-pvp=queue-next]').waitFor();
    await checkFooter('stage2');
@@ -216,10 +220,12 @@ console.log('QA',out);
    await page.waitForTimeout(6400);
    const kinds=events.map(row=>row[2]);
    assert(!kinds.includes('vote')&&!kinds.includes('reward'));
-   for(const key of ['opening','no_elixir','bad_zone','hand_only','checkpoint','deploy','finish'])
+   for(const key of ['opening','no_elixir','hand_only','checkpoint','deploy','finish'])
      assert(kinds.includes(key),key);
    assert.equal(kinds.filter(k=>k==='hand_only').length,1);
-   assert.equal(kinds.filter(k=>k==='bad_zone').length,1);
+   assert.equal(kinds.filter(k=>k==='bad_zone').length,0);
+   assert.deepEqual(events.filter(r=>r[2]==='enter' && r[3].endsWith(':bad_zone')).map(r=>r.slice(3,5)),
+     [[`unit:${h?136:244}:bad_zone`,'snap']]);
    assert.equal(kinds.filter(k=>k==='pace_offer').length,0);
    assert.equal(kinds.filter(k=>k==='pace_join').length,0);
    // Fresh trial in this offline-only context. The hero currently shown determines the faction.

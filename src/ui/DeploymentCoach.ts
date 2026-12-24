@@ -248,6 +248,17 @@ export class DeploymentCoach {
         [{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:380});
     }
   }
+  pulseBridge(p: Point) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The selection grid disappears on deployment. Keep the pulse on the board.
+    const line = document.createElement('i');
+    line.className = 'bridge-pulse';
+    line.style.left = screenX(p.x) * 100 + '%';
+    line.style.top = screenZ(p.z) * 100 + '%';
+    this.grid.after(line);
+    const pulse = line.animate([{opacity:1,scale:'0.6 1'}, {opacity:0,scale:'1.4 1'}], {duration:520});
+    pulse.onfinish = pulse.oncancel = () => line.remove();
+  }
   deployed(x:number,z:number) {
     this.zoneUntil=this.readyUntil=0;
     this.queued=false;
