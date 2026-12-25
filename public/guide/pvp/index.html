@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>好友实时联机、4 位房号对战与 60Hz 锁步指南 | 艾泽拉斯战线</title>
+  <meta name="description" content="想用同一等级比战术，选锦标赛。想试试自己培养的队伍，选自由养成。好友用链接或 4 位房号都能进房。 艾泽拉斯战线：部落与联盟 · v0.26 · 2026-12-25 更新 · 作者 MerkyorLynn · 原创源码按 MIT 许可开源" />
+  <meta name="author" content="MerkyorLynn" />
+  <meta property="og:type" content="article" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:site_name" content="艾泽拉斯战线：部落与联盟" />
+  <meta property="og:title" content="好友实时联机、4 位房号对战与 60Hz 锁步指南" />
+  <meta property="og:description" content="想用同一等级比战术，选锦标赛。想试试自己培养的队伍，选自由养成。好友用链接或 4 位房号都能进房。 艾泽拉斯战线：部落与联盟 · v0.26 · 2026-12-25 更新 · 作者 MerkyorLynn · 原创源码按 MIT 许可开源" />
+  <meta property="og:image" content="../../assets/ui/warcraft-dual-faction-hall.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="好友实时联机、4 位房号对战与 60Hz 锁步指南" />
+  <meta name="twitter:description" content="想用同一等级比战术，选锦标赛。想试试自己培养的队伍，选自由养成。好友用链接或 4 位房号都能进房。 艾泽拉斯战线：部落与联盟 · v0.26 · 2026-12-25 更新 · 作者 MerkyorLynn · 原创源码按 MIT 许可开源" />
+  <meta name="twitter:image" content="../../assets/ui/warcraft-dual-faction-hall.jpg" />
+  <!--__PUBLIC_ORIGIN_HEAD__-->
+  <link rel="stylesheet" href="../cluster.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "HowTo",
+      "name": "好友实时联机、4 位房号对战与 60Hz 锁步指南",
+      "headline": "好友实时联机、4 位房号对战与 60Hz 锁步指南",
+      "author": {
+        "@type": "Person",
+        "name": "MerkyorLynn"
+      },
+      "inLanguage": "zh-CN",
+      "dateModified": "2026-12-25",
+      "description": "想用同一等级比战术，选锦标赛。想试试自己培养的队伍，选自由养成。好友用链接或 4 位房号都能进房。",
+      "image": "../../assets/ui/warcraft-dual-faction-hall.jpg",
+      "isAccessibleForFree": true,
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "创建好友房",
+          "text": "在主城打开「真人实时联机」，检查昵称和八张出战卡，点「好友开房」。",
+          "url": "./#step-1"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "约定规则和战场",
+          "text": "房主选择地图、对战规则，以及是否开启双桥夺印和冲锋旗。快速匹配和好友房的锦标赛规则统一为 Lv.9 满天赋。好友房还可选自由养成，保留双方各自的等级和天赋。",
+          "url": "./#step-2"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "发链接或房号",
+          "text": "点「复制好友约战链接」发给朋友。也可以把 4 位房号告诉对方，请对方在联机厅输入号码，点「加入 / 旁观」。",
+          "url": "./#step-3"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 4,
+          "name": "确认席位，双方准备",
+          "text": "两人入席后检查卡组和地图，各自点「准备就绪」。倒计时结束后再出牌。独自在房间等待时可以点「先跟教官练手」，好友入房自动切回原房。",
+          "url": "./#step-4"
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "首页",
+          "item": "../../"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "玩法百科",
+          "item": "../"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "好友联机",
+          "item": "./"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "新手和老玩家怎样公平对战？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "快速匹配和好友房的锦标赛规则统一为 Lv.9 满天赋。好友房还可选自由养成，保留双方各自的等级和天赋。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "匹配不到真人怎么办？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "前台快速匹配等待 6 秒无人应战，可自动进入 10 位满编羁绊 AI 教官之一的陪练局。真人应战立即切回备战，未完的陪练不计胜负。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "能一边打单机一边排队吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "收起排位窗口即可边打单机边等真人。后台挂旗或选择只等真人时，不会自动进入陪练。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "如何把对局分享给朋友？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "真人联机完赛后，在结算页点「复制战报回放链接」。好友打开链接即可按记录的指令观看对局，无需分享个人存档。"
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+</head>
+<body class="pvp">
+<header><div class="wrap mast">
+  <a class="brand" href="../../">艾泽拉斯战线</a>
+  <nav class="crumbs" aria-label="面包屑"><a href="../../">首页</a> / <a href="../">玩法百科</a> / <span aria-current="page">好友联机</span></nav>
+</div></header>
+<main class="wrap">
+  <article>
+    <div class="intro">
+      <div class="copy">
+        <div class="edition">好友联机　·　v0.26　·　<time datetime="2026-12-25">2026-12-25</time></div>
+        <h1><span>好友实时联机、</span><span>4 位房号对战</span><span>与 60Hz 锁步指南</span></h1>
+        <p class="lead">想用同一等级比战术，选锦标赛。想试试自己培养的队伍，选自由养成。好友用链接或 4 位房号都能进房。</p>
+      </div>
+      <div class="actions"><a class="play" href="../../">⚔️ 立即免费开战</a><!--__PUBLIC_RSI_LINK__--></div>
+    </div>
+    <ol class="steps"><li id="step-1"><h3>创建好友房</h3><p>在主城打开「真人实时联机」，检查昵称和八张出战卡，点「好友开房」。</p></li>
+<li id="step-2"><h3>约定规则和战场</h3><p>房主选择地图、对战规则，以及是否开启双桥夺印和冲锋旗。快速匹配和好友房的锦标赛规则统一为 Lv.9 满天赋。好友房还可选自由养成，保留双方各自的等级和天赋。</p></li>
+<li id="step-3"><h3>发链接或房号</h3><p>点「复制好友约战链接」发给朋友。也可以把 4 位房号告诉对方，请对方在联机厅输入号码，点「加入 / 旁观」。</p></li>
+<li id="step-4"><h3>确认席位，双方准备</h3><p>两人入席后检查卡组和地图，各自点「准备就绪」。倒计时结束后再出牌。独自在房间等待时可以点「先跟教官练手」，好友入房自动切回原房。</p></li></ol>
+    <section id="sync"><h2>60Hz 权威锁步怎样同步出兵？</h2>
+<p>服务端按 60Hz 权威锁步推进战斗。落点、费用和出牌时机由服务端校验，通过的指令按帧序记录，双方按相同顺序执行。网络延迟会影响指令到达时间。</p>
+</section><section id="practice"><h2>等真人时先练一局</h2>
+<p>前台快速匹配等待 6 秒无人应战，可自动进入 10 位满编羁绊 AI 教官之一的陪练局。真人应战立即切回备战，未完的陪练不计胜负。收起排位窗口即可边打单机边等真人。后台挂旗或选择只等真人时，不会自动进入陪练。</p>
+      <details><summary>查看 10 位教官与满编羁绊</summary><div class="columns">
+        <p>暴风教官·瓦里安 [AI]　<a href="../bonds/#bond-245">暴风父子 ›</a></p>
+<p>暗夜哨卫·泰兰德 [AI]　<a href="../bonds/#bond-238">暗夜眷侣 ›</a></p>
+<p>白银圣骑·乌瑟尔 [AI]　<a href="../bonds/#bond-243">白银三杰 ›</a></p>
+<p>洛萨游侠·奥蕾莉亚 [AI]　<a href="../bonds/#bond-235">洛萨之子 ›</a></p>
+<p>绯红神官·怀特 [AI]　<a href="../bonds/#bond-251">龙火圣契 ›</a></p>
+<p>霜狼督军·萨尔 [AI]　<a href="../bonds/#bond-134">血契兄弟 ›</a></p>
+<p>火刃剑圣·萨穆罗 [AI]　<a href="../bonds/#bond-133">银月剑星 ›</a></p>
+<p>雷霆长老·凯恩 [AI]　<a href="../bonds/#bond-127">雷霆血蹄 ›</a></p>
+<p>暗影术士·古尔丹 [AI]　<a href="../bonds/#bond-138">邪能之血 ›</a></p>
+<p>日怒导师·凯尔 [AI]　<a href="../bonds/#bond-151">日怒鲜血 ›</a></p>
+      </div></details>
+</section><section id="watch"><h2>旁观、重连与回放</h2>
+<div class="columns">
+      <div><h3>旁观好友</h3><p>双方入席后，其他朋友用同一房号点「加入 / 旁观」。确认画面显示旁观席，等待开战。旁观者不能替玩家出牌。</p></div>
+      <div><h3>临时掉线</h3><p>保留原页面并恢复网络。出现「正在重连」时等待客户端恢复席位和战况。房间过期或掉线超时后，原对局可能已经结束。</p></div>
+    </div><p class="note">真人联机完赛后，在结算页点「复制战报回放链接」。好友打开链接即可按记录的指令观看对局，无需分享个人存档。</p>
+</section><section id="terrain"><h2>开房前选一张地图</h2>
+<div class="landscapes"><figure>
+    <img src="../../assets/ui/stranglethorn.webp" alt="古拉巴什丛林 · 荆棘谷遗迹" loading="lazy" decoding="async" />
+    <figcaption><strong>古拉巴什丛林</strong> 荆棘谷遗迹<small>第 11–20 关 · 天梯 200+ 杯</small></figcaption>
+  </figure>
+<figure>
+    <img src="../../assets/ui/quelthalas.webp" alt="永歌金秋 · 奎尔萨拉斯银月城" loading="lazy" decoding="async" />
+    <figcaption><strong>永歌金秋</strong> 奎尔萨拉斯银月城<small>第 31–40 关 · 天梯 750+ 杯</small></figcaption>
+  </figure>
+<figure>
+    <img src="../../assets/ui/blackrock.webp" alt="冰火熔渊 · 黑石熔炉战线" loading="lazy" decoding="async" />
+    <figcaption><strong>冰火熔渊</strong> 黑石熔炉战线<small>第 41–50 关 · 天梯 1100+ 杯</small></figcaption>
+  </figure></div>
+</section>
+    <section id="faq"><h2>常见问题</h2>
+<details><summary>新手和老玩家怎样公平对战？</summary><p>快速匹配和好友房的锦标赛规则统一为 Lv.9 满天赋。好友房还可选自由养成，保留双方各自的等级和天赋。</p></details>
+<details><summary>匹配不到真人怎么办？</summary><p>前台快速匹配等待 6 秒无人应战，可自动进入 10 位满编羁绊 AI 教官之一的陪练局。真人应战立即切回备战，未完的陪练不计胜负。</p></details>
+<details><summary>能一边打单机一边排队吗？</summary><p>收起排位窗口即可边打单机边等真人。后台挂旗或选择只等真人时，不会自动进入陪练。</p></details>
+<details><summary>如何把对局分享给朋友？</summary><p>真人联机完赛后，在结算页点「复制战报回放链接」。好友打开链接即可按记录的指令观看对局，无需分享个人存档。</p></details>
+</section>
+  </article>
+  <aside class="end"><strong>艾泽拉斯战线：部落与联盟</strong><a class="play" href="../../">⚔️ 立即免费开战</a></aside>
+  <section id="related"><h2>继续阅读</h2>
+<nav class="related" aria-label="其他专题"><a href="../free-browser-card-game/"><strong>免费开战</strong><span>设备要求、好友邀请与本地存档</span></a>
+<a href="../starter-decks/"><strong>新手卡组</strong><span>对照两套起手牌，练习控费与过桥</span></a>
+<a href="../bonds/"><strong>三英雄羁绊</strong><span>按关卡找双核、第三人和候补</span></a>
+<a href="../campaign/"><strong>战役与首领</strong><span>查敌方阵型、战场门槛与每日军令</span></a>
+<a href="../heroes/"><strong>传奇统帅</strong><span>对比经典与冬幕卡面，查技能和倍率</span></a></nav>
+</section>
+</main>
+<footer class="wrap">
+  <a href="../">返回玩法百科</a> · <!--__PUBLIC_RSI_FOOTER__--> v0.26 · 2026-12-25 更新 · 作者 MerkyorLynn · 原创源码按 MIT 许可开源
+  <!--__PUBLIC_CREDIT__-->
+</footer>
+</body>
+</html>

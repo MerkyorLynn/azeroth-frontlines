@@ -1,10 +1,13 @@
 {
   "name": "azeroth-frontlines",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "license": "MIT",
   "description": "艾泽拉斯战线：部落与联盟 — Pure WebGL (Three.js + TypeScript) Dual-Faction Strategy Game",
   "type": "module",
   "scripts": {
+    "generate:guides": "node tools/guide-cluster.mjs",
+    "verify:guides": "node tools/guide-cluster.mjs --verify",
+    "qa:v60": "node tools/guide-cluster.mjs --verify && node src/qa/v60-seo-cluster.cjs",
     "qa:invariants": "node src/qa/invariants.mjs",
     "qa:v58": "node src/qa/v58-winter.mjs && node src/qa/v58-ui.cjs",
     "qa:v57": "node src/qa/v57-blink.mjs && node src/qa/v57-ui.cjs",

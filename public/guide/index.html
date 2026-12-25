@@ -46,6 +46,9 @@
         "@graph": [
           {
             "@type": "VideoGame",
+            "softwareVersion": "0.26.0",
+            "dateModified": "2026-12-25",
+            "author": { "@type": "Person", "name": "MerkyorLynn" },
             "name": "艾泽拉斯战线：部落与联盟",
             "alternateName": "Azeroth Frontlines: Horde & Alliance",
             "inLanguage": "zh-CN",
@@ -209,6 +212,16 @@
         margin: 0 auto;
         padding: 20px 16px 56px;
       }
+      .topics { margin-top: 24px }
+      .topics h2 { font-size: clamp(19px, 3vw, 24px); margin: 0 0 12px }
+      .topic-facts { margin: 0 0 18px; padding: 12px 16px; background: var(--bg-soft); color: #c7d5ea; border-left: 3px solid var(--gold); line-height: 1.8; overflow-wrap: anywhere }
+      .topic-facts b { color: var(--gold-bright) }
+      .topic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px }
+      .topic-grid a { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-decoration: none }
+      .topic-grid a:hover, .topic-grid a:focus-visible { background: var(--card-hi); border-color: var(--gold) }
+      .topic-grid strong { color: var(--gold-bright); font-size: 17px }
+      .topic-grid strong::after { content: " ›"; float: right }
+      .topic-grid span { display: block; color: #c7d5ea; margin-top: 5px; font-size: 14px }
       .hero {
         position: relative;
         border-radius: 20px;
@@ -563,7 +576,7 @@
         font-size: 13px;
         color: var(--muted);
       }
-      .site-credit {
+      [data-publisher] {
         margin-inline-start: auto;
         display: grid;
         justify-items: end;
@@ -573,9 +586,9 @@
         text-align: right;
         overflow-wrap: anywhere;
       }
-      .site-credit span { color: #efe0c4; letter-spacing: .025em }
-      .site-credit a { color: #bac9dd; text-underline-offset: 3px }
-      .site-credit a:hover { color: var(--gold-bright); text-decoration: underline }
+      [data-publisher] span { color: #efe0c4; letter-spacing: .025em }
+      [data-publisher] a { color: #bac9dd; text-underline-offset: 3px }
+      [data-publisher] a:hover { color: var(--gold-bright); text-decoration: underline }
       caption, .matrix-note { padding: 12px 14px; margin: 0; text-align: left; font-size: 14px }
       caption, td strong { color: var(--gold-bright); font-weight: 700 }
       th:first-child { width: 24% }
@@ -682,6 +695,21 @@
           </div>
         </section>
 
+        <!-- guide-topics -->
+        <section class="topics" aria-labelledby="h-topics">
+          <p class="topic-facts"><b>v0.26 · 2026-12-25 更新 · 作者 MerkyorLynn · 原创源码按 MIT 许可开源</b><br />免费、免下载、免注册、无广告。支持 Windows / macOS / Linux / iOS / Android / HarmonyOS 上的 WebGL2 浏览器。进度保存在本机，可用迁移码换设备。</p>
+          <h2 id="h-topics">专题攻略直达（6 篇实数深度指南）</h2>
+          <nav class="topic-grid" aria-label="专题攻略">
+            <a href="./free-browser-card-game/"><strong>免费开战</strong><span>设备要求、好友邀请与本地存档</span></a>
+            <a href="./starter-decks/"><strong>新手卡组</strong><span>对照两套起手牌，练习控费与过桥</span></a>
+            <a href="./bonds/"><strong>三英雄羁绊</strong><span>按关卡找双核、第三人和候补</span></a>
+            <a href="./campaign/"><strong>战役与首领</strong><span>查敌方阵型、战场门槛与每日军令</span></a>
+            <a href="./pvp/"><strong>好友联机</strong><span>开房约战、陪练、观战与战报回放</span></a>
+            <a href="./heroes/"><strong>传奇统帅</strong><span>对比经典与冬幕卡面，查技能和倍率</span></a>
+          </nav>
+        </section>
+        <!-- /guide-topics -->
+
         <section id="gameplay" class="block" aria-labelledby="h-gameplay">
           <div class="sec-head">
             <h2 id="h-gameplay">一、 三分钟上手双桥攻防</h2>
@@ -693,7 +721,7 @@
               <ul>
                 <li>点选一张牌，再点己方绿色草地。也可以直接把牌拖到草地上。</li>
                 <li>标准战役通常 5 费开局，每 2.4 秒回 1 费。疾速战役 6.5 费开局，每 2 秒回 1 费。60 秒后回费速度翻倍。</li>
-                <li>首关我方享受额外补给。标准开局 5.5 费，前 45 秒每 1.85 秒回 1 费。疾速首关前 45 秒每 1.73 秒回 1 费。</li>
+                <li>首关我方享受额外补给。标准开局 5.5 费，前 45 秒每 1.85 秒回 1 费。疾速首关前 45 秒每 1.5 秒回 1 费。</li>
                 <li>单机差 <strong>3.5 费以内</strong>时，点草地预约，费用足够后自动出兵。</li>
               </ul>
             </div>

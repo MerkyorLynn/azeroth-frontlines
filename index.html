@@ -48,6 +48,9 @@
       {
         "@context": "https://schema.org",
         "@type": "VideoGame",
+        "softwareVersion": "0.26.0",
+        "dateModified": "2026-12-25",
+        "author": { "@type": "Person", "name": "MerkyorLynn" },
         "name": "艾泽拉斯战线：部落与联盟",
         "alternateName": "Azeroth Frontlines",
         "inLanguage": "zh-CN",
@@ -78,12 +81,25 @@
         html, body { height: auto !important; overflow: auto !important; background: #0d1018 }
         body { margin: 0; display: block !important; user-select: text }
         body > noscript { display: block; padding: 0 14px }
-        noscript a { display: inline-block; padding: 10px 0; line-height: 1.6 }
+        noscript nav { display: flex; flex-wrap: wrap; gap: 0 20px }
+        noscript a { color: #ffe19c; display: inline-block; padding: 10px 0; line-height: 1.6 }
       </style>
       <section style="max-width:720px;margin:24px auto;padding:20px;background:#141d30;color:#eef3fc;border:1px solid #ebc06d;border-radius:12px;font-family:sans-serif;line-height:1.7">
         <h2>《艾泽拉斯战线：部落与联盟》— WebGL2 双桥实时策略卡牌对战</h2>
         <p>本作是基于 Three.js (WebGL2) 与 TypeScript 打造的免下载网页实时策略卡牌游戏，收录部落与联盟 108 张卡牌、6 位神话红卡统帅、10 组三英雄本命羁绊、6 大立体战场与公平 Lv.9 真人实时联机对战。运行游戏请开启浏览器 JavaScript。</p>
         <p><a href="./guide/" style="color:#ffe19c;font-weight:bold">📖 阅读无需脚本的《官方玩法百科、十大羁绊图鉴与六大战场图文导览》 ›</a></p>
+        <!-- guide-topics -->
+        <nav aria-label="专题攻略">
+          <a href="./guide/free-browser-card-game/">免费开战</a>
+          <a href="./guide/starter-decks/">新手卡组</a>
+          <a href="./guide/bonds/">三英雄羁绊</a>
+          <a href="./guide/campaign/">战役与首领</a>
+          <a href="./guide/pvp/">好友联机</a>
+          <a href="./guide/heroes/">传奇统帅</a>
+        </nav>
+        <!-- /guide-topics -->
+        <!--__PUBLIC_RSI_FOOTER__-->
+        <!--__PUBLIC_CREDIT__-->
       </section>
     </noscript>
     <div id="app"></div>
