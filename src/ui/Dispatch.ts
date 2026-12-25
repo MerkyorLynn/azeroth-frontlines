@@ -5,6 +5,7 @@ import { CHAMPION_GHOSTS, championIndex } from '../data/champions';
 import type { PlayerStore } from '../state/PlayerStore';
 import type { BattleSettlementReport } from '../types';
 import { callName } from './Veteran';
+import { winterDispatchRow } from './WinterVeil';
 import { button } from './common';
 
 const otherName = (s: PlayerStore) => s.faction === 'horde' ? '联盟' : '部落';
@@ -35,7 +36,7 @@ function switchCard(s: PlayerStore) {
 
 export const dispatchUpdate = button('reload-update', '✦ 新版本已上线 · 点此刷新领新关卡与活动（进度已保存） ›', 'update-pill');
 
-export function dispatchPanel(s: PlayerStore, updateReady = false) {
+export function dispatchPanel(s: PlayerStore, updateReady = false, fromResult = false) {
   const {date, stars, rule} = dailyBounty(s);
   const sunday = duty(date).length > 1, name = dutyName(date);
   const index = championIndex(date);
@@ -52,6 +53,7 @@ export function dispatchPanel(s: PlayerStore, updateReady = false) {
     <section><strong>🏆 巅峰守擂台 · 今日冠军残影</strong>
       <small>${CHAMPION_GHOSTS[index].name} · 已破擂 ${s.clearedCount}/6</small>
       ${button('dispatch-champion','⚔ 零等待单挑今日守擂冠军（在线自动挂真人旗） ›')}</section>
+    ${fromResult ? '' : winterDispatchRow()}
     ${button('dispatch-close','先去打主线')}`;
 }
 

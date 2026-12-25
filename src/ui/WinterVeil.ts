@@ -7,7 +7,13 @@ const guests = [
 ] as const;
 
 export function winterPill() {
-  return button('winter-gift', '❄ 冬幕典藏', 'winter-pill' + (isWinterGiftSeen() ? '' : ' unread'));
+  return button('winter-gift', '❄ 冬幕赠礼', 'winter-pill' + (isWinterGiftSeen() ? '' : ' unread'));
+}
+
+export function winterDispatchRow() {
+  return button('winter-gift',
+    '<strong>❄ 冬幕赠礼 · 六神全新立绘免费领</strong><small><span>赏画 / </span>一键换装 ›</small>',
+    'winter-dispatch' + (isWinterGiftSeen() ? '' : ' unread'));
 }
 
 export function winterToggleLabel() {

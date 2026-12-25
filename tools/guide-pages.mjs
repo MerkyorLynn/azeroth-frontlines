@@ -1,5 +1,5 @@
 // Shared by the static writer and the build-time URL index.
-export const lastmod = '2026-12-25';
+export const lastmod = '2026-12-26';
 export const topics = [
   {
     slug: 'free-browser-card-game', label: '免费开战',

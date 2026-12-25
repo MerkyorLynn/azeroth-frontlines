@@ -246,7 +246,7 @@ function refreshPortraits() {
 function showDispatch() {
   store.markDispatchSeen();
   if (data.bounties[store.bountyDate()]) root.querySelector('.dispatch-entry')?.classList.remove('unread');
-  modal(dispatchPanel(store, updateReady && releaseIdle()), 'dispatch');
+  modal(dispatchPanel(store, updateReady && releaseIdle(), !!savedResult), 'dispatch');
 }
 function autoDispatch() {
   if (receiving) return;
@@ -637,7 +637,8 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
   if (store.watching) return;
   if (gallery && a.startsWith('art-')) return gallery.select(a, value);
   if (a === 'winter-gift') {
-    const entry = gallery ? overlay.contains(btn) : !dialogs.kind && data.factionChosen && root.contains(btn);
+    const entry = gallery || dialogs.kind === 'dispatch'
+      ? overlay.contains(btn) : !dialogs.kind && data.factionChosen && root.contains(btn);
     if (!entry || battle || savedResult || !click.isTrusted) return;
     markWinterGiftSeen();
     root.querySelector('.winter-pill')?.classList.remove('unread');

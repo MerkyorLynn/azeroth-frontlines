@@ -6,10 +6,10 @@ const { chromium } = require('playwright');
 const { probePage, mountCandidate, fixtureURL } = require('./probe.cjs');
 const { capture, sheet, measure } = require('./blink-probe.cjs');
 
-const out = path.resolve(process.env.AF_V58_OUT || path.join(process.env.AF_QA_OUT || 'artifacts/qa', 'v58'));
+const out = path.resolve(process.env.AF_V61_OUT || process.env.AF_V58_OUT || path.join(process.env.AF_QA_OUT || 'artifacts/qa', 'v58'));
 fs.mkdirSync(out, { recursive: true });
 const file = name => path.join(out, name);
-const report = { passed: false, views: [], plates: [], errors: [] };
+const report = { passed: false, views: [], dispatch: [], plates: [], errors: [] };
 const ids = [136,244,251,144,145,151];
 const names = ['永歌冬幕','达拉然暖冬','龙眠冬幕','洛丹伦冬夜','冬幕夜穹','星穹冬宴'];
 const saveKey = 'azeroth.frontlines.v4', key = 'azeroth.frontlines.winter.v1';
@@ -17,9 +17,9 @@ const action = (name, value) => '[data-action="' + name + '"]' + (value ? '[data
 const click = (p,name,value) => p.locator(action(name,value)).click();
 const shot = (p,name) => p.screenshot({path:file(name+'.png'),animations:'disabled'});
 
-async function fixture(browser, width, height, dpr = 1) {
+async function fixture(browser, width, height, dpr = 1, touch = false) {
   const p = await probePage(browser, { offline:true, viewport:{width,height}, deviceScaleFactor:dpr,
-    reducedMotion:'no-preference' });
+    hasTouch:touch, isMobile:touch, reducedMotion:'no-preference' });
   p.setDefaultTimeout(10000);
   p.on('pageerror', e => report.errors.push(e.message));
   p.on('console', m => {
@@ -171,21 +171,28 @@ async function openLetter(p) {
   return layout(p,'.winter-gift button');
 }
 
-async function fresh(p,firstWin) {
+async function fresh(p,playIntro) {
   await p.goto(fixtureURL+'?hall=1');
   await settled(p);
   assert.equal(await p.locator('.modal,.winter-pill').count(),0);
   await click(p,'choose-faction','horde');
   await p.locator('.starter-option').first().waitFor();
   assert.equal(await p.locator('.modal,.winter-pill').count(),0);
-  if (firstWin) {
+  if (playIntro) {
     await p.locator('.starter-option').nth(1).click();
-    await click(p,'guide-sortie');
-    await p.waitForFunction(()=>window.__AZEROTH_DEBUG__.getState().battle?.phase==='combat');
-    assert.equal(await p.locator('.winter-gift,.winter-pill').count(),0);
-    await p.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
-    await p.locator('.outcome .next-up').waitFor();
-    assert.equal(await p.locator('.winter-gift,.winter-pill').count(),0);
+    const interruptions = p.locator('.winter-gift,.winter-pill,.dispatch,.winter-dispatch');
+    for (const stage of [1,2]) {
+      if (stage===1) await click(p,'guide-sortie');
+      else await p.locator('.next-up [data-action=again]').click();
+      await p.waitForFunction(n=>{
+        const b = window.__AZEROTH_DEBUG__.getState().battle;
+        return b?.stage===n && b.phase==='combat';
+      },stage);
+      assert.equal(await interruptions.count(),0);
+      await p.evaluate(()=>window.__AZEROTH_DEBUG__.forceSettleBattle(true));
+      await p.locator('.outcome .next-up').waitFor();
+      assert.equal(await interruptions.count(),0);
+    }
   }
   assert.equal(await p.evaluate(key=>localStorage.getItem(key),key),null);
   const data = await p.evaluate(saveKey=>JSON.parse(localStorage.getItem(saveKey)),saveKey);
@@ -254,6 +261,80 @@ async function cutins(p) {
   report.cutins = samples;
 }
 
+async function dispatch(browser,width,height) {
+  const tag = width+'x'+height, touch = width<900;
+  const {p,isolated} = await fixture(browser,width,height,1,touch);
+  const panel = p.locator('.modal.dispatch'), row = panel.locator('.winter-dispatch');
+  const entry = p.locator('.supplies .dispatch-entry');
+  const view = {tag};
+  report.dispatch.push(view);
+  async function checkPanel() {
+    await panel.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+    await layout(p,'.dispatch button');
+    assert.equal(await row.getAttribute('data-action'),'winter-gift');
+    assert.match(await row.textContent(),/冬幕赠礼.*六神.*免费领.*赏画.*换装/);
+    const oneLine = await row.locator('strong').evaluate(el=>
+      el.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(el).lineHeight)));
+    assert(oneLine,tag+' wrapped gift title');
+    const overflow = await panel.evaluate(el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]);
+    assert.deepEqual(overflow,[0,0],tag+' dispatch overflow');
+    return overflow;
+  }
+  async function openAndClose(keyboard) {
+    const before = await save(p);
+    if (keyboard) await row.press('Enter');
+    else await (touch ? row.tap() : row.click());
+    await p.locator('.modal.winter-gift .close:focus').waitFor();
+    assert.equal(await p.locator('.scrim').count(),1);
+    assert.equal(await p.locator('.modal').count(),1);
+    assert.equal(await p.locator('.dispatch,.winter-pill.unread').count(),0);
+    assert.equal((await state(p)).seen,true);
+    if (keyboard) await p.keyboard.press('Escape');
+    else await p.locator('.winter-gift .close').click();
+    assert.equal(await p.locator('.modal,.scrim,#app[inert]').count(),0);
+    assert.equal(await save(p),before);
+  }
+  try {
+    const time = Date.parse('2026-12-27T12:00:00+08:00');
+    await p.clock.setFixedTime(time);
+    await p.addInitScript(k=>localStorage.setItem(k,JSON.stringify({
+      loginDays:6,factionChosen:true,faction:'horde',firstStep:'done',introMatches:8,muted:true,
+      deployTaught:true,arrowTaught:true,horde:{stage:15,wins:14,starterBondGranted:true},alliance:{stage:2,wins:1}
+    })),saveKey);
+    await p.goto(fixtureURL);
+    await settled(p);
+    view.auto = await checkPanel();
+    assert.equal(await panel.locator('.winter-dispatch.unread').count(),1);
+    assert.equal(await state(p),null);
+    await shot(p,'dispatch_'+tag);
+    if (width===1440) {
+      await row.hover();
+      await shot(p,'dispatch_hover_'+tag);
+      await p.mouse.move(0,0);
+      await p.keyboard.press('Shift+Tab');
+      await p.keyboard.press('Shift+Tab');
+      assert(await row.evaluate(el=>el.matches(':focus-visible')));
+      await shot(p,'dispatch_focus_'+tag);
+    }
+    await openAndClose(false);
+    await p.clock.setFixedTime(time+31*60000);
+    await badge(p);
+    await entry.press('Enter');
+    await panel.locator('.update-pill').waitFor();
+    view.withUpdate = await checkPanel();
+    await shot(p,'dispatch_update_'+tag);
+    assert.equal(await panel.locator('.winter-dispatch.unread').count(),0);
+    await openAndClose(true);
+    assert(await entry.evaluate(el=>el===document.activeElement));
+    await isolated();
+    assert.deepEqual(report.errors,[]);
+    console.log('PASS',tag,'dispatch auto + update, zero overflow, seen, focus and v4');
+  } catch (e) {
+    await shot(p,'failed_dispatch_'+tag);
+    throw e;
+  } finally { await p.close(); }
+}
+
 async function views(browser,width,height) {
   const {p,isolated} = await fixture(browser,width,height);
   const tag = width+'x'+height;
@@ -267,11 +348,12 @@ async function views(browser,width,height) {
     await settled(p);
     assert.equal(await p.locator('.modal').count(),0);
     const pill = p.locator('.home > header .winter-pill');
-    assert.equal(await pill.textContent(),'❄ 冬幕典藏');
+    assert.equal(await pill.textContent(),'❄ 冬幕赠礼');
     assert(await pill.evaluate(el=>el.classList.contains('unread')));
     assert.equal(await p.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('/winter/')).length),0);
     await p.clock.setFixedTime(time+31*60000);
     view.badge = await badge(p);
+    view.pill = await pill.boundingBox();
     if (process.env.AF_V58_BASELINE) {
       const base = await probePage(browser,{offline:true,viewport:{width,height}});
       const check = await mountCandidate(base,process.env.AF_V58_BASELINE);
@@ -281,12 +363,27 @@ async function views(browser,width,height) {
       await settled(base);
       await base.clock.setFixedTime(time+31*60000);
       view.baseline = await badge(base);
-      assert.deepEqual(view.badge,view.baseline,'V57 update geometry');
+      assert.deepEqual(view.badge,view.baseline,'baseline update geometry');
+      const oldPill = base.locator('.home > header .winter-pill');
+      if (await oldPill.count()) {
+        view.baselinePill = await oldPill.boundingBox();
+        assert.deepEqual(view.pill,view.baselinePill,'baseline gift geometry');
+      }
       await check();
       await base.close();
     }
     view.header = await layout(p,'.home > header button');
     await shot(p,'lobby_'+tag);
+    if (width===1440) {
+      await pill.hover();
+      await shot(p,'lobby_hover_'+tag);
+      await p.mouse.move(0,0);
+      await pill.focus();
+      await p.keyboard.press('Tab');
+      await p.keyboard.press('Shift+Tab');
+      assert(await pill.evaluate(el=>el.matches(':focus-visible')));
+      await shot(p,'lobby_focus_'+tag);
+    }
     const before = await save(p);
     view.letter = await openLetter(p);
     await shot(p,'gift_'+tag);
@@ -380,6 +477,7 @@ function verifyPixels() {
 async function run() {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--use-gl=angle']});
   try {
+    for (const [w,h] of [[320,568],...sizes,[568,320]]) await dispatch(browser,w,h);
     for (const [w,h] of sizes) await views(browser,w,h);
     await pixels(browser);
     verifyPixels();

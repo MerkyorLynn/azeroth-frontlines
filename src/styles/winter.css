@@ -13,6 +13,12 @@
   color: #ffe5ae;
   white-space: nowrap;
   font: 600 12px/1 var(--serif);
+  &.unread {
+    border-color: #ffdc8e;
+    color: #fff1c3;
+    background: linear-gradient(115deg, #62421e, #483320 54%, #204559);
+    box-shadow: inset 0 1px 3px #fff4bf55, 0 0 10px #ffc04c59, 0 0 2px #c6efff;
+  }
 }
 .winter-pill.unread::after {
   content: '';
@@ -37,6 +43,66 @@
 }
 @media (min-width: 841px) and (max-width: 1000px) {
   .home > header:has(.winter-pill) .brand strong { display: none; }
+}
+#overlay .dispatch button.winter-dispatch {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 12px;
+  color: #ffe4a8;
+  border-color: #cdab7199;
+  background: linear-gradient(110deg, #403329, #19344a);
+}
+.dispatch .winter-dispatch small { color: #d5eeff; white-space: nowrap; }
+#overlay .dispatch button.winter-dispatch.unread {
+  border-color: #f7cc78;
+  background: linear-gradient(110deg, #603d1e, #443225 56%, #1c4356);
+  box-shadow: inset 0 1px 4px #ffdc912b, 0 0 9px #ffc25b24;
+}
+:is(.winter-dispatch, .winter-pill):focus-visible {
+  outline: 2px solid #b9f4ff;
+  outline-offset: 2px;
+}
+@media (max-width: 620px), (max-height: 510px) {
+  #overlay .dispatch button.winter-dispatch { font-size: 12px; padding: 5px 7px; }
+  .dispatch .winter-dispatch small { font-size: 11px; }
+}
+@media (max-width: 400px) {
+  .dispatch:has(.winter-dispatch) header { padding-right: 46px; }
+  .dispatch:has(.winter-dispatch) h2 { letter-spacing: 0; }
+}
+@media (max-width: 350px) {
+  .modal.dispatch:has(.winter-dispatch) { padding: 9px; gap: 5px; }
+  .dispatch:has(.winter-dispatch) section { padding: 4px 6px; line-height: 1.25; }
+  .dispatch:has(.winter-dispatch) section small { margin: 0 0 4px; }
+  .winter-dispatch small span { display: none; }
+}
+@media (min-height: 621px) and (max-height: 650px) {
+  .modal.dispatch:has(.winter-dispatch) { padding: 14px; gap: 8px; }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  .modal.dispatch:has(.winter-dispatch) {
+    width: min(760px, calc(100vw - 24px));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .dispatch:has(.winter-dispatch) header {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    min-height: 42px;
+    padding-right: 44px;
+  }
+  .dispatch:has(.winter-dispatch) h2 { font-size: 16px; margin: 0; }
+  .dispatch:has(.winter-dispatch) section { padding: 5px 6px; line-height: 1.25; }
+  .modal.dispatch:has(.winter-dispatch) section button { padding: 4px; }
+  #overlay .dispatch button.winter-dispatch { grid-column: 1 / 3; }
+  .dispatch .winter-dispatch + [data-action=dispatch-close] { grid-column: 3; }
 }
 .scrim:has(> .winter-gift) {
   overflow: hidden;

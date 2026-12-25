@@ -442,7 +442,7 @@ function hero(id) {
   </article>`;
 }
 page('heroes', {
-  lead: '先看出手距离，再决定站位。点实机演示可以观察技能落点，在主城或原画殿堂打开「冬幕典藏」可切换卡面。换装仅保存在本机，不改变战斗数值。',
+  lead: '先看出手距离，再决定站位。点实机演示可以观察技能落点，在主城、今日军情速报或原画殿堂打开「冬幕赠礼」可切换卡面。换装仅保存在本机，不改变战斗数值。',
   body: jumps([...mythics.map(id => ['hero-' + id, UNITS[id].name.split('·').at(-1)]), ['matrix', '护甲克制表']]) +
     join(mythics, hero) + note(statsNote) +
     section('matrix', '4×4 护甲克制表', `<p>先在左侧找到出手单位的攻击类型，再沿行查目标的护甲。金色数字表示伤害高于基础值。例如，${attacks.magic.short}攻击${armors.heavy.short}造成 ${percent(matrix.magic.heavy)} 伤害。</p>

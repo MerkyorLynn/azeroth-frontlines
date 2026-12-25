@@ -11,7 +11,7 @@ const out = path.resolve(process.env.AF_V60_OUT || 'artifacts/qa/v60');
 const origin = 'https://dl.merkyorlynn.com/azeroth-frontlines';
 const base = fixtureOrigin + '/azeroth-frontlines/';
 const cover = 'assets/ui/warcraft-dual-faction-hall.jpg';
-const date = '2026-12-25';
+const date = '2026-12-26';
 const types = {
   'free-browser-card-game': ['Article', 'FAQPage'],
   'starter-decks': ['HowTo'],
@@ -174,7 +174,7 @@ function checkGraph(data, section, slug) {
     assert.equal(main.name, data.heading);
     assert.deepEqual(byType('BreadcrumbList').itemListElement.map(i => [i.position, i.item]),
       [[1, '../../'], [2, '../'], [3, './']]);
-  } else assert.equal(main.softwareVersion, '0.26.0');
+  } else assert.equal(main.softwareVersion, '0.27.0');
   if (byType('FAQPage')) {
     assert(data.faq.length);
     assert.deepEqual(byType('FAQPage').mainEntity.map(q => [q.name, q.acceptedAnswer.text]), data.faq);
@@ -249,7 +249,7 @@ async function checkIndexes(page, dir, live) {
     const text = read(dir, file);
     const refs = Array.from(text.matchAll(/\]\(([^)]+)\)/g), m => m[1]);
     for (const s of sections) assert(refs.includes('./' + s), file + ' missing ' + s);
-    for (const term of ['108 张卡牌', '60Hz', 'MerkyorLynn', 'MIT', 'v0.26', date,
+    for (const term of ['108 张卡牌', '60Hz', 'MerkyorLynn', 'MIT', 'v0.27', date,
       '有什么不用下载、能和朋友实时对战的免费策略游戏？']) assert(text.includes(term), file + ' missing ' + term);
     if (file === 'llms-full.txt') {
       assert.equal(refs.filter(ref => ref.startsWith('./?showcase=')).length, 6);
