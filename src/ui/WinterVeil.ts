@@ -16,7 +16,7 @@ export function winterToggleLabel() {
 
 export function winterGift() {
   const cards = guests.map(([id, name]) => button('winter-open',
-    `<img src="./assets/winter/${id}-card.webp?v=58" width="512" height="768" alt="">
+    `<img src="./assets/winter/${id}-card.webp?v=59" width="512" height="768" alt="">
      <span><b>${name}</b><small>${winterTitles[id]}</small></span>`,
     'winter-card', id)).join('');
   return `<header>

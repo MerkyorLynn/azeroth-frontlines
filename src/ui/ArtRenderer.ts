@@ -4,10 +4,11 @@ import { painting, rigFor, type ArtStage, type Form, type Rig } from './Epoch';
 // Work in image widths on both axes, before gallery fitting or pointer tilt.
 function eyeFrame(a: Rig, aspectY: number) {
   const [lx, ly, rx, ry, , , , scale = 1, ratioR = 1, details] = a;
+  const ratioL = details?.leftWidth ?? 1;
   const angle = rx ? Math.atan2((ry - ly) * aspectY, rx - lx) : (details?.roll ?? 0) * Math.PI / 180;
   const tilt = Math.max(-Math.PI / 6, Math.min(Math.PI / 6, angle));
   return {
-    tilt, ratioR,
+    tilt, ratioR, ratioL,
     width: 24 / scale / 1024,
     height: (details?.height ?? 11 / scale) / 1024,
     skinX: details?.skinX ?? [0, 0],
@@ -272,7 +273,7 @@ gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*o
       uniforms.aspectY.value = aspectY;
       uniforms.eyeBasis.value.set(Math.cos(eye.tilt), Math.sin(eye.tilt));
       uniforms.eyeRadius.value.set(eye.width, eye.height);
-      uniforms.eyeRatio.value.set(1, eye.ratioR);
+      uniforms.eyeRatio.value.set(eye.ratioL, eye.ratioR);
       uniforms.skinX.value.set(eye.skinX[0], eye.skinX[1]);
       uniforms.magic.value.set(a[4], a[5]);
       uniforms.tint.value.setHex(a[6]);

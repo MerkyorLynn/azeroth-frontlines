@@ -11,7 +11,7 @@ fs.mkdirSync(out, { recursive: true });
 const file = name => path.join(out, name);
 const report = { passed: false, views: [], plates: [], errors: [] };
 const ids = [136,244,251,144,145,151];
-const names = ['永歌冬幕','达拉然暖冬','龙眠冬幕','洛丹伦冬夜','冬幕夜穹','银月冬祭'];
+const names = ['永歌冬幕','达拉然暖冬','龙眠冬幕','洛丹伦冬夜','冬幕夜穹','星穹冬宴'];
 const saveKey = 'azeroth.frontlines.v4', key = 'azeroth.frontlines.winter.v1';
 const action = (name, value) => '[data-action="' + name + '"]' + (value ? '[data-value="' + value + '"]' : '');
 const click = (p,name,value) => p.locator(action(name,value)).click();
@@ -41,7 +41,7 @@ async function ready(p,id,form = 'winter',live = true) {
   },{id,form,live});
   if (form === 'winter') {
     assert.equal(await p.locator('.art-caption span').textContent(), names[ids.indexOf(id)]);
-    assert.equal(await p.locator('.art-window > img').getAttribute('data-source'), './assets/winter/'+id+'.webp?v=58');
+    assert.equal(await p.locator('.art-window > img').getAttribute('data-source'), './assets/winter/'+id+'.webp?v=59');
   }
 }
 
@@ -72,6 +72,9 @@ async function pixels(browser) {
     rows.push(row);
     await sheet(p,[row],4,file(key+'_winter_400.png'));
     const controls = { [key]: pupils[key].flatMap(([x,y])=>[[x,y-22],[x,y+24],[x-34,y-12],[x+34,y+12]]) };
+    // Keep the far temple, brows, loose hair and cheek scales stationary.
+    if (key===3251) controls[key].push([551,315],[578,277],[680,271],[675,326]);
+    if (key===3151) controls[key].push([397,315],[499,325],[526,344]);
     const data = {key,canvas:frames[0].canvas,...measure(key,pupils[key],frames,controls)};
     report.plates.push(data);
     console.log(key,JSON.stringify(data.eyes),data.changed);
@@ -149,7 +152,20 @@ async function openLetter(p) {
   assert.deepEqual(await modal.locator('.winter-card').evaluateAll(cards=>cards.map(c=>+c.dataset.value)),ids);
   assert.deepEqual(await modal.locator('small').allTextContents(),names);
   assert(await modal.evaluate(el=>[...el.querySelectorAll('img')].every(img=>
-    img.naturalWidth===512 && img.naturalHeight===768 && img.src.endsWith('-card.webp?v=58'))));
+    img.naturalWidth===512 && img.naturalHeight===768 && img.src.endsWith('-card.webp?v=59'))));
+  // Crown or horn tip through chin in the 512 × 768 card, above the name.
+  const clipped = await modal.locator('.winter-card').evaluateAll(cards=>{
+    const bounds = [[2,212],[16,215],[14,224],[40,205],[10,226],[40,255]];
+    return cards.filter((card,i)=>{
+      const img = card.querySelector('img'), box = img.getBoundingClientRect();
+      const scale = Math.max(box.width/img.naturalWidth,box.height/img.naturalHeight);
+      const y = parseFloat(getComputedStyle(img).objectPosition.split(' ')[1])/100;
+      const crop = (img.naturalHeight*scale-box.height)*y;
+      const [top,chin] = bounds[i];
+      return !(top*scale >= crop && box.top+chin*scale-crop <= card.querySelector('b').getBoundingClientRect().top);
+    }).map(card=>card.dataset.value);
+  });
+  assert.deepEqual(clipped,[],'winter portraits clipped or covered by text');
   const overflow = await modal.evaluate(el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]);
   assert.deepEqual(overflow,[0,0],'letter overflow '+overflow);
   return layout(p,'.winter-gift button');
@@ -188,7 +204,7 @@ async function equip(p,id) {
   await button.click();
   assert(await button.isDisabled());
   assert((await state(p)).equipped.includes(id));
-  assert((await skin(p,id)).includes('/assets/winter/'+id+'-card.webp?v=58'));
+  assert((await skin(p,id)).includes('/assets/winter/'+id+'-card.webp?v=59'));
 }
 async function restore(p,id,form='present') {
   await click(p,'art-form',form);
@@ -282,7 +298,7 @@ async function views(browser,width,height) {
     assert(await pill.evaluate(el=>document.activeElement===el && !el.classList.contains('unread')));
     assert.equal(await save(p),before);
     await click(p,'tab','deck');
-    assert((await skin(p,136)).includes('/assets/winter/136-card.webp?v=58'));
+    assert((await skin(p,136)).includes('/assets/winter/136-card.webp?v=59'));
     assert(await p.locator('.deck [data-portrait="136"]').first().evaluate(el=>
       getComputedStyle(el,'::before').backgroundImage.includes('/assets/winter/136-card.webp')));
     await p.reload();
@@ -316,7 +332,7 @@ async function views(browser,width,height) {
     await click(p,'winter-equip-all');
     assert.deepEqual((await state(p)).equipped.sort(),[...ids].sort());
     assert.equal(await p.locator('.winter-all').textContent(),'恢复默认立绘');
-    for (const id of ids) assert((await skin(p,id)).includes('/winter/'+id+'-card.webp?v=58'));
+    for (const id of ids) assert((await skin(p,id)).includes('/winter/'+id+'-card.webp?v=59'));
     if (width===1440) await cutins(p);
     await click(p,'winter-equip-all');
     assert.deepEqual((await state(p)).equipped,[]);

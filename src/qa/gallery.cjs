@@ -284,7 +284,7 @@ async function run(browser) {
   };
   const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('azeroth.frontlines.v4'))?.origins || []);
   const ready = async (id, form = 'present', mode = 'live2d') => {
-    const source = './assets/' + forms[form] + '/' + id + '.webp' + (form === 'winter' ? '?v=58' : [227,235].includes(+id) ? '?v=37' : [151,253].includes(+id) ? '?v=34' : expansion.has(Number(id)) ? '?v=33' : bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
+    const source = './assets/' + forms[form] + '/' + id + '.webp' + (form === 'winter' ? '?v=59' : [227,235].includes(+id) ? '?v=37' : [151,253].includes(+id) ? '?v=34' : expansion.has(Number(id)) ? '?v=33' : bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
     await p.waitForFunction(
       ({ source, mode }) => {
         const f = document.querySelector('.masterwork'),

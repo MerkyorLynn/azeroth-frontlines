@@ -6,8 +6,8 @@ const ids = [136, 244, 144, 145, 151, 251];
 const saveKey = 'azeroth.frontlines.v4';
 export const pupils = {
   3136: [[494, 286], [588, 265]], 3244: [[583, 255], [663, 284]],
-  3144: [[609, 258], [685, 272]], 3151: [[592, 250], [669, 251]],
-  3251: [[393, 353], [495, 318]],
+  3144: [[609, 258], [685, 272]], 3151: [[397, 333], [499, 343]],
+  3251: [[577, 311], [662, 298]],
 };
 
 function dimensions(file) {
@@ -74,6 +74,10 @@ export async function winterContract(mutant) {
   const w = load(storage);
   assert.equal(w.WINTER_KEY, 'azeroth.frontlines.winter.v1');
   assert.deepEqual(w.myths, ids);
+  assert.equal(w.winterTitles[151], '星穹冬宴');
+  assert.deepEqual(w.rig[3145].slice(4,7), [.84, .24, 0x7eff63]);
+  assert.deepEqual(w.rig[3151].slice(4,7), [.574, .855, 0xffcf66]);
+  assert.deepEqual(w.rig[3251].slice(4,7), [.164, .174, 0xffd272]);
   assert(!w.isWinterGiftSeen());
   const fresh = w.fresh();
   assert(!fresh.chosen && fresh.html.includes('choose-faction'));
@@ -87,6 +91,9 @@ export async function winterContract(mutant) {
     if (id === 145) assert.deepEqual(rig.slice(0,4), [0,0,0,0]);
     else {
       assert(rig.slice(0,4).every(n => n > 0 && n < 1), key + ' invalid eye UV');
+      const left = rig[9]?.leftWidth ?? 1, right = rig[8] ?? 1;
+      assert([left, right].every(n => n > 0 && n <= 1), key + ' eye width');
+      if (key === 3251) assert(left < right, 'far eye must be narrower');
       for (const [i,[x,y]] of pupils[key].entries())
         assert(Math.hypot(rig[i*2]*1024-x, rig[i*2+1]*1536-y) <= 3, key + ' pupil drift');
     }
@@ -100,8 +107,8 @@ export async function winterContract(mutant) {
     const present = w.painting(id, 'present');
     w.setWinterEquipped(id, true);
     assert(w.isWinterEquipped(id));
-    assert.equal(w.art(id, true, true), './' + path + '-card.webp?v=58');
-    assert.equal(w.art(id, false), './' + path + '.webp?v=58');
+    assert.equal(w.art(id, true, true), './' + path + '-card.webp?v=59');
+    assert.equal(w.art(id, false), './' + path + '.webp?v=59');
     assert.equal(w.painting(id, 'winter'), w.art(id, false));
     assert.equal(w.painting(id, 'present'), present);
     assert.equal(w.art(id, true, true, true), base);

@@ -5,7 +5,7 @@ import type { PlayerStore } from '../state/PlayerStore';
 export const myths = [136, 244, 144, 145, 151, 251];
 export const WINTER_KEY = 'azeroth.frontlines.winter.v1';
 export const winterTitles: Record<number, string> = {
-  136: '永歌冬幕', 244: '达拉然暖冬', 144: '洛丹伦冬夜', 145: '冬幕夜穹', 151: '银月冬祭', 251: '龙眠冬幕',
+  136: '永歌冬幕', 244: '达拉然暖冬', 144: '洛丹伦冬夜', 145: '冬幕夜穹', 151: '星穹冬宴', 251: '龙眠冬幕',
 };
 export const hasWinter = (id: number) => myths.includes(id);
 
@@ -41,7 +41,7 @@ export function markWinterGiftSeen() {
 export function toggleWinterSet() {
   saveWinter({ seen: true, equipped: myths.every(isWinterEquipped) ? [] : [...myths] });
 }
-const winterArt = (id: number, small = false) => './assets/winter/' + id + (small ? '-card' : '') + '.webp?v=58';
+const winterArt = (id: number, small = false) => './assets/winter/' + id + (small ? '-card' : '') + '.webp?v=59';
 
 const epithets: Record<number, string> = { 136: '银月游侠', 244: '魔法学徒', 144: '圣骑王子', 145: '上古猎魔' };
 const legends: Record<number, string> = {
@@ -83,13 +83,13 @@ export function skinButton(id: number, origin: boolean) {
 }
 // Top-down source UVs, independent of the viewport crop. (0, 0) disables that eye.
 // [7] retains the inverse size convention (1 = radii 24 × 11 at 1024 wide).
-// [8] compresses only the right eye's width. [9] overrides the vertical radius
-// in source pixels at 1024 wide, single-eye roll in degrees or skin tap offsets
-// in local half-widths where war paint or a bowstring crosses the sampling strip.
+// [8] and [9].leftWidth narrow the right and left eyes respectively (default 1).
+// Other overrides use source pixels at 1024 wide for height, degrees for
+// single-eye roll and local half-widths for skin sampling offsets.
 export type Rig = [
   lx: number, ly: number, rx: number, ry: number, magicX: number, magicY: number, tint: number,
   eyeScale?: number, rightWidth?: number,
-  details?: { height?: number; roll?: number; skinX?: [number, number] },
+  details?: { leftWidth?: number; height?: number; roll?: number; skinX?: [number, number] },
 ];
 // Place the shimmer on the plate's light source, leaving facial features unwarped.
 const glow = (x: number, y: number, color: number): Rig => [0, 0, 0, 0, x, y, color];
@@ -148,8 +148,8 @@ export const rig: Record<number, Rig> = {
   3244: [581/1024, 254/1536, 662/1024, 283/1536, .58, .50, 0x9ce3ff, .94, .70, { height: 12 }],
   3144: [608/1024, 257/1536, 685/1024, 271/1536, .48, .80, 0x70d8ff, 1.12, .78, { height: 8.5 }],
   3145: glow(.84, .24, 0x7eff63),
-  3151: [592/1024, 250/1536, 670/1024, 251/1536, .18, .27, 0xffb74d, 1.14, .84, { height: 8 }],
-  3251: [393/1024, 353/1536, 496/1024, 317/1536, .53, .49, 0xff9d54, .86, .95, { height: 12.5 }],
+  3151: [397/1024, 334/1536, 499/1024, 344/1536, .574, .855, 0xffcf66, .96, .88, { height: 8, skinX: [-.7, .5] }],
+  3251: [578/1024, 311/1536, 664/1024, 299/1536, .164, .174, 0xffd272, .84, 1, { leftWidth: .7, height: 12, skinX: [-.13, -.16] }],
 };
 export function epochStyle(s: PlayerStore) {
   for (const id of myths) {

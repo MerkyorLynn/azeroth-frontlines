@@ -1,6 +1,6 @@
 {
   "name": "azeroth-frontlines",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "license": "MIT",
   "description": "艾泽拉斯战线：部落与联盟 — Pure WebGL (Three.js + TypeScript) Dual-Faction Strategy Game",
   "type": "module",

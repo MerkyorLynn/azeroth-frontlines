@@ -44,7 +44,7 @@
 }
 #overlay .modal.winter-gift {
   --space: clamp(8px, 1.8dvh, 18px);
-  width: min(820px, 100%);
+  width: min(820px, max(560px, 112dvh), 100%);
   padding: clamp(14px, 3dvh, 30px);
   display: grid;
   gap: var(--space);
@@ -91,9 +91,9 @@
   box-shadow: 0 4px 10px #0004;
 }
 .winter-guests .winter-card:nth-child(-n+2) { grid-column: span 2; border-color: #f3d38e; }
-.winter-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 17%; }
-.winter-card:nth-child(-n+2) img { object-position: 50% 9%; }
-.winter-card:nth-child(3) img { object-position: 50% 26%; }
+.winter-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%; }
+.winter-card:nth-child(4) img,
+.winter-card:nth-child(6) img { object-position: 50% 6%; }
 .winter-card span {
   position: absolute;
   inset: auto 0 0;
