@@ -1,3 +1,4 @@
+import {winterContract} from './v58-contract.mjs';
 import {blinkContract} from './v57-contract.mjs';
 import {momentumContract,momentumFixture} from "./v56-contract.mjs";
 import {lockstepHashes,v55Contract,v55Fixture} from './v55-contract.mjs';
@@ -164,5 +165,7 @@ momentumContract(await momentumFixture(), hashes);
 console.log("PASS 13 first victories, V55 replay HTML, early drops and lockstep",hashes);
 await blinkContract();
 console.log('PASS 14 portrait landmarks, roll, eyelid sweep and bounded skin sampling');
+await winterContract();
+console.log('PASS 15 winter assets, blink rigs, fresh landing and isolated cosmetics');
 assert(process.uptime()<5,'invariant runtime');
 console.log('elapsed ms',Math.round(process.uptime()*1000));

@@ -9,7 +9,7 @@ import {
   WARCRAFT_COUNTER_MATRIX,
   formatUnitCombatBadge,
 } from '../data/counterMatrix';
-import { art, hasOrigin, skinButton, skinLabel } from './Epoch';
+import { art, hasOrigin, isWinterEquipped, skinButton, skinLabel } from './Epoch';
 import type { fieldGuide as guideFor } from '../data/fieldGuide';
 import { UNITS, rarityNames, labels, redUnlockDay, isPost, opposite } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
@@ -188,8 +188,8 @@ function bondDetail(id: number) {
 function eraPicker(id: number, origin: boolean) {
   return `<div class="era-picker" role="group" aria-label="选择英雄纪元">
     ${[false,true].map(on => button('epoch',
-      `<img alt="" src="${art(id,on,true)}"><span>${on?'起源纪元':'现世纪元'}<small>${on?skinLabel(id,true):UNITS[id].name}</small></span>`,
-      'era-option', id, `data-era="${on ? 'origin' : 'classic'}" aria-pressed="${on===origin}"`)).join('')}
+      `<img alt="" src="${art(id,on,true,true)}"><span>${on?'起源纪元':'现世纪元'}<small>${on?skinLabel(id,true):UNITS[id].name}</small></span>`,
+      'era-option', id, `data-era="${on ? 'origin' : 'classic'}" aria-pressed="${!isWinterEquipped(id) && on===origin}"`)).join('')}
     ${button('art-open','动态原画 ›','era-gallery',id)}
   </div>`;
 }

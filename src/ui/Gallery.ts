@@ -3,7 +3,8 @@ import { metrics } from '../platform/analytics';
 import { BONDS, type HeroBond } from '../data/bonds';
 import { UNITS } from '../data/units';
 import type { PlayerStore } from '../state/PlayerStore';
-import { art, hasOrigin, mountArt, myths, painting, rig, stopArt, type Form } from './Epoch';
+import { art, hasOrigin, isWinterEquipped, mountArt, myths, painting, rigFor, stopArt, winterTitles, type Form } from './Epoch';
+import { winterPill } from './WinterVeil';
 import { shortBondName } from './BondMedals';
 import { button } from './common';
 
@@ -20,11 +21,12 @@ export interface GallerySelection extends Seat {
 }
 interface GalleryOptions {
   resume?: GallerySelection;
+  form?: Form;
   fromResult?: boolean;
   bondName?: string;
 }
 export type GalleryView = ReturnType<typeof open>;
-const forms = { present: '现世纪元', origin: '起源纪元', ultimate: '奥义爆发' };
+const forms = { present: '现世纪元', origin: '起源纪元', ultimate: '奥义爆发', winter: '❄ 冬幕典藏' };
 const originTitles = ['银月城游侠将军', '达拉然魔法学徒', '洛丹伦圣骑王子', '上古猎魔者'];
 const titles = ['黑暗女王', '海潮统帅', '巫妖王', '恶魔猎手', '日怒王子', '赤龙女皇'];
 const names = ['希尔瓦娜斯', '吉安娜', '阿尔萨斯', '伊利丹', '凯尔', '阿莱克丝'];
@@ -63,12 +65,13 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, options:
   };
   function formFor({ id, group }: Seat, preferred?: Form): Form {
     if (group !== 'myths') return 'present';
-    if (preferred === 'ultimate') return preferred;
+    if (preferred === 'ultimate' || preferred === 'winter') return preferred;
+    if (!preferred && isWinterEquipped(id)) return 'winter';
     return hasOrigin(id) && (preferred ? preferred === 'origin' : store.data.origins.includes(id)) ? 'origin' : 'present';
   }
   const selection: GallerySelection = {
     ...initial,
-    form: formFor(initial, resume?.form),
+    form: formFor(initial, resume?.form ?? options.form),
     motion: resume?.motion ?? (reduced.matches ? 'static' : 'live2d'),
   };
   let mythForm: Form | undefined;
@@ -84,7 +87,7 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, options:
   host.setAttribute('aria-label', '传奇原画殿堂');
   host.innerHTML = `<figure class="masterwork">
     <header class="art-tools">
-      <div class="art-mark"><i>✦</i> 传奇原画</div>
+      <div class="art-mark">${fromResult ? '✦ 传奇原画' : winterPill()}</div>
       <div class="art-motion" role="group" aria-label="渲染模式">${segment('art-motion', { static: '静态', live2d: 'Live2D' })}</div>
       ${button('art-immerse', '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>纯享', 'art-pure', '', 'aria-label="纯享沉浸赏画"')}
       ${button('close', '×', 'close round', '', 'aria-label="关闭原画殿堂"')}
@@ -134,8 +137,14 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, options:
   };
   function refreshEquip() {
     const { id, form } = selection;
-    const worn = store.data.origins.includes(id) === (form === 'origin');
-    equip.hidden = !!fromResult || !!selection.bond || form === 'ultimate' || !hasOrigin(id);
+    const winter = isWinterEquipped(id);
+    const worn = winter ? form === 'winter' : form !== 'winter' && store.data.origins.includes(id) === (form === 'origin');
+    equip.hidden = !!fromResult || !!selection.bond || form === 'ultimate' ||
+      (form === 'present' && !hasOrigin(id) && !winter);
+    if (!selection.bond) {
+      const thumb = find('.art-medallion[data-value="' + id + '"]');
+      thumb.style.setProperty('--avatar', 'url("' + new URL(art(id, false, true), document.baseURI).href + '")');
+    }
     const caption = find('.art-options small');
     caption.hidden = !!fromResult || !!selection.bond || !equip.hidden;
     caption.textContent = form === 'ultimate' ? '战斗释放奥义时自动破框演出' : '切换至奥义，欣赏施法瞬间';
@@ -147,7 +156,7 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, options:
   function update() {
     const { id, form, group, bond: team } = selection;
     const all = members[group], i = all.findIndex(seat => seat.id === id && seat.bond === team);
-    const palette = rig[id + (form === 'origin' ? 1000 : form === 'ultimate' ? 2000 : 0)];
+    const palette = rigFor(id, form);
     recalled[group] = all[i];
     if (!team) mythForm = form;
     const tabs = find('.art-bonds');
@@ -170,7 +179,7 @@ export function open(host: HTMLElement, id: number, store: PlayerStore, options:
     const number = String(i + 1).padStart(2, '0');
     find('.art-caption small').textContent = number + '　/　' + String(all.length).padStart(2, '0');
     find('.art-caption strong').textContent = team ? UNITS[id].name : names[i];
-    find('.art-caption span').textContent = team ? team.name : form === 'origin' ? originTitles[i] : titles[i];
+    find('.art-caption span').textContent = team ? team.name : form === 'winter' ? winterTitles[id] : form === 'origin' ? originTitles[i] : titles[i];
     find('.art-forms').hidden = !!team;
     find('[data-action=art-form][data-value=origin]').hidden = !hasOrigin(id);
     tabs.hidden = find('.art-gain').hidden = !team;

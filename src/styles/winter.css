@@ -1,0 +1,164 @@
+.hall .winter-pill,
+.home > header button.winter-pill,
+.modal.gallery .masterwork .art-mark .winter-pill {
+  position: relative;
+  flex: none;
+  min-height: 0;
+  height: 31px;
+  padding: 0 12px;
+  border: 1px solid #d5bb85ac;
+  border-radius: 20px;
+  background: linear-gradient(150deg, #244359f2, #0e2333f5 65%, #253645);
+  box-shadow: inset 0 1px #caeaff33, 0 2px 12px #03162855;
+  color: #ffe5ae;
+  white-space: nowrap;
+  font: 600 12px/1 var(--serif);
+}
+.winter-pill.unread::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff2bc;
+  box-shadow: 0 0 4px 1px #ffc75f, 0 0 10px #c1edff;
+}
+.hall .winter-pill {
+  position: absolute;
+  z-index: 5;
+  top: max(calc(4vh + 5px), 23px, calc(env(safe-area-inset-top) + 5px));
+  left: max(18px, 3vw);
+}
+@media (max-width: 520px) {
+  .home > header button.winter-pill { padding-inline: 6px; font-size: 11px; }
+  .home > header:has(.winter-pill):has(.embedded) .wallet .relic { display: none; }
+}
+@media (min-width: 841px) and (max-width: 1000px) {
+  .home > header:has(.winter-pill) .brand strong { display: none; }
+}
+.scrim:has(> .winter-gift) {
+  overflow: hidden;
+  background: radial-gradient(ellipse at top, #1e43568c, #030913ec);
+}
+#overlay .modal.winter-gift {
+  --space: clamp(8px, 1.8dvh, 18px);
+  width: min(820px, 100%);
+  padding: clamp(14px, 3dvh, 30px);
+  display: grid;
+  gap: var(--space);
+  text-align: center;
+  border: 1px solid #cbaa73;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 5px #0c1c29, inset 0 0 0 6px #efd69c40, 0 24px 70px #000a;
+  background:
+    radial-gradient(ellipse at top, #31617b80, transparent 62%),
+    linear-gradient(130deg, #0b1d2b, #102434 60%, #09141f);
+}
+.winter-gift > header { margin: auto; width: 100%; max-width: 40em; }
+.winter-gift h2 i { font-style: normal; }
+.winter-gift > header h2 {
+  margin: 0 28px 6px;
+  font: 600 clamp(16px, 3.2dvh, 26px)/1.36 var(--serif);
+  text-wrap: balance;
+  letter-spacing: .05em;
+  color: #ffe7ae;
+  text-shadow: 0 2px 10px #001a2e;
+}
+.winter-gift > header p {
+  font-size: clamp(12px, 1.7dvh, 15px);
+  line-height: 1.6;
+  margin: 0;
+  color: #c9e3ed;
+  text-wrap: balance;
+}
+.winter-guests {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: min(30dvh, 260px) min(26dvh, 216px);
+  gap: clamp(6px, 1.3vw, 12px);
+}
+.winter-gift button.winter-card {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #aecddd80;
+  border-radius: 10px;
+  background: #091626;
+  min-height: 0;
+  box-shadow: 0 4px 10px #0004;
+}
+.winter-guests .winter-card:nth-child(-n+2) { grid-column: span 2; border-color: #f3d38e; }
+.winter-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 17%; }
+.winter-card:nth-child(-n+2) img { object-position: 50% 9%; }
+.winter-card:nth-child(3) img { object-position: 50% 26%; }
+.winter-card span {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 3px;
+  padding: 34px 2px 10px;
+  background: linear-gradient(transparent, #05111cce 57%, #06121df7);
+  color: #fff3da;
+  font: 600 clamp(14px, 2.1dvh, 20px)/1.15 var(--serif);
+  text-shadow: 0 1px 4px #000;
+}
+.winter-card small { color: #fcd98a; font-size: .79em; letter-spacing: .14em; }
+.winter-gift footer { display: flex; justify-content: center; gap: 12px; }
+.winter-gift footer button {
+  padding: 0 18px;
+  min-height: 40px;
+  border-radius: 8px;
+  font: 600 clamp(13px, 1.9dvh, 17px)/1.25 var(--serif);
+  box-shadow: inset 0 1px #fff3cb40, 0 2px 8px #0004;
+}
+.modal.winter-gift button.winter-unseal {
+  color: #37200e;
+  background: linear-gradient(#ffe8af, #dfb061);
+  border: 1px solid #ffdc90;
+  text-shadow: none;
+}
+.modal.winter-gift button.winter-all { background: #172f40; border: 1px solid #8aafbf88; color: #deefff; }
+.winter-gift button:is(:hover, :focus-visible) { border-color: #fff1ae; filter: brightness(1.12); }
+@media (max-width: 620px) and (orientation: portrait) {
+  #overlay .modal.winter-gift { padding: 16px 13px 13px; --space: clamp(7px, 1.35dvh, 12px); }
+  .winter-gift > header h2 { font-size: 17px; line-height: 1.24; }
+  .winter-gift h2 i { display: block; font-size: 0; }
+  .winter-gift > header p { font-size: 12px; line-height: 1.5; }
+  .winter-guests {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: min(21dvh, 210px) repeat(2, min(17dvh, 172px));
+  }
+  .winter-guests .winter-card:nth-child(-n+2) { grid-column: auto; }
+  .winter-card span { padding: 20px 2px 6px; gap: 1px; font-size: 14px; }
+  .winter-gift footer { display: grid; justify-content: stretch; gap: 5px; }
+  .winter-gift footer button { min-height: 35px; padding: 0 5px; font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  #overlay .modal.winter-gift { padding: 12px; --space: 6px; }
+  .winter-gift > header h2 { font-size: 15px; margin-bottom: 2px; }
+  .winter-gift > header p { font-size: 11px; line-height: 1.3; margin-inline: 20px; }
+  .winter-guests { grid-template-rows: 28dvh 25dvh; gap: 5px; }
+  .winter-card span { font-size: 12px; padding: 12px 0 3px; gap: 1px; }
+  .winter-gift footer button { padding: 0 6px; min-height: 30px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .winter-pill.unread::after { animation: winter-spark 3s ease-in-out infinite alternate; }
+  .scrim:has(> .winter-gift)::before,
+  .masterwork[data-form="winter"][data-motion="live2d"] .art-window:not([data-error])::before {
+    content: '';
+    position: absolute;
+    inset: -240px 0 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 10% 34%, #ffefdaba, transparent 2px) 0 0 / 159px 240px,
+      radial-gradient(circle at 67% 22%, #e9fcffcc, transparent 1.6px) 0 0 / 137px 120px,
+      radial-gradient(circle at 32% 70%, #d6f3ff99, transparent 2.5px) 0 0 / 243px 240px,
+      radial-gradient(circle at 53% 59%, #d0f0ff99, transparent 1.4px) 0 0 / 103px 120px;
+    animation: winter-fall 16s linear infinite;
+  }
+  @keyframes winter-fall { to { transform: translateY(240px); } }
+  @keyframes winter-spark { from { opacity: .65; } to { opacity: 1; } }
+}

@@ -1,3 +1,4 @@
+import { winterPill } from './WinterVeil';
 import { dispatchEntry } from './Dispatch';
 import { giftLabel, scout } from './Veteran';
 import { bondGuide } from './BondLineup';
@@ -45,7 +46,7 @@ export function hall(s: PlayerStore) {
       (_, i) =>
         `<i style="left:${(i * 37 + 3) % 100}%;bottom:${(i * 19) % 55}%;animation-delay:-${i * 0.57}s;--wind:${i % 2 ? 34 : -31}px"></i>`,
     ).join('')}</div>
-    ${fullscreenButton()}${muteButton(s)}${galleryLink(s.commander.id)}
+    ${fullscreenButton()}${muteButton(s)}${galleryLink(s.commander.id)}${s.data.factionChosen ? winterPill() : ''}
     <header class="wordmark">
       <div class="hall-star" aria-hidden="true"><i></i></div>
       <h1>艾泽拉斯战线</h1>

@@ -26,7 +26,10 @@ import './styles/first-command.css';
 import { isBondHero } from './ui/BondArt';
 import { applyBond, undoBond, resultBondGuide, allowedBond, bondStage } from './ui/BondLineup';
 import { bountyBridge, bountyPanel, offerRecovery, rivalSettlement } from './ui/Rivals';
-import { hasOrigin, epochStyle, mountArt, stopArt } from './ui/Epoch';
+import { art, epochStyle, hasOrigin, hasWinter, isWinterEquipped, markWinterGiftSeen, mountArt,
+  setWinterEquipped, skinButton, stopArt, toggleWinterSet } from './ui/Epoch';
+import { winterGift, winterPill, winterToggleLabel } from './ui/WinterVeil';
+import './styles/winter.css';
 import { cardStage, mythicStage, playStage, heroes } from './ui/MythicStage';
 import type { GallerySelection, GalleryView } from './ui/Gallery';
 import { briefing, talentLesson, firstNode, starterPreview } from './ui/FirstBattle';
@@ -129,10 +132,10 @@ function trackMvp(r: BattleSettlementReport) {
   }, { threshold: .75 });
   mvpObserver.observe(row);
 }
-async function openGallery(id: number, resume = false, bondName?: string) {
+async function openGallery(id: number, resume = false, bondName?: string, winter = false) {
   if ((battle && !savedResult) || (UNITS[id]?.rarity !== 5 && !isBondHero(id))) return;
   if (!resume) {
-    fromDetail = dialogs.kind === 'details' ? id : 0;
+    if (!winter || !viewed) fromDetail = dialogs.kind === 'details' ? id : 0;
     viewed = undefined;
   }
   modal('<span role="status">正在展开原画…</span>', 'gallery');
@@ -140,7 +143,8 @@ async function openGallery(id: number, resume = false, bondName?: string) {
   try {
     const { open } = await import('./ui/Gallery');
     if (!host.isConnected) return;
-    gallery = open(host, id, store, { resume: resume ? viewed : undefined, fromResult: !!savedResult, bondName });
+    gallery = open(host, id, store, { resume: resume ? viewed : undefined, fromResult: !!savedResult,
+      bondName, form: winter ? 'winter' : undefined });
     viewed = gallery.selection;
   } catch {
     if (!host.isConnected) return;
@@ -168,6 +172,11 @@ function dismissModal() {
     button.focus({ preventScroll: true });
     if (button.dataset.action === 'result-art') metrics.resultBridge('back', Number(button.dataset.value));
     trackMvp(result()!);
+    return;
+  }
+  if (dialogs.kind === 'winter-gift' && viewed) {
+    void openGallery(viewed.id, true).then(() =>
+      overlay.querySelector<HTMLButtonElement>('.art-tools .winter-pill')?.focus({ preventScroll: true }));
     return;
   }
   if (dialogs.kind === 'showcase' && viewed) {
@@ -214,7 +223,7 @@ function mountPageArt() {
   const stage = root.querySelector<HTMLElement>('[data-epoch-stage]');
   const id = Number(stage?.dataset.epochStage);
   if (stage && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-    void mountArt(stage, id, data.origins.includes(id) ? 'origin' : 'present');
+    void mountArt(stage, id, isWinterEquipped(id) ? 'winter' : data.origins.includes(id) ? 'origin' : 'present');
   else stopArt();
   const toggle = root.querySelector<HTMLElement>('.muster-leader .epoch-switch, .forge-bar .epoch-switch');
   if (!toggle) return;
@@ -223,6 +232,16 @@ function mountPageArt() {
     discovered.add(surface);
     toggle.classList.add('discover-era');
   }
+}
+// Keep the page and its dialog trigger mounted when a portrait changes.
+function refreshPortraits() {
+  epochStyle(store);
+  const id = store.commander.id, origin = data.origins.includes(id);
+  const toggle = root.querySelector<HTMLElement>('.muster-leader .epoch-switch, .forge-bar .epoch-switch');
+  if (toggle) toggle.outerHTML = skinButton(id, origin);
+  const plate = root.querySelector<HTMLElement>('.muster-portrait');
+  if (plate) plate.style.backgroundImage = 'url("' + new URL(art(id, origin), document.baseURI).href + '")';
+  gallery?.refreshEquip();
 }
 function showDispatch() {
   store.markDispatchSeen();
@@ -263,7 +282,7 @@ function render(reset = false, receipt = '') {
           : tab === 'records'
             ? records(store)
             : hub(store, rapid, updateReady && releaseIdle());
-  root.innerHTML = shell(store, tab, body);
+  root.innerHTML = shell(store, tab, body, tab === 'battle' && store.pastIntro ? winterPill() : '');
   if (tab === 'battle' && battleArtStarted) warmMotion(store.deck,store.data.origins);
   if (tab === 'records') {
     reflectPlayback(root,sound.playingIndex);
@@ -617,6 +636,31 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
     n = Number(value);
   if (store.watching) return;
   if (gallery && a.startsWith('art-')) return gallery.select(a, value);
+  if (a === 'winter-gift') {
+    const entry = gallery ? overlay.contains(btn) : !dialogs.kind && data.factionChosen && root.contains(btn);
+    if (!entry || battle || savedResult || !click.isTrusted) return;
+    markWinterGiftSeen();
+    root.querySelector('.winter-pill')?.classList.remove('unread');
+    modal(winterGift(), 'winter-gift');
+    return;
+  }
+  if (dialogs.kind === 'winter-gift') {
+    if (!overlay.contains(btn)) return;
+    if (a === 'winter-open' && hasWinter(n)) void openGallery(n, false, undefined, true);
+    else if (a === 'winter-equip-all') {
+      toggleWinterSet();
+      refreshPortraits();
+      btn.textContent = winterToggleLabel();
+    } else if (a === 'close') dismissModal();
+    return;
+  }
+  if (a === 'epoch' && btn.dataset.era === 'winter') {
+    if (!battle && gallery && overlay.contains(btn) && hasWinter(n)) {
+      setWinterEquipped(n, true);
+      refreshPortraits();
+    }
+    return;
+  }
   store.daily();
   switch (a) {
     case 'fullscreen':
@@ -699,12 +743,14 @@ function action(btn: HTMLButtonElement, click: MouseEvent) {
       void network(btn.classList.contains('net-demand')?'match':value);
       break;
     case 'epoch': {
-      if (battle || !hasOrigin(n)) break;
-      if (btn.dataset.era && (btn.dataset.era === 'origin') === data.origins.includes(n)) break;
-      store.toggleOrigin(n);
-      if (inHall) epochStyle(store);
+      if (battle || !hasWinter(n)) break;
+      const winter = isWinterEquipped(n);
+      if (winter) setWinterEquipped(n, false);
+      const change = btn.dataset.era ? (btn.dataset.era === 'origin') !== data.origins.includes(n) : !winter;
+      if (change && hasOrigin(n)) store.toggleOrigin(n);
+      else if (!winter) break;
+      if (inHall || gallery) refreshPortraits();
       else render();
-      gallery?.refreshEquip();
       if (dialogs.kind === 'details') {
         const top = overlay.querySelector('.details')?.scrollTop ?? 0;
         showDetail(n);

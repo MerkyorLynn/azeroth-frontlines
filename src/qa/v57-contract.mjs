@@ -46,7 +46,7 @@ async function fixture(mutant) {
 
 export async function blinkContract(mutant) {
   const { rig, eyeFrame, frag } = await fixture(mutant);
-  const enabled = Object.keys(rig).filter(k => rig[k][0] && k !== '144');
+  const enabled = Object.keys(rig).filter(k => Number(k) < 3000 && rig[k][0] && k !== '144');
   assert.deepEqual(enabled, Object.keys(pupils), '14 painted blink rigs');
   for (const k of enabled) {
     const a = rig[k], h = k === '2136' ? 1280 : 1536;

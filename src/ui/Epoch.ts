@@ -3,6 +3,46 @@ import { bondArtVersion, bondPortrait, isBondHero } from './BondArt';
 import type { PlayerStore } from '../state/PlayerStore';
 
 export const myths = [136, 244, 144, 145, 151, 251];
+export const WINTER_KEY = 'azeroth.frontlines.winter.v1';
+export const winterTitles: Record<number, string> = {
+  136: '永歌冬幕', 244: '达拉然暖冬', 144: '洛丹伦冬夜', 145: '冬幕夜穹', 151: '银月冬祭', 251: '龙眠冬幕',
+};
+export const hasWinter = (id: number) => myths.includes(id);
+
+type WinterState = { seen: boolean; equipped: number[] };
+let winter: WinterState | undefined;
+function winterState(): WinterState {
+  if (winter) return winter;
+  try {
+    const raw = JSON.parse(localStorage.getItem(WINTER_KEY) ?? '{}');
+    winter = { seen: raw?.seen === true, equipped: myths.filter(id =>
+      Array.isArray(raw?.equipped) && raw.equipped.includes(id)) };
+  } catch {
+    winter = { seen: false, equipped: [] };
+  }
+  return winter;
+}
+function saveWinter(state: WinterState) {
+  winter = state;
+  try { localStorage.setItem(WINTER_KEY, JSON.stringify(state)); } catch { /* Session only. */ }
+}
+export function isWinterEquipped(id: number) {
+  return hasWinter(id) && winterState().equipped.includes(id);
+}
+export function setWinterEquipped(id: number, on: boolean) {
+  if (!hasWinter(id) || isWinterEquipped(id) === on) return;
+  const { seen, equipped } = winterState();
+  saveWinter({ seen, equipped: on ? [...equipped, id] : equipped.filter(n => n !== id) });
+}
+export const isWinterGiftSeen = () => winterState().seen;
+export function markWinterGiftSeen() {
+  if (!isWinterGiftSeen()) saveWinter({ ...winterState(), seen: true });
+}
+export function toggleWinterSet() {
+  saveWinter({ seen: true, equipped: myths.every(isWinterEquipped) ? [] : [...myths] });
+}
+const winterArt = (id: number, small = false) => './assets/winter/' + id + (small ? '-card' : '') + '.webp?v=58';
+
 const epithets: Record<number, string> = { 136: '银月游侠', 244: '魔法学徒', 144: '圣骑王子', 145: '上古猎魔' };
 const legends: Record<number, string> = {
   136: '银月城游侠将军',
@@ -16,7 +56,8 @@ const revision = (id: number, origin = false, small = false) =>
   id === 145 ? '?v=27' :
   id === 136 && !origin ? '?v=26' :
   small || id === 136 || id === 144 ? '?v=24' : '';
-export function art(id: number, origin: boolean, small = false) {
+export function art(id: number, origin: boolean, small = false, ignoreWinter = false) {
+  if (!ignoreWinter && isWinterEquipped(id)) return winterArt(id, small);
   if (isBondHero(id)) return small ? bondPortrait(id) : './assets/ui/portraits/' + id + '.webp?v=' + bondArtVersion(id);
   origin = origin && hasOrigin(id);
   if (small) return (origin ? './assets/epochs/' : './assets/ui/retina/') + id + '-card.webp' + revision(id, origin, true);
@@ -25,6 +66,9 @@ export function art(id: number, origin: boolean, small = false) {
 export const skinLabel = (id: number, origin: boolean) => (origin && hasOrigin(id) ? legends[id] : '现世');
 export function skinButton(id: number, origin: boolean) {
   if (!hasOrigin(id)) return '';
+  if (isWinterEquipped(id))
+    return '<button class="epoch-switch" type="button" data-action="epoch" data-value="' + id +
+      '">❄ 冬幕 ⇄ ' + (origin ? '起源' : '现世') + '</button>';
   return (
     '<button class="epoch-switch" type="button" data-action="epoch" data-value="' +
     id +
@@ -99,6 +143,13 @@ export const rig: Record<number, Rig> = {
   2144: [0, 0, 0, 0, 0.713, 0.327, 0x6ebeff],
   2145: [0, 0, 0, 0, 0.536, 0.263, 0x98ff23],
   1145: [0, 0, 0, 0, 0.49, 0.228, 0x7eff29],
+  // Winter Veil, 1024 × 1536. Illidan's blindfold only catches the fel light.
+  3136: [494/1024, 285/1536, 588/1024, 264/1536, .135, .195, 0xf5b878, .9, .94, { height: 14, skinX: [1.18, -1.18] }],
+  3244: [581/1024, 254/1536, 662/1024, 283/1536, .58, .50, 0x9ce3ff, .94, .70, { height: 12 }],
+  3144: [608/1024, 257/1536, 685/1024, 271/1536, .48, .80, 0x70d8ff, 1.12, .78, { height: 8.5 }],
+  3145: glow(.84, .24, 0x7eff63),
+  3151: [592/1024, 250/1536, 670/1024, 251/1536, .18, .27, 0xffb74d, 1.14, .84, { height: 8 }],
+  3251: [393/1024, 353/1536, 496/1024, 317/1536, .53, .49, 0xff9d54, .86, .95, { height: 12.5 }],
 };
 export function epochStyle(s: PlayerStore) {
   for (const id of myths) {
@@ -110,9 +161,12 @@ export function epochStyle(s: PlayerStore) {
   }
 }
 
-export type Form = 'present' | 'origin' | 'ultimate';
+export type Form = 'present' | 'origin' | 'ultimate' | 'winter';
+export const rigFor = (id: number, form: Form) =>
+  rig[id + (form === 'winter' ? 3000 : form === 'ultimate' ? 2000 : form === 'origin' ? 1000 : 0)];
 export const painting = (id: number, form: Form) =>
-  form === 'ultimate' ? './assets/ui/ultimates/' + id + '.webp' + revision(id) : art(id, form === 'origin');
+  form === 'winter' ? winterArt(id) :
+  form === 'ultimate' ? './assets/ui/ultimates/' + id + '.webp' + revision(id) : art(id, form === 'origin', false, true);
 
 export interface ArtStage {
   load(id: number, form: Form, image?: HTMLImageElement): void;

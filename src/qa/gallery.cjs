@@ -38,7 +38,7 @@ const sizes = [
   [1920, 1080],
 ];
 const gallery = '.masterwork';
-const forms = { present: 'ui/portraits', origin: 'epochs', ultimate: 'ui/ultimates' };
+const forms = { present: 'ui/portraits', origin: 'epochs', ultimate: 'ui/ultimates', winter: 'winter' };
 const errors = [],
   rows = [],
   assets = [],
@@ -129,7 +129,7 @@ async function checkDeckRoutes(browser) {
           await tap('art-hero', id);
           await portrait(id);
           assert.deepEqual(await page.locator('.art-forms button:visible').evaluateAll(bs =>
-            bs.map(b => b.dataset.value)), ['present', 'ultimate']);
+            bs.map(b => b.dataset.value)), ['present', 'ultimate', 'winter']);
           await tap('art-group', group);
           await portrait(id);
           await checkBond(page, group, team, id);
@@ -211,7 +211,7 @@ async function run(browser) {
     const blob = Response.prototype.blob;
     Response.prototype.blob = async function () {
       const result = await blob.call(this);
-      if (/\/(portraits|ultimates|epochs)\/\d+\.webp$/.test(new URL(this.url).pathname)) pictures.add(result);
+      if (/\/(portraits|ultimates|epochs|winter)\/\d+\.webp$/.test(new URL(this.url).pathname)) pictures.add(result);
       return result;
     };
     const makeURL = URL.createObjectURL,
@@ -284,7 +284,7 @@ async function run(browser) {
   };
   const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('azeroth.frontlines.v4'))?.origins || []);
   const ready = async (id, form = 'present', mode = 'live2d') => {
-    const source = './assets/' + forms[form] + '/' + id + '.webp' + ([227,235].includes(+id) ? '?v=37' : [151,253].includes(+id) ? '?v=34' : expansion.has(Number(id)) ? '?v=33' : bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
+    const source = './assets/' + forms[form] + '/' + id + '.webp' + (form === 'winter' ? '?v=58' : [227,235].includes(+id) ? '?v=37' : [151,253].includes(+id) ? '?v=34' : expansion.has(Number(id)) ? '?v=33' : bondIds.includes(Number(id)) ? '?v=29' : Number(id) === 145 ? '?v=27' : Number(id) === 136 && form !== 'origin' ? '?v=26' : [136,144].includes(Number(id)) ? '?v=24' : '');
     await p.waitForFunction(
       ({ source, mode }) => {
         const f = document.querySelector('.masterwork'),
@@ -420,14 +420,14 @@ async function run(browser) {
     assert.deepEqual(await p.locator('.art-groups em').allTextContents(), ['6', '16', '16']);
     for (const id of leaders) {
       await tap('art-hero', id);
-      const available = expansion.has(id) ? ['present', 'ultimate'] : Object.keys(forms);
+      const available = expansion.has(id) ? ['present', 'ultimate', 'winter'] : Object.keys(forms);
       assert.deepEqual(await p.locator('.art-forms button:visible').evaluateAll(bs => bs.map(b => b.dataset.value)), available);
       for (const f of available) {
         await tap('art-form', f);
         await ready(id, f);
         if (expansion.has(id)) {
           assert.deepEqual(await p.locator('.art-window > img').evaluate(img => [img.naturalWidth, img.naturalHeight]), [1024, 1536]);
-          assert.equal(await p.locator('.art-equip:visible').count(), 0);
+          assert.equal(await p.locator('.art-equip:visible').count(), f === 'winter' ? 1 : 0);
           const thumb = await p.locator('.art-medallion[aria-pressed=true] i').evaluate(el => getComputedStyle(el).backgroundImage);
           assert(thumb.includes('/' + id + '-card.webp?v=' + (+id===151 ? 34 : 33)));
           await fit('.masterwork button', 'myth-' + id + '-' + f);
@@ -446,6 +446,8 @@ async function run(browser) {
         coverage.push([id, f]);
       }
     }
+    await tap('art-form', 'ultimate');
+    await ready(leaders.at(-1), 'ultimate');
     await p.evaluate(() => {
       for (const id of [144, 244, 136, 145])
         document.querySelector('.art-medallion[data-value="' + id + '"]').click();
@@ -546,8 +548,8 @@ async function run(browser) {
       await ready(last);
     }
     assert.equal(screenshots.length, 20);
-    assert.equal(coverage.length, 48);
-    assert.equal(new Set(coverage.map(([id, form]) => id + '-' + form)).size, 46);
+    assert.equal(coverage.length, 54);
+    assert.equal(new Set(coverage.map(([id, form]) => id + '-' + form)).size, 52);
     assert.equal(new Set(coverage.map(([id]) => id)).size, 36);
     await tap('art-group', 'myths');
     await ready(136); // A new gallery after practice starts with the equipped form.
@@ -665,7 +667,7 @@ async function run(browser) {
       path.join(out, 'measurements.json'),
       JSON.stringify({ sizes, coverage, screenshots, routes, evidence, balances, events, errors }, null, 2),
     );
-    console.log('PASS gallery', coverage.length, 'selections, 46 paintings', evidence.length, 'layouts', events.length, 'actions');
+    console.log('PASS gallery', coverage.length, 'selections, 52 paintings', evidence.length, 'layouts', events.length, 'actions');
   } catch (e) {
     console.log('fixture', errors, await p.evaluate(() => window.audit));
     await snap('failure');

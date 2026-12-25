@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { painting, rig, type ArtStage, type Form, type Rig } from './Epoch';
+import { painting, rigFor, type ArtStage, type Form, type Rig } from './Epoch';
 
 // Work in image widths on both axes, before gallery fitting or pointer tilt.
 function eyeFrame(a: Rig, aspectY: number) {
@@ -264,10 +264,10 @@ gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*o
       }
       bitmap = await createImageBitmap(pixels, { imageOrientation: 'flipY' });
       if (signal.aborted) return;
-      const a = rig[id + (form === 'ultimate' ? 2000 : form === 'origin' ? 1000 : 0)];
+      const a = rigFor(id, form);
       const aspectY = bitmap.height / bitmap.width;
       const eye = eyeFrame(a, aspectY);
-      if (id === 144 && form !== 'origin') uniforms.eyes.value.set(0, 0, 0, 0);
+      if (id === 144 && form !== 'origin' && form !== 'winter') uniforms.eyes.value.set(0, 0, 0, 0);
       else uniforms.eyes.value.set(a[0], a[1], a[2], a[3]);
       uniforms.aspectY.value = aspectY;
       uniforms.eyeBasis.value.set(Math.cos(eye.tilt), Math.sin(eye.tilt));

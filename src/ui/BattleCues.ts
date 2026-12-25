@@ -3,7 +3,7 @@ import { bondMedals } from './BondMedals';
 import { SIGILS } from '../engine/Sigils';
 import { UNITS } from '../data/units';
 import { SKILLS } from '../data/skills';
-import { art, hasOrigin, myths, painting } from './Epoch';
+import { art, hasOrigin, isWinterEquipped, myths, painting } from './Epoch';
 
 const glyphs = {
   spring: 'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0C19 10 14 6 12 2Z M8 15Q8 18 11 19',
@@ -89,6 +89,7 @@ export class BattleCues {
     };
   }
   private painting(id: number) {
+    if (isWinterEquipped(id)) return painting(id, 'winter');
     return painting(id, hasOrigin(id) && this.sim.store.data.origins.includes(id) ? 'origin' : 'ultimate');
   }
   // Called after the first render submission. Let the compositor present it
@@ -105,7 +106,7 @@ export class BattleCues {
         this.images.set(id, image);
         void image.decode().catch(() => {
           if (!this.disposed && !image.naturalWidth) {
-            image.src = art(id, false);
+            image.src = art(id, false, false, true);
             void image.decode().catch(() => {});
           }
         });

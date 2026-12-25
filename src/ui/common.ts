@@ -12,8 +12,8 @@ export const button = (a: string, label: string, cls = '', value: string | numbe
   `<button type="button" class="${cls}" data-action="${a}" data-value="${value}" ${attrs}>${label}</button>`;
 // Shared by CSS portraits, PvP medallions and queued image decodes.
 export function portraitUrl(id:number, origin=false) {
-  const src = isExpansion(id) ? bondPortrait(id) : UNITS[id].rarity === 5 ? art(id,origin,true) :
-    isBondHero(id) ? bondPortrait(id) : './assets/ui/retina/' + id + (id === 119 ? '.webp?v=35' : '.webp?v=24');
+  const src = UNITS[id].rarity === 5 ? art(id,origin,true) :
+    isExpansion(id) || isBondHero(id) ? bondPortrait(id) : './assets/ui/retina/' + id + (id === 119 ? '.webp?v=35' : '.webp?v=24');
   return new URL(src,document.baseURI).href;
 }
 export const portrait = (id: number, cls = '', fullBody = false) => {
@@ -21,7 +21,8 @@ export const portrait = (id: number, cls = '', fullBody = false) => {
   if (isExpansion(id)) {
     const url = portraitUrl(id);
     const myth = u.rarity === 5;
-    return `<i aria-hidden="true" data-${myth ? 'portrait' : 'bust'}="${id}" class="portrait ${myth ? 'painted' : 'bust'} q${u.rarity} ${cls}" style="--painting:url('${url}');--portrait:url('${url}');--scale:100% 100%;--pos:0%"></i>`;
+    const plate = myth ? `var(--skin-${id},url('${url}'))` : `url('${url}')`;
+    return `<i aria-hidden="true" data-${myth ? 'portrait' : 'bust'}="${id}" class="portrait ${myth ? 'painted' : 'bust'} q${u.rarity} ${cls}" style="--painting:${plate};--portrait:url('${url}');--scale:100% 100%;--pos:0%"></i>`;
   }
   const { sheet, row } = portraits[u.kit];
   if (u.rarity === 5)
@@ -69,7 +70,7 @@ export const factionButtons = (s: PlayerStore) => {
     ) + button('open-hall', '选阵营', 'switcher', '', 'aria-label="打开阵营择主大殿"')
   );
 };
-export function shell(s: PlayerStore, tab: Tab, body: string) {
+export function shell(s: PlayerStore, tab: Tab, body: string, actions = '') {
   const count = s.upgradableInDeck;
   const mark = count >= 2 ? '<span class="deck-ready">可升 ' + count + '</span>' : '';
   const d = s.data,
@@ -77,7 +78,7 @@ export function shell(s: PlayerStore, tab: Tab, body: string) {
   return `<div class="home">
     <header><div class="brand">${relic(s.theme.shield)}<strong>艾泽拉斯战线</strong></div>
       ${s.canSwitch ? factionButtons(s) : button('open-guide', '首战引导', 'switcher', '', 'aria-label="继续首战引导"')}
-      <div class="wallet"><span>${relic(7)}<small>竞技点</small>${d.arenaPoints}</span>
+      ${actions}<div class="wallet"><span>${relic(7)}<small>竞技点</small>${d.arenaPoints}</span>
       <span>${relic(4)}<small>天赋点</small>${d.talentPoints}</span></div>${button('tab',
         '<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a3 3 0 0 1 3 3v2h-4M6 4a3 3 0 0 0-3 3v2h4V7a3 3 0 0 0-1-3M7 9v7m10-9v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 1 3M10 8h4m-4 4h4"/></svg>',
         'round records-btn' + (tab === 'records' ? ' current' : ''), 'records',

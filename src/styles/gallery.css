@@ -623,3 +623,17 @@
     padding-left:.055em;
   }
 }
+
+.masterwork[data-form="winter"] .art-window::before { z-index: 2; opacity: .52; }
+.modal.gallery .masterwork .art-forms button[data-value="winter"] {
+  color: #cff2ff;
+  flex-grow: 1.28;
+}
+.modal.gallery .masterwork .art-forms button[data-value="winter"][aria-pressed="true"] {
+  background: linear-gradient(#33526b, #172939);
+  border-color: #c9e7ed99;
+}
+@media (max-width: 1000px) {
+  .masterwork .art-forms { gap: 2px; }
+  .modal.gallery .masterwork .art-mark button.winter-pill { font-size: 11px; padding-inline: 5px; }
+}
