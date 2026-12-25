@@ -37,11 +37,19 @@ export function skinButton(id: number, origin: boolean) {
     '</button>'
   );
 }
-// Normalized in the original painting, independent of the viewport crop.
-// Eyes, primary light source, tint, optional eyelid scale. A zero eye disables the eyelid, not the light.
+// Top-down source UVs, independent of the viewport crop. (0, 0) disables that eye.
+// [7] retains the inverse size convention (1 = radii 24 × 11 at 1024 wide).
+// [8] compresses only the right eye's width. [9] overrides the vertical radius
+// in source pixels at 1024 wide, single-eye roll in degrees or skin tap offsets
+// in local half-widths where war paint or a bowstring crosses the sampling strip.
+export type Rig = [
+  lx: number, ly: number, rx: number, ry: number, magicX: number, magicY: number, tint: number,
+  eyeScale?: number, rightWidth?: number,
+  details?: { height?: number; roll?: number; skinX?: [number, number] },
+];
 // Place the shimmer on the plate's light source, leaving facial features unwarped.
-const glow = (x: number, y: number, color: number) => [0, 0, 0, 0, x, y, color];
-export const rig: Record<number, number[]> = {
+const glow = (x: number, y: number, color: number): Rig => [0, 0, 0, 0, x, y, color];
+export const rig: Record<number, Rig> = {
   // Stormwind, sentinels, Silver Hand, Sons of Lothar
   245: glow(.71, .70, 0xffa554),
   240: glow(.63, .56, 0xffd780),
@@ -71,22 +79,22 @@ export const rig: Record<number, number[]> = {
   148: glow(.64, .41, 0xa5fb57),
   128: glow(.82, .62, 0xf39073),
   // Sunfire and dragonfire plates, calibrated in 1024 × 1536 source space.
-  151: [.458, .139, .536, .14, .823, .213, 0xffc251, 1.16],
-  152: [.552, .1113, .615, .1198, .128, .367, 0xff743b, 1.48],
-  153: [.502, .138, .583, .1426, .451, .488, 0xff72bc, 1.06],
-  251: [.4668, .1628, .5625, .1517, .171, .298, 0x72ffac, .98],
-  252: [.488, .132, .557, .128, .469, .324, 0xb393ff, 1.35],
-  253: [.468, .149, .522, .149, .785, .159, 0xff824b, 1.11],
-  2151: [.4424, .198, .514, .198, .916, .083, 0xff952a, 1.53],
-  2251: [.4492, .2487, .5176, .2422, .155, .112, 0xffc866, 1.31],
-  136: [0.5175, 0.12167, 0.58, 0.12417, 0.793, 0.22, 0xb769fa],
-  244: [0.382, 0.181, 0.482, 0.159, 0.956, 0.169, 0x74dcff],
+  151: [470/1024, 214/1536, 548/1024, 214/1536, .823, .213, 0xffc251, 1.16],
+  152: [565/1024, 173/1536, 631/1024, 185/1536, .128, .367, 0xff743b, 1.4, .8, { skinX: [1.1, 0] }],
+  153: [515/1024, 212/1536, 597/1024, 220/1536, .451, .488, 0xff72bc, 1.02, .78],
+  251: [478/1024, 249/1536, 576/1024, 233/1536, .171, .298, 0x72ffac, .97],
+  252: [502/1024, 204/1536, 570/1024, 198/1536, .469, .324, 0xb393ff, 1.4, 1, { height: 6 }],
+  253: [487/1024, 227/1536, 537/1024, 232/1536, .785, .159, 0xff824b, 1.65],
+  2151: [453/1024, 305/1536, 526/1024, 304/1536, .916, .083, 0xff952a, 1.36],
+  2251: [458/1024, 382/1536, 529/1024, 373/1536, .155, .112, 0xffc866, 1.26],
+  136: [556/1024, 202/1536, 625/1024, 229/1536, .793, .22, 0xb769fa, 1.08, .55, { height: 11, skinX: [.22, .56] }],
+  244: [396/1024, 274/1536, 493/1024, 245/1536, .956, .169, 0x74dcff, .97],
   144: [0.513, 0.199, 0.597, 0.211, 0.656, 0.724, 0x63deff],
   145: [0, 0, 0, 0, 0.492, 0.226, 0x8cf959],
-  1136: [0.50625, 0.1175, 0.56625, 0.12083, 0.881, 0.326, 0x9de987],
-  1244: [0.382, 0.181, 0.482, 0.159, 0.925, 0.208, 0xd288ff],
-  1144: [0.526, 0.151, 0, 0, 0.581, 0.86, 0xffd783],
-  2136: [0.52187, 0.125, 0.56458, 0.12333, 0.907, 0.167, 0xd565ff],
+  1136: [554/1024, 198/1536, 624/1024, 226/1536, .881, .326, 0x9de987, 1.08, .55, { height: 11, skinX: [0, .56] }],
+  1244: [396/1024, 273/1536, 493/1024, 244/1536, .925, .208, 0xd288ff, .97],
+  1144: [539/1024, 231/1536, 0, 0, .581, .86, 0xffd783, 1.36, 1, { height: 7, roll: -5 }],
+  2136: [493/1024, 194/1280, 530/1024, 207/1280, .907, .167, 0xd565ff, 1.8, .42, { height: 6.5, skinX: [.76, -1.4] }],
   2244: [0, 0, 0, 0, 0.867, 0.174, 0x76dfff],
   2144: [0, 0, 0, 0, 0.713, 0.327, 0x6ebeff],
   2145: [0, 0, 0, 0, 0.536, 0.263, 0x98ff23],

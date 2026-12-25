@@ -1,5 +1,18 @@
 import * as T from 'three';
-import { painting, rig, type ArtStage, type Form } from './Epoch';
+import { painting, rig, type ArtStage, type Form, type Rig } from './Epoch';
+
+// Work in image widths on both axes, before gallery fitting or pointer tilt.
+function eyeFrame(a: Rig, aspectY: number) {
+  const [lx, ly, rx, ry, , , , scale = 1, ratioR = 1, details] = a;
+  const angle = rx ? Math.atan2((ry - ly) * aspectY, rx - lx) : (details?.roll ?? 0) * Math.PI / 180;
+  const tilt = Math.max(-Math.PI / 6, Math.min(Math.PI / 6, angle));
+  return {
+    tilt, ratioR,
+    width: 24 / scale / 1024,
+    height: (details?.height ?? 11 / scale) / 1024,
+    skinX: details?.skinX ?? [0, 0],
+  };
+}
 
 // A single rigid plane. Overscan keeps the edges covered at full pointer tilt.
 const vert = `uniform vec2 pointer;
@@ -25,21 +38,43 @@ gl_Position=clip;
 const frag = `uniform sampler2D paper;
 uniform vec4 eyes;
 uniform vec3 tint;
-uniform vec2 magic, pointer;
-uniform float clock, eyelid, living, eyeScale;
+uniform vec2 magic, pointer, eyeBasis, eyeRadius, eyeRatio, skinX;
+uniform float clock, eyelid, aspectY;
 varying vec2 p;
-vec3 eyeLight(vec3 rgb,vec2 c){
+vec3 eyeLight(vec3 rgb,vec2 c,float ratio,float offsetX){
 if(c.x<.01)return rgb;
-vec2 d=(p-c)*vec2(43.,138.)*eyeScale;
-if(dot(d,d)>1.44)return rgb;
-float area=1.-smoothstep(.67,1.12,length(d));
-float lid=eyelid*living;
-float lash=1.-smoothstep(.04,.31,abs(d.y-.18+.22*d.x*d.x));
-vec3 closed=mix(rgb*.42+vec3(.13,.061,.045),vec3(.023,.01,.012),lash);
-vec2 glint=d-vec2(-.10,-.12);
-float speck=exp(-dot(glint,glint)*23.);
-float shine=(.78+.22*sin(clock*1.8))*(1.-lid)*area;
-return mix(rgb,closed,lid*area)+shine*(tint*.081+vec3(.37)*speck);
+vec2 down=vec2(-eyeBasis.y,eyeBasis.x);
+vec2 delta=(p-c)*vec2(1.,aspectY);
+vec2 radius=eyeRadius*vec2(ratio,mix(.78,1.,ratio));
+vec2 d=vec2(dot(delta,eyeBasis),dot(delta,down))/radius;
+float arch=d.x*d.x;
+float r2=dot(d,d)+.52*arch*d.y*d.y;
+if(r2>=1.12)return rgb;
+float area=1.-smoothstep(.58,1.12,r2);
+float lid=eyelid;
+// Modulate only the painted highlights. No new white point or iris tint.
+vec3 openEye=rgb*(1.+(.016+.012*sin(clock*1.8))*area*(1.-lid));
+if(lid<=0.)return openEye;
+
+// The upper arch flattens and then settles against the curved lower rim.
+float drop=mix(-1.05+.55*arch,.76-.52*arch,lid)+.72*arch*lid*(1.-lid);
+float edge=d.y-drop;
+float curtain=1.-smoothstep(-.06,.17,edge);
+float lash=1.-smoothstep(.03,.235-.055*arch,abs(edge));
+if(edge>=.235)return openEye;
+
+// Only the covered aperture reads the two skin strips. Explicit LOD keeps
+// sampling independent of derivatives at the divergent edge of the lid.
+vec2 toUV=vec2(1.,-1./aspectY);
+vec2 base=vec2(c.x,1.-c.y)+toUV*eyeBasis*radius.x*(offsetX+.42*d.x);
+vec2 stepV=toUV*down*eyeRadius.y;
+vec3 upper=textureLod(paper,base-stepV*(1.72-.18*d.y),1.).rgb;
+vec3 cheek=textureLod(paper,base+stepV*(1.55+.16*d.y),1.).rgb;
+float fold=1.-smoothstep(.0,.32,abs(d.y+.58-.34*arch));
+float shade=.95-.34*fold-.30*arch-.20*smoothstep(.16,.78,d.y);
+vec3 skin=mix(upper,cheek,.50+.17*d.y)*shade;
+vec3 closed=skin*(1.-.93*lash);
+return mix(openEye,closed,area*max(curtain,lash));
 }
 void main(){
 vec3 rgb=texture2D(paper,vec2(p.x,1.-p.y)).rgb;
@@ -56,7 +91,8 @@ float sheen=exp(-band*band*43.)*(1.-face)*bright;
 vec3 light=tint*pulse*(core*(.046+.19*bright)+ray*.26);
 light+=mix(tint,vec3(1.,.86,.65),.65)*sheen*.28;
 rgb+=light*(1.-rgb);
-rgb=eyeLight(eyeLight(rgb,eyes.xy),eyes.zw);
+rgb=eyeLight(rgb,eyes.xy,eyeRatio.x,skinX.x);
+rgb=eyeLight(rgb,eyes.zw,eyeRatio.y,skinX.y);
 gl_FragColor=vec4(rgb,1.);
 #include <colorspace_fragment>
 }`;
@@ -85,9 +121,12 @@ export function createStage(host: HTMLElement, fallback: () => void): ArtStage {
     magic: { value: new T.Vector2() },
     tint: { value: new T.Color() },
     pointer: { value: new T.Vector2() },
-    eyeScale: { value: 1 },
+    aspectY: { value: 1 },
+    eyeBasis: { value: new T.Vector2() },
+    eyeRadius: { value: new T.Vector2() },
+    eyeRatio: { value: new T.Vector2() },
+    skinX: { value: new T.Vector2() },
     eyelid: { value: 0 },
-    living: { value: 0 },
   };
   const layer = new T.Mesh(
     new T.PlaneGeometry(1, 1),
@@ -181,11 +220,15 @@ gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*o
   let raf = 0;
   function frame(ms: number) {
     if (!host.isConnected || abort.signal.aborted || !uniforms.paper.value) return;
-    const t = ms * 0.001;
-    scroll.lerp(target, 0.065);
+    // Pin camera and light phase together for paired gallery QA captures.
+    const override = gallery && (window as Window & { __AZEROTH_ART_BLINK__?: number }).__AZEROTH_ART_BLINK__;
+    const inspect = typeof override === 'number' && override >= 0 && override <= 1;
+    const t = inspect ? 0 : ms * 0.001;
+    if (inspect) scroll.set(0, 0);
+    else scroll.lerp(target, 0.065);
     uniforms.clock.value = dust.material.uniforms.clock.value = t;
     uniforms.pointer.value.copy(scroll);
-    uniforms.eyelid.value = uniforms.living.value ? blinkAt(t) : 0;
+    uniforms.eyelid.value = inspect ? override : blinkAt(t);
     dust.material.uniforms.density.value = renderer.getPixelRatio();
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
@@ -222,12 +265,17 @@ gl_FragColor=vec4(mix(hue,vec3(1.,.81,.43),seed*.58),mix(fine,bokeh,nearLayer)*o
       bitmap = await createImageBitmap(pixels, { imageOrientation: 'flipY' });
       if (signal.aborted) return;
       const a = rig[id + (form === 'ultimate' ? 2000 : form === 'origin' ? 1000 : 0)];
-      uniforms.eyes.value.fromArray(a);
-      // Fit the blink footprint to the more distant full-figure paintings.
-      uniforms.eyeScale.value = a[7] ?? (id === 136 ? (form === 'ultimate' ? 1.9 : 1.58) : 1);
-      uniforms.magic.value.fromArray(a, 4);
+      const aspectY = bitmap.height / bitmap.width;
+      const eye = eyeFrame(a, aspectY);
+      if (id === 144 && form !== 'origin') uniforms.eyes.value.set(0, 0, 0, 0);
+      else uniforms.eyes.value.set(a[0], a[1], a[2], a[3]);
+      uniforms.aspectY.value = aspectY;
+      uniforms.eyeBasis.value.set(Math.cos(eye.tilt), Math.sin(eye.tilt));
+      uniforms.eyeRadius.value.set(eye.width, eye.height);
+      uniforms.eyeRatio.value.set(1, eye.ratioR);
+      uniforms.skinX.value.set(eye.skinX[0], eye.skinX[1]);
+      uniforms.magic.value.set(a[4], a[5]);
       uniforms.tint.value.setHex(a[6]);
-      uniforms.living.value = a[0] && (id !== 144 || form === 'origin') ? 1 : 0;
       aspect = bitmap.width / bitmap.height;
       const tex = new T.Texture(bitmap);
       tex.colorSpace = T.SRGBColorSpace;
